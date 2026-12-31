@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the test grammar tree `query`: the generated C of the language pack's
+# grammar at its pin, from which the tests make a local `file://` repository, so the fetch and the
+# build of a pack's grammar run without network. Only the files a build needs are kept.
+
+upstream = "https://github.com/tree-sitter-grammars/tree-sitter-query"
+rev = "a6674e279b14958625d7a530cabe06119c7a1532"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "Apache-2.0"
+licence_file = "LICENSE"
+fetched = "2026-11-02"
+fetched_with = "git init; git fetch --depth 1 https://github.com/tree-sitter-grammars/tree-sitter-query a6674e279b14958625d7a530cabe06119c7a1532; git checkout FETCH_HEAD"
+modified = false
+
+[[grammar]]
+name = "query"
+symbol = "tree_sitter_query"
+dir = "."
+abi = 14
+
+[sha256]
+"LICENSE" = "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+"src/parser.c" = "bbdd1ecbc9c1562cb90cd44d446b8c8e56a96c0a5bc9aa940a12d21ebaad52df"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1"
+"src/tree_sitter/parser.h" = "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"

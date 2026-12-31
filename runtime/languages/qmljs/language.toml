@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "QML"
+files = ["*.qml"]
+injection = "qml|qmljs"
+
+[grammar]
+git = "https://github.com/yuja/tree-sitter-qmljs"
+rev = "0b2b25bcaa7d4925d5f0dda16f6a99c588a437f1"
+
+# Syntax from qml-mode (ELPA).
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["$", "_"],
+    ["%&+-<=>|", "."],
+    ["'`", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "/*"
+end = "*/"
+start_skip = "/[*/]+[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "qml"
+
+[queries]
+highlights = "ned/qml/highlights.scm"
+injections = "ned/qml/injections.scm"
+textobjects = "ned/qml/textobjects.scm"
+folds = "ned/qml/folds.scm"

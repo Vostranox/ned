@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+* text=auto eol=lf
+
+Cargo.lock -diff merge=binary linguist-generated
+runtime/lua/meta/** linguist-generated
+
+*.png binary
+*.raw binary
+
+# Preserve the exact bytes of recorded output.
+tests/data/** -text
+
+# Bundled code stays as its authors wrote it.
+vendor/** -text

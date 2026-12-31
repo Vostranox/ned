@@ -1,0 +1,133 @@
+{
+  "description": "Box cursors on the font's true advance (8.4 px at 14 px, glyphs at quarter pixels as by default): on a column whose right edge rounds up (21) and on the column after it (22), and on several columns of a row of letters, in a view and in a terminal: only the glyph under each box takes the cursor's text colour, its neighbours keep theirs",
+  "fonts": "render.conf",
+  "font": {
+    "subpixel_positioning": true
+  },
+  "cols": 48,
+  "rows": 7,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        48,
+        2
+      ],
+      "fringes": false,
+      "terminal": {
+        "fg": "#c8c8d5",
+        "bg": "#181818",
+        "lines": [
+          [
+            {
+              "text": "switch to a buffer; with C-/ also to"
+            }
+          ]
+        ],
+        "cursor": {
+          "row": 0,
+          "col": 21,
+          "shape": "box",
+          "color": "#f0ca54"
+        }
+      }
+    },
+    {
+      "rect": [
+        0,
+        2,
+        48,
+        4
+      ],
+      "fringes": false,
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "switch to a buffer; with C-/ also to"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "switch to a buffer; with C-/ also to"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJK"
+            }
+          ]
+        }
+      ],
+      "cursors": [
+        {
+          "row": 0,
+          "col": 21,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 1,
+          "col": 22,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 1,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 11,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 26,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 31,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 36,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 41,
+          "shape": "box",
+          "style": 1
+        }
+      ]
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

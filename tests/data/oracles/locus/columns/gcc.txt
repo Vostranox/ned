@@ -1,0 +1,13 @@
+columns.c: In function ‘main’:
+columns.c:2:38: error: initialization of ‘int’ from ‘const char *’ makes integer from pointer without a cast [-Wint-conversion]
+    2 |         const char *s = "é"; int n = s;
+      |                                      ^
+columns.c:4:19: error: initialization of ‘char *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+    4 |         char *p = 42;
+      |                   ^~
+columns.c:4:15: warning: unused variable ‘p’ [-Wunused-variable]
+    4 |         char *p = 42;
+      |               ^
+columns.c:3:13: warning: unused variable ‘unused’ [-Wunused-variable]
+    3 |         int unused = 3;
+      |             ^~~~~~

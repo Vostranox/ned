@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.4)
+     /work/proj
+  permissions: YOLO mode
+
+
+› FIRST: how do I list files?
+
+
+• Use ls to list files.
+
+  That is the older reply.
+
+  Worked for <1s • 14:19
+
+• Unrecognized command '/fast'. Type "/" for a list of supported commands.
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+› /fast
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-5.1-codex default · /work/proj · foo
+                                                                           ⚠ 1 warning · f2 to view

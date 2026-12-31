@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the test grammar tree `elisp`: the generated C of the language pack's
+# grammar at its pin, from which the tests make a local `file://` repository, so the fetch and the
+# build of a pack's grammar run without network. Only the files a build needs are kept.
+
+upstream = "https://github.com/Wilfred/tree-sitter-elisp"
+rev = "29b4e49275f4a947ce17c8533bc20a1f97768c70"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-11-02"
+fetched_with = "git init; git fetch --depth 1 https://github.com/Wilfred/tree-sitter-elisp 29b4e49275f4a947ce17c8533bc20a1f97768c70; git checkout FETCH_HEAD"
+modified = false
+
+[[grammar]]
+name = "elisp"
+symbol = "tree_sitter_elisp"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE" = "f7d440114acea14bf9f510bb2e4b93f2aac6a51baf271acc112009b9b2ebe55e"
+"src/parser.c" = "1cc65a8ef1fc0d284db596e6ac5da003adef982659462ab686422c19d068b76e"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

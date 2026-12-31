@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "SQL"
+files = ["*.sql", "*.dsql"]
+injection = "sql"
+
+[grammar]
+git = "https://github.com/DerekStride/tree-sitter-sql"
+rev = "851e9cb257ba7c66cc8c14214a31c44d2f1e954e"
+
+[syntax]
+entries = [
+    ["\n\u000C", "> b"],
+    ["\"$%&+<=>\\|", "."],
+    ["'", "\""],
+    ["*", ". 23"],
+    ["-", ". 12b"],
+    ["/", ". 14"],
+]
+
+[comment]
+start = "--"
+start_skip = "(?:--+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "sql"
+
+[queries]
+highlights = "ned/sql/highlights.scm"
+textobjects = "ned/sql/textobjects.scm"
+rainbows = "ned/sql/rainbows.scm"
+folds = "ned/sql/folds.scm"

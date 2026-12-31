@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "INI"
+files = [
+    "*.ini", "*.cfg", "*.desktop", "*.directory", ".editorconfig", "mimeapps.list", ".wslconfig",
+    "hgrc", ".hgrc", ".npmrc", "npmrc", "rclone.conf", ".aws/config",
+]
+injection = "ini"
+
+[grammar]
+git = "https://github.com/justinmk/tree-sitter-ini"
+rev = "e4018b5176132b4f3c5d6e61cea383f42288d0f5"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    [";#", "<"],
+    ["=:", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "[;#]+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "ini"
+parent = "text"
+
+[queries]
+highlights = "helix/ini/highlights.scm"
+injections = "helix/ini/injections.scm"
+tags = "ned/ini/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["setting_value"]

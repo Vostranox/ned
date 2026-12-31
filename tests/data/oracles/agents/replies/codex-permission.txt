@@ -1,0 +1,30 @@
+› A SLOW one
+• Use ls to list files.
+
+  That is the older reply.
+
+  Worked for 6s • 13:59
+
+
+› Now the SECOND thing: check the greeting
+
+
+• I'll look at the greeting first.
+
+    ▸ Running touch hello
+
+
+  Would you like to run the following command?
+
+  Environment: local
+
+  Reason: Create the file?
+
+  $ touch hello
+
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for commands that start with `touch hello` (p)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel

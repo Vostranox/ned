@@ -1,0 +1,3596 @@
+{
+  "$defs": {
+    "AgentExplainResult": {
+      "description": "`agent.explain`'s result: what screen detection makes of the session's screen.",
+      "properties": {
+        "agent": {
+          "description": "The manifest's agent.",
+          "type": "string"
+        },
+        "fallback_reason": {
+          "description": "Why no rule decided it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matched_rule": {
+          "description": "The rule that decided it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rules": {
+          "description": "Every rule evaluated.",
+          "items": {
+            "$ref": "#/$defs/AgentRuleExplained"
+          },
+          "type": "array"
+        },
+        "skip_state_update": {
+          "description": "Whether the decision leaves the state as it was.",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Where the manifest comes from.",
+          "type": "string"
+        },
+        "state": {
+          "description": "The state detected.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The manifest's version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible_blocker": {
+          "description": "Whether a blocker (a question, a permission dialog) shows.",
+          "type": "boolean"
+        },
+        "visible_idle": {
+          "description": "Whether an idle prompt shows.",
+          "type": "boolean"
+        },
+        "visible_working": {
+          "description": "Whether a working indicator shows.",
+          "type": "boolean"
+        },
+        "wait_for": {
+          "description": "What a blocking rule asks for (`permission` or `input`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "source",
+        "state",
+        "skip_state_update",
+        "visible_idle",
+        "visible_blocker",
+        "visible_working",
+        "rules"
+      ],
+      "type": "object"
+    },
+    "AgentHookParams": {
+      "description": "`agent.hook`'s parameters (`ned hook claude EVENT`). The result is the hook's output object, `{}` when the\neditor has nothing for the agent.",
+      "properties": {
+        "agent": {
+          "description": "The agent (`claude`, `codex`).",
+          "type": "string"
+        },
+        "event": {
+          "description": "The hook's event (`UserPromptSubmit`).",
+          "type": "string"
+        },
+        "payload": {
+          "default": null,
+          "description": "The hook's input, as the agent wrote it."
+        },
+        "terminal": {
+          "description": "The wire id of the terminal the hook ran in (`NED_TERMINAL`), if any.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "event"
+      ],
+      "type": "object"
+    },
+    "AgentInfo": {
+      "description": "An agent session.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer it runs in.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "checkpoints": {
+          "description": "Its checkpoints.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "The agent's kind.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its current name.",
+          "type": "string"
+        },
+        "native_id": {
+          "description": "The agent's own session id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "Its project's root.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why it is in that state.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request": {
+          "default": 0,
+          "description": "The latest request number, or zero before the first request.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resume": {
+          "description": "The command line that resumes it.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "seen": {
+          "description": "Whether the user has seen its latest state.",
+          "type": "boolean"
+        },
+        "session": {
+          "description": "Its wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "since_ms": {
+          "description": "How long it has been in that state, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "The evidence source (`screen`, `hooks`, `registry`, `acp` or `process`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "description": "`unknown`, `idle`, `working`, `blocked`, `done` or `error`.",
+          "type": "string"
+        },
+        "surface": {
+          "description": "`terminal`, `acp` or `external` (outside ned).",
+          "type": "string"
+        },
+        "turn": {
+          "default": 0,
+          "description": "The current turn number, or zero before the first observed turn.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "wait_for": {
+          "description": "What the current request needs (`permission` or `input`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "session",
+        "kind",
+        "name",
+        "state",
+        "surface",
+        "seen",
+        "since_ms",
+        "checkpoints"
+      ],
+      "type": "object"
+    },
+    "AgentListResult": {
+      "description": "`agent.list`'s result.",
+      "properties": {
+        "sessions": {
+          "description": "The sessions, the most urgent first.",
+          "items": {
+            "$ref": "#/$defs/AgentInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sessions"
+      ],
+      "type": "object"
+    },
+    "AgentPromptParams": {
+      "description": "`agent.prompt`'s parameters.",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        },
+        "text": {
+          "description": "The prompt.",
+          "type": "string"
+        },
+        "timeout_ms": {
+          "description": "How long to wait, in milliseconds. Reaching this limit does not cancel the prompt.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "until": {
+          "description": "The states that end the wait (idle, done, error or blocked by default).",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "wait": {
+          "description": "Whether the answer waits for the agent's turn to end.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session",
+        "text"
+      ],
+      "type": "object"
+    },
+    "AgentReadParams": {
+      "description": "`agent.read`'s parameters.",
+      "properties": {
+        "lines": {
+          "description": "The number of recent rows or transcript lines (80 by default).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        },
+        "source": {
+          "description": "`recent` (default) reads terminal rows. `recent-unwrapped` joins soft wraps.\nBoth read logical transcript lines for ACP. `visible` reads the terminal screen or\nthe transcript in a visible conversation window. `detection` requires a terminal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "type": "object"
+    },
+    "AgentReadResult": {
+      "description": "`agent.read`'s result.",
+      "properties": {
+        "text": {
+          "description": "The text read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "AgentReleaseParams": {
+      "description": "`agent.release`'s parameters.",
+      "properties": {
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentSessionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The session (an agent caller's own when left out)."
+        }
+      },
+      "type": "object"
+    },
+    "AgentRenameParams": {
+      "description": "The session to rename and its new name.",
+      "properties": {
+        "name": {
+          "description": "The new buffer name, empty for automatic naming.",
+          "type": "string"
+        },
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        }
+      },
+      "required": [
+        "session",
+        "name"
+      ],
+      "type": "object"
+    },
+    "AgentReportParams": {
+      "description": "`agent.report`'s parameters.",
+      "properties": {
+        "reason": {
+          "description": "Why, for `agents` and `agent.get`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_id": {
+          "description": "The agent's identifier for this request, when it supplies one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentSessionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The session (an agent caller's own when left out)."
+        },
+        "state": {
+          "description": "`unknown`, `idle`, `working`, `blocked`, `done` or `error`.",
+          "type": "string"
+        },
+        "wait_for": {
+          "description": "What a blocked agent needs (`permission` or `input`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "AgentReportSessionParams": {
+      "description": "`agent.report_session`'s parameters.",
+      "properties": {
+        "cwd": {
+          "description": "The directory it runs in (absolute), where it resumes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "native_id": {
+          "description": "The agent's own session id.",
+          "type": "string"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentSessionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The session (an agent caller's own when left out)."
+        }
+      },
+      "required": [
+        "native_id"
+      ],
+      "type": "object"
+    },
+    "AgentRuleExplained": {
+      "description": "One manifest rule as `agent.explain` reports it.",
+      "properties": {
+        "id": {
+          "description": "The rule's id.",
+          "type": "string"
+        },
+        "matched": {
+          "description": "Whether it matched.",
+          "type": "boolean"
+        },
+        "priority": {
+          "description": "Its priority.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "region": {
+          "description": "The region it reads.",
+          "type": "string"
+        },
+        "region_bytes": {
+          "description": "The region's size, in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "region_preview": {
+          "description": "The region's first 240 characters.",
+          "type": "string"
+        },
+        "state": {
+          "description": "The state it gives.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "priority",
+        "region",
+        "state",
+        "matched",
+        "region_bytes",
+        "region_preview"
+      ],
+      "type": "object"
+    },
+    "AgentSendKeysParams": {
+      "description": "`agent.send_keys`'s parameters.",
+      "properties": {
+        "keys": {
+          "description": "The keys: herdr's names (`enter`, `ctrl+c`) or ned's (`RET`, `C-c`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        }
+      },
+      "required": [
+        "session",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "AgentSessionRef": {
+      "anyOf": [
+        {
+          "description": "Its wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "Its current name.",
+          "type": "string"
+        }
+      ],
+      "description": "An agent session as a caller names it (`agent.*`)."
+    },
+    "AgentStartParams": {
+      "description": "`agent.start`'s parameters; what they leave out comes from the selected window and the `agents.*` options.",
+      "properties": {
+        "args": {
+          "description": "Arguments after the kind's program.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "argv": {
+          "description": "The whole command line, instead of the kind's program and `args`: a call gives one of the two.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "description": "The directory it runs in (absolute).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "The agent's kind (`claude`, `codex` …); `agents.default` when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "placement": {
+          "description": "`hidden`, `popup`, `window` or `tab` (an agent caller's default: `hidden`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout_ms": {
+          "description": "The longest wait, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "wait": {
+          "description": "Whether the answer waits until the agent is ready (the default).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "AgentStateResult": {
+      "description": "The result of the `agent.*` methods that answer with a session's state.",
+      "properties": {
+        "session": {
+          "description": "The session's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "description": "Its state.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "state"
+      ],
+      "type": "object"
+    },
+    "AgentTarget": {
+      "description": "The parameters of the `agent.*` methods that name one session.",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "type": "object"
+    },
+    "AgentWaitParams": {
+      "description": "`agent.wait`'s parameters.",
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/AgentSessionRef",
+          "description": "The session."
+        },
+        "timeout_ms": {
+          "description": "The longest wait, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "until": {
+          "description": "The states that end the wait (idle, done, error or blocked by default).",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "type": "object"
+    },
+    "AskpassParams": {
+      "description": "`askpass.read`'s parameters.",
+      "properties": {
+        "asker": {
+          "description": "The process id of the program that asks (the helper's parent: the `ssh`, `sudo` or `git`). Once\nthe user refused its question, its further asks are refused at once, without a prompt: `ssh`\nasks again after a refusal (NumberOfPasswordPrompts).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`password` (masked), `yes_no` or `text`; without it, guessed from the prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt": {
+          "description": "The program's prompt (`Password for 'https://host':`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "type": "object"
+    },
+    "BufferCreateParams": {
+      "description": "`buffer.create`'s parameters.",
+      "properties": {
+        "cwd": {
+          "description": "The buffer's directory (absolute), where its file prompts start: the caller's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "description": "The major mode, by name; when left out, the one the text's first lines select (`#!`,\n`-*- mode -*-`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The buffer's title, `stdin` when left out; made unique when another buffer has it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "BufferCreateResult": {
+      "description": "`buffer.create`'s result.",
+      "properties": {
+        "buffer": {
+          "description": "The new buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "Its title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "buffer",
+        "name"
+      ],
+      "type": "object"
+    },
+    "BufferEditParams": {
+      "description": "`buffer.edit`'s parameters.",
+      "properties": {
+        "base_revision": {
+          "description": "The revision the edits are against; another one fails with `conflict` (re-read first). Agents must\ngive it: their edits may wait for the user while the buffer changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "buffer": {
+          "description": "The buffer's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "edits": {
+          "description": "The edits, against that revision's text; they may not overlap. Edits at one position insert their\ntexts in the order they are given (as LSP's).",
+          "items": {
+            "$ref": "#/$defs/TextEdit"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "edits"
+      ],
+      "type": "object"
+    },
+    "BufferEditResult": {
+      "description": "`buffer.edit`'s result.",
+      "properties": {
+        "reviewed": {
+          "description": "Whether the user reviewed the change (an agent's proposal).",
+          "type": "boolean"
+        },
+        "revision": {
+          "description": "The buffer's revision after the change.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "type": "object"
+    },
+    "BufferEvent": {
+      "description": "`buffer.opened`, `buffer.closed` and `buffer.saved`'s parameters.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "buffer"
+      ],
+      "type": "object"
+    },
+    "BufferInfo": {
+      "description": "One buffer.",
+      "properties": {
+        "buffer": {
+          "description": "Its wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "description": "Its major mode.",
+          "type": "string"
+        },
+        "modified": {
+          "description": "Whether it differs from its file.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Its revision.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "buffer",
+        "name",
+        "mode",
+        "modified",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "BufferListParams": {
+      "description": "`buffer.list`'s parameters.",
+      "properties": {
+        "modified": {
+          "description": "Only the modified buffers.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "BufferListResult": {
+      "description": "`buffer.list`'s result.",
+      "properties": {
+        "buffers": {
+          "description": "The buffers, in creation order.",
+          "items": {
+            "$ref": "#/$defs/BufferInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "buffers"
+      ],
+      "type": "object"
+    },
+    "BufferReadParams": {
+      "description": "`buffer.read`'s parameters.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "end_line": {
+          "description": "The line after the last one to read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_line": {
+          "description": "The first 0-based line to read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "BufferReadResult": {
+      "description": "`buffer.read`'s result.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "line_count": {
+          "description": "The buffer's lines in all.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "modified": {
+          "description": "Whether it differs from its file.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "The revision the text is of.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "description": "The text read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "buffer",
+        "revision",
+        "modified",
+        "line_count",
+        "text"
+      ],
+      "type": "object"
+    },
+    "BufferRevertResult": {
+      "description": "`buffer.revert`'s result.",
+      "properties": {
+        "reverted": {
+          "description": "Whether the buffer holds its file's text now; `false` when the user kept its edits.",
+          "type": "boolean"
+        },
+        "revision": {
+          "description": "The buffer's revision after the call.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reverted",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "BufferSaveResult": {
+      "description": "`buffer.save`'s result.",
+      "properties": {
+        "path": {
+          "description": "The file written.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision saved. An edit made during the write is a later one, still unsaved.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "BufferTarget": {
+      "description": "A buffer, by id or by the file it visits (one of the two).",
+      "properties": {
+        "buffer": {
+          "description": "The buffer's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CallerInfo": {
+      "description": "Who the server takes the caller for.",
+      "properties": {
+        "class": {
+          "description": "`user`, `job` or `agent`.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The caller's process.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "The profile whose policies apply.",
+          "type": "string"
+        },
+        "session": {
+          "description": "The agent session, for agents.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "class",
+        "profile"
+      ],
+      "type": "object"
+    },
+    "Capabilities": {
+      "description": "What the server offers beyond the methods.",
+      "properties": {
+        "lua": {
+          "description": "Whether this caller may call `lua.eval`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "lua"
+      ],
+      "type": "object"
+    },
+    "CheckpointCreateParams": {
+      "description": "`checkpoint.create`'s parameters.",
+      "properties": {
+        "label": {
+          "description": "Its label.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "A directory or a file of the worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckpointSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The session it goes under (an agent's own, else the user's, when left out)."
+        }
+      },
+      "type": "object"
+    },
+    "CheckpointDiffFile": {
+      "description": "A file changed since a checkpoint.",
+      "properties": {
+        "added": {
+          "description": "The lines added.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded": {
+          "description": "The patch leaves the file out: it is kept from agents (a key, a `.env` file).",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Its path in the worktree.",
+          "type": "string"
+        },
+        "removed": {
+          "description": "The lines removed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "description": "`modified`, `new file`, `deleted`, `renamed` or `unmerged`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "added",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "CheckpointDiffParams": {
+      "description": "`checkpoint.diff`'s parameters.",
+      "properties": {
+        "n": {
+          "description": "The checkpoint's number in its session (the newest when left out).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "patch": {
+          "description": "Whether the result carries the patch.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "A directory or a file of the worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckpointSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The checkpoint's session."
+        }
+      },
+      "type": "object"
+    },
+    "CheckpointDiffResult": {
+      "description": "`checkpoint.diff`'s result.",
+      "properties": {
+        "files": {
+          "description": "The files changed since.",
+          "items": {
+            "$ref": "#/$defs/CheckpointDiffFile"
+          },
+          "type": "array"
+        },
+        "patch": {
+          "description": "The patch, when asked for.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "description": "The checkpoint's ref.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "files"
+      ],
+      "type": "object"
+    },
+    "CheckpointInfo": {
+      "description": "A checkpoint, kept in Git under `ref`.",
+      "properties": {
+        "commit": {
+          "description": "Its commit.",
+          "type": "string"
+        },
+        "created": {
+          "description": "When it was taken, in seconds since the Unix epoch.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "description": "Its label.",
+          "type": "string"
+        },
+        "n": {
+          "description": "Its number in the session, from 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ref": {
+          "description": "Its ref. Do not build it from the other fields: the session's id is escaped in it.",
+          "type": "string"
+        },
+        "session": {
+          "description": "Its session's id, not escaped.",
+          "type": "string"
+        },
+        "worktree": {
+          "description": "Its worktree's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "worktree",
+        "session",
+        "n",
+        "commit",
+        "label",
+        "created"
+      ],
+      "type": "object"
+    },
+    "CheckpointListParams": {
+      "description": "`checkpoint.list`'s parameters.",
+      "properties": {
+        "path": {
+          "description": "A directory or a file of the worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckpointSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only this session's (every session's when left out)."
+        }
+      },
+      "type": "object"
+    },
+    "CheckpointListResult": {
+      "description": "`checkpoint.list`'s result.",
+      "properties": {
+        "checkpoints": {
+          "description": "The checkpoints, newest first.",
+          "items": {
+            "$ref": "#/$defs/CheckpointInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "checkpoints"
+      ],
+      "type": "object"
+    },
+    "CheckpointRestoreParams": {
+      "description": "`checkpoint.restore`'s parameters.",
+      "properties": {
+        "n": {
+          "description": "The checkpoint's number in its session (the newest when left out).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "A directory or a file of the worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "paths": {
+          "description": "The files to put back (every file when empty).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckpointSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The checkpoint's session."
+        }
+      },
+      "type": "object"
+    },
+    "CheckpointRestoreResult": {
+      "description": "`checkpoint.restore`'s result.",
+      "properties": {
+        "ref": {
+          "description": "The restored checkpoint's ref.",
+          "type": "string"
+        },
+        "restored": {
+          "description": "The files put back.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "saved": {
+          "description": "The ref of the checkpoint taken first (`before restore`), which restores this restore.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "saved",
+        "restored"
+      ],
+      "type": "object"
+    },
+    "CheckpointSession": {
+      "anyOf": [
+        {
+          "description": "An agent session's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "The name its checkpoints go under.",
+          "type": "string"
+        }
+      ],
+      "description": "A checkpoint session as a caller names it (`review.open`, `checkpoint.*`)."
+    },
+    "ClientInfo": {
+      "description": "The client of `initialize`.",
+      "properties": {
+        "name": {
+          "description": "Its name (`ned-cli`).",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "CommandContext": {
+      "description": "Where `command.run` runs a command: in `view` (which must show `buffer` when both are given), else in a\nwindow showing `buffer`.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "view": {
+          "description": "The window's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CommandInfo": {
+      "description": "One command.",
+      "properties": {
+        "agent_safe": {
+          "description": "Whether agents may run it without asking the user.",
+          "type": "boolean"
+        },
+        "args": {
+          "description": "The kinds of the arguments it asks for (`text`, `file`, `buffer`, `yes_no` …), in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "doc": {
+          "description": "Its description's first line.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "doc",
+        "agent_safe"
+      ],
+      "type": "object"
+    },
+    "CommandListResult": {
+      "description": "`command.list`'s result.",
+      "properties": {
+        "commands": {
+          "description": "The commands, by name.",
+          "items": {
+            "$ref": "#/$defs/CommandInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "commands"
+      ],
+      "type": "object"
+    },
+    "CommandName": {
+      "description": "A command, by name.",
+      "properties": {
+        "name": {
+          "description": "Its `noun.verb` name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "CommandRegisterParams": {
+      "description": "`command.register`'s parameters.",
+      "properties": {
+        "doc": {
+          "description": "Its documentation; the first line (at most 80 characters) is its summary.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its `noun.verb` name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "doc"
+      ],
+      "type": "object"
+    },
+    "CommandRunParams": {
+      "description": "`command.run`'s parameters.",
+      "properties": {
+        "args": {
+          "description": "Its arguments in order (strings, numbers, booleans), instead of asking the user; without them a\ncommand that takes arguments asks.",
+          "items": true,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the command runs: a buffer, a window, or both; without it, the focused window."
+        },
+        "name": {
+          "description": "The command.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "A numeric prefix argument.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "DiagnosticInfo": {
+      "description": "One diagnostic.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "description": "The tool's code for it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "What.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "range": {
+          "$ref": "#/$defs/Range",
+          "description": "Where."
+        },
+        "severity": {
+          "description": "`hint`, `info`, `warning` or `error`.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The tool that reported it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "buffer",
+        "range",
+        "severity",
+        "message",
+        "source"
+      ],
+      "type": "object"
+    },
+    "DiagnosticsParams": {
+      "description": "`diagnostics.get`'s parameters.",
+      "properties": {
+        "path": {
+          "description": "Only this file's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "description": "Only this severity and worse (`hint`, `info`, `warning`, `error`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "DiagnosticsResult": {
+      "description": "`diagnostics.get`'s result.",
+      "properties": {
+        "diagnostics": {
+          "description": "The diagnostics, by buffer and position.",
+          "items": {
+            "$ref": "#/$defs/DiagnosticInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "diagnostics"
+      ],
+      "type": "object"
+    },
+    "DirectoryResult": {
+      "description": "`directory.get`'s result.",
+      "properties": {
+        "path": {
+          "description": "The directory (absolute).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "EditSessionEnded": {
+      "description": "`edit_session.ended`'s parameters.",
+      "properties": {
+        "buffer": {
+          "description": "The session's buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "finished": {
+          "description": "Whether it finished (`C-c C-c`) rather than being cancelled.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "buffer",
+        "finished"
+      ],
+      "type": "object"
+    },
+    "EditorWaitParams": {
+      "description": "`editor.wait`'s parameters.",
+      "properties": {
+        "col": {
+          "description": "The 0-based UTF-16 column on that line.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cwd": {
+          "description": "The caller's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "git_commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitCommit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pending commit when Git opens its message for editing."
+        },
+        "line": {
+          "description": "The 0-based line to start on.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file (absolute, or relative to `cwd`).",
+          "type": "string"
+        },
+        "path_location": {
+          "description": "Whether a trailing line, column or line range in the path is a visit location.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "EditorWaitResult": {
+      "description": "`editor.wait`'s result.",
+      "properties": {
+        "status": {
+          "description": "`done` (`C-c C-c`: saved) or `cancelled` (`C-c C-k`, or the buffer was killed).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "Empty": {
+      "description": "No parameters, or an empty result: `{}`.",
+      "type": "object"
+    },
+    "EventParams": {
+      "description": "An `event` notification's parameters.",
+      "properties": {
+        "name": {
+          "description": "Its `noun.past_tense` name.",
+          "type": "string"
+        },
+        "params": {
+          "description": "Its parameters (a JSON object). When the event is about a buffer, `buffer` is that buffer."
+        },
+        "seq": {
+          "description": "The event's sequence number (resume with `since` = this).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subscription": {
+          "description": "The subscription it belongs to.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subscription",
+        "seq",
+        "name",
+        "params"
+      ],
+      "type": "object"
+    },
+    "EventsLostParams": {
+      "description": "An `events.lost` notification's parameters.",
+      "properties": {
+        "next_expected": {
+          "description": "The sequence number the subscriber expected next.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "oldest_available": {
+          "description": "The oldest sequence number the ring still holds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subscription": {
+          "description": "The subscription that ended.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subscription",
+        "next_expected",
+        "oldest_available"
+      ],
+      "type": "object"
+    },
+    "ExtensionAttachParams": {
+      "description": "`extension.attach`'s parameters.",
+      "properties": {
+        "token": {
+          "description": "The token ned gave the extension's process in `NED_EXTENSION_TOKEN`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "ExtensionCall": {
+      "description": "What `extension.next` hands an extension: a call of one of its commands (`kind` `command`), which it\nanswers with `extension.reply`, or a new value of one of its options (`option`), which needs no answer.",
+      "properties": {
+        "buffer": {
+          "description": "The wire id of the buffer the command was called in.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The call's id, for `extension.reply` (0 for an option's change).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtensionCallKind",
+          "description": "A command's call or an option's change."
+        },
+        "name": {
+          "description": "The command's or the option's name.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "The numeric prefix argument the command was called with.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "The option's new value."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ExtensionCallKind": {
+      "description": "What an [`ExtensionCall`] is.",
+      "oneOf": [
+        {
+          "const": "command",
+          "description": "A call of one of its commands, answered with `extension.reply`.",
+          "type": "string"
+        },
+        {
+          "const": "option",
+          "description": "A new value of one of its options, which needs no answer.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExtensionInfo": {
+      "description": "The extension a connection is attached to.",
+      "properties": {
+        "name": {
+          "description": "Its name, as the user's configuration gave it.",
+          "type": "string"
+        },
+        "reconnect": {
+          "description": "The connection was made before ned knew the process as the user's, so the editor classed it as a\njob, which may call the extensions' methods only: connect again and attach on the new connection,\nwhose calls are the user's.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "ExtensionReplyParams": {
+      "description": "`extension.reply`'s parameters.",
+      "properties": {
+        "error": {
+          "description": "Why the command failed: the editor shows it as the command's error.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The call's id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "description": "A message the editor shows in the echo area.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "FileOpenParams": {
+      "description": "`file.open`'s parameters.",
+      "properties": {
+        "col": {
+          "description": "The 0-based UTF-16 column on that line.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "focus": {
+          "description": "Whether the editor takes the focus (users only; the default for them).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "frame": {
+          "description": "The frame whose selected window is the `same` one (`frame.new`'s answer names it); the focused frame\nwithout it. The call fails once that frame's window is closed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "The 0-based line to go to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file (absolute).",
+          "type": "string"
+        },
+        "path_location": {
+          "description": "Whether a trailing line, column or line range in the path is a visit location.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "wait": {
+          "description": "Whether the answer waits until the file is read (the default); `false` answers once the buffer\nexists and is shown, and reads the file meanwhile (`ned FILE` returns at once).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "window": {
+          "description": "Where the file shows: `same` (the selected window; a user's default), `other` (another window; an\nagent's default) or `popup` (the bottom popup). An agent's file never takes the selected window.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "FileOpenResult": {
+      "description": "`file.open`'s result.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer visiting the file.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "buffer"
+      ],
+      "type": "object"
+    },
+    "FileWriteParams": {
+      "description": "`file.write`'s parameters.",
+      "properties": {
+        "path": {
+          "description": "The file (absolute).",
+          "type": "string"
+        },
+        "text": {
+          "description": "Its new contents.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "text"
+      ],
+      "type": "object"
+    },
+    "FileWriteResult": {
+      "description": "`file.write`'s result.",
+      "properties": {
+        "bytes": {
+          "description": "The bytes written.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "FrameInfo": {
+      "description": "One frame of `frame.list`.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer its selected window shows.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current": {
+          "description": "Whether API callers act on it: the attached frame that had the focus last.",
+          "type": "boolean"
+        },
+        "focused": {
+          "description": "Whether it has the focus.",
+          "type": "boolean"
+        },
+        "frontend": {
+          "description": "The frontend showing the frame (`gui`).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Its id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tabs": {
+          "description": "How many tabs it has.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "frontend",
+        "focused",
+        "current",
+        "tabs"
+      ],
+      "type": "object"
+    },
+    "FrameListResult": {
+      "description": "`frame.list`'s result.",
+      "properties": {
+        "frames": {
+          "description": "The attached frames.",
+          "items": {
+            "$ref": "#/$defs/FrameInfo"
+          },
+          "type": "array"
+        },
+        "parked": {
+          "description": "The parked frame, whose layout the next GUI frame brings back.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frames"
+      ],
+      "type": "object"
+    },
+    "FrameNewParams": {
+      "description": "`frame.new`'s parameters: what a client's GUI request carries.",
+      "properties": {
+        "activation_token": {
+          "description": "The client's activation token (`XDG_ACTIVATION_TOKEN`, X11's `DESKTOP_STARTUP_ID`), so the\ncompositor raises the new window; without one the window asks for attention.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "description": "The client's working directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "display": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The client's display variables (`WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `XAUTHORITY`).",
+          "type": "object"
+        },
+        "if_none": {
+          "default": false,
+          "description": "Only when no frame is open (`ned FILE`): an open frame is left as it is.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The new terminal's buffer name (`ned -c --name NAME`). Requires `terminal` and a nonempty name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The new frame's own option values, by name, as a command line types them (`ned -c --set\nNAME=VALUE`, `--class NAME` for `frame.class`): each is read as its option's type reads text and\nset for the frame before its first frame is drawn. A value that does not fit opens no frame.",
+          "type": "object"
+        },
+        "restart": {
+          "default": false,
+          "description": "When the server has no display: restart it onto the client's (`server.restart`), which the client\nasks the user first.",
+          "type": "boolean"
+        },
+        "terminal": {
+          "description": "A terminal the new frame opens on, in its window (`ned -c --terminal [-- CMD…]`): the program and\nits arguments, the user's shell when empty, started in `cwd`.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FrameNewResult": {
+      "description": "`frame.new`'s result.",
+      "properties": {
+        "frame": {
+          "description": "The frame, when one shows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why the server has no display.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "What happened: `opened` (a new frame), `restored` (the parked frame came back with its layout),\n`existing` (`if_none` and a frame is open), `no_display` (the server has no display: `reason` says\nwhy, and a request with `restart` moves the server to the client's) or `restarting` (the server\nhas saved the recovery copies and is shutting down).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "GitCommit": {
+      "description": "Object ids captured by Git's message editor before it starts waiting.",
+      "properties": {
+        "amend": {
+          "description": "Whether this commit replaces the tip, if known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "head": {
+          "description": "The tip at editor launch, absent on an unborn branch.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tree": {
+          "description": "The tree of the index supplied by Git.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tree"
+      ],
+      "type": "object"
+    },
+    "InitializeParams": {
+      "description": "`initialize`'s parameters.",
+      "properties": {
+        "client": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClientInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who connects."
+        },
+        "protocol_version": {
+          "description": "The protocol version the client speaks; the server answers with the one it will speak.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "token": {
+          "description": "`NED_TOKEN`: binds the connection to a terminal or agent session; it can only narrow what the\ncaller's process ancestry allows.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "InitializeResult": {
+      "description": "`initialize`'s result.",
+      "properties": {
+        "caller": {
+          "$ref": "#/$defs/CallerInfo",
+          "description": "The caller, as identified."
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities",
+          "description": "The capabilities."
+        },
+        "events": {
+          "description": "The events of the ring this server knows of; features may publish others.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "methods": {
+          "description": "Every method the server serves, features' included.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol_version": {
+          "description": "The protocol version the server speaks on this connection.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "server": {
+          "$ref": "#/$defs/ServerInfo",
+          "description": "The server."
+        }
+      },
+      "required": [
+        "protocol_version",
+        "server",
+        "caller",
+        "methods",
+        "events",
+        "capabilities"
+      ],
+      "type": "object"
+    },
+    "InstanceInfoResult": {
+      "description": "`instance.info`'s result.",
+      "properties": {
+        "instance": {
+          "description": "The instance's name.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The editor's process.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "socket": {
+          "description": "The socket it listens on.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The editor's version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pid",
+        "version",
+        "instance",
+        "socket"
+      ],
+      "type": "object"
+    },
+    "KeymapBindParams": {
+      "description": "`keymap.bind`'s parameters.",
+      "properties": {
+        "command": {
+          "description": "The command they run.",
+          "type": "string"
+        },
+        "keymap": {
+          "description": "The keymap; `global` when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys": {
+          "description": "The keys, in `ned.keymap` syntax (`C-c x`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keys",
+        "command"
+      ],
+      "type": "object"
+    },
+    "KillText": {
+      "description": "A kill's text: `kill.get`'s result and `kill.new`'s parameters.",
+      "properties": {
+        "text": {
+          "description": "The text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "LocationItem": {
+      "description": "One location of `locations.show`.",
+      "properties": {
+        "col": {
+          "description": "The 0-based UTF-16 column.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "The 0-based line.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "The file.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What is there.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ],
+      "type": "object"
+    },
+    "LocationsParams": {
+      "description": "`locations.show`'s parameters.",
+      "properties": {
+        "buffer": {
+          "description": "Append to this caller's unfinished result buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "error": {
+          "description": "Input stopped with this error after the supplied rows.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "The locations.",
+          "items": {
+            "$ref": "#/$defs/LocationItem"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Further batches will follow.",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "The list's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "items"
+      ],
+      "type": "object"
+    },
+    "LocationsResult": {
+      "description": "`locations.show`'s result.",
+      "properties": {
+        "buffer": {
+          "description": "The buffer showing them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "buffer"
+      ],
+      "type": "object"
+    },
+    "LuaEvalParams": {
+      "description": "`lua.eval`'s parameters.",
+      "properties": {
+        "code": {
+          "description": "The chunk.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "type": "object"
+    },
+    "LuaEvalResult": {
+      "description": "`lua.eval`'s result.",
+      "properties": {
+        "value": {
+          "description": "The chunk's first value."
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "NotifyParams": {
+      "description": "`notify.show`'s parameters.",
+      "properties": {
+        "body": {
+          "description": "The body (at most 240 characters are shown).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "description": "`info` (the default), `warning` or `error`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "The title (at most 80 characters are shown).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    },
+    "NotifyResult": {
+      "description": "`notify.show`'s result.",
+      "properties": {
+        "reason": {
+          "description": "Why not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shown": {
+          "description": "Whether it was shown.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "shown"
+      ],
+      "type": "object"
+    },
+    "OptionDefineParams": {
+      "description": "`option.define`'s parameters.",
+      "properties": {
+        "default": {
+          "description": "Its default, which also gives its type: a boolean, an integer, a number, a string or a list of\nstrings."
+        },
+        "doc": {
+          "description": "Its documentation.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its `group.name` name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "doc",
+        "default"
+      ],
+      "type": "object"
+    },
+    "OptionValue": {
+      "description": "An option's value.",
+      "properties": {
+        "value": {
+          "description": "The value."
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "Position": {
+      "description": "A position: a 0-based line and a 0-based UTF-16 column.",
+      "properties": {
+        "character": {
+          "description": "The column, in UTF-16 code units.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "line": {
+          "description": "The line.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "line",
+        "character"
+      ],
+      "type": "object"
+    },
+    "PromptAnswer": {
+      "description": "The user's answer.",
+      "properties": {
+        "answer": {
+          "description": "The answer (`yes` or `no` for a yes/no question).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer"
+      ],
+      "type": "object"
+    },
+    "PromptAskParams": {
+      "description": "`prompt.ask`'s parameters.",
+      "properties": {
+        "choices": {
+          "description": "The answers to choose from (the answer is one of them); empty: any text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "The question.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Who or what asks, shown before the question.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "type": "object"
+    },
+    "Range": {
+      "description": "A range of text, `start` to `end` (exclusive).",
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/Position",
+          "description": "Where it ends."
+        },
+        "start": {
+          "$ref": "#/$defs/Position",
+          "description": "Where it starts."
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "ReviewOpenParams": {
+      "description": "`review.open`'s parameters. `path` is a directory or a file of the worktree (the selected window's\ndirectory when left out); `n` needs `session`, except an agent's, which defaults to its own.",
+      "properties": {
+        "n": {
+          "description": "The checkpoint's number in its session (the newest when left out).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "A directory or a file of the worktree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckpointSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The checkpoint's session."
+        },
+        "wait": {
+          "description": "Whether the answer waits until the review ends, with its summary.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ReviewOpenResult": {
+      "description": "`review.open`'s result; the summary's fields only with `wait`.",
+      "properties": {
+        "buffer": {
+          "description": "The review buffer's wire id.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "finished": {
+          "description": "Whether the user finished it (`C-c C-c`), rather than aborted it or killed its buffer.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "kept": {
+          "description": "The hunks kept.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pending": {
+          "description": "The hunks left pending.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rejected": {
+          "description": "The hunks rejected (put back).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reviewed": {
+          "description": "The ref of the `reviewed` checkpoint that finishing took.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "buffer"
+      ],
+      "type": "object"
+    },
+    "ReviewProposeParams": {
+      "description": "`review.propose`'s parameters: the file's new text, or a unified diff of it (`diff -u` or git's, one\nfile), applied where its hunks are now.",
+      "properties": {
+        "patch": {
+          "description": "A patch of it, instead of `text`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file (absolute).",
+          "type": "string"
+        },
+        "text": {
+          "description": "Its proposed text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "The review's title.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "ReviewProposeResult": {
+      "description": "`review.propose`'s result, once the user decided.",
+      "properties": {
+        "outcome": {
+          "description": "`accepted`, `partial` or `rejected`.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What the user kept, when `partial`; left out for an agent when the file is kept from agents.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "SelectionResult": {
+      "description": "`selection.get`'s result.",
+      "properties": {
+        "buffer": {
+          "description": "The focused window's buffer.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file it visits.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "primary": {
+          "description": "The index of the primary selection.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ranges": {
+          "description": "Every selection (a cursor is an empty range).",
+          "items": {
+            "$ref": "#/$defs/Range"
+          },
+          "type": "array"
+        },
+        "text": {
+          "description": "The primary selection's text, at most 8 MiB of it.",
+          "type": "string"
+        },
+        "truncated": {
+          "description": "Whether `text` is only the start of a longer selection: read the rest of its range with\n`buffer.read`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ranges",
+        "primary",
+        "text"
+      ],
+      "type": "object"
+    },
+    "ServerExitResult": {
+      "description": "`server.exit`'s result.",
+      "properties": {
+        "status": {
+          "description": "`asking` means the exit questions run in an open frame. With no frame, the server returns\n`ending` once its unsaved documents, untitled drafts included, have recovery copies, and exits\nwithout asking. If one cannot be copied, the call fails and the server goes on. A server started\nwith `-Q` keeps no copies, so there any unsaved document fails the call.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "ServerInfo": {
+      "description": "The server of `initialize`.",
+      "properties": {
+        "instance": {
+          "description": "The instance (`default`, `default-<pid>`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "`ned`.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The editor's process.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "description": "The editor's version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "instance",
+        "pid"
+      ],
+      "type": "object"
+    },
+    "ServerInfoResult": {
+      "description": "`server.info`'s result.",
+      "properties": {
+        "daemon": {
+          "description": "Whether it started as a daemon (`--daemon`, `--fg-daemon`).",
+          "type": "boolean"
+        },
+        "frames": {
+          "description": "How many frames a frontend shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "no_display": {
+          "description": "Why it has no display, when it has none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parked": {
+          "description": "Whether a frame is parked.",
+          "type": "boolean"
+        },
+        "persistent": {
+          "description": "Whether closing its windows keeps it running (`server.persistent`, or a daemon).",
+          "type": "boolean"
+        },
+        "pid": {
+          "description": "The server's process id.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "description": "Its version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pid",
+        "version",
+        "persistent",
+        "daemon",
+        "frames",
+        "parked"
+      ],
+      "type": "object"
+    },
+    "SubscribeParams": {
+      "description": "`events.subscribe`'s parameters.",
+      "properties": {
+        "names": {
+          "description": "Only events whose name is one of these or starts with one followed by `.` (`agent` for\n`agent.state_changed`); empty: every event.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "since": {
+          "description": "The last sequence number the subscriber saw: the events after it are replayed. When the ring has\ndropped any of them, `events.lost` ends the subscription instead. `0` asks for every event since the\nserver started, which works only until the ring drops its first one. Without it, only new events.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SubscribeResult": {
+      "description": "`events.subscribe`'s result.",
+      "properties": {
+        "seq": {
+          "description": "The sequence number of the ring's newest event.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subscription": {
+          "description": "The subscription's id, which its notifications carry.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subscription",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "TextEdit": {
+      "description": "One edit: the text that replaces a range.",
+      "properties": {
+        "range": {
+          "$ref": "#/$defs/Range",
+          "description": "The range replaced."
+        },
+        "text": {
+          "description": "The new text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "range",
+        "text"
+      ],
+      "type": "object"
+    },
+    "UnsubscribeParams": {
+      "description": "`events.unsubscribe`'s parameters.",
+      "properties": {
+        "subscription": {
+          "description": "The subscription.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subscription"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "error_kinds": [
+    "not_found",
+    "permission_denied",
+    "user_rejected",
+    "busy",
+    "timeout",
+    "cancelled",
+    "quit",
+    "conflict",
+    "too_large",
+    "unsupported",
+    "protocol",
+    "io",
+    "read_only",
+    "invalid_argument",
+    "reentrant",
+    "internal",
+    "user"
+  ],
+  "events": {
+    "buffer.closed": {
+      "doc": "A buffer was killed: `{buffer}`.",
+      "params": {
+        "$ref": "#/$defs/BufferEvent"
+      }
+    },
+    "buffer.opened": {
+      "doc": "A buffer was created: `{buffer, name, path?}`.",
+      "params": {
+        "$ref": "#/$defs/BufferEvent"
+      }
+    },
+    "buffer.saved": {
+      "doc": "A buffer was saved: `{buffer, path?}`.",
+      "params": {
+        "$ref": "#/$defs/BufferEvent"
+      }
+    },
+    "edit_session.ended": {
+      "doc": "An edit session ended: `{buffer, finished}`.",
+      "params": {
+        "$ref": "#/$defs/EditSessionEnded"
+      }
+    },
+    "instance.stopping": {
+      "doc": "The editor is stopping: `{}`.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      }
+    }
+  },
+  "methods": {
+    "agent.cancel": {
+      "doc": "Interrupt the current turn, ACP startup or login and drop any queued ACP prompt.",
+      "params": {
+        "$ref": "#/$defs/AgentTarget"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "agent.explain": {
+      "doc": "Explain a terminal agent's screen detection.",
+      "params": {
+        "$ref": "#/$defs/AgentTarget"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentExplainResult"
+      }
+    },
+    "agent.get": {
+      "doc": "Describe an agent session.",
+      "params": {
+        "$ref": "#/$defs/AgentTarget"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentInfo"
+      }
+    },
+    "agent.hook": {
+      "doc": "Report an agent's hook (`ned hook claude EVENT`): its event and its JSON input.",
+      "params": {
+        "$ref": "#/$defs/AgentHookParams"
+      },
+      "result": true
+    },
+    "agent.list": {
+      "doc": "List the agent sessions, the most urgent first.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentListResult"
+      }
+    },
+    "agent.prompt": {
+      "doc": "Send or queue a prompt unless the agent is blocked. A terminal that fails to become ready drops the unsent prompt.",
+      "params": {
+        "$ref": "#/$defs/AgentPromptParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentStateResult"
+      }
+    },
+    "agent.read": {
+      "doc": "Read an agent's terminal or the ACP transcript without the draft.",
+      "params": {
+        "$ref": "#/$defs/AgentReadParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentReadResult"
+      }
+    },
+    "agent.release": {
+      "doc": "Give up an agent's reports: the screen decides its state again (an agent: its own session only).",
+      "params": {
+        "$ref": "#/$defs/AgentReleaseParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentStateResult"
+      }
+    },
+    "agent.rename": {
+      "doc": "Rename an agent buffer. An empty name restores automatic naming.",
+      "params": {
+        "$ref": "#/$defs/AgentRenameParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentInfo"
+      }
+    },
+    "agent.report": {
+      "doc": "Report an agent's state as its hooks would (an agent: its own session only).",
+      "params": {
+        "$ref": "#/$defs/AgentReportParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentStateResult"
+      }
+    },
+    "agent.report_session": {
+      "doc": "Report an agent's own session id and directory, for resuming (an agent: its own session only).",
+      "params": {
+        "$ref": "#/$defs/AgentReportSessionParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentInfo"
+      }
+    },
+    "agent.send_keys": {
+      "doc": "Send keys to an agent's terminal (all checked first).",
+      "params": {
+        "$ref": "#/$defs/AgentSendKeysParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "agent.start": {
+      "doc": "Start an agent in a terminal; by default wait until it is ready.",
+      "params": {
+        "$ref": "#/$defs/AgentStartParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentInfo"
+      }
+    },
+    "agent.wait": {
+      "doc": "Wait until an agent shows one of the given states (idle, done, error or blocked by default).",
+      "params": {
+        "$ref": "#/$defs/AgentWaitParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AgentStateResult"
+      }
+    },
+    "api.schema": {
+      "doc": "The schema of the protocol (`ned api schema` prints it).",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": true
+    },
+    "askpass.read": {
+      "doc": "Asks the user for a password or a yes/no answer (git and ssh's askpass); never stored.",
+      "params": {
+        "$ref": "#/$defs/AskpassParams"
+      },
+      "result": {
+        "$ref": "#/$defs/PromptAnswer"
+      }
+    },
+    "buffer.create": {
+      "doc": "Makes a buffer of a text (`ned -`) and shows it: in the selected window for a user, aside for an agent.",
+      "params": {
+        "$ref": "#/$defs/BufferCreateParams"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferCreateResult"
+      }
+    },
+    "buffer.edit": {
+      "doc": "Applies edits to a buffer as one undoable change, failing with `conflict` when it changed.",
+      "params": {
+        "$ref": "#/$defs/BufferEditParams"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferEditResult"
+      }
+    },
+    "buffer.list": {
+      "doc": "The buffers, with their files, modes, revisions and modified flags.",
+      "params": {
+        "$ref": "#/$defs/BufferListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferListResult"
+      }
+    },
+    "buffer.read": {
+      "doc": "A buffer's text as the editor holds it (unsaved changes included), or a range of its lines.",
+      "params": {
+        "$ref": "#/$defs/BufferReadParams"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferReadResult"
+      }
+    },
+    "buffer.revert": {
+      "doc": "Reads a buffer's file again; a modified buffer's edits go only when the user agrees.",
+      "params": {
+        "$ref": "#/$defs/BufferTarget"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferRevertResult"
+      }
+    },
+    "buffer.save": {
+      "doc": "Saves a buffer to its file.",
+      "params": {
+        "$ref": "#/$defs/BufferTarget"
+      },
+      "result": {
+        "$ref": "#/$defs/BufferSaveResult"
+      }
+    },
+    "checkpoint.create": {
+      "doc": "Takes a checkpoint of a worktree: every file, untracked ones included, without touching the index.",
+      "params": {
+        "$ref": "#/$defs/CheckpointCreateParams"
+      },
+      "result": {
+        "$ref": "#/$defs/CheckpointInfo"
+      }
+    },
+    "checkpoint.diff": {
+      "doc": "The files changed since a checkpoint (the newest by default), and on request the patch.",
+      "params": {
+        "$ref": "#/$defs/CheckpointDiffParams"
+      },
+      "result": {
+        "$ref": "#/$defs/CheckpointDiffResult"
+      }
+    },
+    "checkpoint.list": {
+      "doc": "Lists a worktree's checkpoints, newest first.",
+      "params": {
+        "$ref": "#/$defs/CheckpointListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/CheckpointListResult"
+      }
+    },
+    "checkpoint.restore": {
+      "doc": "Puts files (every file by default) back as they were at a checkpoint.",
+      "params": {
+        "$ref": "#/$defs/CheckpointRestoreParams"
+      },
+      "result": {
+        "$ref": "#/$defs/CheckpointRestoreResult"
+      }
+    },
+    "command.describe": {
+      "doc": "One command: its description, arguments and flags.",
+      "params": {
+        "$ref": "#/$defs/CommandName"
+      },
+      "result": {
+        "$ref": "#/$defs/CommandInfo"
+      }
+    },
+    "command.list": {
+      "doc": "The commands: names, descriptions and whether agents may run them.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/CommandListResult"
+      }
+    },
+    "command.register": {
+      "doc": "Registers a command the attached extension runs: `extension.next` hands it each call.",
+      "params": {
+        "$ref": "#/$defs/CommandRegisterParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "command.run": {
+      "doc": "Runs a command in the background, after the caller's earlier commands, as one undoable change.",
+      "params": {
+        "$ref": "#/$defs/CommandRunParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "diagnostics.get": {
+      "doc": "The diagnostics of one file or of every buffer.",
+      "params": {
+        "$ref": "#/$defs/DiagnosticsParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagnosticsResult"
+      }
+    },
+    "directory.get": {
+      "doc": "The directory of the focused window's buffer: its file's, a listing's or a terminal's (`ned pwd`).",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/DirectoryResult"
+      }
+    },
+    "editor.wait": {
+      "doc": "Opens a file for editing and waits until the user finishes (`edit_session.finish`) or cancels (`edit_session.cancel`).",
+      "params": {
+        "$ref": "#/$defs/EditorWaitParams"
+      },
+      "result": {
+        "$ref": "#/$defs/EditorWaitResult"
+      }
+    },
+    "events.subscribe": {
+      "doc": "Streams the event ring after `since` (or from now) as `event` notifications.",
+      "params": {
+        "$ref": "#/$defs/SubscribeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SubscribeResult"
+      }
+    },
+    "events.unsubscribe": {
+      "doc": "Ends a subscription.",
+      "params": {
+        "$ref": "#/$defs/UnsubscribeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "extension.attach": {
+      "doc": "Binds the connection to the extension ned started (its `NED_EXTENSION_TOKEN`): what it registers is its own.",
+      "params": {
+        "$ref": "#/$defs/ExtensionAttachParams"
+      },
+      "result": {
+        "$ref": "#/$defs/ExtensionInfo"
+      }
+    },
+    "extension.next": {
+      "doc": "Waits for the next call of the attached extension's commands, or change of its options.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/ExtensionCall"
+      }
+    },
+    "extension.reply": {
+      "doc": "Answers a command's call: a message to show, or an error.",
+      "params": {
+        "$ref": "#/$defs/ExtensionReplyParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "file.open": {
+      "doc": "Shows a file in the editor (agents never take the focus).",
+      "params": {
+        "$ref": "#/$defs/FileOpenParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FileOpenResult"
+      }
+    },
+    "file.write": {
+      "doc": "Writes a file atomically; the editor attributes the change to the caller.",
+      "params": {
+        "$ref": "#/$defs/FileWriteParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FileWriteResult"
+      }
+    },
+    "frame.list": {
+      "doc": "The frames a frontend shows, and the parked one.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/FrameListResult"
+      }
+    },
+    "frame.new": {
+      "doc": "Opens a window (frame) of the server, or brings the parked one back (`ned -c`; users only).",
+      "params": {
+        "$ref": "#/$defs/FrameNewParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FrameNewResult"
+      }
+    },
+    "initialize": {
+      "doc": "Opens a session: the protocol version both sides speak, who the caller is, the methods and events.",
+      "params": {
+        "$ref": "#/$defs/InitializeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/InitializeResult"
+      }
+    },
+    "instance.info": {
+      "doc": "This instance: its process, version, name and socket.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/InstanceInfoResult"
+      }
+    },
+    "keymap.bind": {
+      "doc": "Binds keys to a command in a keymap (`global` by default) while the attached extension runs.",
+      "params": {
+        "$ref": "#/$defs/KeymapBindParams"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "kill.get": {
+      "doc": "The newest kill: the clipboard's text when another program set it last (`ned yank`).",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/KillText"
+      }
+    },
+    "kill.new": {
+      "doc": "Makes a text the newest kill, as a kill does: the clipboard gets it too (`ned put`).",
+      "params": {
+        "$ref": "#/$defs/KillText"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "locations.show": {
+      "doc": "Shows a list of locations the user can step through.",
+      "params": {
+        "$ref": "#/$defs/LocationsParams"
+      },
+      "result": {
+        "$ref": "#/$defs/LocationsResult"
+      }
+    },
+    "lua.eval": {
+      "doc": "Evaluates Lua in the editor and returns its value (users only).",
+      "params": {
+        "$ref": "#/$defs/LuaEvalParams"
+      },
+      "result": {
+        "$ref": "#/$defs/LuaEvalResult"
+      }
+    },
+    "notify.show": {
+      "doc": "Shows a notification.",
+      "params": {
+        "$ref": "#/$defs/NotifyParams"
+      },
+      "result": {
+        "$ref": "#/$defs/NotifyResult"
+      }
+    },
+    "option.define": {
+      "doc": "Defines an option of the attached extension and answers its value: the user's, else the default.",
+      "params": {
+        "$ref": "#/$defs/OptionDefineParams"
+      },
+      "result": {
+        "$ref": "#/$defs/OptionValue"
+      }
+    },
+    "ping": {
+      "doc": "Answers at once: a liveness check.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/Empty"
+      }
+    },
+    "prompt.ask": {
+      "doc": "Asks the user a question and waits for the answer.",
+      "params": {
+        "$ref": "#/$defs/PromptAskParams"
+      },
+      "result": {
+        "$ref": "#/$defs/PromptAnswer"
+      }
+    },
+    "review.open": {
+      "doc": "Shows the review of a checkpoint's changes (the newest checkpoint by default); with wait, answers its summary once it ends.",
+      "params": {
+        "$ref": "#/$defs/ReviewOpenParams"
+      },
+      "result": {
+        "$ref": "#/$defs/ReviewOpenResult"
+      }
+    },
+    "review.propose": {
+      "doc": "Proposes a file's new text (or a patch of it) for review; answers accepted, partial or rejected once the user decided.",
+      "params": {
+        "$ref": "#/$defs/ReviewProposeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/ReviewProposeResult"
+      }
+    },
+    "selection.get": {
+      "doc": "The focused window's buffer and selections, with the primary's text.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/SelectionResult"
+      }
+    },
+    "server.exit": {
+      "doc": "Ends the server: with the exit questions in its frame when one is open, else at once, unsaved text kept (users only).",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/ServerExitResult"
+      }
+    },
+    "server.info": {
+      "doc": "The server: its process, whether it is persistent, its frames and display.",
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/ServerInfoResult"
+      }
+    }
+  },
+  "notifications": {
+    "event": {
+      "doc": "An event of a subscription.",
+      "params": {
+        "$ref": "#/$defs/EventParams"
+      }
+    },
+    "events.lost": {
+      "doc": "The subscription fell behind the ring and ended.",
+      "params": {
+        "$ref": "#/$defs/EventsLostParams"
+      }
+    }
+  },
+  "protocol_version": 1,
+  "title": "ned-api"
+}

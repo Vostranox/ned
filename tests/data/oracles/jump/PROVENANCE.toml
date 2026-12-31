@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `jump` oracle suite: what lisp/adh-jump.el (per-window
+# back and forward navigation history, `{` and `}` in meow's normal and motion states since c8f3f09)
+# records and where adh-jump-backward and adh-jump-forward go, step by step, in batch Emacs. Regenerated
+# cases must pin the same `~/.emacs.d` revision.
+
+suite = "jump"
+feeds = ["golden jump: crates/ned-app/tests/golden_jump.rs replays cases.json's steps against ned's jump history and compares every step's window, buffer, offset and lists (overrides in that file)"]
+
+notes = [
+  "101 steps: the setup and 18 cases, record (listed and unlisted commands), back_forward (within and across buffers, the end message), counts (3, -1, 0), new_jump_truncates, duplicates (a merged origin, a skipped entry equal to point), not_recorded (unlisted command, a listed command called as a function, the minibuffer window, an unlisted command running a listed one), nested, picker (previews then accept, previews then quit), pivot, modified (a navigation that changed the buffer it stays in or leaves), errors (non-structural failure, backward-up-list with count 2 interactively and as a function, a structural quit), isearch (RET, C-g, M-e suspension), killed_buffer, deleted_text, limit (3, then 0), narrowed, dedicated, windows (split, cross-window record, delete, a configuration restore, a tab switch, clear with a prefix).",
+  "Each step records the selected window, the live windows (`window-list` order from the selected one), its buffer, the 0-based character offset of point, the absolute 1-based line and 0-based column, the mark's offset, whether the buffer is narrowed, every window's back and forward lists (newest first; a killed buffer's entry is {buffer: null, offset: null}), the error or `Quit` the command loop would show, and a note. Windows are w1, w2, ... in order of first sight.",
+  "Batch Emacs has no command loop and no redisplay: scripts/jump.el runs each command with `call-interactively` (so `called-interactively-p` holds, as for a key) with `this-command` and the raw prefix bound, catches errors and quits as the loop does, and runs `window-configuration-change-hook` after every step, as redisplay does after a window was deleted. adh-jump.el prunes the histories of dead windows from that hook.",
+  "Commands of `adh-jump-commands` that `emacs -Q` lacks are stand-ins under the same names, defined before adh-jump.el advises them: consult-line (previews through plain calls and one interactive command, then accepts or quits), consult-buffer (runs switch-to-buffer and end-of-buffer interactively), consult-outline and consult-project-buffer (change the buffer, then move or switch), consult-imenu (moves, then fails), adh-match-jump (moves, then quits) and xref-find-definitions-other-window (the definition shows in the other window). The pivot of lisp/adh-functions.el is a stand-in that calls its function at once; the real one calls it from an idle timer, outside any command, which the oracle reproduces by calling it between commands. Minibuffer answers come from `read-buffer-function` and numeric prefixes (goto-line, goto-char).",
+  "Observed: `backward-up-list` with count 2 at depth 1 fails with `At top level` and, called as a key, ends where it started (adh-jump restores structural commands); called as a function it ends at the open paren, Emacs' own behaviour. A tab switch (`tab-bar-new-tab`, then `tab-bar-switch-to-prev-tab`) and a restored window configuration bring back the same window object with an empty history: the window was dead when the hook ran.",
+  "Only lisp/adh-jump.el of the copy is loaded (its sha256 is in cases.json); `emacs -Q` reads no init file, and HOME points into the scratch directory, which stays empty.",
+]
+
+[capture]
+date = "2026-10-26"
+oracle = "GNU Emacs 32.0.50 in batch mode (-Q) with lisp/adh-jump.el loaded from a git-archive copy of the pinned configuration"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "HOME=$S/home and ADH_COPY=$S/emacsd in a scratch directory $S; no file of the real ~/.emacs.d is read by Emacs or written"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "c8f3f09"
+config_commit = "c8f3f09a44e9ad15d548886e03832fdc476c502b"
+file = "lisp/adh-jump.el"
+file_blob = "ac6e3ce6acff8952aac65426fa84272a077effd3"
+file_sha256 = "b6e509ffba66bcab75733e9d5993fcff426f2163165c5903a56b57e3bd5d5f4a"
+pin = "git -C ~/.emacs.d archive c8f3f09 | tar -x -C $S/emacsd"
+packages = "none: the script needs no elpa/ package (Consult, xref's search and the configured match jump are stand-ins)"
+
+[[command]]
+run = "mkdir -p $S/emacsd $S/home && git -C ~/.emacs.d archive c8f3f09 | tar -x -C $S/emacsd"
+produces = ["$S/emacsd/lisp/adh-jump.el"]
+
+[[command]]
+run = "HOME=$S/home ADH_COPY=$S/emacsd timeout 60 emacs -Q --batch -l scripts/jump.el cases.json"
+produces = ["cases.json"]
+note = "deterministic: three runs on 2026-10-26 (two by the spec, one when the suite was committed) gave byte-identical files (sha256 c3ef5602bdff9c3afcc0a1543af45ddfd19107a51602726a1dd25df27fd37a13); isearch's echo goes to stderr"

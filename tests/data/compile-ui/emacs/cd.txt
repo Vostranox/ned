@@ -1,0 +1,6 @@
+-*- mode: compilation; default-directory: "~/proj/sub/" -*-
+Compilation started at Wed Oct 14 09:46:16
+
+cd sub; true
+
+Compilation finished at Wed Oct 14 09:46:16, duration 0.01 s

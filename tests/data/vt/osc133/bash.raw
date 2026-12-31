@@ -1,0 +1,7 @@
+]7;kitty-shell-cwd://host/work/demo]0;@host:/work/demo[?2004h]133;A$ ]133;Becho hi
+[?2004l]133;Chi
+]133;D;0]7;kitty-shell-cwd://host/work/demo]0;@host:/work/demo[?2004h]133;A$ ]133;Bfalse
+[?2004l]133;C]133;D;1]7;kitty-shell-cwd://host/work/demo]0;@host:/work/demo[?2004h]133;A$ ]133;B
+[?2004l]7;kitty-shell-cwd://host/work/demo]0;@host:/work/demo[?2004h]133;A$ ]133;Bcd /tmp
+[?2004l]133;C]133;D;0]7;kitty-shell-cwd://host/tmp]0;@host:/tmp[?2004h]133;A$ ]133;Bexit
+[?2004l]133;Cexit

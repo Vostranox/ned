@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit dec3156a6f795450d1b1b634f0a0d5cefd056ee3.
+# herdr's src/detect/manifests/gemini.toml (detection engine 3), with ned detection rules and a reply cut.
+
+id = "gemini"
+version = "2026.06.10.1"
+min_engine_version = 1
+updated_at = "2026-06-10T00:00:00Z"
+
+[reply]
+start = '^✦ '
+end = ['^ +\? for shortcuts$']
+
+[[rules]]
+id = "apply_or_allow_change"
+state = "blocked"
+wait_for = "permission"
+priority = 300
+region = "whole_recent"
+visible_blocker = true
+any = [
+  { contains = ["│ Apply this change"] },
+  { contains = ["│ Allow execution"] },
+  { all = [{ contains = ["yes"] }, { any = [{ contains = ["waiting for user confirmation"] }, { contains = ["│ Do you want to proceed"] }, { contains = ["do you want to proceed?"] }] }] },
+  { line_regex = ['(?i)^\s*❯.*(yes|allow)'] },
+]
+
+[[rules]]
+id = "esc_cancel_working"
+state = "working"
+priority = 100
+region = "whole_recent"
+visible_working = true
+contains = ["esc to cancel"]
+
+[[rules]]
+id = "ready_composer"
+state = "idle"
+priority = 80
+visible_idle = true
+region = "bottom_non_empty_lines(5)"
+regex = ['(?ms)^\s*[│┃]\s*>[^\n]*\n\s*╰─+╯.*gemini-']

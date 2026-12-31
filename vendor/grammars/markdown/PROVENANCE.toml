@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `markdown`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/tree-sitter-grammars/tree-sitter-markdown"
+rev = "f969cd3ae3f9fbd4e43205431d0ae286014c05b5"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/tree-sitter-grammars/tree-sitter-markdown/tar.gz/f969cd3ae3f9fbd4e43205431d0ae286014c05b5"
+modified = true
+patches = ["patches/0001-bound-serialized-state.patch"]
+patch_reason = "the block scanner's serialize() overflowed tree-sitter's 1 KiB state buffer past 254 nested blocks (tree-sitter-grammars/tree-sitter-markdown#243, open at this revision; research 10 R11)"
+link = "static"
+
+[[grammar]]
+name = "markdown"
+symbol = "tree_sitter_markdown"
+dir = "tree-sitter-markdown"
+abi = 15
+
+[[grammar]]
+name = "markdown_inline"
+symbol = "tree_sitter_markdown_inline"
+dir = "tree-sitter-markdown-inline"
+abi = 15
+
+[sha256]
+"LICENSE" = "52ec8a1bf8256511e2a92613e0bb41ffefba3897f16fa958d7bb28c466dd4804"
+"patches/0001-bound-serialized-state.patch" = "1ff1d544df589546fd568900b6d6c76d7d06911ea86543bfb2c6947c3ad9bc88"
+"tree-sitter-markdown-inline/src/parser.c" = "0c6aaec9097b10118b34601047c3b4d3d565defe48e95d133f714b592795fd2c"
+"tree-sitter-markdown-inline/src/scanner.c" = "6a9647420b7260955e8bf1b8338979726347211177bb5cf3d2a9c18109655ac3"
+"tree-sitter-markdown-inline/src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"tree-sitter-markdown-inline/src/tree_sitter/array.h" = "31e60a1bff6f715afacce03b5b70efe42b58371b4f9595dd4af52a577ff9608c"
+"tree-sitter-markdown-inline/src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"
+"tree-sitter-markdown/src/parser.c" = "0f51c93b5d79d08bc74088d91a9aafb7e40ad7e2f169164865c01d392277bb07"
+"tree-sitter-markdown/src/scanner.c" = "cadd25df8ec7b3a936e71e05a06ab4bc1be932e7ca65401636d864e78a67463d"
+"tree-sitter-markdown/src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"tree-sitter-markdown/src/tree_sitter/array.h" = "31e60a1bff6f715afacce03b5b70efe42b58371b4f9595dd4af52a577ff9608c"
+"tree-sitter-markdown/src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

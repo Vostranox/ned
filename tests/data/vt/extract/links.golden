@@ -1,0 +1,8 @@
+size 16x3 fg #e4e4e4 bg #181818
+cursor 4,2 visible=true shape=Block
+row 0 |see a long link|
+  4-15 fg=#e4e4e4 bg=#181818 link
+row 1 |text done|
+  0-3 fg=#e4e4e4 bg=#181818 link
+row 2 |more|
+  0-3 fg=#e4e4e4 bg=#181818 link

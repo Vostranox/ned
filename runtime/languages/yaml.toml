@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Yaml"
+files = ["*.yml", "*.yaml", ".clang-format", ".clang-tidy", ".clangd"]
+injection = "yml|yaml"
+errors = "override"
+
+[grammar]
+name = "yaml"
+
+[queries]
+highlights = "ned/yaml/highlights.scm"
+injections = "ned/yaml/injections.scm"
+textobjects = "ned/yaml/textobjects.scm"
+folds = "ned/yaml/folds.scm"
+rainbows = "ned/yaml/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 61.9
+# The syntax table cannot tell where an indented block scalar ends.
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["double_quote_scalar", "single_quote_scalar", "block_scalar"]

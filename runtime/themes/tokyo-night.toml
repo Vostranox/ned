@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)
+# Copyright (c) 2018-present Enkia. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "tokyo-night"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#1a1b26"
+"bg-alt" = "#16161e"
+"fg" = "#c0caf5"
+"fg-dim" = "#737aa2"
+"accent" = "#7aa2f7"
+"selection" = "#283457"
+"cursor" = "#c0caf5"
+"red" = "#f7768e"
+"orange" = "#ff9e64"
+"yellow" = "#e0af68"
+"green" = "#9ece6a"
+"cyan" = "#7dcfff"
+"blue" = "#7aa2f7"
+"magenta" = "#bb9af7"
+"type" = "#2ac3de"
+"comment" = "#565f89"
+"property" = "#73daca"
+"operator" = "#89ddff"
+"punctuation" = "#89ddff"
+"ansi-black" = "#15161e"
+"ansi-white" = "#a9b1d6"
+"ansi-bright-black" = "#414868"

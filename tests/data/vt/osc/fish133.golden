@@ -1,0 +1,48 @@
+mark A 0,0 exit=None
+mark B 2,4 exit=None
+mark C 3,0 exit=None
+mark D 4,0 exit=Some(0)
+mark A 4,0 exit=None
+mark B 6,4 exit=None
+mark C 7,0 exit=None
+mark D 7,0 exit=Some(1)
+mark A 7,0 exit=None
+mark B 9,4 exit=None
+mark C 10,0 exit=None
+mark D 13,0 exit=Some(0)
+mark A 13,0 exit=None
+mark B 15,4 exit=None
+mark C 16,0 exit=None
+mark D 16,0 exit=Some(0)
+mark A 16,0 exit=None
+mark B 18,4 exit=None
+row 0 prompt=1
+row 1 prompt=2
+row 2 prompt=2
+row 4 prompt=1
+row 5 prompt=2
+row 6 prompt=2
+row 7 prompt=1
+row 8 prompt=2
+row 9 prompt=2
+row 13 prompt=1
+row 14 prompt=2
+row 15 prompt=2
+row 16 prompt=1
+row 17 prompt=2
+row 18 prompt=2
+cwd /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/term-gap/env/proj
+cwd /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/term-gap/env/proj
+cwd /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/term-gap/env/proj
+cwd /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/term-gap/env/proj
+cwd /tmp
+cwd /tmp
+title /t/c/-/c/s/t/e/proj
+title echo one /t/c/-/c/s/t/e/proj
+title /t/c/-/c/s/t/e/proj
+title false /t/c/-/c/s/t/e/proj
+title /t/c/-/c/s/t/e/proj
+title printf 'a\nb\nc\n' /t/c/-/c/s/t/e/proj
+title /t/c/-/c/s/t/e/proj
+title cd /tmp /t/c/-/c/s/t/e/proj
+title /tmp

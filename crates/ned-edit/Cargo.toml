@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-edit"
+description = "The ned command library, help pages and settings menu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }
+ned-layout = { path = "../ned-layout", default-features = false }
+ned-core = { path = "../ned-core", default-features = false }
+ned-lang = { path = "../ned-lang", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys"] }
+ned-store = { path = "../ned-store", default-features = false }
+ned-search = { path = "../ned-search", default-features = false }
+ned-proc = { path = "../ned-proc", default-features = false }
+futures-util = { workspace = true }
+memchr = { workspace = true }
+regex = { workspace = true }
+serde_json = { workspace = true }
+smallvec = { workspace = true }
+tree-sitter = { workspace = true }
+unicode-segmentation = { workspace = true }
+
+[dev-dependencies]
+toml = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the test grammar tree `clojure`: the generated C of the language pack's
+# grammar at its pin, from which the tests make a local `file://` repository, so the fetch and the
+# build of a pack's grammar run without network. Only the files a build needs are kept.
+
+upstream = "https://github.com/sogaiu/tree-sitter-clojure"
+rev = "e43eff80d17cf34852dcd92ca5e6986d23a7040f"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "CC0-1.0"
+licence_file = "COPYING.txt"
+fetched = "2026-11-02"
+fetched_with = "git init; git fetch --depth 1 https://github.com/sogaiu/tree-sitter-clojure e43eff80d17cf34852dcd92ca5e6986d23a7040f; git checkout FETCH_HEAD"
+modified = false
+
+[[grammar]]
+name = "clojure"
+symbol = "tree_sitter_clojure"
+dir = "."
+abi = 14
+
+[sha256]
+"COPYING.txt" = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+"src/parser.c" = "a13eafdaf733f597c4cd2ba038834a37b06c4616ec907869504657829d8e3378"
+"src/tree_sitter/parser.h" = "8e819abdeba5866bf1aaf6e7b97522241c903d94a18395c6a75ed02984270ee8"

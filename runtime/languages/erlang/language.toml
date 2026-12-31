@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Erlang"
+files = ["*.erl", "*.hrl", "*.app", "rebar.config", "rebar.lock", "*.app.src", "*.escript", "sys.config"]
+interpreters = ["escript"]
+injection = "erl(ang)?|escript"
+
+[grammar]
+git = "https://github.com/the-mikedavis/tree-sitter-erlang"
+rev = "d85b18e76962d6a3ba131bc5b514d77558e82762"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["%", "<"],
+    ["'", "\""],
+    ["&*+-/<=>|", "."],
+]
+
+[comment]
+start = "%% "
+start_skip = "%+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "erlang"
+
+[queries]
+highlights = "helix/erlang/highlights.scm"
+injections = "helix/erlang/injections.scm"
+locals = "helix/erlang/locals.scm"
+textobjects = "helix/erlang/textobjects.scm"
+tags = "ned/erlang/tags.scm"
+rainbows = "helix/erlang/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment", "line_comment", "shebang"]
+string_nodes = ["string", "sigil", "character"]

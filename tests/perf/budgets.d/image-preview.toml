@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B46]
+title = "images: a 4000 × 3000 JPEG previewed and visited, downscaled to the view"
+gate = "laptop"
+
+[[B46.limit]]
+name = "decode_12mp_fit"
+max = 150.0
+unit = "ms"
+provisional = false
+
+[[B46.limit]]
+name = "decoded_bytes"
+max = 64.0
+unit = "MiB"
+provisional = false

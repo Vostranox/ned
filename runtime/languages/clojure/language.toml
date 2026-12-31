@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Clojure"
+files = ["*.clj", "*.cljs", "*.cljc", "*.cljd", "*.clje", "*.cljr", "*.cljx", "*.edn", "*.boot"]
+interpreters = ["bb|clojure|clj"]
+injection = "clojure|clj|edn|boot"
+
+[grammar]
+git = "https://github.com/sogaiu/tree-sitter-clojure"
+rev = "e43eff80d17cf34852dcd92ca5e6986d23a7040f"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%&*+-./:<=>_|\u007F", "_"],
+    ["\u00A0,", " "],
+    ["\n", ">"],
+    [";", "<"],
+    ["[", "(]"],
+    ["]", ")["],
+    ["{", "(}"],
+    ["}", "){"],
+    ["`~^@#", "'"],
+    ["?'", "_ p"],
+]
+
+[comment]
+start = ";"
+start_skip = ";+ *"
+add = 1
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "clojure"
+
+[queries]
+highlights = "ned/clojure/highlights.scm"
+injections = "ned/clojure/injections.scm"
+textobjects = "ned/clojure/textobjects.scm"
+tags = "ned/clojure/tags.scm"
+rainbows = "ned/clojure/rainbows.scm"
+folds = "ned/clojure/folds.scm"

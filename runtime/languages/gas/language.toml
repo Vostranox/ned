@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "GNU Assembler"
+files = ["*.s", "*.S"]
+injection = "gas"
+
+[grammar]
+git = "https://github.com/sirius94/tree-sitter-gas"
+rev = "5d6c0a0b4d7b6f35913906ba922fe38064a9bede"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "<"],
+    ["/", ". 14"],
+    ["*", ". 23b"],
+    [".%$", "_"],
+    ["&+-<=>|", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 8
+
+[mode]
+name = "gas"
+
+[queries]
+highlights = "helix/gas/highlights.scm"
+injections = "helix/gas/injections.scm"
+textobjects = "helix/gas/textobjects.scm"
+tags = "ned/gas/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string", "char"]

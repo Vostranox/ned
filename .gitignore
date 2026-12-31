@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+target/
+*.o
+
+__pycache__/
+*.pyc
+
+/tests/perf/results/
+
+/tests/golden/png/**/*.actual.png
+/tests/golden/png/**/*.diff.png

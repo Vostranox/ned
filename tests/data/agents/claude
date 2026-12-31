@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+"""A scripted stand-in for Claude Code's terminal UI: ned's tests drive this, never the real CLI.
+
+It draws the screens Claude Code's detection manifest reads: the idle prompt box
+under a `✳` title, a turn's `✻ Thinking… (Ns · esc to interrupt)` line under a Braille-spinner title, and
+a Bash permission dialog. Keys arrive one by one (cbreak mode; on Windows the console's reads); a prompt is
+its text up to Enter, bracketed paste markers dropped:
+
+  TEXT RET    a turn of a second, or of N seconds when the text holds a word `Ns`; a prompt with "ask" in
+              it stops halfway on a permission dialog until `1` (yes: the turn goes on) or `2` / Escape
+              (no)
+  Escape      interrupts a turn
+  exit RET    ends with code 0;  fail RET  ends with code 3
+  diff PATH   with the IDE integration (`CLAUDE_CODE_SSE_PORT`): connects to ned's IDE server as Claude
+              Code 2.1.296 does (the lockfile's token from `NED_IDE_LOCKS`, else `$CLAUDE_CONFIG_DIR/ide`),
+              asks `openDiff` for PATH with a line appended and waits for the review; the answer shows
+              as `openDiff: FILE_SAVED` (the file then written with the final text, as Claude writes it)
+              or `openDiff: DIFF_REJECTED`
+
+With `NED_CLI` set (the thin client `ned`), each prompt runs Claude's hooks through it as the plugin
+bundle's hooks do: `UserPromptSubmit` before the turn (the turn's checkpoint) and `Stop` after it.
+
+Its name is `claude` so that identification by argv (`python3 …/claude`) knows it; run it by its path,
+never through PATH.
+"""
+
+import base64
+import json
+import os
+import re
+import select
+import socket
+import subprocess
+import sys
+import time
+import uuid
+
+try:
+    import termios
+    import tty
+except ImportError:  # Windows: the console's own key reads
+    import msvcrt
+
+    termios = tty = None
+
+ESC = "\x1b"
+RULE = "─" * 40
+PASTE = (ESC + "[200~", ESC + "[201~")
+
+
+def out(text):
+    sys.stdout.write(text)
+    sys.stdout.flush()
+
+
+def show(title, lines):
+    out(f"{ESC}]0;{title}\x07{ESC}[2J{ESC}[H" + "\n".join(lines) + "\n")
+
+
+def idle(note):
+    show("✳ Claude Code", [f"● {note}", "", RULE, "❯ ", RULE, "  ? for shortcuts"])
+
+
+def working(prompt, seconds):
+    show("⠋ Claude Code", [f"● {prompt}", "", f"✻ Thinking… ({seconds}s · esc to interrupt)", "", RULE, "❯ ", RULE])
+
+
+def dialog():
+    show("✳ Claude Code", [" Bash command", "", "   rm -rf build", "", " Do you want to proceed?",
+                          " ❯ 1. Yes", "   2. No", "", " Esc to cancel"])
+
+
+def console_keys(timeout):
+    """The keys typed on Windows' console within `timeout` seconds (None: no limit), or None."""
+    end = None if timeout is None else time.monotonic() + timeout
+    while not msvcrt.kbhit():
+        if end is not None and time.monotonic() >= end:
+            return None
+        time.sleep(0.01)
+    data = ""
+    while msvcrt.kbhit():
+        data += msvcrt.getwch()
+    return data
+
+
+def keys(timeout):
+    if termios is None:
+        data = console_keys(timeout)
+        if data is None:
+            return None
+    else:
+        ready, _, _ = select.select([sys.stdin], [], [], timeout)
+        if not ready:
+            return None
+        data = os.read(sys.stdin.fileno(), 4096).decode(errors="replace")
+        if not data:
+            sys.exit(0)
+    for marker in PASTE:
+        data = data.replace(marker, "")
+    return data
+
+
+def answer():
+    """The answer to the dialog: True for yes, False for no."""
+    while True:
+        got = keys(None)
+        if got is None:
+            continue
+        if "1" in got:
+            return True
+        if "2" in got or ESC in got:
+            return False
+
+
+SESSION = str(uuid.uuid4())
+
+
+def hook(event, **fields):
+    """Runs Claude's hook `event` through the thin client, as the plugin bundle's hooks do."""
+    cli = os.environ.get("NED_CLI")
+    if not cli:
+        return
+    payload = {"session_id": SESSION, "cwd": os.getcwd(), "hook_event_name": event, **fields}
+    subprocess.run([cli, "hook", "claude", event], input=json.dumps(payload).encode(),
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15, check=False)
+
+
+class Ide:
+    """A WebSocket client of ned's IDE server, as Claude Code connects (one text frame per message)."""
+
+    def __init__(self):
+        port = int(os.environ["CLAUDE_CODE_SSE_PORT"])
+        locks = os.environ.get("NED_IDE_LOCKS") or os.path.join(
+            os.environ.get("CLAUDE_CONFIG_DIR", os.path.expanduser("~/.claude")), "ide")
+        with open(os.path.join(locks, f"{port}.lock"), encoding="utf-8") as lock:
+            token = json.load(lock)["authToken"]
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=60)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
+                           f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
+                           f"Sec-WebSocket-Protocol: mcp\r\nUser-Agent: claude-code/2.1.296 (cli)\r\n"
+                           f"x-claude-code-ide-authorization: {token}\r\n\r\n").encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.read(1)
+        if b" 101 " not in head.split(b"\r\n", 1)[0]:
+            raise OSError(head.decode(errors="replace").split("\r\n", 1)[0])
+        self.next_id = 0
+
+    def read(self, n):
+        data = b""
+        while len(data) < n:
+            chunk = self.sock.recv(n - len(data))
+            if not chunk:
+                raise OSError("the IDE server closed the connection")
+            data += chunk
+        return data
+
+    def send(self, message):
+        data = json.dumps(message).encode()
+        n = len(data)
+        if n < 126:
+            head = bytes([0x81, 0x80 | n])
+        elif n < 1 << 16:
+            head = bytes([0x81, 0x80 | 126]) + n.to_bytes(2, "big")
+        else:
+            head = bytes([0x81, 0x80 | 127]) + n.to_bytes(8, "big")
+        mask = os.urandom(4)
+        self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def receive(self):
+        """The next text message; answers pings."""
+        while True:
+            first, second = self.read(2)
+            n = second & 0x7F
+            if n == 126:
+                n = int.from_bytes(self.read(2), "big")
+            elif n == 127:
+                n = int.from_bytes(self.read(8), "big")
+            payload = self.read(n)
+            opcode = first & 0x0F
+            if opcode == 1:
+                return json.loads(payload)
+            if opcode == 8:
+                raise OSError("the IDE server closed the connection")
+            if opcode == 9:
+                self.sock.sendall(bytes([0x8A, 0x80 | len(payload)]) + bytes(4) + payload)
+
+    def close(self):
+        """Ends the connection with a close frame, as a client that leaves cleanly."""
+        self.sock.sendall(bytes([0x88, 0x80]) + bytes(4))
+        self.sock.close()
+
+    def call(self, method, params):
+        self.next_id += 1
+        self.send({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params})
+        while True:
+            got = self.receive()
+            if got.get("id") == self.next_id:
+                return got
+
+    def notify(self, method, params=None):
+        self.send({"jsonrpc": "2.0", "method": method, **({"params": params} if params else {})})
+
+
+def open_diff(path):
+    """`diff PATH`: Claude's `openDiff` of PATH with a line appended; what ned answered."""
+    path = os.path.abspath(path)
+    with open(path, encoding="utf-8") as f:
+        old = f.read()
+    try:
+        ide = Ide()
+        ide.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                "clientInfo": {"name": "claude-code", "version": "2.1.296"}})
+        ide.notify("notifications/initialized")
+        ide.notify("ide_connected", {"pid": os.getpid()})
+        answer = ide.call("tools/call", {"name": "openDiff", "arguments": {
+            "old_file_path": path, "new_file_path": path, "new_file_contents": old + "// from claude\n",
+            "tab_name": f"✻ [Claude Code] {os.path.basename(path)} ⧉"}})
+        ide.close()
+    except (OSError, KeyError, ValueError) as err:
+        return f"openDiff failed: {err!r}"
+    content = answer.get("result", {}).get("content", [])
+    verdict = content[0]["text"] if content else json.dumps(answer)
+    if verdict == "FILE_SAVED" and len(content) > 1:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content[1]["text"])
+    return f"openDiff: {verdict}"
+
+
+def turn(prompt):
+    if prompt.startswith("diff "):
+        working(prompt, 1)
+        return open_diff(prompt[5:].strip())
+    asked = re.search(r"\b(\d+)s\b", prompt)
+    seconds = int(asked.group(1)) if asked else 1
+    asks = "ask" in prompt
+    start = time.monotonic()
+    working(prompt, seconds)
+    while time.monotonic() - start < seconds:
+        got = keys(0.05)
+        if got and ESC in got:
+            return "Interrupted."
+        if asks and time.monotonic() - start >= seconds / 2:
+            asks = False
+            dialog()
+            if not answer():
+                return "Declined."
+            working(prompt, seconds)
+    return f"Done: {prompt}"
+
+
+def main():
+    saved = termios.tcgetattr(sys.stdin) if termios else None
+    if termios:
+        tty.setcbreak(sys.stdin)
+    try:
+        idle("Ready.")
+        line = ""
+        while True:
+            got = keys(None)
+            if got is None:
+                continue
+            for char in got:
+                if char in "\r\n":
+                    prompt, line = line.strip(), ""
+                    if prompt == "exit":
+                        return 0
+                    if prompt == "fail":
+                        return 3
+                    if prompt:
+                        hook("UserPromptSubmit", prompt=prompt)
+                        note = turn(prompt)
+                        hook("Stop")
+                        idle(note)
+                elif char == ESC:
+                    line = ""
+                else:
+                    line += char
+    finally:
+        if termios:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

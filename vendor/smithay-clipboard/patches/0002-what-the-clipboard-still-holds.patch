@@ -1,0 +1,107 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -83,6 +83,40 @@
+         }
+     }
+ 
++    /// The text this clipboard still serves: what the last store put there, as long as no other
++    /// client has taken the selection since (the compositor has not cancelled its source). `None` once
++    /// another client has, when nothing was stored, or when the clipboard thread is gone.
++    ///
++    /// ned's addition: at exit ned hands what it still serves to a process that keeps serving it.
++    pub fn owned(&self) -> Option<String> {
++        self.ask_owned(worker::Command::Owned)
++    }
++
++    /// [`Clipboard::owned`] for the primary selection.
++    pub fn owned_primary(&self) -> Option<String> {
++        self.ask_owned(worker::Command::OwnedPrimary)
++    }
++
++    /// Whether this clipboard still serves the clipboard: [`Clipboard::owned`] without its text.
++    ///
++    /// ned's addition: ned's exit waits until the process it handed its text to replaced it.
++    pub fn holds(&self) -> bool {
++        self.ask_owned(worker::Command::Holds)
++    }
++
++    /// [`Clipboard::holds`] for the primary selection.
++    pub fn holds_primary(&self) -> bool {
++        self.ask_owned(worker::Command::HoldsPrimary)
++    }
++
++    /// Sends the ownership `request` with a reply channel of its own and waits for its reply; the
++    /// default (nothing held) once the clipboard thread is gone.
++    fn ask_owned<T: Default>(&self, request: fn(mpsc::Sender<T>) -> worker::Command) -> T {
++        let (reply_sender, reply_receiver) = mpsc::channel();
++        let _ = self.request_sender.send(request(reply_sender));
++        reply_receiver.recv().unwrap_or_default()
++    }
++
+     /// Store to a primary clipboard.
+     ///
+     /// Stores to a primary clipboard on a last observed seat.
+--- a/src/worker.rs
++++ b/src/worker.rs
+@@ -34,6 +34,14 @@
+     Load(Sender<Result<String>>),
+     /// Load primary selection, replying on the load's own channel.
+     LoadPrimary(Sender<Result<String>>),
++    /// What the clipboard still holds, replying on the query's own channel.
++    Owned(Sender<Option<String>>),
++    /// What the primary selection still holds, replying on the query's own channel.
++    OwnedPrimary(Sender<Option<String>>),
++    /// Whether the clipboard is still held, replying on the query's own channel.
++    Holds(Sender<bool>),
++    /// Whether the primary selection is still held, replying on the query's own channel.
++    HoldsPrimary(Sender<bool>),
+     /// Shutdown the worker.
+     Exit,
+ }
+@@ -79,6 +87,18 @@
+                             "requested selection is not supported",
+                         )));
+                     },
++                    Command::Owned(reply) => {
++                        let _ = reply.send(state.owned_selection(SelectionTarget::Clipboard));
++                    },
++                    Command::OwnedPrimary(reply) => {
++                        let _ = reply.send(state.owned_selection(SelectionTarget::Primary));
++                    },
++                    Command::Holds(reply) => {
++                        let _ = reply.send(state.holds_selection(SelectionTarget::Clipboard));
++                    },
++                    Command::HoldsPrimary(reply) => {
++                        let _ = reply.send(state.holds_selection(SelectionTarget::Primary));
++                    },
+                     Command::Exit => state.exit = true,
+                 }
+             }
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -136,6 +136,25 @@
+         Some(())
+     }
+ 
++    /// Whether one of this client's sources still holds the selection `ty`: the compositor cancels a
++    /// source once another selection replaces it.
++    pub fn holds_selection(&self, ty: SelectionTarget) -> bool {
++        match ty {
++            SelectionTarget::Clipboard => !self.data_sources.is_empty(),
++            SelectionTarget::Primary => !self.primary_sources.is_empty(),
++        }
++    }
++
++    /// The contents of `ty` while this client still holds the selection
++    /// ([`State::holds_selection`]).
++    pub fn owned_selection(&self, ty: SelectionTarget) -> Option<String> {
++        let contents = match ty {
++            SelectionTarget::Clipboard => &self.data_selection_content,
++            SelectionTarget::Primary => &self.primary_selection_content,
++        };
++        self.holds_selection(ty).then(|| String::from_utf8_lossy(contents).into_owned())
++    }
++
+     /// Load selection for the given target, replying on `reply` once its owner wrote it.
+     pub fn load_selection(
+         &mut self,

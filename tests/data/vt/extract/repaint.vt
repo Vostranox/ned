@@ -1,0 +1,9 @@
+# size 40x8
+\e7\e[r\e8\e[?25h\e[?25l\e[?2004h\e[?1004h\e[>0q\e[?u\e]7501;?\a\e[c\e[<u\e[>5u\e[>4;2m
+\e[?2026$p\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\\e[16t\e[?1016$p
+\e[?2026h\e[38;2;90;160;220mPick\e[6Ga\e[8Gcolour\e[39m\r\n\r\n
+\e[2G\e[38;2;177;185;249m\u{276f}\e[4G1.\e[7GBlue\e[39m\r\n\e[4G\e[38;2;153;153;153m2.\e[39m\e[7GGreen\e[16G\u{2714}\r\n
+\r\n\e[2G\e[1mEnter\e[8Gto\e[11Gaccept\e[22m\e[?2026l
+\e[?2026h\e[3A\r\e[1C\e[1K\e[1B\e[2D\e[1C\e[38;2;177;185;249m\u{276f}\e[4G2.\e[7GGreen\e[39m
+\e[1A\r\e[4G\e[38;2;153;153;153m1.\e[39m\e[7GBlue\e[3B\r\e[K\e[2G\e[38;2;153;153;153mEscape\e[9Gto\e[12Gleave\e[39m\e[?2026l
+\e[>4m\e[?1016l\e[?1006l\e[?1003l\e[?1002l\e[?1000l\e[?1004l\e[?2004l\e[4;2H\e[?25h

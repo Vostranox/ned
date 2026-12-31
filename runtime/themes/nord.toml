@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Nord (https://www.nordtheme.com/docs/colors-and-palettes)
+# Copyright (c) 2016-present Sven Greb. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "nord"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#2e3440"
+"bg-alt" = "#3b4252"
+"fg" = "#d8dee9"
+"fg-dim" = "#616e88"
+"accent" = "#88c0d0"
+"selection" = "#434c5e"
+"cursor" = "#d8dee9"
+"red" = "#bf616a"
+"orange" = "#d08770"
+"yellow" = "#ebcb8b"
+"green" = "#a3be8c"
+"cyan" = "#88c0d0"
+"blue" = "#81a1c1"
+"magenta" = "#b48ead"
+"keyword" = "#81a1c1"
+"function" = "#88c0d0"
+"type" = "#8fbcbb"
+"number" = "#b48ead"
+"constant" = "#b48ead"
+"operator" = "#81a1c1"
+"punctuation" = "#eceff4"
+"macro" = "#5e81ac"
+"ansi-black" = "#3b4252"
+"ansi-white" = "#e5e9f0"
+"ansi-bright-black" = "#4c566a"
+"ansi-bright-cyan" = "#8fbcbb"
+"ansi-bright-white" = "#eceff4"

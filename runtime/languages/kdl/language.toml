@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "KDL"
+files = ["*.kdl"]
+injection = "kdl"
+
+[grammar]
+git = "https://github.com/amaanq/tree-sitter-kdl"
+rev = "b37e3d58e5c5cf8d739b315d6114e02d42e66664"
+
+[syntax]
+entries = [
+    ["\n", "> b"],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["-", "_"],
+    ["=", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "kdl"
+
+[queries]
+highlights = "helix/kdl/highlights.scm"
+injections = "helix/kdl/injections.scm"
+textobjects = "helix/kdl/textobjects.scm"
+tags = "ned/kdl/tags.scm"
+rainbows = "helix/kdl/rainbows.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["single_line_comment", "multi_line_comment", "node_comment", "node_field_comment", "node_children_comment"]
+string_nodes = ["string"]

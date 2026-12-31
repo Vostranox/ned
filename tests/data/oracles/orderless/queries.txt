@@ -1,0 +1,73 @@
+foo
+Foo
+foo bar
+bar foo
+!foo
+foo!
+!Foo
+=a.b
+a.b
+a+b
+^lib
+lib^
+^Lib
+~shicpng
+~fb
+,fb
+,acfp
+fb,
+acfp,
+x$
+py$
+^/usr.*py$
+png$ icons
+path\ with
+!
+=
+!!foo
+!~fb
+&doc
+%cafe
+café
+CAFÉ
+straße
+k
+K
+lib.*py
+[0-9]+
+b{2}
+a|b
+\(foo\)
+(foo
+foo)
+[abc
+\bfoo
+\<lib
+_case
+,scn
+,kcn
+=$
+$
+$$
+!x$
+^
+~
+,
+share icons png
+lib py !test
+defun buffer
+org- !test
+,dfb
+window.*point
+el:1[0-9]+:
+\w+_
+!\.el
+usr share
+Usr
+tab\twith
+a\\b
+x.y
+[:upper:]
+fo+
+o\{2\}
+\'

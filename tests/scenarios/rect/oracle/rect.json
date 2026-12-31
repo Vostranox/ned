@@ -1,0 +1,212 @@
+[
+  {"name": "kill",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghijkl\nmnopqr\n", "point": 18, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\ngkl\nmqr\n", "point": 9, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "hij", "nop"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-reversed",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghijkl\nmnopqr\n", "point": 1, "mark": 18, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\ngkl\nmqr\n", "point": 1, "mark": 9, "active": false, "rect": false, "killed": ["bcd", "hij", "nop"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-other-diagonal",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghijkl\nmnopqr\n", "point": 15, "mark": 4, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\ngkl\nmqr\n", "point": 9, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "hij", "nop"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-short-line",
+   "input": {"command": "kill-rectangle", "text": "abcdef\na\nabcdef\n", "point": 13, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\na\naef\n", "point": 7, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "   ", "bcd"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-short-line-fill",
+   "input": {"command": "kill-rectangle", "text": "abcdef\na\nabcdef\n", "point": 13, "mark": 1, "rect": false, "prefix": 4, "raw": true, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\na\naef\n", "point": 7, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "   ", "bcd"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-partial-line",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nab\nabcdef\n", "point": 14, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\na\naef\n", "point": 7, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "b  ", "bcd"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-empty-line-fill",
+   "input": {"command": "kill-rectangle", "text": "abcdef\n\nabcdef\n", "point": 12, "mark": 1, "rect": false, "prefix": 4, "raw": true, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\n \naef\n", "point": 7, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "   ", "bcd"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-tab-left",
+   "input": {"command": "kill-rectangle", "text": "a\tbcdef\nabcdefgh\n", "point": 4, "mark": 10, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a def\nabgh\n", "point": 2, "mark": 8, "active": false, "rect": false, "killed": ["  bc", "cdef"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-tab-right",
+   "input": {"command": "kill-rectangle", "text": "abcdefgh\nab\tcdefg\n", "point": 10, "mark": 3, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "adefgh\na cdefg\n", "point": 8, "mark": 1, "active": false, "rect": false, "killed": ["bc", "b "], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-wide",
+   "input": {"command": "kill-rectangle", "text": "a日本語b\nabcdefgh\n", "point": 8, "mark": 3, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a日語b\nabfgh\n", "point": 7, "mark": 2, "active": false, "rect": false, "killed": ["本", "cde"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-read-only",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": true, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "active": true, "rect": false, "killed": ["bc", "hi"], "error": "Buffer is read-only: #<buffer  *temp*>", "prompt": null}
+  ]},
+  {"name": "kill-last-line",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghij", "point": 11, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "aef\ng", "point": 5, "mark": 1, "active": false, "rect": false, "killed": ["bcd", "hij"], "error": null, "prompt": null}
+  ]},
+  {"name": "kill-zero-width",
+   "input": {"command": "kill-rectangle", "text": "abcdef\nghijkl\nmnopqr\n", "point": 16, "mark": 2, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 16, "mark": 2, "active": true, "rect": false, "killed": ["", "", ""], "error": null, "prompt": null}
+  ]},
+  {"name": "yank",
+   "input": {"command": "yank-rectangle", "text": "abcdef\nghijkl\nmnopqr\n", "point": 1, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["XY", "ZW"], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "aXYbcdef\ngZWhijkl\nmnopqr\n", "point": 12, "mark": 1, "active": false, "rect": false, "killed": ["XY", "ZW"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-pad",
+   "input": {"command": "yank-rectangle", "text": "abcdef\na\n\nxyz\n", "point": 3, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["12", "34", "56"], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "abc12def\na  34\n   56\nxyz\n", "point": 20, "mark": 3, "active": false, "rect": false, "killed": ["12", "34", "56"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-past-end",
+   "input": {"command": "yank-rectangle", "text": "abc\nde", "point": 1, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["1", "2", "3", "4"], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "a1bc\nd2e\n 3\n 4", "point": 14, "mark": 1, "active": false, "rect": false, "killed": ["1", "2", "3", "4"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-past-final-newline",
+   "input": {"command": "yank-rectangle", "text": "abc\n", "point": 2, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["1", "2", "3"], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "ab1c\n  2\n  3", "point": 12, "mark": 2, "active": false, "rect": false, "killed": ["1", "2", "3"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-tab",
+   "input": {"command": "yank-rectangle", "text": "abcdef\n\tx\n", "point": 2, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["1", "2"], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "ab1cdef\n  2  x\n", "point": 11, "mark": 2, "active": false, "rect": false, "killed": ["1", "2"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-tabs-mode",
+   "input": {"command": "yank-rectangle", "text": "abcdef\nab\n", "point": 6, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["1", "2"], "tabs": true, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "abcdef1\nab\t  2\n", "point": 14, "mark": 6, "active": false, "rect": false, "killed": ["1", "2"], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-empty-parts",
+   "input": {"command": "yank-rectangle", "text": "ab\n", "point": 1, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": ["", "", ""], "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "ab\n \n ", "point": 6, "mark": 1, "active": false, "rect": false, "killed": ["", "", ""], "error": null, "prompt": null}
+  ]},
+  {"name": "yank-nothing",
+   "input": {"command": "yank-rectangle", "text": "abc", "point": 1, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set"], "states": [
+    {"text": "abc", "point": 1, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open",
+   "input": {"command": "open-rectangle", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a  bcdef\ng  hijkl\n", "point": 1, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open-other-diagonal",
+   "input": {"command": "open-rectangle", "text": "abcdef\nghijkl\n", "point": 8, "mark": 3, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a  bcdef\ng  hijkl\n", "point": 3, "mark": 5, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open-short",
+   "input": {"command": "open-rectangle", "text": "abcdef\na\n\nab\nabcdef\n", "point": 16, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a  bcdef\na\n\na  b\na  bcdef\n", "point": 1, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open-short-fill",
+   "input": {"command": "open-rectangle", "text": "abcdef\na\n\nab\nabcdef\n", "point": 16, "mark": 1, "rect": false, "prefix": 4, "raw": true, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a  bcdef\na  \n   \na  b\na  bcdef\n", "point": 1, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open-tabs-mode",
+   "input": {"command": "open-rectangle", "text": "abcdefgh\nabcdefgh\n", "point": 15, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": true, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a\t  bcdefgh\na\t  bcdefgh\n", "point": 1, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "open-tab-left",
+   "input": {"command": "open-rectangle", "text": "a\tbcdef\nabcdefgh\n", "point": 4, "mark": 10, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a       bcdef\nab    cdefgh\n", "point": 4, "mark": 16, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "insert-string",
+   "input": {"command": "string-insert-rectangle", "text": "abcd\nefgh\nijkl", "point": 10, "mark": 0, "rect": true, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": "XY", "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "XYabcd\nXYefgh\nXYijkl", "point": 14, "mark": 0, "active": false, "rect": false, "killed": null, "error": null, "prompt": "String insert rectangle: "}
+  ]},
+  {"name": "insert-string-right",
+   "input": {"command": "string-insert-rectangle", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": "--", "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "a--bcdef\ng--hijkl\n", "point": 14, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": "String insert rectangle: "}
+  ]},
+  {"name": "insert-string-pad",
+   "input": {"command": "string-insert-rectangle", "text": "abcdef\n\nab\n", "point": 10, "mark": 3, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": ">>", "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "ab>>cdef\n  >>\nab>>\n", "point": 16, "mark": 5, "active": false, "rect": false, "killed": null, "error": null, "prompt": "String insert rectangle: "}
+  ]},
+  {"name": "insert-string-history",
+   "input": {"command": "string-insert-rectangle", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": "Q", "history": ["Q"], "presses": 1},
+   "messages": [], "states": [
+    {"text": "aQbcdef\ngQhijkl\n", "point": 12, "mark": 1, "active": false, "rect": false, "killed": null, "error": null, "prompt": "String insert rectangle (default Q): "}
+  ]},
+  {"name": "insert-string-read-only",
+   "input": {"command": "string-insert-rectangle", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": true, "string": "Q", "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "active": true, "rect": false, "killed": null, "error": "Buffer is read-only: #<buffer  *temp*>", "prompt": null}
+  ]},
+  {"name": "corners",
+   "input": {"command": "rectangle-exchange-point-and-mark", "text": "abcdef\nghijkl\nmnopqr\n", "point": 15, "mark": 4, "rect": true, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 5},
+   "messages": [], "states": [
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 4, "mark": 15, "active": true, "rect": true, "killed": null, "error": null, "prompt": null},
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 18, "mark": 1, "active": true, "rect": true, "killed": null, "error": null, "prompt": null},
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 1, "mark": 18, "active": true, "rect": true, "killed": null, "error": null, "prompt": null},
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 15, "mark": 4, "active": true, "rect": true, "killed": null, "error": null, "prompt": null},
+    {"text": "abcdef\nghijkl\nmnopqr\n", "point": 4, "mark": 15, "active": true, "rect": true, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "corners-ragged",
+   "input": {"command": "rectangle-exchange-point-and-mark", "text": "abcdefgh\nab\n", "point": 10, "mark": 6, "rect": true, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 2},
+   "messages": [], "states": [
+    {"text": "abcdefgh\nab\n", "point": 6, "mark": 10, "active": true, "rect": true, "killed": null, "error": null, "prompt": null},
+    {"text": "abcdefgh\nab\n", "point": 11, "mark": 1, "active": true, "rect": true, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "corners-prefix",
+   "input": {"command": "rectangle-exchange-point-and-mark", "text": "abcdef\nghijkl\n", "point": 10, "mark": 1, "rect": true, "prefix": 4, "raw": true, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": [], "states": [
+    {"text": "abcdef\nghijkl\n", "point": 1, "mark": 10, "active": false, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-sets-mark",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 2, "mark": null, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Mark set (rectangle mode)", "Rectangle-Mark mode enabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 2, "mark": 2, "active": true, "rect": true, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-active-region",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 4, "mark": 1, "rect": false, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Rectangle-Mark mode enabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 4, "mark": 1, "active": true, "rect": true, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-off",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 4, "mark": 1, "rect": true, "prefix": null, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Rectangle-Mark mode disabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 4, "mark": 1, "active": true, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-prefix-on",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 4, "mark": 1, "rect": true, "prefix": 4, "raw": true, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Rectangle-Mark mode enabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 4, "mark": 1, "active": true, "rect": true, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-prefix-off",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 4, "mark": 1, "rect": false, "prefix": -1, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Rectangle-Mark mode disabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 4, "mark": 1, "active": true, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]},
+  {"name": "toggle-zero-off",
+   "input": {"command": "rectangle-mark-mode", "text": "abcdef", "point": 4, "mark": 1, "rect": true, "prefix": 0, "raw": false, "killed": null, "tabs": false, "read_only": false, "string": null, "history": null, "presses": 1},
+   "messages": ["Rectangle-Mark mode disabled in current buffer"], "states": [
+    {"text": "abcdef", "point": 4, "mark": 1, "active": true, "rect": false, "killed": null, "error": null, "prompt": null}
+  ]}
+]

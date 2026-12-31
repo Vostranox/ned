@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B35]
+title = "first highlighted frame after a visit (static-core language)"
+gate = "laptop"
+
+[[B35.limit]]
+name = "first_highlight"
+max = 50.0
+unit = "ms"
+provisional = true

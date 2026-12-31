@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Ruby"
+files = ["*.rb", "*.rbw", "*.ru", "*.rake", "*.thor", "*.axlsx", "*.jbuilder", "*.rabl", "*.gemspec", "*.podspec", "Gemfile", "Rakefile", "Capfile", "Thorfile", "Puppetfile", "Berksfile", "Brewfile", "Fastfile", "Vagrantfile", "Guardfile", "Podfile"]
+interpreters = ["ruby|jruby|rbx", "j?ruby[0-9.]+"]
+injection = "ruby|rb"
+# ned cannot evaluate #is-not? local. Keep these line numbers in sync with the queries.
+skip = ["ned/ruby/highlights.scm:85", "ned/ruby/tags.scm:63"]
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-ruby"
+rev = "ad907a69da0c8a4f7a943a7fe012712208da6dee"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["$:@", "'"],
+    ["%&*+-/<=>|", "."],
+    ["'`", "\""],
+]
+
+[comment]
+start = "# "
+start_skip = "#+ *"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "ruby"
+
+[queries]
+highlights = "ned/ruby/highlights.scm"
+injections = "ned/ruby/injections.scm"
+locals = "ned/ruby/locals.scm"
+textobjects = "ned/ruby/textobjects.scm"
+tags = "ned/ruby/tags.scm"
+rainbows = "ned/ruby/rainbows.scm"
+folds = "ned/ruby/folds.scm"

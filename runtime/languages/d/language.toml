@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "D"
+files = ["*.d", "*.dd", "*.di"]
+interpreters = ["rdmd", "dub"]
+injection = "d"
+
+[grammar]
+git = "https://github.com/gdamore/tree-sitter-d"
+rev = "8bcb13dbddf16ca44a42f8e98e8cf3d86b2b2e48"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 124b"],
+    ["*", ". 23"],
+    ["+", ". 23cn"],
+    ["'`", "\""],
+    ["%&<=>|-", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+|/\\+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/|\\+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "d"
+
+[queries]
+highlights = "helix/d/highlights.scm"
+injections = "helix/d/injections.scm"
+locals = "helix/d/locals.scm"
+textobjects = "helix/d/textobjects.scm"
+tags = "ned/d/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "char_literal"]

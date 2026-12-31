@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Janet"
+files = ["*.janet", "*.jdn", "*.cgen"]
+interpreters = ["janet"]
+injection = "janet"
+
+[grammar]
+git = "https://github.com/sogaiu/tree-sitter-janet-simple"
+rev = "3c1bdcfff374138da03a1db25c75efce623910fe"
+name = "janet-simple"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%&*+-./:<=>?^_\u007F", "_"],
+    ["\n", ">"],
+    ["#", "<"],
+    ["[", "(]"],
+    ["]", ")["],
+    ["{", "(}"],
+    ["}", "){"],
+    ["',;@|~", "'"],
+    ["`", "\""],
+]
+
+[comment]
+start = "# "
+start_skip = "#+ *"
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "janet"
+
+[queries]
+highlights = "ned/janet/highlights.scm"
+injections = "ned/janet/injections.scm"
+rainbows = "ned/janet/rainbows.scm"

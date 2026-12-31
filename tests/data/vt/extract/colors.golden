@@ -1,0 +1,5 @@
+size 20x4 fg #00ff00 bg #181818
+cursor 0,1 visible=true shape=Block
+row 0 |before|
+row 1 |after bold|
+  6-9 fg=#00ff00 bg=#181818 bold

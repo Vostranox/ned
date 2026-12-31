@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-layout"
+description = "The pure ned layout engine: wrapping, folds, virtual text, gutters, scrolling and hit testing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+swash = { workspace = true }
+unicode-segmentation = { workspace = true }
+xxhash-rust = { workspace = true }
+
+[dev-dependencies]

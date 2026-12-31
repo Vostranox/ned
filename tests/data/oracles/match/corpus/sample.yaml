@@ -1,0 +1,16 @@
+# sample.yaml -- language-layer probe
+name: probe
+version: 1
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: test
+        run: |
+          cargo test
+          cargo clippy
+    env:
+      RUST_LOG: debug
+list: [a, b, "c d"]

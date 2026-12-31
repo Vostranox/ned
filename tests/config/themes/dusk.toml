@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[theme]
+name = "dusk"
+kind = "dark"
+format = 1
+inherits = "gruber-material-dark-intense"
+
+[palette]
+"ember" = "#ff8f40"
+
+[faces]
+"cursor" = { bg = "ember" }

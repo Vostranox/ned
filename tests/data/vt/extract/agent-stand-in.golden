@@ -1,0 +1,7 @@
+size 100x30 fg #e4e4e4 bg #181818
+cursor 0,6 visible=true shape=Block
+row 0 |● Done: ask 2s about the build|
+row 2 |────────────────────────────────────────|
+row 3 |❯|
+row 4 |────────────────────────────────────────|
+row 5 |  ? for shortcuts|

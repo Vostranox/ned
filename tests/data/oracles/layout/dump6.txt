@@ -1,0 +1,11 @@
+HEIGHT L1 line-pixel-height=20 posn=(32 . 0) eol-x=120
+HEIGHT L2 line-pixel-height=21 posn=(32 . 20) eol-x=131
+HEIGHT L3 line-pixel-height=24 posn=(32 . 41) eol-x=142
+HEIGHT L4 line-pixel-height=20 posn=(32 . 65) eol-x=144
+HEIGHT L5 line-pixel-height=20 posn=(32 . 85) eol-x=81
+HEIGHT L6 line-pixel-height=29 posn=(32 . 105) eol-x=175
+HEIGHT L7 line-pixel-height=22 posn=(32 . 134) eol-x=106
+HEIGHT L8 line-pixel-height=20 posn=(32 . 156) eol-x=97
+HEIGHT L9 line-pixel-height=20 posn=(32 . 176) eol-x=72
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P6-heights.png
+DONE

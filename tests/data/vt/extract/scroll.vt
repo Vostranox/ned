@@ -1,0 +1,3 @@
+# size 10x5
+one\r\ntwo\r\nthree\r\nfour\r\nfive
+\e[2;4r\e[4;1H\r\nsix\e[2;1H\eMtop\e[r\e[5;1Hlast

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "TOML"
+files = ["*.toml", "Cargo.lock", "uv.lock", "poetry.lock", "Pipfile"]
+injection = "toml"
+errors = "override"
+
+[grammar]
+name = "toml"
+
+[queries]
+highlights = "ned/toml/highlights.scm"
+injections = "ned/toml/injections.scm"
+textobjects = "ned/toml/textobjects.scm"
+tags = "ned/toml/tags.scm"
+folds = "ned/toml/folds.scm"
+rainbows = "ned/toml/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 20.3
+comment_nodes = ["comment"]
+string_nodes = ["string"]

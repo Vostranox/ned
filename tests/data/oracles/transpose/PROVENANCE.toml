@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `transpose` oracle suite: ned's transposes of characters and words do what Emacs' do.
+
+suite = "transpose"
+feeds = [
+  "crates/ned-edit/src/transpose.rs, test `the_transposes_are_emacs_transposes` (every case of transpose.json)",
+  "tests/scenarios/edit/transpose.lua takes its texts and positions from it",
+]
+library = "simple.el of Emacs 32.0.50 (transpose-chars, transpose-words, transpose-subr; GPL-3.0-or-later; read and run, not copied)"
+notes = [
+  "71 cases (34 of transpose-chars, 37 of transpose-words) in fundamental mode (the standard syntax table): transpose-chars in a line, at its end and the buffer's ends, across newlines, TABs, accented, CJK, emoji and combining characters, prefixes 1, 2, -1, -2, 0 and past either end, the mark before, in, at and after the characters; transpose-words the same way, with punctuation, digits, underscores, hyphens, apostrophes and scripts between or inside the words; a read-only buffer for each.",
+  "Each record holds its input (0-based character offsets, the mark active when `active`), then the text, point, mark, whether the region is active and the error after one press run as the command loop runs it: the prefix as current-prefix-arg, the region deactivated after a change.",
+  "Where Emacs signals after a motion moved point (a prefix past an end, `Don’t have two things to transpose`), its point is where that motion stopped; ned leaves a failed cursor where it was, as for every failed edit, so the tests read only the error and the text there. The read-only cases are the scenario's: ned refuses with its own read-only message.",
+  "The pinned configuration binds neither command nor changes them (the configuration's global-subword-mode in adh-subwords is ned's editing.subwords, off by default), so the run reads no init file.",
+]
+
+[capture]
+date = "2026-11-14"
+oracle = "GNU Emacs 32.0.50 in batch mode, no init file (-Q)"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "HOME=$S/home in a scratch directory; ~/.emacs.d neither read nor written"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+library = "/home/me/opt/emacs/share/emacs/32.0.50/lisp/simple.el.gz"
+config = "none (-Q); ~/.emacs.d at c8f3f09 changes nothing these cases use"
+config_revision = "c8f3f09"
+
+[[command]]
+run = "HOME=$S/home emacs -Q --batch -l tests/data/oracles/transpose/transpose.el > tests/data/oracles/transpose/transpose.json"
+produces = ["transpose.json"]
+note = "a JSON list, one case per line"

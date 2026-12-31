@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `orderless` oracle suite.
+
+suite = "orderless"
+feeds = ["golden orderless"]
+imported = "2026-10-14"
+
+notes = [
+  "rust.out is the prototype matcher's output over the same inputs; golden orderless reads the nine queries whose answers differ from Emacs' on purpose.",
+  "2026-10-19: oracle.el filters in a minibuffer-mode buffer (the syntax and case tables the user types with; emacs.out came out byte-identical, the 2026-10-14 run had used a temporary buffer with the same standard tables) and adds the case suite (case-cands.txt x case-queries.txt -> case.out), Emacs' standard case table (case-table.txt) and the minibuffer's non-word characters (nonword.txt).",
+  "2026-12-24: 56 lines of cands.txt that named the capture machine's own kernel, packages and extensions were replaced by neutral paths. oracle.el run on the old and on the new list gives the same emacs.out byte for byte.",
+]
+
+[capture]
+date = "2026-10-19"
+oracle = "GNU Emacs 32.0.50 with orderless, emacs -Q with HOME redirected to a scratch directory"
+machine = "Linux x86_64 (Wayland)"
+inputs = "queries.txt x cands.txt, case-queries.txt x case-cands.txt"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[[command]]
+run = "HOME=$PWD/home emacs -Q --init-directory=$S/emacsd --batch -l oracle.el"
+produces = ["emacs.out", "case.out", "case-table.txt", "nonword.txt"]
+
+[[command]]
+run = "oracle cands.txt queries.txt"
+produces = ["rust.out"]
+note = "the prototype's oracle binary, not kept"

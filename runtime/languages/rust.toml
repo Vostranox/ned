@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Rust"
+files = ["*.rs"]
+interpreters = ["rust-script"]
+injection = "rs|rust"
+formatter = "rustfmt"
+
+[grammar]
+name = "rust"
+
+[queries]
+highlights = "helix/rust/highlights.scm"
+injections = "helix/rust/injections.scm"
+locals = "helix/rust/locals.scm"
+textobjects = "helix/rust/textobjects.scm"
+tags = "helix/rust/tags.scm"
+folds = "nvim/rust/folds.scm"
+rainbows = "helix/rust/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 36.2
+comment_nodes = ["line_comment", "block_comment"]
+string_nodes = ["string_literal", "raw_string_literal", "char_literal"]
+doc_prefixes = ["///", "//!", "/**", "/*!"]

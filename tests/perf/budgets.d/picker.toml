@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B11]
+title = "picker keystroke"
+gate = "laptop"
+
+[[B11.limit]]
+name = "picker_key_100k"
+max = 16.0
+unit = "ms"
+
+[[B11.limit]]
+name = "picker_key_600k"
+max = 50.0
+unit = "ms"

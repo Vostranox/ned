@@ -1,0 +1,25 @@
+{"method":"initialize","params":{"protocol_version":1,"client":{"name":"ned-cli","version":"0.1.0"},"token":"feedfacefeedfacefeedfacefeedface"},"result":{"protocol_version":1,"server":{"name":"ned","version":"0.1.0","instance":"default","pid":4242},"caller":{"class":"agent","profile":"agent","pid":4243,"session":4294967297},"methods":["buffer.read","initialize"],"events":["buffer.saved"],"capabilities":{"lua":false}}}
+{"method":"ping","params":{},"result":{}}
+{"method":"frame.new","params":{"if_none":false,"restart":false,"terminal":[],"name":"quake"},"result":{"status":"opened","frame":4294967297}}
+{"method":"buffer.read","params":{"path":"/p/src/auth.rs","start_line":0,"end_line":40},"result":{"buffer":4294967297,"path":"/p/src/auth.rs","revision":57,"modified":true,"line_count":120,"text":"fn main() {}\n"}}
+{"method":"buffer.edit","params":{"path":"/p/a.rs","base_revision":3,"edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":2}},"text":"pub fn"}]},"result":{"revision":4}}
+{"method":"buffer.list","params":{"modified":true},"result":{"buffers":[{"buffer":4294967297,"name":"a.rs","path":"/p/a.rs","mode":"rust","modified":true,"revision":4}]}}
+{"method":"editor.wait","params":{"path":"/repo/.git/COMMIT_EDITMSG","cwd":"/repo"},"result":{"status":"done"}}
+{"method":"askpass.read","params":{"prompt":"Password for 'https://host': "},"result":{"answer":"s3cret"}}
+{"method":"command.run","params":{"name":"edit.undo","prefix":2},"result":{}}
+{"method":"events.subscribe","params":{"since":12,"names":["agent","buffer.saved"]},"result":{"subscription":1,"seq":40}}
+{"method":"selection.get","params":{},"result":{"buffer":4294967297,"path":"/p/a.rs","ranges":[{"start":{"line":1,"character":0},"end":{"line":1,"character":4}}],"primary":0,"text":"main"}}
+{"method":"diagnostics.get","params":{"path":"/p/a.rs","severity":"warning"},"result":{"diagnostics":[{"buffer":4294967297,"path":"/p/a.rs","range":{"start":{"line":0,"character":3},"end":{"line":0,"character":7}},"severity":"warning","message":"unused","source":"rustc","code":"W1"}]}}
+{"method":"locations.show","params":{"title":"Review","items":[{"path":"/p/a.rs","line":3,"col":7,"text":"unused variable"}]},"result":{"buffer":4294967299}}
+{"method":"notify.show","params":{"title":"tests pass","body":"all 42","level":"info"},"result":{"shown":true}}
+{"method":"file.open","params":{"path":"/p/a.rs","line":42,"col":5},"result":{"buffer":4294967297}}
+{"method":"lua.eval","params":{"code":"return 1"},"result":{"value":1}}
+{"method":"file.open","params":{"path":"/p/big.log","line":0,"col":0,"focus":true,"wait":false},"result":{"buffer":4294967301}}
+{"method":"file.open","params":{"path":"/p/b.rs","window":"other"},"result":{"buffer":4294967303}}
+{"method":"command.run","params":{"name":"edit.undo","context":{"buffer":4294967297}},"result":{}}
+{"method":"prompt.ask","params":{"title":"claude","question":"Which branch?","choices":["main","dev"]},"result":{"answer":"dev"}}
+{"method":"selection.get","params":{},"result":{"buffer":4294967297,"ranges":[{"start":{"line":0,"character":0},"end":{"line":9000,"character":0}}],"primary":0,"text":"…","truncated":true}}
+{"method":"agent.prompt","params":{"session":"sample-app/claude","text":"Run the tests.","wait":true,"timeout_ms":600000},"result":{"session":4294967297,"state":"done"}}
+{"method":"agent.get","params":{"session":4294967297},"result":{"session":4294967297,"kind":"claude","name":"sample-app/claude","state":"blocked","reason":"permission","wait_for":"permission","source":"screen","surface":"terminal","buffer":8589934593,"project":"/home/u/sample-app","turn":1,"request":1,"seen":false,"since_ms":1200,"checkpoints":0}}
+{"method":"review.propose","params":{"path":"/home/u/sample-app/src/lib.rs","patch":"--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1 +1 @@\n-fn a() {}\n+fn b() {}\n","title":"rename a"},"result":{"outcome":"partial","text":"fn a() {}\n"}}
+{"method":"checkpoint.diff","params":{"path":"/home/u/sample-app","session":"claude-4","n":3},"result":{"ref":"refs/ned/checkpoints/sample-app/claude-4/3","files":[{"path":"src/lib.rs","status":"modified","added":2,"removed":1}]}}

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+version = 1
+
+[ui]
+theme = "dusk"
+
+[modeline]
+position = true
+
+[notify]
+timeout_ms = 4000
+
+# This unknown key should warn without invalidating the other settings.
+[completion]
+style = "minimal"
+
+[faces.region]
+bg = "#3a3a3a"

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Hare"
+files = ["*.ha"]
+injection = "hare"
+
+[grammar]
+git = "https://git.sr.ht/~ecs/tree-sitter-hare"
+rev = "07035a248943575444aa0b893ffe306e1444c0ab"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 12b"],
+    ["'`", "\""],
+    ["%&*+<=>|-", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "//+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 8
+use_tabs = true
+tab_width = 8
+
+[mode]
+name = "hare"
+
+[queries]
+highlights = "helix/hare/highlights.scm"
+injections = "helix/hare/injections.scm"
+locals = "helix/hare/locals.scm"
+textobjects = "helix/hare/textobjects.scm"
+tags = "ned/hare/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "rune_literal"]

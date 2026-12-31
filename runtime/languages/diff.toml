@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Diff"
+files = ["*.diff", "*.patch", "*.rej"]
+injection = "diff|patch"
+
+[grammar]
+name = "diff"
+
+[queries]
+highlights = "ned/diff/highlights.scm"
+folds = "ned/diff/folds.scm"
+
+[fontify]
+tree_bytes_per_byte = 21.3

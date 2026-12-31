@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+"""Mock agent CLIs for tests of input during startup.
+
+    mock-agent CLI [--log PATH] [--wait-for PATH] [--startup SECONDS] [--still] [--die]
+               [--drop N] [--turn SECONDS]
+
+CLI is `claude`, `codex`, `gemini` or `opencode`. Each mock discards input during startup.
+With `--wait-for PATH` the startup countdown begins when the file appears.
+Its loading screen changes every 100 ms or stays still with `--still`. When ready, the mock
+draws its composer, echoes input and enables bracketed paste. With `--die` it exits instead.
+With `--drop N` it drops the first N pastes after startup without changing the screen.
+`--plain` leaves bracketed paste off. `--ignore-once` keeps the draft after the first submission.
+`--ignore-submit --replace-draft` replaces the draft and shows the old one in the transcript.
+
+Enter submits the input (a newline inside a bracketed paste is part of it): a turn of `--turn` seconds
+(1 by default) in each CLI's working screen, then idle again, the input holding what was typed during
+the turn. Escape clears the input; `exit` ends the program. Each prompt the mock takes is appended to
+the `--log` file as a JSON line, `{"via": "typed", "text": …}`; what it dropped as
+`{"via": "dropped", "text": …}`, and what it read during a turn as `{"via": "queued", "text": …}`.
+"""
+
+import codecs
+import json
+import os
+import select
+import sys
+import termios
+import time
+import tty
+
+ESC = "\x1b"
+PASTE_START, PASTE_END = ESC + "[200~", ESC + "[201~"
+RULE = "─" * 40
+SPINNER = "⠋"
+
+
+class Mock:
+    def __init__(self, cli, log, turn):
+        self.cli = cli
+        self.log_path = log
+        self.turn_seconds = turn
+        self.input = ""
+        self.note = "Ready."
+        self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self.pending = ""
+        self.pasting = False
+        self.drops = 0
+        self.redraw = False
+        self.footer = "  ⏎ send   ⇧⏎ newline"
+
+    def log(self, via, text):
+        if self.log_path:
+            with open(self.log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"cli": self.cli, "via": via, "text": text}, ensure_ascii=False) + "\n")
+
+    def show(self, title, lines):
+        head = f"{ESC}]0;{title}\x07" if title is not None else ""
+        sys.stdout.write(head + f"{ESC}[2J{ESC}[H" + "\n".join(lines) + "\n")
+        sys.stdout.flush()
+
+    def shown_input(self):
+        return self.input.replace("\n", " ⏎ ")
+
+    def idle(self):
+        text = self.shown_input()
+        if self.cli == "claude":
+            self.show("✳ Claude Code", [f"● {self.note}", "", RULE, f"❯ {text}", RULE, "  ? for shortcuts"])
+        elif self.cli == "codex":
+            self.show("codex", [f"• {self.note}", "", f"› {text}", "", self.footer])
+        elif self.cli == "gemini":
+            self.show(None, [f"✦ {self.note}", "", "╭" + RULE + "╮", f"│ > {text}", "╰" + RULE + "╯",
+                             "~/work   gemini-2.5-pro"])
+        else:
+            self.show(None, [f"  {self.note}", "", f"┃ {text}", "┃", "  enter send   ctrl+p commands"])
+
+    def working(self, prompt):
+        first = prompt.splitlines()[0] if prompt else ""
+        if self.cli == "claude":
+            self.show(f"{SPINNER} Claude Code",
+                      [f"> {first}", "", "✻ Thinking… (1s · esc to interrupt)", "", RULE, "❯ ", RULE])
+        elif self.cli == "codex":
+            self.show(f"{SPINNER} codex", [f"› {first}", "", "• Working (1s • esc to interrupt)"])
+        elif self.cli == "gemini":
+            self.show(None, [f"> {first}", "", f"{SPINNER} Thinking (esc to cancel, 1s)"])
+        else:
+            self.show(None, [f"┃ {first}", "", "  working   esc to interrupt"])
+
+    def loading(self, seconds, still, wait_for):
+        start = time.monotonic()
+        elapsed = 0.0
+        tick = 0
+        while elapsed < seconds:
+            if not still or tick == 0:
+                percent = min(99, int(elapsed * 100 / seconds))
+                self.show(None, [f"Starting {self.cli}… {percent}% ({tick})"])
+            if tick == 0 and wait_for:
+                while not os.path.exists(wait_for):
+                    self.drop_input()
+                start = time.monotonic()
+            tick += 1
+            self.drop_input()
+            elapsed = time.monotonic() - start
+
+    def drop_input(self):
+        got = read(0.1)
+        if got:
+            self.log("dropped", got)
+
+    def turn(self, prompt):
+        """A turn of `--turn` seconds; returns what was typed meanwhile, which the input takes after it."""
+        self.working(prompt)
+        start = time.monotonic()
+        queued = ""
+        while time.monotonic() - start < self.turn_seconds:
+            got = read(0.05)
+            if not got:
+                continue
+            # A paste's markers are not an interrupt.
+            if ESC in got.replace(PASTE_START, "").replace(PASTE_END, ""):
+                self.note = "Interrupted."
+                return queued
+            self.log("queued", got)
+            queued += got
+        first = prompt.splitlines()[0] if prompt else ""
+        self.note = f"Done: {first}"
+        return queued
+
+    def feed(self, data):
+        """Takes keys and pastes; returns the prompts submitted."""
+        self.pending += data
+        submitted = []
+        while self.pending:
+            if self.pasting:
+                end = self.pending.find(PASTE_END)
+                if end < 0:
+                    return submitted
+                text = self.pending[:end].replace("\r\n", "\n").replace("\r", "\n")
+                if self.drops:
+                    self.drops -= 1
+                    self.log("dropped", text)
+                    if self.redraw:
+                        self.note = "Status updated."
+                else:
+                    self.input += text
+                self.pending = self.pending[end + len(PASTE_END):]
+                self.pasting = False
+                continue
+            if self.pending.startswith(PASTE_START):
+                self.pending = self.pending[len(PASTE_START):]
+                self.pasting = True
+                continue
+            if self.pending.startswith(ESC):
+                if len(self.pending) < len(PASTE_START) and PASTE_START.startswith(self.pending):
+                    return submitted
+                self.pending = self.pending[1:]
+                self.input = ""
+                continue
+            char, self.pending = self.pending[0], self.pending[1:]
+            if char in "\r\n":
+                prompt, self.input = self.input.strip(), ""
+                if prompt:
+                    submitted.append(prompt)
+            elif char in "\x7f\b":
+                self.input = self.input[:-1]
+            else:
+                self.input += char
+        return submitted
+
+
+def read(timeout):
+    ready, _, _ = select.select([sys.stdin], [], [], timeout)
+    if not ready:
+        return None
+    data = os.read(sys.stdin.fileno(), 4096)
+    if not data:
+        sys.exit(0)
+    return MOCK.decoder.decode(data)
+
+
+def arguments(cli, args):
+    """The startup and logging options."""
+    opts = {"log": None, "wait-for": None, "startup": 3.5, "still": False, "die": False, "drop": 0, "turn": 1.0}
+    i = 0
+    while i < len(args):
+        name = args[i][2:] if args[i].startswith("--") else None
+        if name in ("still", "die", "redraw", "ignore-submit", "ignore-once", "replace-draft", "plain"):
+            opts[name], i = True, i + 1
+        elif name in opts:
+            kind = {"log": str, "wait-for": str, "startup": float, "drop": int, "turn": float}[name]
+            opts[name], i = kind(args[i + 1]), i + 2
+        else:
+            sys.exit(f"mock-agent: {cli} takes no argument {args[i]!r}")
+    return opts
+
+
+def main():
+    global MOCK
+    cli = sys.argv[1]
+    opts = arguments(cli, sys.argv[2:])
+    MOCK = Mock(cli, opts["log"], opts["turn"])
+    MOCK.drops = opts["drop"]
+    MOCK.redraw = opts.get("redraw", False)
+    saved = termios.tcgetattr(sys.stdin)
+    try:
+        tty.setcbreak(sys.stdin)
+        MOCK.loading(opts["startup"], opts["still"], opts["wait-for"])
+        if opts["die"]:
+            return 1
+        if not opts.get("plain"):
+            sys.stdout.write(ESC + "[?2004h")
+        typed = ""
+        MOCK.idle()
+        while True:
+            got, typed = typed or read(None), ""
+            if not got:
+                continue
+            if cli == "codex" and got == "\x0c":
+                MOCK.footer = "  ? for shortcuts"
+                MOCK.idle()
+                continue
+            for submitted in MOCK.feed(got):
+                if submitted == "exit":
+                    return 0
+                if opts.pop("ignore-once", False):
+                    MOCK.log("ignored", submitted)
+                    MOCK.input = submitted
+                    continue
+                if opts.get("ignore-submit"):
+                    MOCK.log("ignored", submitted)
+                    if opts.get("replace-draft"):
+                        MOCK.note = "Previous: " + submitted
+                        MOCK.input = submitted[:16] + " my new draft"
+                    continue
+                MOCK.log("typed", submitted)
+                typed += MOCK.turn(submitted)
+            MOCK.idle()
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
+
+
+MOCK = None
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,197 @@
+{
+  "description": "Cursors: a box that recolours the glyph under it, a box two cells wide over a CJK character, a bar, an underline, a hollow box in the unselected window, a hidden cursor, the fake cursors of multiple selections as a box run and a bar run, and a box at the end of a full row in the right fringe",
+  "fonts": "render.conf",
+  "cols": 60,
+  "rows": 8,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    },
+    {
+      "fg": "#f0ca54"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#c8c8d5"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#96a6c8"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        30,
+        7
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "box over x and wide 日本"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "bar between letters"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "underline under u"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "fake: "
+            },
+            {
+              "text": "b",
+              "style": 3,
+              "fake": "box"
+            },
+            {
+              "text": "ox and "
+            },
+            {
+              "text": "b",
+              "style": 1,
+              "fake": "bar"
+            },
+            {
+              "text": "ar"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "a row that fills its 28 cells"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " selected",
+            "style": 4
+          }
+        ],
+        "extend": 4
+      },
+      "cursors": [
+        {
+          "row": 0,
+          "col": 9,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 0,
+          "col": 20,
+          "cells": 2,
+          "shape": "box",
+          "style": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "shape": "bar",
+          "width": 2,
+          "style": 1
+        },
+        {
+          "row": 2,
+          "col": 16,
+          "shape": "underline",
+          "width": 2,
+          "style": 1
+        },
+        {
+          "row": 4,
+          "col": 28,
+          "shape": "box",
+          "style": 1
+        }
+      ]
+    },
+    {
+      "rect": [
+        30,
+        0,
+        30,
+        7
+      ],
+      "selected": false,
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "hollow box in the other window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "and a hidden one here",
+              "style": 5
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " unselected",
+            "style": 4
+          }
+        ],
+        "extend": 4
+      },
+      "cursors": [
+        {
+          "row": 0,
+          "col": 7,
+          "shape": "hollow",
+          "style": 1
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "shape": "hidden",
+          "style": 1
+        }
+      ]
+    }
+  ],
+  "dividers": [
+    {
+      "col": 30,
+      "row": 0,
+      "rows": 7
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

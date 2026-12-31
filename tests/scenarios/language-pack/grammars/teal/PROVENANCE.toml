@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Only the files needed to build tree-sitter-teal offline at the pinned revision.
+
+upstream = "https://github.com/euclidianAce/tree-sitter-teal"
+rev = "3db655924b2ff1c54fdf6371b5425ea6b5dccefe"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-11-10"
+fetched_with = "git init; git fetch --depth 1 https://github.com/euclidianAce/tree-sitter-teal 3db655924b2ff1c54fdf6371b5425ea6b5dccefe; git checkout FETCH_HEAD"
+modified = false
+
+[[grammar]]
+name = "teal"
+symbol = "tree_sitter_teal"
+dir = "."
+abi = 14
+
+[sha256]
+"LICENSE" = "b2ddc8d974b4a74abebd8a4ac19b8fbfa3f4d37ec5b88f748cdfda3c76a22797"
+"src/parser.c" = "a44edd27949edf1389722c4fc5208cdccc1ae4dd7cdbc8be64e4264916a4ab4c"
+"src/scanner.c" = "80fd61de93fdee3c7d936cfccc2dd118359728fc0c3d301f104323c806f1ac61"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1"
+"src/tree_sitter/parser.h" = "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"

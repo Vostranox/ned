@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Devicetree"
+files = ["*.dts", "*.dtsi", "*.dtso"]
+injection = "dts(i|o)?|devicetree|fdt"
+
+[grammar]
+git = "https://github.com/joelspadin/tree-sitter-devicetree"
+rev = "e78bf56f206cb47bee28a217423acb651e076848"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 124b"],
+    ["*", ". 23"],
+    [",#@-", "_"],
+    ["%&+<=>|", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+use_tabs = true
+tab_width = 4
+
+[mode]
+name = "devicetree"
+
+[queries]
+highlights = "helix/devicetree/highlights.scm"
+tags = "ned/devicetree/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "byte_string_literal", "system_lib_string"]

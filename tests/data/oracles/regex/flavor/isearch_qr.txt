@@ -1,0 +1,73 @@
+LAX	foo	0-3,4-7,8-11,12-15,16-19,24-27,131-134,145-148
+LAX	Foo	0-3
+LAX	foo bar	0-23,24-30,131-142
+LAX	defun buffer	32-44
+LAX	make string	95-106,107-118,119-130
+LAX	(let ((	55-62
+LAX	foo  x	131-137
+LAX	FOO	8-11
+LAX	 x	131-137
+QR	nil	"foo"	"bar"	"Bar bar BAR bar bar_bar barbar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+bar  x  bar | bar
+bar
+"
+QR	nil	"foo"	"Bar"	"Bar Bar BAR Bar Bar_bar Barbar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+Bar  x  bar | Bar
+bar
+"
+QR	nil	"make-string"	"build-text"	"Foo foo FOO fOO foo_bar foobar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+build-text make_string MAKE STRING
+foo  x  bar | foo
+bar
+"
+QR	nil	"buf"	"b"	"Foo foo FOO fOO foo_bar foobar
+(defun bfer-name ()
+  (let ((b (current-bfer)))
+    b))
+make-string make_string MAKE STRING
+foo  x  bar | foo
+bar
+"
+QR	nil	"FOO"	"bar"	"Foo foo bar fOO foo_bar foobar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+foo  x  bar | foo
+bar
+"
+QR	t	"\\(foo\\)\\(_?bar\\)"	"\\2-\\1"	"Foo foo FOO fOO _bar-foo bar-foo
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+foo  x  bar | foo
+bar
+"
+QR	t	"foo"	"x\\&y"	"XFooy xfooy XFOOY xfOOy xfooy_bar xfooybar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+xfooy  x  bar | xfooy
+bar
+"
+QR	t	"fo+"	"word"	"Word word WORD word word_bar wordbar
+(defun buffer-name ()
+  (let ((buf (current-buffer)))
+    buf))
+make-string make_string MAKE STRING
+word  x  bar | word
+bar
+"

@@ -1,0 +1,80 @@
+{
+  "description": "An input method's composition mid-line as the core draws it: mozc converting 日本語の, inline at point in the text's colour, the segment it converts (日本語) underlined twice (ime-preedit-segment), the rest once (ime-preedit), the cursor at the segment and the line's tail moved right. Nothing else draws it.",
+  "fonts": "render.conf",
+  "font": {
+    "fallback_lang": "ja"
+  },
+  "cols": 30,
+  "rows": 3,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "double",
+        "color": "#c8c8d5"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "line",
+        "color": "#c8c8d5"
+      }
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        30,
+        2
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "東京都「"
+            },
+            {
+              "text": "日本語",
+              "style": 1
+            },
+            {
+              "text": "の",
+              "style": 2
+            },
+            {
+              "text": "テキスト」。"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " note.txt  1:4"
+          }
+        ]
+      },
+      "cursors": [
+        {
+          "row": 0,
+          "col": 8,
+          "shape": "bar",
+          "width": 2,
+          "style": 3
+        }
+      ]
+    }
+  ]
+}

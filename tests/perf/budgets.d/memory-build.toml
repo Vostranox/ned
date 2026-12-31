@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B17]
+title = "memory"
+gate = "laptop"
+
+# Allow for L1 layouts and long-line checkpoints beyond the 3 MiB L2 cache.
+[[B17.limit]]
+name = "layout_per_view"
+max = 3.3
+unit = "MB"
+provisional = false
+
+[[B17.limit]]
+name = "snapshot_per_view"
+max = 16.0
+unit = "KB"
+
+# Three 2048² mask pages and six 1024² RGBA pages take 36 MiB.
+[[B17.limit]]
+name = "atlas"
+max = 36.0
+unit = "MiB"
+
+[[B17.limit]]
+name = "matcher_per_item"
+max = 113.0
+unit = "B"
+provisional = false
+
+[[B17.limit]]
+name = "scrollback_100k_lines"
+max = 10.0
+unit = "MiB"
+provisional = false
+
+[[B17.limit]]
+name = "agent_terminals_10x100k"
+max = 200.0
+unit = "MiB"
+provisional = false
+
+[B28]
+title = "incremental debug rebuild after a ned-core edit"
+gate = "laptop"
+
+[[B28.limit]]
+name = "rebuild_core_edit"
+max = 20.0
+unit = "s"
+
+[B37]
+title = "idle RSS, one window, cached Vulkan driver"
+gate = "laptop"
+
+[[B37.limit]]
+name = "idle_rss"
+max = 100.0
+unit = "MB"
+provisional = false

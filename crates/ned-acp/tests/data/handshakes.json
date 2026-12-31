@@ -1,0 +1,381 @@
+{
+  "claude": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentCapabilities": {
+        "_meta": {
+          "claudeCode": {
+            "promptQueueing": true
+          },
+          "authStatus": {}
+        },
+        "promptCapabilities": {
+          "image": true,
+          "embeddedContext": true
+        },
+        "mcpCapabilities": {
+          "http": true,
+          "sse": true,
+          "acp": true
+        },
+        "auth": {
+          "logout": {},
+          "status": {}
+        },
+        "quota": {},
+        "providers": {},
+        "loadSession": true,
+        "sessionCapabilities": {
+          "additionalDirectories": {},
+          "close": {},
+          "delete": {},
+          "fork": {},
+          "list": {},
+          "options": {},
+          "resume": {},
+          "status": {},
+          "systemPrompt": {
+            "mode": {
+              "override": {}
+            }
+          },
+          "title": {}
+        }
+      },
+      "agentInfo": {
+        "name": "@agentclientprotocol/claude-agent-acp",
+        "title": "Claude Agent",
+        "version": "0.117.1"
+      },
+      "authMethods": [
+        {
+          "id": "claude-ai-login",
+          "type": "terminal",
+          "name": "Claude Subscription",
+          "args": ["--cli", "auth", "login", "--claudeai"]
+        },
+        {
+          "id": "console-login",
+          "type": "terminal",
+          "name": "Anthropic Console",
+          "args": ["--cli", "auth", "login", "--console"]
+        }
+      ],
+      "_meta": {
+        "sessionRead": {
+          "supported": true
+        },
+        "steering": {
+          "supported": true
+        }
+      }
+    },
+    "error": {
+      "code": -32000,
+      "message": "Authentication required"
+    },
+    "--hide-claude-auth": {
+      "authMethods": [],
+      "error": {
+        "code": -32000,
+        "message": "Authentication required: Sign in with an API key or a Console account to use this integration."
+      }
+    }
+  },
+  "cline": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentCapabilities": {
+        "loadSession": true,
+        "promptCapabilities": {
+          "image": true,
+          "audio": false,
+          "embeddedContext": false
+        }
+      },
+      "agentInfo": {
+        "name": "cline",
+        "version": "3.0.76"
+      },
+      "authMethods": [
+        {
+          "id": "cline",
+          "name": "Sign in with Cline"
+        },
+        {
+          "id": "cline-pass",
+          "name": "Sign in with ClinePass"
+        },
+        {
+          "id": "openai-codex",
+          "name": "Sign in with ChatGPT Subscription"
+        }
+      ]
+    },
+    "error": {
+      "code": -32000,
+      "message": "Authentication required: Call authenticate before starting a session"
+    }
+  },
+  "copilot": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentCapabilities": {
+        "auth": {
+          "logout": {}
+        },
+        "loadSession": true,
+        "mcpCapabilities": {
+          "http": true,
+          "sse": true
+        },
+        "promptCapabilities": {
+          "image": true,
+          "audio": false,
+          "embeddedContext": true
+        },
+        "sessionCapabilities": {
+          "close": {},
+          "list": {}
+        }
+      },
+      "agentInfo": {
+        "name": "Copilot",
+        "title": "Copilot",
+        "version": "1.0.126"
+      },
+      "authMethods": [
+        {
+          "id": "copilot-login",
+          "name": "Log in with Copilot CLI",
+          "description": "Run `copilot login` in the terminal",
+          "_meta": {
+            "terminal-auth": {
+              "command": "copilot",
+              "args": [
+                "login"
+              ],
+              "label": "Copilot Login"
+            }
+          }
+        }
+      ],
+      "_meta": {
+        "steering": {
+          "supported": true
+        }
+      }
+    },
+    "error": {
+      "code": -32000,
+      "message": "Authentication required"
+    }
+  },
+  "gemini": {
+    "initialize": {
+      "protocolVersion": 1,
+      "authMethods": [
+        {
+          "id": "oauth-personal",
+          "name": "Log in with Google",
+          "description": "Log in with your Google account"
+        },
+        {
+          "id": "gemini-api-key",
+          "name": "Gemini API key",
+          "description": "Use an API key with Gemini Developer API",
+          "_meta": {
+            "api-key": {
+              "provider": "google"
+            }
+          }
+        },
+        {
+          "id": "vertex-ai",
+          "name": "Vertex AI",
+          "description": "Use an API key with Vertex AI GenAI API"
+        },
+        {
+          "id": "gateway",
+          "name": "AI API Gateway",
+          "description": "Use a custom AI API Gateway",
+          "_meta": {
+            "gateway": {
+              "protocol": "google",
+              "restartRequired": "false"
+            }
+          }
+        }
+      ],
+      "agentInfo": {
+        "name": "gemini-cli",
+        "title": "Gemini CLI",
+        "version": "0.73.0"
+      },
+      "agentCapabilities": {
+        "loadSession": true,
+        "sessionCapabilities": {
+          "close": {}
+        },
+        "promptCapabilities": {
+          "image": true,
+          "audio": true,
+          "embeddedContext": true
+        },
+        "mcpCapabilities": {
+          "http": true,
+          "sse": true
+        }
+      }
+    },
+    "error": {
+      "code": -32000,
+      "message": "Gemini API key is missing or not configured."
+    }
+  },
+  "kilo": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentCapabilities": {
+        "loadSession": true,
+        "mcpCapabilities": {
+          "http": true,
+          "sse": true
+        },
+        "promptCapabilities": {
+          "embeddedContext": true,
+          "image": true
+        },
+        "sessionCapabilities": {
+          "close": {},
+          "fork": {},
+          "list": {},
+          "resume": {}
+        }
+      },
+      "authMethods": [
+        {
+          "description": "Run `kilo auth login` in the terminal",
+          "name": "Login with Kilo",
+          "id": "kilo-login"
+        }
+      ],
+      "agentInfo": {
+        "name": "Kilo",
+        "version": "7.8.44"
+      }
+    },
+    "error": {
+      "code": -32603,
+      "message": "Internal error: OpenCode service failure",
+      "data": {
+        "service": "directory"
+      }
+    }
+  },
+  "opencode": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentCapabilities": {
+        "loadSession": true,
+        "mcpCapabilities": {
+          "http": true,
+          "sse": true
+        },
+        "promptCapabilities": {
+          "embeddedContext": true,
+          "image": true
+        },
+        "sessionCapabilities": {
+          "close": {},
+          "fork": {},
+          "list": {},
+          "resume": {}
+        }
+      },
+      "authMethods": [
+        {
+          "description": "Run `opencode auth login` in the terminal",
+          "name": "Login with opencode",
+          "id": "opencode-login"
+        }
+      ],
+      "agentInfo": {
+        "name": "OpenCode",
+        "version": "1.19.6"
+      }
+    },
+    "error": {
+      "code": -32603,
+      "message": "Internal error: OpenCode service failure",
+      "data": {
+        "service": "directory"
+      }
+    }
+  },
+  "qwen": {
+    "initialize": {
+      "protocolVersion": 1,
+      "agentInfo": {
+        "name": "qwen-code",
+        "title": "Qwen Code",
+        "version": "0.30.0"
+      },
+      "authMethods": [
+        {
+          "id": "openai",
+          "name": "Use OpenAI API key",
+          "description": "Requires setting the `OPENAI_API_KEY` environment variable",
+          "_meta": {
+            "type": "terminal",
+            "args": [
+              "--auth-type=openai"
+            ]
+          }
+        }
+      ],
+      "agentCapabilities": {
+        "loadSession": true,
+        "promptCapabilities": {
+          "image": true,
+          "audio": true,
+          "embeddedContext": true
+        },
+        "sessionCapabilities": {
+          "list": {},
+          "resume": {}
+        },
+        "mcpCapabilities": {
+          "sse": true,
+          "http": true
+        },
+        "_meta": {
+          "imageCapability": {
+            "autoHandlesWrongModel": true,
+            "maxBytes": 10380902,
+            "maxImagesPerTurn": 4
+          }
+        }
+      }
+    },
+    "error": {
+      "code": -32000,
+      "message": "Authentication required: Use /auth to sign in or configure a model first.",
+      "data": {
+        "authMethods": [
+          {
+            "id": "openai",
+            "name": "Use OpenAI API key",
+            "description": "Requires setting the `OPENAI_API_KEY` environment variable",
+            "_meta": {
+              "type": "terminal",
+              "args": [
+                "--auth-type=openai"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

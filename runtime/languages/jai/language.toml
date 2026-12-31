@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Jai"
+files = ["*.jai"]
+injection = "jai"
+
+[grammar]
+git = "https://github.com/constantitus/tree-sitter-jai"
+rev = "3f8ee754d6531a1672d9e36cd54e81580fcec02c"
+
+[syntax]
+overrides = "jai"
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|$", "."],
+    ["*", ". 23n"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "//"
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "jai"
+
+[queries]
+tags = "ned/jai/tags.scm"
+
+[fontify]
+# Only the tree knows which word ends a #string.
+boundaries = false
+comment_nodes = ["comment", "block_comment"]
+string_nodes = ["string", "string_directive"]

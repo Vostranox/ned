@@ -1,0 +1,3 @@
+size 20x3 fg #e4e4e4 bg #181818
+cursor 13,0 visible=false shape=Block
+row 0 |hidden cursor|

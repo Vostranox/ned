@@ -1,0 +1,20 @@
+# sample.toml -- language-layer probe
+[package]
+name = "probe"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tree-sitter = "0.27.1"
+ropey = { version = "1.6.1", features = ["simd"] }
+
+[[bin]]
+name = "probe"
+path = "src/main.rs"
+
+[profile.release]
+debug = "line-tables-only"
+array = [
+    1,
+    2,
+]

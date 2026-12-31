@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `comment`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/stsewd/tree-sitter-comment"
+rev = "66272d2b6c73fb61157541b69dd0a7ce7b42a5ad"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/stsewd/tree-sitter-comment/tar.gz/66272d2b6c73fb61157541b69dd0a7ce7b42a5ad"
+modified = false
+link = "dynamic"
+
+[[grammar]]
+name = "comment"
+symbol = "tree_sitter_comment"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE" = "711e47fad3c2f298c4fdd21cc54b147ab1a73648b530c9940a0327e2cc905248"
+"src/parser.c" = "bb4ae2d22ac66a1bf48787102302cb9f3f139c34b616b3ff69efab8b4b734817"
+"src/scanner.c" = "3e92aef5b0ee6ba1bd85e92302aa86449607562c3b1af77cc9b550f9b36613cf"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+"src/tree_sitter_comment/chars.c" = "8b90b92e93b62f8f53ce8894eddb75acf5afee856f0b35b10b5116f0c660c7f7"
+"src/tree_sitter_comment/chars.h" = "4b2051839d8f20b4328c6b49428c668f59a0ad17d46351c3d02c0c235e3649f6"
+"src/tree_sitter_comment/parser.c" = "9c99fbc26ae4c2d7c0278372dee07dcd5e5249257ec2deb82b6e4df5cacb6fed"
+"src/tree_sitter_comment/parser.h" = "afbb35d18af263ac69a0e13e554d2c84a16e88a0e4f9e15b4b099c47abd0d890"
+"src/tree_sitter_comment/tokens.h" = "f9bf95b9e9ff465444055213c908fd5d323d91b6a630332e22c4c419f84c1c20"

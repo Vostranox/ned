@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `lua`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/tree-sitter-grammars/tree-sitter-lua"
+rev = "10fe0054734eec83049514ea2e718b2a56acd0c9"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE.md"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/tree-sitter-grammars/tree-sitter-lua/tar.gz/10fe0054734eec83049514ea2e718b2a56acd0c9"
+modified = false
+link = "static"
+
+[[grammar]]
+name = "lua"
+symbol = "tree_sitter_lua"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE.md" = "9a32b02e4c917b1ce6b5e79d8ea81e25cefd7f27d89c7235f2afb262c06cf32e"
+"src/parser.c" = "933206d96a78f7785c13b2600182f1527dcd755c200b1271bb5bc4d8da4b17b3"
+"src/scanner.c" = "35bbd630b5a7421d46d2e91185eeea09bf78565d44cb676b63ca20d0f1b54bbd"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "31e60a1bff6f715afacce03b5b70efe42b58371b4f9595dd4af52a577ff9608c"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

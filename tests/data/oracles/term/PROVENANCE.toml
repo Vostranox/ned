@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `term` oracle suite.
+
+suite = "term"
+feeds = ["golden term-keys", "golden term-extract", "golden term-osc", "PNG terminal scenes"]
+imported = "2026-10-14"
+
+notes = [
+  "out/ holds five PTY streams and final screens, the fish prompt summary and the real winit key captures.",
+  "Two program names in out/htop-ghostty.raw were replaced by invented ones of the same length (sample-app-server, sample-apps).",
+  "The two nested.sh examples show the capture setup in a private headless sway. The delays are approximate and screenshot steps are omitted. vkbd reads the 57 chords from out/win-fkr/keys.vk.",
+  "out/agent-stand-in.* records tests/data/agents/claude, a scripted stand-in, not Claude Code: no capture here holds output of a proprietary program. Its final screen is what the script draws last.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "real programs on PTYs (bash, fish, nvim, htop) with libghostty-vt primary and alacritty_terminal shadow; fish_key_reader and nvim keytrans() for keys"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "not re-run: real programs on PTYs"
+result = "the capture reads no file of ~/.emacs.d, so the update cannot change it; the files stay"
+
+[[command]]
+run = "TG=$TG target/release/probe keys logs/keys.json"
+produces = ["logs/keys.json", "logs/keys.md"]
+
+[[command]]
+run = "TG=$TG target/release/probe oracle fish ; TG=$TG target/release/probe oracle nvim"
+produces = ["logs/nvim-keys-ghostty.log", "logs/nvim-keys-alacritty.log"]
+
+[[command]]
+run = "TG=$TG target/release/probe tui ghostty alacritty 120 36 out/htop-ghostty \"quiet:800,dump:start,key:<f2>,quiet:500,key:<escape>,key:<down>,key:q\" -- htop"
+produces = [
+  "out/bash-legacy-ghostty.raw", "out/bash-legacy-ghostty.final.primary.txt",
+  "out/fish133.raw", "out/fish133.final.primary.txt", "out/fish133.summary",
+  "out/htop-ghostty.raw", "out/htop-ghostty.final.primary.txt",
+  "out/nvim-ghostty.raw", "out/nvim-ghostty.final.primary.txt",
+]
+note = "the same harness captured bash, fish and nvim; tools/ptycap.py captures raw PTY streams"
+
+[[command]]
+run = "PTYCAP_RAW=out/agent-stand-in.raw python3 -I tools/ptycap.py 5 100 30 --send 0.6:61736b2032732061626f757420746865206275696c640d --send 2.6:31 -- python3 -I ../../agents/claude"
+produces = ["out/agent-stand-in.raw"]
+note = "2026-12-24: the prompt `ask 2s about the build`, `1` in the permission dialog, then the idle screen"
+
+[[command]]
+run = "python3 -I tools/last_screen.py 30 < out/agent-stand-in.raw > out/agent-stand-in.final.primary.txt"
+produces = ["out/agent-stand-in.final.primary.txt"]
+note = "reads the bytes after the last clear, without a terminal; run it after every new capture"
+
+[[command]]
+run = 'tools/nested.sh out/win-fkr "sleep:2,keys:out/win-fkr/keys.vk" -- --primary ghostty --shadow alacritty --out out/win-fkr/run -- fish_key_reader -c'
+produces = ["out/win-fkr/run.keys.jsonl"]
+note = "The first run missed the initial key press and recorded 211 events."
+
+[[command]]
+run = 'tools/nested.sh out/win-fkr2 "sleep:2,keys:out/win-fkr/keys.vk" -- --primary ghostty --shadow alacritty --cols 100 --rows 68 --out out/win-fkr2/run -- fish_key_reader -c'
+produces = ["out/win-fkr2/run.keys.jsonl"]
+note = "The second run recorded all 212 events after vkbd tapped Shift to switch keymaps."
+
+[[command]]
+run = "python3 -I compile/capture.py compile/crate -- cargo build ; python3 -I compile/capture.py compile -- python3 interleave.py"
+note = "compile I/O interleaving captures"

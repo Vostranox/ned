@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `slang`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/Vostranox/tree-sitter-slang"
+rev = "1d165c8ed6158d77a9ca940b2414b63e9e122f51"
+pinned_by = "three fixes on top of tree-sitter-grammars/tree-sitter-slang 1dbcc4a: attributes on every declaration, optional semicolon after type definitions, a function wins over a bare type"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-12-30"
+fetched_with = "curl https://codeload.github.com/Vostranox/tree-sitter-slang/tar.gz/1d165c8ed6158d77a9ca940b2414b63e9e122f51"
+modified = false
+link = "dynamic"
+
+[[grammar]]
+name = "slang"
+symbol = "tree_sitter_slang"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE" = "188fdcca13247f567cddb0d5155c622de1a6cf3f0245e52f0986907b6c2819f5"
+"src/parser.c" = "5b9587e11494dbdeef78c543acc259f5ea9704f46a886ab9a2c63ccbf25478c1"
+"src/scanner.c" = "61536ee5f6ef5d6e1163d481a514505acd03db6ec16702e54d74c9abbc95ff3b"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "31e60a1bff6f715afacce03b5b70efe42b58371b4f9595dd4af52a577ff9608c"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"
+"src/tree_sitter/runtime.h" = "51c20c6066329f0871ee68158df001e6154251bd7fa7b7e263ea93b47dca553d"

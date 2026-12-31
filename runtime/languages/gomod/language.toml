@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "go.mod"
+files = ["go.mod"]
+injection = "gomod"
+
+[grammar]
+git = "https://github.com/camdencheek/tree-sitter-go-mod"
+rev = "6efb59652d30e0e9cd5f3b3a669afd6f1a926d3c"
+
+# Use tabs to match gofmt.
+[syntax]
+entries = [
+    ["\n", "> b"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "// "
+start_skip = "//+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 4
+tab_width = 4
+use_tabs = true
+
+[mode]
+name = "go-mod"
+
+[queries]
+highlights = "ned/gomod/highlights.scm"
+injections = "ned/gomod/injections.scm"

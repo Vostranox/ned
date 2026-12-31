@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Catppuccin Mocha (https://github.com/catppuccin/catppuccin)
+# Copyright (c) 2021 Catppuccin. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "catppuccin-mocha"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#1e1e2e"
+"bg-alt" = "#181825"
+"fg" = "#cdd6f4"
+"fg-dim" = "#7f849c"
+"accent" = "#cba6f7"
+"selection" = "#45475a"
+"cursor" = "#f5e0dc"
+"red" = "#f38ba8"
+"orange" = "#fab387"
+"yellow" = "#f9e2af"
+"green" = "#a6e3a1"
+"cyan" = "#94e2d5"
+"blue" = "#89b4fa"
+"magenta" = "#f5c2e7"
+"keyword" = "#cba6f7"
+"comment" = "#9399b2"
+"property" = "#b4befe"
+"operator" = "#89dceb"
+"punctuation" = "#9399b2"
+"macro" = "#89dceb"
+"ansi-black" = "#45475a"
+"ansi-white" = "#bac2de"
+"ansi-bright-black" = "#585b70"
+"ansi-bright-white" = "#a6adc8"

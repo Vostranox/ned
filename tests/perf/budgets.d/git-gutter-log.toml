@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B52]
+title = "gutter rediff, 40 000 lines with 200 edits of each kind"
+gate = "A/B + laptop"
+
+[[B52.limit]]
+name = "diff_40k"
+max = 3.0
+unit = "ms"
+
+[[B52.limit]]
+name = "diff_40k_auto"
+max = 3.0
+unit = "ms"
+
+[B53]
+title = "first log screen, a repository of 2 000 commits"
+gate = "laptop"
+
+[[B53.limit]]
+name = "first_log_screen"
+max = 60.0
+unit = "ms"

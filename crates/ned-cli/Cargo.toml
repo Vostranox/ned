@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-cli"
+description = "The thin ned client library: hand-off, client subcommands, hook, mcp and the ned-edit/ned-askpass personalities"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+autobins = false
+
+[lints]
+workspace = true
+
+[features]
+rmcp = ["dep:rmcp"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-rpc = { path = "../ned-rpc", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys"] }
+ned-api-proto = { path = "../ned-api-proto", default-features = false }
+rmcp = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["io-std"] }
+futures-util = { workspace = true }
+tokio-util = { workspace = true, features = ["io"] }
+
+[dev-dependencies]
+ned-app = { path = "../ned-app", default-features = false, features = ["lua54"] }
+ned-core = { path = "../ned-core", default-features = false }

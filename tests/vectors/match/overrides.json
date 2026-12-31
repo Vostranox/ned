@@ -1,0 +1,345 @@
+[
+ {
+  "file": "html.md",
+  "kind": "ix1",
+  "skip": true,
+  "reason": "ned has no HTML language (no HTML grammar is vendored), so the HTML blocks of Markdown are not parsed and `x` finds no element there; the oracle's Emacs parses them with its html grammar"
+ },
+ {
+  "file": "html.md",
+  "kind": "ax1",
+  "skip": true,
+  "reason": "ned has no HTML language (no HTML grammar is vendored), so the HTML blocks of Markdown are not parsed and `x` finds no element there; the oracle's Emacs parses them with its html grammar"
+ },
+ {
+  "file": "html.md",
+  "kind": "ix2",
+  "skip": true,
+  "reason": "ned has no HTML language (no HTML grammar is vendored), so the HTML blocks of Markdown are not parsed and `x` finds no element there; the oracle's Emacs parses them with its html grammar"
+ },
+ {
+  "file": "html.md",
+  "kind": "ax2",
+  "skip": true,
+  "reason": "ned has no HTML language (no HTML grammar is vendored), so the HTML blocks of Markdown are not parsed and `x` finds no element there; the oracle's Emacs parses them with its html grammar"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "around_insidef",
+  "index": 1,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "around_insidef",
+  "index": 2,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "around_twicef",
+  "index": 1,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "around_twicef",
+  "index": 2,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "thricef",
+  "index": 1,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "thricef",
+  "index": 2,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "twicef",
+  "index": 1,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "twicef",
+  "index": 2,
+  "ned": [
+   "ERR:No matching text object here"
+  ],
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 2,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 3,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 4,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 5,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 6,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 7,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "af1",
+  "index": 8,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 2,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 3,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 4,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 5,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 6,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 7,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "sample.glsl",
+  "kind": "if1",
+  "index": 8,
+  "ned": "ERR:No matching text object here",
+  "reason": "the oracle's glsl-ts-mode parses GLSL with the C grammar, which reads `layout(std140) uniform Block { ... }` as a function definition; ned parses GLSL with the GLSL grammar, where the block is no function"
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "af1",
+  "index": 0,
+  "through": 9,
+  "ned": "ERR:No matching text object here",
+  "reason": "The initial line is a comment, with no enclosing function."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "af1",
+  "index": 54,
+  "through": 76,
+  "ned": [
+   270,
+   392
+  ],
+  "reason": "The CMake parser finds the function through endfunction()."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "af2",
+  "index": 0,
+  "through": 9,
+  "ned": "ERR:No matching text object here",
+  "reason": "The initial line is a comment, with no enclosing function."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "ic1",
+  "index": 0,
+  "through": 6,
+  "ned": [
+   0,
+   40
+  ],
+  "reason": "The CMake line comment ends before its newline and has no enclosing comment."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "ic2",
+  "index": 0,
+  "through": 6,
+  "ned": "ERR:No matching text object here",
+  "reason": "The CMake line comment ends before its newline and has no enclosing comment."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "ac1",
+  "index": 0,
+  "through": 6,
+  "ned": [
+   0,
+   40
+  ],
+  "reason": "The CMake line comment ends before its newline and has no enclosing comment."
+ },
+ {
+  "file": "CMakeLists.txt",
+  "kind": "ac2",
+  "index": 0,
+  "through": 6,
+  "ned": "ERR:No matching text object here",
+  "reason": "The CMake line comment ends before its newline and has no enclosing comment."
+ },
+ {
+  "file": "sample.cpp",
+  "kind": "at1",
+  "index": 19,
+  "through": 54,
+  "ned": [
+   143,
+   474
+  ],
+  "reason": "The whole class template includes its header and final semicolon."
+ },
+ {
+  "file": "sample.cpp",
+  "kind": "around_twicet",
+  "index": 5,
+  "through": 13,
+  "ned": [
+   [
+    143,
+    474
+   ],
+   "ERR:No larger matching scope here"
+  ],
+  "reason": "The whole class template includes its header and final semicolon."
+ },
+ {
+  "file": "sample.cpp",
+  "kind": "around_insidet",
+  "index": 5,
+  "through": 13,
+  "ned": [
+   [
+    143,
+    474
+   ],
+   [
+    189,
+    473
+   ]
+  ],
+  "reason": "The whole class template includes its header and final semicolon."
+ },
+ {
+  "file": "sample.hlsl",
+  "kind": "af1",
+  "index": 55,
+  "through": 61,
+  "ned": [
+   877,
+   972
+  ],
+  "reason": "The function template includes its template header."
+ },
+ {
+  "file": "sample.hlsl",
+  "kind": "around_twicef",
+  "index": 14,
+  "through": 15,
+  "ned": [
+   [
+    877,
+    972
+   ],
+   "ERR:No larger matching scope here"
+  ],
+  "reason": "The function template includes its template header."
+ },
+ {
+  "file": "sample.hlsl",
+  "kind": "around_insidef",
+  "index": 14,
+  "through": 15,
+  "ned": [
+   [
+    877,
+    972
+   ],
+   [
+    933,
+    972
+   ]
+  ],
+  "reason": "The function template includes its template header."
+ }
+]

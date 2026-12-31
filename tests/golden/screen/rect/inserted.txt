@@ -1,0 +1,23 @@
+ 2 XYabcd
+ 1 XYefgh
+3  XYijkl
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ N   scratch  3:2                                                 ⋯2  UTF-8/LF
+

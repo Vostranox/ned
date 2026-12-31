@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B31]
+title = "special-buffer refresh (sections or keyed) at 100 k diff lines / 10 k dired entries, core time per batch"
+gate = "A/B + laptop"
+
+[[B31.limit]]
+name = "refresh"
+max = 2.0
+unit = "ms"

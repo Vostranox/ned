@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Lua"
+files = ["*.lua", "*.rockspec"]
+interpreters = ["lua[0-9.]*", "luajit"]
+injection = "lua"
+errors = "override"
+
+[grammar]
+name = "lua"
+
+[queries]
+highlights = "ned/lua/highlights.scm"
+injections = "ned/lua/injections.scm"
+locals = "ned/lua/locals.scm"
+textobjects = "ned/lua/textobjects.scm"
+tags = "ned/lua/tags.scm"
+folds = "ned/lua/folds.scm"
+rainbows = "ned/lua/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 32.3
+comment_nodes = ["comment"]
+string_nodes = ["string"]

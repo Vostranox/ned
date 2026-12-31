@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Typst"
+files = ["*.typ", "*.typst"]
+injection = "typ|typst"
+
+[grammar]
+git = "https://github.com/uben0/tree-sitter-typst"
+rev = "13863ddcbaa7b68ee6221cea2e3143415e64aea4"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["$", "$$"],
+    ["'", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "typst"
+
+[queries]
+highlights = "ned/typst/highlights.scm"
+injections = "ned/typst/injections.scm"
+textobjects = "ned/typst/textobjects.scm"
+tags = "ned/typst/tags.scm"
+folds = "ned/typst/folds.scm"

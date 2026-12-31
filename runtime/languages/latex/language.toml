@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "LaTeX"
+files = ["*.tex", "*.ltx", "*.sty", "*.cls", "*.clo", "*.bbl", "*.dtx", "*.ins"]
+injection = "tex|latex"
+
+[grammar]
+git = "https://github.com/latex-lsp/tree-sitter-latex"
+rev = "8c75e93cd08ccb7ce1ccab22c1fbd6360e3bcea6"
+
+[syntax]
+entries = [
+    ["'\u00B7", "w"],
+    ["\n\u000C", ">"],
+    ["\"&_", "."],
+    ["$", "$$"],
+    ["%", "<"],
+    ["@", "_"],
+    ["\\", "/"],
+]
+ignore_comments = false
+
+[comment]
+start = "%"
+start_skip = "%+ *"
+add = 1
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "latex"
+parent = "text"
+
+[queries]
+highlights = "ned/latex/highlights.scm"
+injections = "ned/latex/injections.scm"
+textobjects = "ned/latex/textobjects.scm"
+folds = "ned/latex/folds.scm"

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Git Config"
+files = [
+    ".gitconfig", "gitconfig", "*.gitconfig", ".git/config", ".config/git/config", ".gitmodules",
+    "config.worktree", ".lfsconfig",
+]
+injection = "git-?config"
+
+[grammar]
+git = "https://github.com/the-mikedavis/tree-sitter-git-config"
+rev = "0fbc9f99d5a28865f9de8427fb0672d66f9d83a5"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    [";#", "<"],
+    ["-", "_"],
+    ["=", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "[;#]+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+use_tabs = true
+
+[mode]
+name = "gitconfig"
+parent = "text"
+
+[queries]
+highlights = "helix/git-config/highlights.scm"
+injections = "helix/git-config/injections.scm"
+textobjects = "helix/git-config/textobjects.scm"
+tags = "ned/git-config/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string", "subsection_name"]

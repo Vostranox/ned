@@ -1,0 +1,9 @@
+Foo.java:3: error: incompatible types: String cannot be converted to int
+        int x = "s";
+                ^
+Foo.java:4: error: cannot find symbol
+        undefinedCall();
+        ^
+  symbol:   method undefinedCall()
+  location: class Foo
+2 errors

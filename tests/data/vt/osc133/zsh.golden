@@ -1,0 +1,23 @@
+mark A 0,0 exit=None
+mark B 0,6 exit=None
+mark C 1,0 exit=None
+mark D 2,0 exit=Some(0)
+mark A 2,0 exit=None
+mark B 2,6 exit=None
+mark C 3,0 exit=None
+mark D 3,0 exit=Some(1)
+mark A 3,0 exit=None
+mark B 3,6 exit=None
+mark A 4,0 exit=None
+mark B 4,6 exit=None
+mark C 5,0 exit=None
+mark D 5,0 exit=Some(0)
+mark A 5,0 exit=None
+mark B 5,6 exit=None
+mark C 6,0 exit=None
+cwd /work/demo
+cwd /work/demo
+cwd /work/demo
+cwd /work/demo
+cwd /tmp
+output 1,0..1,1

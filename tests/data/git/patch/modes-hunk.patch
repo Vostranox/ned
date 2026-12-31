@@ -1,0 +1,8 @@
+diff --git script.sh script.sh
+index c07ce13..d355dd9
+--- script.sh
++++ script.sh
+@@ -1,2 +1,3 @@
+ #!/bin/sh
+ echo one
++two

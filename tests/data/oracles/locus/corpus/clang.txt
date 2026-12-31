@@ -1,0 +1,17 @@
+In file included from main.c:1:
+./foo.h:1:38: error: use of undeclared identifier 'undefined_symbol'
+    1 | static inline int foo(void) { return undefined_symbol; }
+      |                                      ^~~~~~~~~~~~~~~~
+main.c:5:8: error: incompatible integer to pointer conversion initializing 'char *' with an expression of type 'int' [-Wint-conversion]
+    5 |         char *s = 42;
+      |               ^   ~~
+main.c:7:9: error: call to undeclared function 'bar'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+    7 |         return bar();
+      |                ^
+main.c:4:6: warning: unused variable 'unused' [-Wunused-variable]
+    4 |         int unused = 3;
+      |             ^~~~~~
+main.c:5:8: warning: unused variable 's' [-Wunused-variable]
+    5 |         char *s = 42;
+      |               ^
+2 warnings and 3 errors generated.

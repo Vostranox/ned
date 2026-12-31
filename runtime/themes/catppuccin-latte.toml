@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Catppuccin Latte (https://github.com/catppuccin/catppuccin)
+# Copyright (c) 2021 Catppuccin. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "catppuccin-latte"
+kind = "light"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#eff1f5"
+"bg-alt" = "#e6e9ef"
+"fg" = "#4c4f69"
+"fg-dim" = "#8c8fa1"
+"accent" = "#8839ef"
+"selection" = "#bcc0cc"
+"cursor" = "#dc8a78"
+"red" = "#d20f39"
+"orange" = "#fe640b"
+"yellow" = "#df8e1d"
+"green" = "#40a02b"
+"cyan" = "#179299"
+"blue" = "#1e66f5"
+"magenta" = "#ea76cb"
+"fg-match" = "#1e66f5"
+"keyword" = "#8839ef"
+"comment" = "#7c7f93"
+"property" = "#7287fd"
+"operator" = "#04a5e5"
+"punctuation" = "#7c7f93"
+"macro" = "#04a5e5"
+"ansi-black" = "#5c5f77"
+"ansi-white" = "#acb0be"
+"ansi-bright-black" = "#6c6f85"
+"ansi-bright-white" = "#bcc0cc"

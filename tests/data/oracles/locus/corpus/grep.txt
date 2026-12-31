@@ -1,0 +1,9 @@
+main.c:7:	return bar();
+foo.h:1:static inline int foo(void) { return undefined_symbol; }
+main.c^@3:int main(void) {
+main.c^@4:	int unused = 3;
+main.c^@6:	printf("%d\n", foo());
+foo.h^@1:static inline int foo(void) { return undefined_symbol; }
+foo.h:1:static inline int foo(void) { return undefined_symbol; }
+main.c:7:	return bar();
+main.c:5:2:	char *s = 42;

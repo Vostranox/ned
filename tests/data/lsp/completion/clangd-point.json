@@ -1,0 +1,80 @@
+{
+ "isIncomplete": false,
+ "items": [
+  {
+   "detail": "double",
+   "filterText": "weight",
+   "insertText": "weight",
+   "insertTextFormat": 1,
+   "kind": 5,
+   "label": " weight",
+   "labelDetails": {},
+   "sortText": "407d8856weight",
+   "textEdit": {
+    "newText": "weight",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  },
+  {
+   "detail": "int",
+   "filterText": "x",
+   "insertText": "x",
+   "insertTextFormat": 1,
+   "kind": 5,
+   "label": " x",
+   "labelDetails": {},
+   "sortText": "407d8856x",
+   "textEdit": {
+    "newText": "x",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  },
+  {
+   "detail": "void",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Moves the point by `dx`."
+   },
+   "filterText": "shift",
+   "insertText": "shift(${1:int dx})",
+   "insertTextFormat": 2,
+   "kind": 2,
+   "label": " shift",
+   "labelDetails": {
+    "detail": "(int dx) const"
+   },
+   "sortText": "4094dedfshift",
+   "textEdit": {
+    "newText": "shift(${1:int dx})",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,156 @@
+{
+  "description": "Size classes and variable-height rows: 80, 90, 110 and 120 % runs at their own advance, rows as tall as their tallest class with one shared baseline, a 120 % heading, smaller annotations after normal text, and decorations and box drawing at each size",
+  "cols": 60,
+  "rows": 10,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#95a99f",
+      "size": 80
+    },
+    {
+      "fg": "#96a6c8",
+      "size": 90
+    },
+    {
+      "fg": "#87bc61",
+      "size": 110
+    },
+    {
+      "fg": "#f0ca54",
+      "size": 120,
+      "weight": 700
+    },
+    {
+      "fg": "#c8c8d5",
+      "size": 120,
+      "underline": {
+        "kind": "wave",
+        "color": "#ee6060"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "size": 80,
+      "underline": {
+        "kind": "wave",
+        "color": "#ee6060"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#c8c8d5",
+      "size": 120,
+      "bg": "#282828"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        60,
+        9
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "# Heading at 120 %",
+              "style": 4
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "normal text "
+            },
+            {
+              "text": "with an 80 % annotation",
+              "style": 1
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "80 ",
+              "style": 1
+            },
+            {
+              "text": "90 ",
+              "style": 2
+            },
+            {
+              "text": "100 "
+            },
+            {
+              "text": "110 ",
+              "style": 3
+            },
+            {
+              "text": "120",
+              "style": 4
+            },
+            {
+              "text": " one baseline"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "wave at 120 %",
+              "style": 5
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "at 80 %",
+              "style": 6
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": " ┃ boxes ┃ ",
+              "style": 8
+            },
+            {
+              "text": " ┃ at 100 % ┃"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "a normal row after the tall ones"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " sizes.json",
+            "style": 7
+          }
+        ],
+        "extend": 7
+      }
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

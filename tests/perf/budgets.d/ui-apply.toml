@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B5]
+title = "UI apply"
+gate = "A/B + laptop"
+
+[[B5.limit]]
+name = "dirty_row"
+max = 10.0
+unit = "us"
+
+[[B5.limit]]
+name = "unicode_row"
+max = 10.0
+unit = "us"
+
+[[B5.limit]]
+name = "popup_resize"
+max = 10.0
+unit = "us"
+
+[[B5.limit]]
+name = "full_redraw"
+max = 1.0
+unit = "ms"

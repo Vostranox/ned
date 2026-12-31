@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# A git that records, before it runs git, its process id and its session id to "$NED_TEST_SESSION_LOG"
+# (one line per call: `<pid> <sid> <subcommand>`): the lane tests check that network commands run in a
+# session of their own (the session id equals the process id) and other commands do not.
+# macOS's ps has no session ids (its `sess` is 0), so there perl, as this process, asks the kernel
+# (getsid is syscall 310) and runs git.
+if [ "$(uname)" = Darwin ]; then
+  exec perl -e 'open(my $log, ">>", $ENV{NED_TEST_SESSION_LOG}) or die "the log: $!";
+    print $log "$$ ", syscall(310, 0), " @ARGV\n"; close $log; exec("git", @ARGV) or die "git: $!"' -- "$@"
+fi
+sid=$(ps -o sid= -p $$ | tr -d ' ')
+printf '%s %s %s\n' "$$" "$sid" "$*" >> "$NED_TEST_SESSION_LOG"
+exec git "$@"

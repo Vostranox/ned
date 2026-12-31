@@ -1,0 +1,30 @@
+HEIGHT L1 line-pixel-height=20 posn=(32 . 0)
+HEIGHT L2 line-pixel-height=20 posn=(32 . 20)
+HEIGHT L3 line-pixel-height=20 posn=(32 . 40)
+HEIGHT L4 line-pixel-height=20 posn=(32 . 60)
+HEIGHT L5 line-pixel-height=22 posn=(32 . 80)
+HEIGHT L6 line-pixel-height=20 posn=(32 . 102)
+HEIGHT L7 line-pixel-height=20 posn=(32 . 122)
+HEIGHT L8 line-pixel-height=20 posn=(32 . 142)
+STEP ERROR (args-out-of-range #("x" 0 1 (face (:height 0.8))) 1)
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-heights.png
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-outline-absolute.png
+PT outline rel at L8 point=68 line=8 col=0 posn=(32 . 40) start-line=1
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-outline-relative-L8.png
+TABS ws=1 L1 0:32 1:40 2:48 3:56 4:96 5:104 6:112 7:120 cols-at-eol=11
+TABS ws=1 L2 0:0 1:64 2:72 cols-at-eol=5
+TABS ws=1 L3 0:0 1:8 2:48 3:64 4:72 cols-at-eol=5
+TABS ws=1 L4 0:32 1:40 2:48 3:56 4:64 5:96 6:104 cols-at-eol=9
+TABS ws=-1 L1 0:32 1:40 2:48 3:56 4:96 5:104 6:112 7:120 cols-at-eol=11
+TABS ws=-1 L2 0:0 1:64 2:72 cols-at-eol=5
+TABS ws=-1 L3 0:0 1:8 2:48 3:64 4:72 cols-at-eol=5
+TABS ws=-1 L4 0:32 1:40 2:48 3:56 4:64 5:96 6:104 cols-at-eol=9
+PT eol-annotated point point=36 line=3 col=11 posn=(312 . 41) start-line=1
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-eol-cursor.png
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-magit-status-default.png
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-magit-status-unstaged-open.png
+overlay-arrow-position=nil in nil fringes=(8 8 nil nil)
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-compile-arrow.png
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P4-mc-hide.png
+MCROWS 0:L1 1:L6 2:L7 3:L8 4:L9 5:L10 6:L11 7:L18 8:L19 9:L20 10:L21 11:L22 12:L23 13:L24 14:L31 15:L32 16:L33 17:L34 18:L35 19:L36
+DONE

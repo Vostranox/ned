@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Git Attributes"
+files = [".gitattributes", ".git/info/attributes", ".config/git/attributes"]
+injection = "git-?attributes"
+
+[grammar]
+name = "gitattributes"
+git = "https://github.com/mtoohey31/tree-sitter-gitattributes"
+rev = "3dd50808e3096f93dccd5e9dc7dc3dba2eb12dc4"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["*?!/=", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "gitattributes"
+parent = "text"
+
+[queries]
+highlights = "helix/git-attributes/highlights.scm"
+tags = "ned/git-attributes/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["quoted_pattern"]

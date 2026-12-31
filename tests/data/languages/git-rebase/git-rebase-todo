@@ -1,0 +1,5 @@
+# Reorder the changes.
+pick a1b2c3d Add the parser
+label parsed
+pick e4f5a6b Add the tests
+reset parsed

@@ -1,0 +1,29 @@
+{
+  "description": "Images clipped to their window: a zoomed PNG larger than the left window's text area is cut at its edges and never reaches the right window, a covered SVG fills its rectangle and is cut to it, and a picture 1:1 in the right window stops at the mode line",
+  "cols": 60,
+  "rows": 10,
+  "clear": "#181818",
+  "styles": [
+    { "fg": "#c8c8d5", "bg": "#181818" },
+    { "fg": "#c8c8d5", "bg": "#1f1f1f" },
+    { "fg": "#52494e" }
+  ],
+  "views": [
+    {
+      "rect": [0, 0, 30, 9],
+      "rows": [],
+      "mode_line": { "runs": [{ "text": " gradient.png  PNG 64x40 800%", "style": 1 }], "extend": 1 },
+      "images": [{ "id": 1, "rect": [-120, -80, 512, 320], "fit": "stretch", "file": "../../data/images/gradient.png" }]
+    },
+    {
+      "rect": [30, 0, 30, 9],
+      "rows": [],
+      "mode_line": { "runs": [{ "text": " logo.svg", "style": 1 }], "extend": 1 },
+      "images": [
+        { "id": 2, "rect": [8, 8, 160, 40], "fit": "cover", "file": "../../data/images/logo.svg" },
+        { "id": 3, "rect": [8, 120, 400, 400], "fit": "actual", "file": "../../data/images/photo.jpg" }
+      ]
+    }
+  ],
+  "dividers": [{ "col": 30, "row": 0, "rows": 9 }]
+}

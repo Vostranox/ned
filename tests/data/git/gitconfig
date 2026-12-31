@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# The global git configuration of ned's git tests and fixtures (GIT_CONFIG_GLOBAL; GIT_CONFIG_NOSYSTEM=1).
+# It mirrors the oracle's (tests/data/oracles/git/gitconfig) without the pager and diff filters that a
+# machine may lack, and keeps the user's own configuration out of every run.
+[user]
+	name = Research Bot
+	email = research@example.invalid
+[init]
+	defaultBranch = main
+	defaultObjectFormat = sha1
+[core]
+	editor = false
+	autocrlf = false
+[merge]
+	conflictstyle = diff3
+[advice]
+	detachedHead = false
+[commit]
+	gpgSign = false
+[tag]
+	gpgSign = false
+# Short-lived fixture repositories need no background housekeeping after commits, fetches or pushes.
+[maintenance]
+	auto = false
+[receive]
+	autoGC = false
+# These short-lived repositories need no background maintenance after commits or transfers.
+[maintenance]
+	auto = false
+[gc]
+	auto = 0

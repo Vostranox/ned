@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit dec3156a6f795450d1b1b634f0a0d5cefd056ee3.
+# herdr's src/detect/manifests/github-copilot.toml (detection engine 3), with ned detection rules.
+
+id = "copilot"
+version = "2026.08.29.1"
+min_engine_version = 1
+updated_at = "2026-08-29T00:00:00Z"
+aliases = ["github-copilot", "ghcs"]
+
+# Old dialogs stay in the transcript without their selection hints.
+[[rules]]
+id = "permission_choice"
+state = "blocked"
+wait_for = "permission"
+visible_blocker = true
+priority = 320
+region = "bottom_non_empty_lines(10)"
+regex = ['(?im)^\s*(?:[❯›]\s*)?(?:\d+\.\s*)?Yes,?\s+(?:and\s+)?(?:allow|approve|don.t ask again)\b[^\n]*(?:\n[^\n]*)*\n[^\n]*enter (?:to )?(?:select|confirm)[^\n]*esc (?:to )?cancel\s*\z']
+
+[[rules]]
+id = "selection_blocker"
+state = "blocked"
+priority = 300
+region = "bottom_non_empty_lines(2)"
+visible_blocker = true
+all = [
+  { regex = ['(?i)esc\s+(?:to\s+)?cancel'] },
+  { regex = ['(?i)enter\s+(?:to\s+)?(?:select|confirm|submit|accept)'] },
+]
+
+[[rules]]
+id = "terminal_progress"
+state = "working"
+priority = 150
+region = "osc_progress"
+visible_working = true
+regex = ['^4;[13](?:;|$)']
+
+# Tool errors and retries can precede a successful response.
+[[rules]]
+id = "execution_failed"
+state = "error"
+priority = 130
+region = "above_prompt_box"
+regex = ['(?m)^[ \t]*✗ Execution failed: (?:CAPIError|Error):[^\n]*(?:\n[ \t]*[^●•✗❯›\s][^\n]*){0,3}\s*\z']
+
+[[rules]]
+id = "background_agents_working"
+state = "working"
+priority = 110
+region = "bottom_non_empty_lines(6)"
+visible_working = true
+line_regex = ['^\s*◎\s+Waiting for background agents(?:\s|·|$)']
+
+[[rules]]
+id = "working_cancel_hint"
+state = "working"
+priority = 100
+region = "bottom_non_empty_lines(2)"
+visible_working = true
+regex = ['(?i)\besc\s+(?:again\s+)?(?:to\s+)?(?:cancel|interrupt)\b|\bctrl\+q\s+(?:to\s+)?queue\b']
+not = [{ regex = ['(?i)enter\s+(?:to\s+)?(?:select|confirm|submit|accept)'] }]
+
+[[rules]]
+id = "thinking_status"
+state = "working"
+priority = 100
+region = "last_non_empty_above_prompt_box"
+visible_working = true
+line_regex = ['^\s*[⠁-⣿◐◓◑◒◎]\s+(?:Thinking|Working)(?:…|\.{3}|\s*\(|$)']
+
+[[rules]]
+id = "ready_composer"
+state = "idle"
+priority = 80
+region = "prompt_box_body"
+visible_idle = true
+regex = ['(?im)^\s*❯\s+Type @\s+to\s+mention\b']

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `revert` oracle suite: what Emacs' revert-buffer does to the text,
+# point, mark and modified flag of a buffer whose file changed, recorded in batch Emacs. Regenerated
+# cases must pin the same `~/.emacs.d` revision.
+
+suite = "revert"
+feeds = ["golden revert"]
+
+notes = [
+  "13 cases: positions in the unchanged head and tail, in a changed line, between two changes, around inserted and deleted lines, a whole rewrite, no change, an added final newline; a modified buffer answering yes and no; a deleted file.",
+  "Positions are 0-based; texts are ASCII. Each case runs twice: `revert-buffer` (what the configured `SPC a g` calls; revert_point, revert_mark) and `revert-buffer-with-fine-grain` (fine_point, fine_mark). ned's revert is a diff, so `golden revert` compares point and mark with the fine-grained revert's; the plain one differs in `between_changes` (the mark between two changes goes to the first) and `whole_rewrite` (point keeps its offset).",
+  "The question is recorded as `revert-buffer` passes it to `yes-or-no-p`; with the configured `use-short-answers` (lisp/adh-emacs.el:153 at ee91d77) Emacs shows it followed by `(y or n) `. Answering no leaves the buffer as it was, without an error.",
+  "Only two settings of the pinned configuration matter here and are set by the script itself: `revert-without-query` (\".*\", lisp/adh-emacs.el:139 at ee91d77) and `use-short-answers`; Emacs runs with -Q, so the real ~/.emacs.d is never read or written.",
+  "The scratch directory reads `$DIR/` in questions and errors.",
+]
+
+[capture]
+date = "2026-10-19"
+oracle = "GNU Emacs 32.0.50 in batch mode (-Q) with the revert settings of the pinned configuration"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "HOME=$S/home and REVERT_DIR=$S/work in a scratch directory $S, the configuration an archive copy $S/emacsd (pin below); emacs -Q reads no init file and no file of the real ~/.emacs.d"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+settings = "revert-without-query and use-short-answers read from that copy (lisp/adh-emacs.el:139 and :153, checked again on 2026-10-25) and set in scripts/revert.el; emacs -Q loads no file of the copy"
+
+[[command]]
+run = "HOME=$S/home REVERT_DIR=$S/work emacs -Q --batch -l scripts/revert.el > cases.txt"
+produces = ["cases.txt"]
+note = "one block per case of scripts/revert.el; the line format is described at its top"

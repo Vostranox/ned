@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "HLSL"
+files = ["*.hlsl", "*.hlsli"]
+injection = "hlsl"
+errors = "fill"
+
+[grammar]
+name = "hlsl"
+
+[queries]
+highlights = "ned/hlsl/highlights.scm"
+injections = "ned/hlsl/injections.scm"
+locals = "ned/hlsl/locals.scm"
+textobjects = "helix/cpp/textobjects.scm"
+tags = "helix/cpp/tags.scm"
+folds = "ned/hlsl/folds.scm"
+
+[fontify]
+tree_bytes_per_byte = 19.7
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "char_literal", "raw_string_literal", "system_lib_string"]

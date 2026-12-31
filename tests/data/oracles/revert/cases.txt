@@ -1,0 +1,176 @@
+# revert-buffer oracle: GNU Emacs 32.0.50, revert-without-query (".*")
+case	head_kept
+old	alpha\nbeta\ngamma\n
+new	alpha\nBETA\ngamma\n
+point	2
+mark	14
+revert_point	2
+revert_mark	14
+fine_point	2
+fine_mark	14
+text	alpha\nBETA\ngamma\n
+modified	nil
+undo_text	alpha\nbeta\ngamma\n
+end
+case	tail_kept
+old	alpha\nbeta\ngamma\n
+new	alpha\nBETA\ngamma\n
+point	13
+mark	1
+revert_point	13
+revert_mark	1
+fine_point	13
+fine_mark	1
+text	alpha\nBETA\ngamma\n
+modified	nil
+undo_text	alpha\nbeta\ngamma\n
+end
+case	same_line_head
+old	let x = old_value;\n
+new	let x = new_value;\n
+point	4
+mark	15
+revert_point	4
+revert_mark	15
+fine_point	4
+fine_mark	15
+text	let x = new_value;\n
+modified	nil
+undo_text	let x = old_value;\n
+end
+case	inside_change
+old	one two three\n
+new	one 2 three\n
+point	5
+mark	0
+revert_point	4
+revert_mark	0
+fine_point	4
+fine_mark	0
+text	one 2 three\n
+modified	nil
+undo_text	one two three\n
+end
+case	between_changes
+old	a\nb\nc\nd\ne\n
+new	A\nb\nc\nd\nE\n
+point	4
+mark	6
+revert_point	4
+revert_mark	0
+fine_point	4
+fine_mark	6
+text	A\nb\nc\nd\nE\n
+modified	nil
+undo_text	a\nb\nc\nd\ne\n
+end
+case	lines_inserted_above
+old	x\ny\n
+new	inserted\nx\ny\n
+point	2
+mark	0
+revert_point	11
+revert_mark	0
+fine_point	11
+fine_mark	0
+text	inserted\nx\ny\n
+modified	nil
+undo_text	x\ny\n
+end
+case	line_deleted_around_point
+old	keep\ndrop me\nkeep too\n
+new	keep\nkeep too\n
+point	8
+mark	15
+revert_point	5
+revert_mark	7
+fine_point	5
+fine_mark	7
+text	keep\nkeep too\n
+modified	nil
+undo_text	keep\ndrop me\nkeep too\n
+end
+case	whole_rewrite
+old	abc\n
+new	xyz\n
+point	2
+mark	1
+revert_point	2
+revert_mark	0
+fine_point	0
+fine_mark	0
+text	xyz\n
+modified	nil
+undo_text	abc\n
+end
+case	no_change
+old	same\n
+new	same\n
+point	2
+mark	0
+revert_point	2
+revert_mark	0
+fine_point	2
+fine_mark	0
+text	same\n
+modified	nil
+undo_text	same\n
+end
+case	final_newline_added
+old	last
+new	last\n
+point	4
+mark	0
+revert_point	4
+revert_mark	0
+fine_point	4
+fine_mark	0
+text	last\n
+modified	nil
+undo_text	last
+end
+case	modified_yes
+old	base\n
+new	disk\n
+point	0
+mark	0
+edit	0	mine 
+answer	yes
+prompt	Discard edits and reread from $DIR/modified_yes.txt? 
+revert_point	0
+revert_mark	0
+fine_point	0
+fine_mark	0
+text	disk\n
+modified	nil
+undo_text	mine base\n
+end
+case	modified_no
+old	base\n
+new	disk\n
+point	0
+mark	0
+edit	0	mine 
+prompt	Discard edits and reread from $DIR/modified_no.txt? 
+revert_point	0
+revert_mark	0
+fine_point	0
+fine_mark	0
+text	mine base\n
+modified	t
+undo_text	base\n
+end
+case	deleted
+old	gone\n
+new	-
+point	1
+mark	0
+revert_point	1
+revert_mark	0
+fine_point	1
+fine_mark	0
+text	gone\n
+modified	nil
+error	File $DIR/deleted.txt no longer exists!
+undo_text	gone\n
+end

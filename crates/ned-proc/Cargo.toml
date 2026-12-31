@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-proc"
+description = "ned jobs: specs, registry, pipes, PTY sessions, output decoding, kill escalation and the environment policy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys"] }
+memchr = { workspace = true }
+parking_lot = { workspace = true }
+slotmap = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+vte = { workspace = true }
+
+[dev-dependencies]
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys", "test-hooks"] }

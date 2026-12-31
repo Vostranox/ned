@@ -1,0 +1,3460 @@
+[
+  {
+    "alacritty": "a",
+    "expected": "a",
+    "ghostty": "a",
+    "key": "a",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "A",
+    "expected": "A",
+    "ghostty": "A",
+    "key": "A",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "1",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "!",
+    "expected": "!",
+    "ghostty": "!",
+    "key": "!",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "␠",
+    "expected": "␠",
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[Z",
+    "expected": "ESC[Z",
+    "ghostty": "ESC[Z",
+    "key": "<backtab>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": "DEL",
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": "ESC",
+    "ghostty": "ESC",
+    "key": "<escape>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": "ESC[3~",
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": "ESC[H",
+    "ghostty": "ESC[H",
+    "key": "<home>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": "ESC[5~",
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCOP",
+    "expected": "ESCOP",
+    "ghostty": "ESCOP",
+    "key": "<f1>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": "ESC[15~",
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": "ESC[24~",
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\n",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<kp-enter>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^A",
+    "expected": "^A",
+    "ghostty": "^A",
+    "key": "C-a",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^E",
+    "expected": "^E",
+    "ghostty": "^E",
+    "key": "C-e",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^D",
+    "expected": "^D",
+    "ghostty": "^D",
+    "key": "C-d",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^B",
+    "expected": "^B",
+    "ghostty": "^B",
+    "key": "C-b",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^O",
+    "expected": "^O",
+    "ghostty": "^O",
+    "key": "C-o",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^R",
+    "expected": "^R",
+    "ghostty": "^R",
+    "key": "C-r",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^S",
+    "expected": "^S",
+    "ghostty": "^S",
+    "key": "C-s",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^G",
+    "expected": "^G",
+    "ghostty": "^G",
+    "key": "C-g",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^T",
+    "expected": "^T",
+    "ghostty": "^T",
+    "key": "C-t",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^C",
+    "expected": "^C",
+    "ghostty": "^C",
+    "key": "C-c",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^Z",
+    "expected": "^Z",
+    "ghostty": "^Z",
+    "key": "C-z",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^\\",
+    "expected": "^\\",
+    "ghostty": "^\\",
+    "key": "C-\\",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": "ESC",
+    "ghostty": "ESC",
+    "key": "C-[",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "C-m",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "C-i",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^@",
+    "expected": "^@",
+    "ghostty": "^@",
+    "key": "C-SPC",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^_",
+    "expected": "^_",
+    "ghostty": "^_",
+    "key": "C-/",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "C-<return>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^H",
+    "expected": "^H",
+    "ghostty": "^H",
+    "key": "C-<backspace>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "C-<tab>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^A",
+    "expected": "^A",
+    "ghostty": "^A",
+    "key": "C-S-a",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^U",
+    "expected": "^U",
+    "ghostty": "^U",
+    "key": "C-S-u",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": ";",
+    "expected": ";",
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "C-1",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": ".",
+    "expected": ".",
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": "ESC[1;5A",
+    "ghostty": "ESC[1;5A",
+    "key": "C-<up>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": "ESC[1;2A",
+    "ghostty": "ESC[1;2A",
+    "key": "S-<up>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": "ESC[1;3A",
+    "ghostty": "ESC[1;3A",
+    "key": "M-<up>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "S-<return>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC\\r",
+    "expected": "ESC\\r",
+    "ghostty": "ESC\\r",
+    "key": "M-<return>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCDEL",
+    "expected": "ESCDEL",
+    "ghostty": "ESCDEL",
+    "key": "M-<backspace>",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCa",
+    "expected": "ESCa",
+    "ghostty": "ESCa",
+    "key": "M-a",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCr",
+    "expected": "ESCr",
+    "ghostty": "ESCr",
+    "key": "M-r",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCs",
+    "expected": "ESCs",
+    "ghostty": "ESCs",
+    "key": "M-s",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCo",
+    "expected": "ESCo",
+    "ghostty": "ESCo",
+    "key": "M-o",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCt",
+    "expected": "ESCt",
+    "ghostty": "ESCt",
+    "key": "M-t",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCn",
+    "expected": "ESCn",
+    "ghostty": "ESCn",
+    "key": "M-n",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCx",
+    "expected": "ESCx",
+    "ghostty": "ESCx",
+    "key": "M-x",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC␠",
+    "expected": "ESC␠",
+    "ghostty": "ESC␠",
+    "key": "M-SPC",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC^A",
+    "expected": "ESC^A",
+    "ghostty": "ESC^A",
+    "key": "C-M-a",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC^_",
+    "expected": "ESC^_",
+    "ghostty": "ESC^_",
+    "key": "C-M-/",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESCA",
+    "expected": "ESCA",
+    "ghostty": "ESCA",
+    "key": "M-A",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "c",
+    "expected": "(none)",
+    "ghostty": "(none)",
+    "key": "s-c",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "a release",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "C-a release",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "^A",
+    "ghostty": "^A",
+    "key": "C-a repeat",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<escape> release",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC",
+    "ghostty": "ESC",
+    "key": "<escape> repeat",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<up> release",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up> repeat",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "legacy"
+  },
+  {
+    "alacritty": "a",
+    "expected": "a",
+    "ghostty": "a",
+    "key": "a",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "A",
+    "expected": "A",
+    "ghostty": "A",
+    "key": "A",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "1",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "!",
+    "expected": "!",
+    "ghostty": "!",
+    "key": "!",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "␠",
+    "expected": "␠",
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[Z",
+    "expected": "ESC[Z",
+    "ghostty": "ESC[Z",
+    "key": "<backtab>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": "DEL",
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": "ESC",
+    "ghostty": "ESC",
+    "key": "<escape>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": "ESC[3~",
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCOA",
+    "expected": "ESCOA",
+    "ghostty": "ESCOA",
+    "key": "<up>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCOH",
+    "expected": "ESCOH",
+    "ghostty": "ESCOH",
+    "key": "<home>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": "ESC[5~",
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCOP",
+    "expected": "ESCOP",
+    "ghostty": "ESCOP",
+    "key": "<f1>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": "ESC[15~",
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": "ESC[24~",
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "1",
+    "expected": null,
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\n",
+    "expected": null,
+    "ghostty": "\\r",
+    "key": "<kp-enter>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^A",
+    "expected": "^A",
+    "ghostty": "^A",
+    "key": "C-a",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^E",
+    "expected": "^E",
+    "ghostty": "^E",
+    "key": "C-e",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^D",
+    "expected": "^D",
+    "ghostty": "^D",
+    "key": "C-d",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^B",
+    "expected": "^B",
+    "ghostty": "^B",
+    "key": "C-b",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^O",
+    "expected": "^O",
+    "ghostty": "^O",
+    "key": "C-o",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^R",
+    "expected": "^R",
+    "ghostty": "^R",
+    "key": "C-r",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^S",
+    "expected": "^S",
+    "ghostty": "^S",
+    "key": "C-s",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^G",
+    "expected": "^G",
+    "ghostty": "^G",
+    "key": "C-g",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^T",
+    "expected": "^T",
+    "ghostty": "^T",
+    "key": "C-t",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^C",
+    "expected": "^C",
+    "ghostty": "^C",
+    "key": "C-c",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^Z",
+    "expected": "^Z",
+    "ghostty": "^Z",
+    "key": "C-z",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^\\",
+    "expected": "^\\",
+    "ghostty": "^\\",
+    "key": "C-\\",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": "ESC",
+    "ghostty": "ESC",
+    "key": "C-[",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "C-m",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "C-i",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^@",
+    "expected": "^@",
+    "ghostty": "^@",
+    "key": "C-SPC",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^_",
+    "expected": "^_",
+    "ghostty": "^_",
+    "key": "C-/",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "C-<return>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^H",
+    "expected": "^H",
+    "ghostty": "^H",
+    "key": "C-<backspace>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "C-<tab>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^A",
+    "expected": "^A",
+    "ghostty": "^A",
+    "key": "C-S-a",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^U",
+    "expected": "^U",
+    "ghostty": "^U",
+    "key": "C-S-u",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": ";",
+    "expected": ";",
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "C-1",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": ".",
+    "expected": ".",
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": "ESC[1;5A",
+    "ghostty": "ESC[1;5A",
+    "key": "C-<up>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": "ESC[1;2A",
+    "ghostty": "ESC[1;2A",
+    "key": "S-<up>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": "ESC[1;3A",
+    "ghostty": "ESC[1;3A",
+    "key": "M-<up>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "S-<return>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC\\r",
+    "expected": "ESC\\r",
+    "ghostty": "ESC\\r",
+    "key": "M-<return>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCDEL",
+    "expected": "ESCDEL",
+    "ghostty": "ESCDEL",
+    "key": "M-<backspace>",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCa",
+    "expected": "ESCa",
+    "ghostty": "ESCa",
+    "key": "M-a",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCr",
+    "expected": "ESCr",
+    "ghostty": "ESCr",
+    "key": "M-r",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCs",
+    "expected": "ESCs",
+    "ghostty": "ESCs",
+    "key": "M-s",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCo",
+    "expected": "ESCo",
+    "ghostty": "ESCo",
+    "key": "M-o",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCt",
+    "expected": "ESCt",
+    "ghostty": "ESCt",
+    "key": "M-t",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCn",
+    "expected": "ESCn",
+    "ghostty": "ESCn",
+    "key": "M-n",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCx",
+    "expected": "ESCx",
+    "ghostty": "ESCx",
+    "key": "M-x",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC␠",
+    "expected": "ESC␠",
+    "ghostty": "ESC␠",
+    "key": "M-SPC",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC^A",
+    "expected": "ESC^A",
+    "ghostty": "ESC^A",
+    "key": "C-M-a",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC^_",
+    "expected": "ESC^_",
+    "ghostty": "ESC^_",
+    "key": "C-M-/",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCA",
+    "expected": "ESCA",
+    "ghostty": "ESCA",
+    "key": "M-A",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "c",
+    "expected": "(none)",
+    "ghostty": "(none)",
+    "key": "s-c",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "a release",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "C-a release",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "^A",
+    "ghostty": "^A",
+    "key": "C-a repeat",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<escape> release",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESC",
+    "ghostty": "ESC",
+    "key": "<escape> repeat",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<up> release",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "ESCOA",
+    "ghostty": "ESCOA",
+    "key": "<up> repeat",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "decckm+deckpam"
+  },
+  {
+    "alacritty": "a",
+    "expected": "a",
+    "ghostty": "a",
+    "key": "a",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "A",
+    "expected": "A",
+    "ghostty": "A",
+    "key": "A",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "1",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "!",
+    "expected": "!",
+    "ghostty": "!",
+    "key": "!",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "␠",
+    "expected": "␠",
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[9;2u",
+    "expected": "ESC[9;2u",
+    "ghostty": "ESC[9;2u",
+    "key": "<backtab>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": "DEL",
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "expected": "ESC[27u",
+    "ghostty": "ESC[27u",
+    "key": "<escape>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": "ESC[3~",
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": "ESC[H",
+    "ghostty": "ESC[H",
+    "key": "<home>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": "ESC[5~",
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[P",
+    "expected": "ESC[P",
+    "ghostty": "ESC[P",
+    "key": "<f1>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": "ESC[15~",
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": "ESC[24~",
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[57400u",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[57414u",
+    "expected": "ESC[57414u",
+    "ghostty": "ESC[57414u",
+    "key": "<kp-enter>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "expected": "ESC[97;5u",
+    "ghostty": "ESC[97;5u",
+    "key": "C-a",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[101;5u",
+    "expected": "ESC[101;5u",
+    "ghostty": "ESC[101;5u",
+    "key": "C-e",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[100;5u",
+    "expected": "ESC[100;5u",
+    "ghostty": "ESC[100;5u",
+    "key": "C-d",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[98;5u",
+    "expected": "ESC[98;5u",
+    "ghostty": "ESC[98;5u",
+    "key": "C-b",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[111;5u",
+    "expected": "ESC[111;5u",
+    "ghostty": "ESC[111;5u",
+    "key": "C-o",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[114;5u",
+    "expected": "ESC[114;5u",
+    "ghostty": "ESC[114;5u",
+    "key": "C-r",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[115;5u",
+    "expected": "ESC[115;5u",
+    "ghostty": "ESC[115;5u",
+    "key": "C-s",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[103;5u",
+    "expected": "ESC[103;5u",
+    "ghostty": "ESC[103;5u",
+    "key": "C-g",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[116;5u",
+    "expected": "ESC[116;5u",
+    "ghostty": "ESC[116;5u",
+    "key": "C-t",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[99;5u",
+    "expected": "ESC[99;5u",
+    "ghostty": "ESC[99;5u",
+    "key": "C-c",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[122;5u",
+    "expected": "ESC[122;5u",
+    "ghostty": "ESC[122;5u",
+    "key": "C-z",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[92;5u",
+    "expected": "ESC[92;5u",
+    "ghostty": "ESC[92;5u",
+    "key": "C-\\",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[91;5u",
+    "expected": "ESC[91;5u",
+    "ghostty": "ESC[91;5u",
+    "key": "C-[",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[109;5u",
+    "expected": "ESC[109;5u",
+    "ghostty": "ESC[109;5u",
+    "key": "C-m",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[105;5u",
+    "expected": "ESC[105;5u",
+    "ghostty": "ESC[105;5u",
+    "key": "C-i",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[32;5u",
+    "expected": "ESC[32;5u",
+    "ghostty": "ESC[32;5u",
+    "key": "C-SPC",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[47;5u",
+    "expected": "ESC[47;5u",
+    "ghostty": "ESC[47;5u",
+    "key": "C-/",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[13;5u",
+    "expected": "ESC[13;5u",
+    "ghostty": "ESC[13;5u",
+    "key": "C-<return>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[127;5u",
+    "expected": "ESC[127;5u",
+    "ghostty": "ESC[127;5u",
+    "key": "C-<backspace>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[9;5u",
+    "expected": "ESC[9;5u",
+    "ghostty": "ESC[9;5u",
+    "key": "C-<tab>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;6u",
+    "expected": "ESC[97;6u",
+    "ghostty": "ESC[97;6u",
+    "key": "C-S-a",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[117;6u",
+    "expected": "ESC[117;6u",
+    "ghostty": "ESC[117;6u",
+    "key": "C-S-u",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[59;5u",
+    "expected": "ESC[59;5u",
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[49;5u",
+    "expected": "ESC[49;5u",
+    "ghostty": "ESC[49;5u",
+    "key": "C-1",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[46;5u",
+    "expected": "ESC[46;5u",
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": "ESC[1;5A",
+    "ghostty": "ESC[1;5A",
+    "key": "C-<up>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": "ESC[1;2A",
+    "ghostty": "ESC[1;2A",
+    "key": "S-<up>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": "ESC[1;3A",
+    "ghostty": "ESC[1;3A",
+    "key": "M-<up>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[13;2u",
+    "expected": "ESC[13;2u",
+    "ghostty": "ESC[13;2u",
+    "key": "S-<return>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[13;3u",
+    "expected": "ESC[13;3u",
+    "ghostty": "ESC[13;3u",
+    "key": "M-<return>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[127;3u",
+    "expected": "ESC[127;3u",
+    "ghostty": "ESC[127;3u",
+    "key": "M-<backspace>",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;3u",
+    "expected": "ESC[97;3u",
+    "ghostty": "ESC[97;3u",
+    "key": "M-a",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[114;3u",
+    "expected": "ESC[114;3u",
+    "ghostty": "ESC[114;3u",
+    "key": "M-r",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[115;3u",
+    "expected": "ESC[115;3u",
+    "ghostty": "ESC[115;3u",
+    "key": "M-s",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[111;3u",
+    "expected": "ESC[111;3u",
+    "ghostty": "ESC[111;3u",
+    "key": "M-o",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[116;3u",
+    "expected": "ESC[116;3u",
+    "ghostty": "ESC[116;3u",
+    "key": "M-t",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[110;3u",
+    "expected": "ESC[110;3u",
+    "ghostty": "ESC[110;3u",
+    "key": "M-n",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[120;3u",
+    "expected": "ESC[120;3u",
+    "ghostty": "ESC[120;3u",
+    "key": "M-x",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[32;3u",
+    "expected": "ESC[32;3u",
+    "ghostty": "ESC[32;3u",
+    "key": "M-SPC",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;7u",
+    "expected": "ESC[97;7u",
+    "ghostty": "ESC[97;7u",
+    "key": "C-M-a",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[47;7u",
+    "expected": "ESC[47;7u",
+    "ghostty": "ESC[47;7u",
+    "key": "C-M-/",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;4u",
+    "expected": "ESC[97;4u",
+    "ghostty": "ESC[97;4u",
+    "key": "M-A",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[99;9u",
+    "expected": "ESC[99;9u",
+    "ghostty": "ESC[99;9u",
+    "key": "s-c",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "a release",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "C-a release",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "ghostty": "ESC[97;5u",
+    "key": "C-a repeat",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<escape> release",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "ghostty": "ESC[27u",
+    "key": "<escape> repeat",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<up> release",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up> repeat",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "kitty=1"
+  },
+  {
+    "alacritty": "a",
+    "expected": "a",
+    "ghostty": "a",
+    "key": "a",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "A",
+    "expected": "A",
+    "ghostty": "A",
+    "key": "A",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "1",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "!",
+    "expected": "!",
+    "ghostty": "!",
+    "key": "!",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "␠",
+    "expected": "␠",
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[9;2u",
+    "expected": "ESC[9;2u",
+    "ghostty": "ESC[9;2u",
+    "key": "<backtab>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": "DEL",
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "expected": "ESC[27u",
+    "ghostty": "ESC[27u",
+    "key": "<escape>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": "ESC[3~",
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": "ESC[H",
+    "ghostty": "ESC[H",
+    "key": "<home>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": "ESC[5~",
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[P",
+    "expected": "ESC[P",
+    "ghostty": "ESC[P",
+    "key": "<f1>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": "ESC[15~",
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": "ESC[24~",
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[57400u",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[57414u",
+    "expected": "ESC[57414u",
+    "ghostty": "ESC[57414u",
+    "key": "<kp-enter>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "expected": "ESC[97;5u",
+    "ghostty": "ESC[97;5u",
+    "key": "C-a",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[101;5u",
+    "expected": "ESC[101;5u",
+    "ghostty": "ESC[101;5u",
+    "key": "C-e",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[100;5u",
+    "expected": "ESC[100;5u",
+    "ghostty": "ESC[100;5u",
+    "key": "C-d",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[98;5u",
+    "expected": "ESC[98;5u",
+    "ghostty": "ESC[98;5u",
+    "key": "C-b",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[111;5u",
+    "expected": "ESC[111;5u",
+    "ghostty": "ESC[111;5u",
+    "key": "C-o",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[114;5u",
+    "expected": "ESC[114;5u",
+    "ghostty": "ESC[114;5u",
+    "key": "C-r",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[115;5u",
+    "expected": "ESC[115;5u",
+    "ghostty": "ESC[115;5u",
+    "key": "C-s",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[103;5u",
+    "expected": "ESC[103;5u",
+    "ghostty": "ESC[103;5u",
+    "key": "C-g",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[116;5u",
+    "expected": "ESC[116;5u",
+    "ghostty": "ESC[116;5u",
+    "key": "C-t",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[99;5u",
+    "expected": "ESC[99;5u",
+    "ghostty": "ESC[99;5u",
+    "key": "C-c",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[122;5u",
+    "expected": "ESC[122;5u",
+    "ghostty": "ESC[122;5u",
+    "key": "C-z",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[92;5u",
+    "expected": "ESC[92;5u",
+    "ghostty": "ESC[92;5u",
+    "key": "C-\\",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[91;5u",
+    "expected": "ESC[91;5u",
+    "ghostty": "ESC[91;5u",
+    "key": "C-[",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[109;5u",
+    "expected": "ESC[109;5u",
+    "ghostty": "ESC[109;5u",
+    "key": "C-m",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[105;5u",
+    "expected": "ESC[105;5u",
+    "ghostty": "ESC[105;5u",
+    "key": "C-i",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[32;5u",
+    "expected": "ESC[32;5u",
+    "ghostty": "ESC[32;5u",
+    "key": "C-SPC",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[47;5u",
+    "expected": "ESC[47;5u",
+    "ghostty": "ESC[47;5u",
+    "key": "C-/",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[13;5u",
+    "expected": "ESC[13;5u",
+    "ghostty": "ESC[13;5u",
+    "key": "C-<return>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[127;5u",
+    "expected": "ESC[127;5u",
+    "ghostty": "ESC[127;5u",
+    "key": "C-<backspace>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[9;5u",
+    "expected": "ESC[9;5u",
+    "ghostty": "ESC[9;5u",
+    "key": "C-<tab>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97:65;6u",
+    "expected": "ESC[97:65;6u",
+    "ghostty": "ESC[97:65;6u",
+    "key": "C-S-a",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[117:85;6u",
+    "expected": "ESC[117:85;6u",
+    "ghostty": "ESC[117:85;6u",
+    "key": "C-S-u",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[59;5u",
+    "expected": "ESC[59;5u",
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[49;5u",
+    "expected": "ESC[49;5u",
+    "ghostty": "ESC[49;5u",
+    "key": "C-1",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[46;5u",
+    "expected": "ESC[46;5u",
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": "ESC[1;5A",
+    "ghostty": "ESC[1;5A",
+    "key": "C-<up>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": "ESC[1;2A",
+    "ghostty": "ESC[1;2A",
+    "key": "S-<up>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": "ESC[1;3A",
+    "ghostty": "ESC[1;3A",
+    "key": "M-<up>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[13;2u",
+    "expected": "ESC[13;2u",
+    "ghostty": "ESC[13;2u",
+    "key": "S-<return>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[13;3u",
+    "expected": "ESC[13;3u",
+    "ghostty": "ESC[13;3u",
+    "key": "M-<return>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[127;3u",
+    "expected": "ESC[127;3u",
+    "ghostty": "ESC[127;3u",
+    "key": "M-<backspace>",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97;3u",
+    "expected": "ESC[97;3u",
+    "ghostty": "ESC[97;3u",
+    "key": "M-a",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[114;3u",
+    "expected": "ESC[114;3u",
+    "ghostty": "ESC[114;3u",
+    "key": "M-r",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[115;3u",
+    "expected": "ESC[115;3u",
+    "ghostty": "ESC[115;3u",
+    "key": "M-s",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[111;3u",
+    "expected": "ESC[111;3u",
+    "ghostty": "ESC[111;3u",
+    "key": "M-o",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[116;3u",
+    "expected": "ESC[116;3u",
+    "ghostty": "ESC[116;3u",
+    "key": "M-t",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[110;3u",
+    "expected": "ESC[110;3u",
+    "ghostty": "ESC[110;3u",
+    "key": "M-n",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[120;3u",
+    "expected": "ESC[120;3u",
+    "ghostty": "ESC[120;3u",
+    "key": "M-x",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[32;3u",
+    "expected": "ESC[32;3u",
+    "ghostty": "ESC[32;3u",
+    "key": "M-SPC",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97;7u",
+    "expected": "ESC[97;7u",
+    "ghostty": "ESC[97;7u",
+    "key": "C-M-a",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[47;7u",
+    "expected": "ESC[47;7u",
+    "ghostty": "ESC[47;7u",
+    "key": "C-M-/",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97:65;4u",
+    "expected": "ESC[97:65;4u",
+    "ghostty": "ESC[97:65;4u",
+    "key": "M-A",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[99;9u",
+    "expected": "ESC[99;9u",
+    "ghostty": "ESC[99;9u",
+    "key": "s-c",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "a release",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "C-a release",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "ghostty": "ESC[97;5u",
+    "key": "C-a repeat",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<escape> release",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "ghostty": "ESC[27u",
+    "key": "<escape> repeat",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<up> release",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up> repeat",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "kitty=5"
+  },
+  {
+    "alacritty": "a",
+    "expected": "a",
+    "ghostty": "a",
+    "key": "a",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "A",
+    "expected": "A",
+    "ghostty": "A",
+    "key": "A",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "1",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "1",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "!",
+    "expected": "!",
+    "ghostty": "!",
+    "key": "!",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "␠",
+    "expected": "␠",
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": "\\r",
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": "\\t",
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[9;2u",
+    "expected": "ESC[9;2u",
+    "ghostty": "ESC[9;2u",
+    "key": "<backtab>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": "DEL",
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "expected": "ESC[27u",
+    "ghostty": "ESC[27u",
+    "key": "<escape>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": "ESC[3~",
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": "ESC[A",
+    "ghostty": "ESC[1;1:1A",
+    "key": "<up>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": "ESC[H",
+    "ghostty": "ESC[1;1:1H",
+    "key": "<home>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": "ESC[5~",
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[P",
+    "expected": "ESC[P",
+    "ghostty": "ESC[1;1:1P",
+    "key": "<f1>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": "ESC[15~",
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": "ESC[24~",
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[57400u",
+    "expected": "1",
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[57414u",
+    "expected": "ESC[57414u",
+    "ghostty": "ESC[57414u",
+    "key": "<kp-enter>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "expected": "ESC[97;5u",
+    "ghostty": "ESC[97;5u",
+    "key": "C-a",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[101;5u",
+    "expected": "ESC[101;5u",
+    "ghostty": "ESC[101;5u",
+    "key": "C-e",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[100;5u",
+    "expected": "ESC[100;5u",
+    "ghostty": "ESC[100;5u",
+    "key": "C-d",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[98;5u",
+    "expected": "ESC[98;5u",
+    "ghostty": "ESC[98;5u",
+    "key": "C-b",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[111;5u",
+    "expected": "ESC[111;5u",
+    "ghostty": "ESC[111;5u",
+    "key": "C-o",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[114;5u",
+    "expected": "ESC[114;5u",
+    "ghostty": "ESC[114;5u",
+    "key": "C-r",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[115;5u",
+    "expected": "ESC[115;5u",
+    "ghostty": "ESC[115;5u",
+    "key": "C-s",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[103;5u",
+    "expected": "ESC[103;5u",
+    "ghostty": "ESC[103;5u",
+    "key": "C-g",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[116;5u",
+    "expected": "ESC[116;5u",
+    "ghostty": "ESC[116;5u",
+    "key": "C-t",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[99;5u",
+    "expected": "ESC[99;5u",
+    "ghostty": "ESC[99;5u",
+    "key": "C-c",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[122;5u",
+    "expected": "ESC[122;5u",
+    "ghostty": "ESC[122;5u",
+    "key": "C-z",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[92;5u",
+    "expected": "ESC[92;5u",
+    "ghostty": "ESC[92;5u",
+    "key": "C-\\",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[91;5u",
+    "expected": "ESC[91;5u",
+    "ghostty": "ESC[91;5u",
+    "key": "C-[",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[109;5u",
+    "expected": "ESC[109;5u",
+    "ghostty": "ESC[109;5u",
+    "key": "C-m",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[105;5u",
+    "expected": "ESC[105;5u",
+    "ghostty": "ESC[105;5u",
+    "key": "C-i",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[32;5u",
+    "expected": "ESC[32;5u",
+    "ghostty": "ESC[32;5u",
+    "key": "C-SPC",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[47;5u",
+    "expected": "ESC[47;5u",
+    "ghostty": "ESC[47;5u",
+    "key": "C-/",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[13;5u",
+    "expected": "ESC[13;5u",
+    "ghostty": "ESC[13;5u",
+    "key": "C-<return>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[127;5u",
+    "expected": "ESC[127;5u",
+    "ghostty": "ESC[127;5u",
+    "key": "C-<backspace>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[9;5u",
+    "expected": "ESC[9;5u",
+    "ghostty": "ESC[9;5u",
+    "key": "C-<tab>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;6u",
+    "expected": "ESC[97;6u",
+    "ghostty": "ESC[97;6u",
+    "key": "C-S-a",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[117;6u",
+    "expected": "ESC[117;6u",
+    "ghostty": "ESC[117;6u",
+    "key": "C-S-u",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[59;5u",
+    "expected": "ESC[59;5u",
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[49;5u",
+    "expected": "ESC[49;5u",
+    "ghostty": "ESC[49;5u",
+    "key": "C-1",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[46;5u",
+    "expected": "ESC[46;5u",
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": "ESC[1;5A",
+    "ghostty": "ESC[1;5:1A",
+    "key": "C-<up>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": "ESC[1;2A",
+    "ghostty": "ESC[1;2:1A",
+    "key": "S-<up>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": "ESC[1;3A",
+    "ghostty": "ESC[1;3:1A",
+    "key": "M-<up>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[13;2u",
+    "expected": "ESC[13;2u",
+    "ghostty": "ESC[13;2u",
+    "key": "S-<return>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[13;3u",
+    "expected": "ESC[13;3u",
+    "ghostty": "ESC[13;3u",
+    "key": "M-<return>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[127;3u",
+    "expected": "ESC[127;3u",
+    "ghostty": "ESC[127;3u",
+    "key": "M-<backspace>",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;3u",
+    "expected": "ESC[97;3u",
+    "ghostty": "ESC[97;3u",
+    "key": "M-a",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[114;3u",
+    "expected": "ESC[114;3u",
+    "ghostty": "ESC[114;3u",
+    "key": "M-r",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[115;3u",
+    "expected": "ESC[115;3u",
+    "ghostty": "ESC[115;3u",
+    "key": "M-s",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[111;3u",
+    "expected": "ESC[111;3u",
+    "ghostty": "ESC[111;3u",
+    "key": "M-o",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[116;3u",
+    "expected": "ESC[116;3u",
+    "ghostty": "ESC[116;3u",
+    "key": "M-t",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[110;3u",
+    "expected": "ESC[110;3u",
+    "ghostty": "ESC[110;3u",
+    "key": "M-n",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[120;3u",
+    "expected": "ESC[120;3u",
+    "ghostty": "ESC[120;3u",
+    "key": "M-x",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[32;3u",
+    "expected": "ESC[32;3u",
+    "ghostty": "ESC[32;3u",
+    "key": "M-SPC",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;7u",
+    "expected": "ESC[97;7u",
+    "ghostty": "ESC[97;7u",
+    "key": "C-M-a",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[47;7u",
+    "expected": "ESC[47;7u",
+    "ghostty": "ESC[47;7u",
+    "key": "C-M-/",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;4u",
+    "expected": "ESC[97;4u",
+    "ghostty": "ESC[97;4u",
+    "key": "M-A",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[99;9u",
+    "expected": "ESC[99;9u",
+    "ghostty": "ESC[99;9u",
+    "key": "s-c",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;1:3u",
+    "ghostty": "ESC[97;1:3u",
+    "key": "a release",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;5:3u",
+    "ghostty": "ESC[97;5:3u",
+    "key": "C-a release",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;5:2u",
+    "ghostty": "ESC[97;5:2u",
+    "key": "C-a repeat",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[27;1:3u",
+    "ghostty": "ESC[27;1:3u",
+    "key": "<escape> release",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[27;1:2u",
+    "ghostty": "ESC[27;1:2u",
+    "key": "<escape> repeat",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[1;1:3A",
+    "ghostty": "ESC[1;1:3A",
+    "key": "<up> release",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[1;1:2A",
+    "ghostty": "ESC[1;1:2A",
+    "key": "<up> repeat",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "kitty=3"
+  },
+  {
+    "alacritty": "ESC[97;1;97u",
+    "expected": null,
+    "ghostty": "ESC[97;;97u",
+    "key": "a",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97:65;2;65u",
+    "expected": null,
+    "ghostty": "ESC[97:65;2;65u",
+    "key": "A",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[49;1;49u",
+    "expected": null,
+    "ghostty": "ESC[49;;49u",
+    "key": "1",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[49:33;2;33u",
+    "expected": null,
+    "ghostty": "ESC[49:33;2;33u",
+    "key": "!",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[32;1;32u",
+    "expected": null,
+    "ghostty": "ESC[32;;32u",
+    "key": "SPC",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13u",
+    "expected": null,
+    "ghostty": "ESC[13u",
+    "key": "<return>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[9u",
+    "expected": null,
+    "ghostty": "ESC[9u",
+    "key": "<tab>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[9;2u",
+    "expected": null,
+    "ghostty": "ESC[9;2u",
+    "key": "<backtab>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[127u",
+    "expected": null,
+    "ghostty": "ESC[127u",
+    "key": "<backspace>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[27u",
+    "expected": null,
+    "ghostty": "ESC[27u",
+    "key": "<escape>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": null,
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": null,
+    "ghostty": "ESC[1;1:1A",
+    "key": "<up>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": null,
+    "ghostty": "ESC[1;1:1H",
+    "key": "<home>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": null,
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[P",
+    "expected": null,
+    "ghostty": "ESC[1;1:1P",
+    "key": "<f1>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": null,
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": null,
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[57400;1;49u",
+    "expected": null,
+    "ghostty": "ESC[57400;;49u",
+    "key": "<kp-1>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[57414u",
+    "expected": null,
+    "ghostty": "ESC[57414u",
+    "key": "<kp-enter>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;5u",
+    "expected": null,
+    "ghostty": "ESC[97;5u",
+    "key": "C-a",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[101;5u",
+    "expected": null,
+    "ghostty": "ESC[101;5u",
+    "key": "C-e",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[100;5u",
+    "expected": null,
+    "ghostty": "ESC[100;5u",
+    "key": "C-d",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[98;5u",
+    "expected": null,
+    "ghostty": "ESC[98;5u",
+    "key": "C-b",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[111;5u",
+    "expected": null,
+    "ghostty": "ESC[111;5u",
+    "key": "C-o",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[114;5u",
+    "expected": null,
+    "ghostty": "ESC[114;5u",
+    "key": "C-r",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[115;5u",
+    "expected": null,
+    "ghostty": "ESC[115;5u",
+    "key": "C-s",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[103;5u",
+    "expected": null,
+    "ghostty": "ESC[103;5u",
+    "key": "C-g",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[116;5u",
+    "expected": null,
+    "ghostty": "ESC[116;5u",
+    "key": "C-t",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[99;5u",
+    "expected": null,
+    "ghostty": "ESC[99;5u",
+    "key": "C-c",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[122;5u",
+    "expected": null,
+    "ghostty": "ESC[122;5u",
+    "key": "C-z",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[92;5u",
+    "expected": null,
+    "ghostty": "ESC[92;5u",
+    "key": "C-\\",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[91;5u",
+    "expected": null,
+    "ghostty": "ESC[91;5u",
+    "key": "C-[",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[109;5u",
+    "expected": null,
+    "ghostty": "ESC[109;5u",
+    "key": "C-m",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[105;5u",
+    "expected": null,
+    "ghostty": "ESC[105;5u",
+    "key": "C-i",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[32;5u",
+    "expected": null,
+    "ghostty": "ESC[32;5u",
+    "key": "C-SPC",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[47;5u",
+    "expected": null,
+    "ghostty": "ESC[47;5u",
+    "key": "C-/",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13;5u",
+    "expected": null,
+    "ghostty": "ESC[13;5u",
+    "key": "C-<return>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[127;5u",
+    "expected": null,
+    "ghostty": "ESC[127;5u",
+    "key": "C-<backspace>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[9;5u",
+    "expected": null,
+    "ghostty": "ESC[9;5u",
+    "key": "C-<tab>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97:65;6u",
+    "expected": null,
+    "ghostty": "ESC[97:65;6u",
+    "key": "C-S-a",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[117:85;6u",
+    "expected": null,
+    "ghostty": "ESC[117:85;6u",
+    "key": "C-S-u",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[59;5;59u",
+    "expected": null,
+    "ghostty": "ESC[59;5u",
+    "key": "C-;",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[49;5;49u",
+    "expected": null,
+    "ghostty": "ESC[49;5u",
+    "key": "C-1",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[46;5;46u",
+    "expected": null,
+    "ghostty": "ESC[46;5u",
+    "key": "C-.",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": null,
+    "ghostty": "ESC[1;5:1A",
+    "key": "C-<up>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": null,
+    "ghostty": "ESC[1;2:1A",
+    "key": "S-<up>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": null,
+    "ghostty": "ESC[1;3:1A",
+    "key": "M-<up>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13;2u",
+    "expected": null,
+    "ghostty": "ESC[13;2u",
+    "key": "S-<return>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13;3u",
+    "expected": null,
+    "ghostty": "ESC[13;3u",
+    "key": "M-<return>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[127;3u",
+    "expected": null,
+    "ghostty": "ESC[127;3u",
+    "key": "M-<backspace>",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;3;97u",
+    "expected": null,
+    "ghostty": "ESC[97;3u",
+    "key": "M-a",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[114;3;114u",
+    "expected": null,
+    "ghostty": "ESC[114;3u",
+    "key": "M-r",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[115;3;115u",
+    "expected": null,
+    "ghostty": "ESC[115;3u",
+    "key": "M-s",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[111;3;111u",
+    "expected": null,
+    "ghostty": "ESC[111;3u",
+    "key": "M-o",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[116;3;116u",
+    "expected": null,
+    "ghostty": "ESC[116;3u",
+    "key": "M-t",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[110;3;110u",
+    "expected": null,
+    "ghostty": "ESC[110;3u",
+    "key": "M-n",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[120;3;120u",
+    "expected": null,
+    "ghostty": "ESC[120;3u",
+    "key": "M-x",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[32;3;32u",
+    "expected": null,
+    "ghostty": "ESC[32;3u",
+    "key": "M-SPC",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;7u",
+    "expected": null,
+    "ghostty": "ESC[97;7u",
+    "key": "C-M-a",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[47;7u",
+    "expected": null,
+    "ghostty": "ESC[47;7u",
+    "key": "C-M-/",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97:65;4;65u",
+    "expected": null,
+    "ghostty": "ESC[97:65;4u",
+    "key": "M-A",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[99;9;99u",
+    "expected": null,
+    "ghostty": "ESC[99;9u",
+    "key": "s-c",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;1:3u",
+    "ghostty": "ESC[97;1:3u",
+    "key": "a release",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;1:2;97u",
+    "ghostty": "ESC[97;1:2;97u",
+    "key": "a repeat",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;5:3u",
+    "ghostty": "ESC[97;5:3u",
+    "key": "C-a release",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[97;5:2u",
+    "ghostty": "ESC[97;5:2u",
+    "key": "C-a repeat",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[27;1:3u",
+    "ghostty": "ESC[27;1:3u",
+    "key": "<escape> release",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[27;1:2u",
+    "ghostty": "ESC[27;1:2u",
+    "key": "<escape> repeat",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[1;1:3A",
+    "ghostty": "ESC[1;1:3A",
+    "key": "<up> release",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[1;1:2A",
+    "ghostty": "ESC[1;1:2A",
+    "key": "<up> repeat",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13;1:3u",
+    "ghostty": "ESC[13;1:3u",
+    "key": "<return> release",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "ESC[13;1:2u",
+    "ghostty": "ESC[13;1:2u",
+    "key": "<return> repeat",
+    "mode": "kitty=31"
+  },
+  {
+    "alacritty": "a",
+    "expected": null,
+    "ghostty": "a",
+    "key": "a",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "A",
+    "expected": null,
+    "ghostty": "ESC[27;2;65~",
+    "key": "A",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "1",
+    "expected": null,
+    "ghostty": "1",
+    "key": "1",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "!",
+    "expected": null,
+    "ghostty": "!",
+    "key": "!",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "␠",
+    "expected": null,
+    "ghostty": "␠",
+    "key": "SPC",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": null,
+    "ghostty": "\\r",
+    "key": "<return>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": null,
+    "ghostty": "\\t",
+    "key": "<tab>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[Z",
+    "expected": null,
+    "ghostty": "ESC[27;2;9~",
+    "key": "<backtab>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "DEL",
+    "expected": null,
+    "ghostty": "DEL",
+    "key": "<backspace>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": null,
+    "ghostty": "ESC",
+    "key": "<escape>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[3~",
+    "expected": null,
+    "ghostty": "ESC[3~",
+    "key": "<delete>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[A",
+    "expected": null,
+    "ghostty": "ESC[A",
+    "key": "<up>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[H",
+    "expected": null,
+    "ghostty": "ESC[H",
+    "key": "<home>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[5~",
+    "expected": null,
+    "ghostty": "ESC[5~",
+    "key": "<prior>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCOP",
+    "expected": null,
+    "ghostty": "ESCOP",
+    "key": "<f1>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[15~",
+    "expected": null,
+    "ghostty": "ESC[15~",
+    "key": "<f5>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[24~",
+    "expected": null,
+    "ghostty": "ESC[24~",
+    "key": "<f12>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "1",
+    "expected": null,
+    "ghostty": "1",
+    "key": "<kp-1>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\n",
+    "expected": null,
+    "ghostty": "\\r",
+    "key": "<kp-enter>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^A",
+    "expected": null,
+    "ghostty": "ESC[27;5;97~",
+    "key": "C-a",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^E",
+    "expected": null,
+    "ghostty": "ESC[27;5;101~",
+    "key": "C-e",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^D",
+    "expected": null,
+    "ghostty": "ESC[27;5;100~",
+    "key": "C-d",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^B",
+    "expected": null,
+    "ghostty": "ESC[27;5;98~",
+    "key": "C-b",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^O",
+    "expected": null,
+    "ghostty": "ESC[27;5;111~",
+    "key": "C-o",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^R",
+    "expected": null,
+    "ghostty": "ESC[27;5;114~",
+    "key": "C-r",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^S",
+    "expected": null,
+    "ghostty": "ESC[27;5;115~",
+    "key": "C-s",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^G",
+    "expected": null,
+    "ghostty": "ESC[27;5;103~",
+    "key": "C-g",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^T",
+    "expected": null,
+    "ghostty": "ESC[27;5;116~",
+    "key": "C-t",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^C",
+    "expected": null,
+    "ghostty": "ESC[27;5;99~",
+    "key": "C-c",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^Z",
+    "expected": null,
+    "ghostty": "ESC[27;5;122~",
+    "key": "C-z",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^\\",
+    "expected": null,
+    "ghostty": "ESC[27;5;92~",
+    "key": "C-\\",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC",
+    "expected": null,
+    "ghostty": "ESC[27;5;91~",
+    "key": "C-[",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": null,
+    "ghostty": "ESC[27;5;109~",
+    "key": "C-m",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": null,
+    "ghostty": "ESC[27;5;105~",
+    "key": "C-i",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^@",
+    "expected": null,
+    "ghostty": "ESC[27;5;32~",
+    "key": "C-SPC",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^_",
+    "expected": null,
+    "ghostty": "ESC[27;5;47~",
+    "key": "C-/",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": null,
+    "ghostty": "ESC[27;5;13~",
+    "key": "C-<return>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^H",
+    "expected": null,
+    "ghostty": "^H",
+    "key": "C-<backspace>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\t",
+    "expected": null,
+    "ghostty": "ESC[27;5;9~",
+    "key": "C-<tab>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^A",
+    "expected": null,
+    "ghostty": "ESC[27;6;65~",
+    "key": "C-S-a",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^U",
+    "expected": null,
+    "ghostty": "ESC[27;6;85~",
+    "key": "C-S-u",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": ";",
+    "expected": null,
+    "ghostty": "ESC[27;5;59~",
+    "key": "C-;",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "1",
+    "expected": null,
+    "ghostty": "ESC[27;5;49~",
+    "key": "C-1",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": ".",
+    "expected": null,
+    "ghostty": "ESC[27;5;46~",
+    "key": "C-.",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[1;5A",
+    "expected": null,
+    "ghostty": "ESC[1;5A",
+    "key": "C-<up>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[1;2A",
+    "expected": null,
+    "ghostty": "ESC[1;2A",
+    "key": "S-<up>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[1;3A",
+    "expected": null,
+    "ghostty": "ESC[1;3A",
+    "key": "M-<up>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\r",
+    "expected": null,
+    "ghostty": "ESC[27;2;13~",
+    "key": "S-<return>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC\\r",
+    "expected": null,
+    "ghostty": "ESC[27;3;13~",
+    "key": "M-<return>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCDEL",
+    "expected": null,
+    "ghostty": "ESC[27;3;127~",
+    "key": "M-<backspace>",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCa",
+    "expected": null,
+    "ghostty": "ESC[27;3;97~",
+    "key": "M-a",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCr",
+    "expected": null,
+    "ghostty": "ESC[27;3;114~",
+    "key": "M-r",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCs",
+    "expected": null,
+    "ghostty": "ESC[27;3;115~",
+    "key": "M-s",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCo",
+    "expected": null,
+    "ghostty": "ESC[27;3;111~",
+    "key": "M-o",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCt",
+    "expected": null,
+    "ghostty": "ESC[27;3;116~",
+    "key": "M-t",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCn",
+    "expected": null,
+    "ghostty": "ESC[27;3;110~",
+    "key": "M-n",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCx",
+    "expected": null,
+    "ghostty": "ESC[27;3;120~",
+    "key": "M-x",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC␠",
+    "expected": null,
+    "ghostty": "ESC[27;3;32~",
+    "key": "M-SPC",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC^A",
+    "expected": null,
+    "ghostty": "ESC[27;7;97~",
+    "key": "C-M-a",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC^_",
+    "expected": null,
+    "ghostty": "ESC[27;7;47~",
+    "key": "C-M-/",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESCA",
+    "expected": null,
+    "ghostty": "ESC[27;4;65~",
+    "key": "M-A",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "c",
+    "expected": null,
+    "ghostty": "ESC[27;9;99~",
+    "key": "s-c",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "a release",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "a",
+    "ghostty": "a",
+    "key": "a repeat",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "C-a release",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "^A",
+    "ghostty": "ESC[27;5;97~",
+    "key": "C-a repeat",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<escape> release",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC",
+    "ghostty": "ESC",
+    "key": "<escape> repeat",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<up> release",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "ESC[A",
+    "ghostty": "ESC[A",
+    "key": "<up> repeat",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "(none)",
+    "ghostty": "(none)",
+    "key": "<return> release",
+    "mode": "mok2"
+  },
+  {
+    "alacritty": "\\r",
+    "ghostty": "\\r",
+    "key": "<return> repeat",
+    "mode": "mok2"
+  }
+]

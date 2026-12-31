@@ -1,0 +1,36 @@
+PT I1 start L3 point=25 line=3 col=0 posn=(32 . 40) start-line=1
+ROWS I1 0:1@L1 1:13@L2 2:25@L3 3:37@L4 4:49@L5 5:148@L13 6:161@L14 7:174@L15 8:187@L16 9:200@L17 10:213@L18 11:226@L19 12:239@L20 13:317@L26 14:330@L27 15:343@L28 16:356@L29 17:369@L30 18:382@L31 19:395@L32 20:408@L33 21:421@L34 22:434@L35 23:447@L36 24:460@L37 25:473@L38 26:486@L39 27:499@L40 28:512@L41
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/I1-invisible.png
+PT I2 next (L4) point=37 line=4 col=0 posn=(32 . 60) start-line=1
+PT I3 next over hidden point=147 line=12 col=0 posn=(56 . 80) start-line=1
+PT I4 next point=148 line=13 col=0 posn=(32 . 100) start-line=1
+PT I5 prev prev point=37 line=4 col=0 posn=(32 . 60) start-line=1
+PT I6 goto inside ellipsis region (from before) point=49 line=5 col=0 posn=(0 . 80) start-line=1
+PT I7 goto inside plain invisible region (from after) point=316 line=25 col=0 posn=(32 . 240) start-line=1
+PT I8 goto inside plain invisible region (from before) point=239 line=20 col=0 posn=(0 . 240) start-line=1
+ROWS I9 0:1@L1 1:47@L6 2:68@L8 3:84@L9 4:91@L10
+I9 invisibility-spec=((outline . t) t)
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/I9-outline.png
+PT I10 next from folded heading point=47 line=6 col=0 posn=(32 . 20) start-line=1
+PT I11 eol of folded heading point=14 line=1 col=13 posn=(136 . 0) start-line=1
+PT I12 forward-char from eol of folded heading point=46 line=5 col=8 posn=(152 . 0) start-line=1
+ROWS V1 0:1@L1 1:13@L2 2:25@L3 3:37@L4 4:49@L5 5:61@L6 6:73@L7 7:85@L8 8:97@L9 9:109@L10 10:122@L11 11:135@L12 12:148@L13 13:161@L14 14:174@L15 15:187@L16 16:200@L17 17:213@L18 18:226@L19 19:239@L20 20:252@L21 21:265@L22 22:278@L23 23:291@L24 24:304@L25 25:317@L26 26:330@L27 27:343@L28 28:356@L29 29:369@L30
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/V1-virtual.png
+PT V2 next onto annotated line 6 point=64 line=6 col=3 posn=(56 . 100) start-line=1
+PT V3 next over below block point=76 line=7 col=3 posn=(56 . 160) start-line=1
+PT V4 prev back up point=72 line=6 col=11 posn=(120 . 100) start-line=1
+PT V5 next onto popup line 14 point=161 line=14 col=0 posn=(32 . 382) start-line=1
+PT V6 next after popup point=177 line=15 col=3 posn=(56 . 402) start-line=1
+PT V7 at eol of eol-annotated line 9 point=108 line=9 col=11 posn=(312 . 201) start-line=1
+PT V8 at ghost text point=316 line=25 col=12 posn=(272 . 622) start-line=1
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/V8-ghost-cursor.png
+HEIGHT L1 line-pixel-height=20 posn=(32 . 0)
+HEIGHT L2 line-pixel-height=20 posn=(32 . 20)
+HEIGHT L3 line-pixel-height=20 posn=(32 . 40)
+HEIGHT L4 line-pixel-height=20 posn=(32 . 60)
+HEIGHT L5 line-pixel-height=22 posn=(32 . 80)
+HEIGHT L6 line-pixel-height=20 posn=(32 . 102)
+HEIGHT L7 line-pixel-height=20 posn=(32 . 122)
+WIDTH normal10=80 h0.9x10=80 h1.1x10=90 h1.2x10=100 h0.8x10=70 cjk=14 emoji=17
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/H-heights.png
+DONE

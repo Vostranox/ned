@@ -1,0 +1,31 @@
+size 90x20 fg #e4e4e4 bg #181818
+cursor 4,18 visible=true shape=Bar
+row 1 |  term-gap/env/proj|
+  2-18 fg=#8abeb7 bg=#181818 bold
+row 2 |λ ❯ echo one|
+  0-0 fg=#95a99f bg=#181818
+  1-2 fg=#95a99f bg=#181818 bold
+row 3 |one|
+row 5 |  term-gap/env/proj|
+  2-18 fg=#8abeb7 bg=#181818 bold
+row 6 |λ ❯ false|
+  0-0 fg=#95a99f bg=#181818
+  1-2 fg=#95a99f bg=#181818 bold
+row 8 |  term-gap/env/proj|
+  2-18 fg=#8abeb7 bg=#181818 bold
+row 9 |λ ❯ printf 'a\nb\nc\n'|
+  0-0 fg=#e45457 bg=#181818
+  1-2 fg=#e45457 bg=#181818 bold
+row 10 |a|
+row 11 |b|
+row 12 |c|
+row 14 |  term-gap/env/proj|
+  2-18 fg=#8abeb7 bg=#181818 bold
+row 15 |λ ❯ cd /tmp|
+  0-0 fg=#95a99f bg=#181818
+  1-2 fg=#95a99f bg=#181818 bold
+row 17 |  /tmp|
+  2-5 fg=#8abeb7 bg=#181818 bold
+row 18 |λ ❯|
+  0-0 fg=#95a99f bg=#181818
+  1-2 fg=#95a99f bg=#181818 bold

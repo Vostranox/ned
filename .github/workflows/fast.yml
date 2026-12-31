@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+name: fast
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "false"
+  CARGO_TERM_COLOR: always
+
+# Use the caller's workflow name so a manual run cannot cancel a release.
+concurrency:
+  group: ${{ github.workflow }}-fast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/powershell
+          df -h /
+      - name: System packages, lavapipe, bsdtar, fd and ripgrep
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libfontconfig-dev libwayland-dev \
+            libxkbcommon-dev libdbus-1-dev mesa-vulkan-drivers libarchive-tools fd-find ripgrep zstd
+          sudo ln -sf /usr/bin/fdfind /usr/local/bin/fd
+      - name: eza 0.23.5
+        run: |
+          archive="$RUNNER_TEMP/eza.tar.gz"
+          curl -fsSL -o "$archive" \
+            https://github.com/eza-community/eza/releases/download/v0.23.5/eza_x86_64-unknown-linux-gnu.tar.gz
+          echo "35c70c5c43c29108075e58b893234c67ef585f0b53a7eaf8e9e7d4eec9f339b4  $archive" | sha256sum -c -
+          sudo tar xzf "$archive" -C /usr/local/bin ./eza
+          eza --version
+      - name: Zig 0.16.0
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+          use-cache: false
+      - name: Toolchain 1.99.0
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.0
+      - name: Runner like a developer's machine
+        run: |
+          git config --global user.name "ned CI"
+          git config --global user.email "ci@ned.invalid"
+          git config --global init.defaultBranch main
+          {
+            echo "CARGO_BUILD_JOBS=$(nproc)"
+            # Fixture paths must fit an 80-column screen.
+            echo "CARGO_TARGET_DIR=$HOME/t"
+          } >> "$GITHUB_ENV"
+      - name: Restore the build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cache/ned
+            ~/t
+          key: fast-${{ runner.os }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}-passed
+          restore-keys: |
+            fast-${{ runner.os }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}-
+            fast-${{ runner.os }}-rust-1.99.0-
+      - name: cargo xtask doctor --ci
+        run: cargo xtask doctor --ci
+      - name: cargo xtask tracked
+        run: cargo xtask tracked
+      - name: cargo xtask ci
+        id: gate
+        timeout-minutes: 150
+        run: cargo xtask ci
+      - name: Prune the build tree for the cache
+        id: prune
+        if: >-
+          always() && github.ref_type != 'tag' && steps.cache.outputs.cache-hit != 'true' &&
+          (steps.gate.outcome == 'success' || steps.gate.outcome == 'failure')
+        run: |
+          find "$CARGO_TARGET_DIR" -type f -perm -u+x ! -name '*.so' \
+            \( -path '*/deps/*' -o -path '*/examples/*' -o -regex '.*/\(debug\|release\|dist\)/[^/]*' \) \
+            -delete
+          du -sh "$CARGO_TARGET_DIR"
+      - name: Save the build cache
+        if: always() && steps.prune.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cache/ned
+            ~/t
+          key: fast-${{ runner.os }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}-${{ steps.gate.outcome == 'success' && 'passed' || github.run_id }}

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Batch"
+files = ["*.bat", "*.cmd", "*.btm"]
+injection = "cmd|bat(ch)?"
+
+[grammar]
+git = "https://github.com/wharflab/tree-sitter-batch"
+rev = "5fc5f54267ef9a78e7a5319b80e092194252aabf"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["\"", "\""],
+    ["-_{}~", "_"],
+    ["%=\\", "."],
+]
+overrides = "batch"
+
+[comment]
+start = "rem "
+start_skip = "@?\\b(?i:rem)\\b[ \\t]*|::[ \\t]*"
+use_syntax = false
+
+[indent]
+engine = "relative"
+
+[mode]
+name = "bat"
+
+[queries]
+highlights = "ned/batch/highlights.scm"
+injections = "helix/batch/injections.scm"
+textobjects = "helix/batch/textobjects.scm"
+tags = "ned/batch/tags.scm"
+rainbows = "helix/batch/rainbows.scm"

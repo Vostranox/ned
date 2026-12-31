@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Solarized Dark (https://ethanschoonover.com/solarized/)
+# Copyright (c) 2011 Ethan Schoonover. MIT (docs/legal/THIRD_PARTY.d/solarized-and-gruber.md).
+
+[theme]
+name = "solarized-dark-minimal"
+kind = "dark"
+format = 1
+inherits = "solarized-dark"
+
+[palette]
+"type" = "#2aa198"
+"function" = "#839496"
+"macro" = "#b58900"

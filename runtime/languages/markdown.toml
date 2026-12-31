@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Markdown"
+files = ["*.md", "*.markdown", "*.mdx", "*.mkd", "*.mkdn", "*.mdwn", "*.mdown", "PULLREQ_EDITMSG"]
+injection = "md|markdown"
+errors = "override"
+
+[grammar]
+name = "markdown"
+
+[queries]
+highlights = "helix/markdown/highlights.scm"
+injections = "helix/markdown/injections.scm"
+textobjects = "ned/markdown/textobjects.scm"
+tags = "helix/markdown/tags.scm"
+folds = "nvim/markdown/folds.scm"
+
+[fontify]
+tree_bytes_per_byte = 55.9
+# The syntax table cannot track code fences.
+boundaries = false
+comment_nodes = ["html_block"]
+string_nodes = ["fenced_code_block", "indented_code_block"]

@@ -1,0 +1,14 @@
+--- a/src/scanner.c	2026-12-21 14:45:56.214143578 +0900
++++ b/src/scanner.c	2026-12-21 14:45:56.214143578 +0900
+@@ -380,7 +380,10 @@
+     size += delimiter_count;
+ 
+     uint32_t iter = 1;
+-    for (; iter < scanner->indents.size && size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
++    // ned: a level takes two bytes, so it is written only while both fit in tree-sitter's buffer; after an
++    // odd number of delimiters the last one ended a byte past it. The innermost levels of a deeper nesting
++    // are dropped instead.
++    for (; iter < scanner->indents.size && size + 2 <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
+         uint16_t indent_value = *array_get(&scanner->indents, iter);
+         buffer[size++] = (char)(indent_value & 0xFF);
+         buffer[size++] = (char)((indent_value >> 8) & 0xFF);

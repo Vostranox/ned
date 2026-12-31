@@ -1,0 +1,3 @@
+hi
+t.sh: line 3: [: missing `]'
+t.sh: line 6: undefined_cmd_zz: command not found

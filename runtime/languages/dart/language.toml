@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Dart"
+files = ["*.dart"]
+injection = "dart"
+
+[grammar]
+git = "https://github.com/UserNobody14/tree-sitter-dart"
+rev = "a9bdfa3db2fbc9b9f12c93450d04a671f33a5102"
+
+# Syntax from dart-mode.
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|", "."],
+    ["'", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["$@", "_"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "dart"
+
+[queries]
+highlights = "ned/dart/highlights.scm"
+injections = "ned/dart/injections.scm"
+locals = "ned/dart/locals.scm"
+textobjects = "ned/dart/textobjects.scm"
+tags = "ned/dart/tags.scm"
+rainbows = "ned/dart/rainbows.scm"
+folds = "ned/dart/folds.scm"

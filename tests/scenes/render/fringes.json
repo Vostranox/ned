@@ -1,0 +1,239 @@
+{
+  "description": "Fringes, gutter and margins: Emacs' fringe bitmaps centred in the 8 px fringes in their faces' colours (curly and straight arrows, the overlay arrow, flycheck's double arrows, magit's fold chevrons, a bookmark), VCS bars in the left fringe at the window's edge, before the line numbers (a removal a wedge on its line's top edge), relative line numbers, and a right margin with author and date runs as in a magit log",
+  "cols": 72,
+  "rows": 11,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#52494e"
+    },
+    {
+      "fg": "#f0ca54"
+    },
+    {
+      "fg": "#ee6060"
+    },
+    {
+      "fg": "#96a6c8"
+    },
+    {
+      "fg": "#87bc61"
+    },
+    {
+      "fg": "#95a99f"
+    },
+    {
+      "fg": "#c8c8d5"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        72,
+        10
+      ],
+      "gutter": 4,
+      "margins": [
+        0,
+        26
+      ],
+      "rows": [
+        {
+          "gutter": {
+            "text": "3",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "double-arrow",
+            "style": 3
+          },
+          "runs": [
+            {
+              "text": "error: flycheck's double arrow"
+            }
+          ],
+          "margin": [
+            {
+              "text": "Ada Lovelace",
+              "col": 47,
+              "fg": "#ee6060"
+            },
+            {
+              "text": " 2026-10-19",
+              "style": 6
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "2",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "double-arrow",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "warning"
+            }
+          ],
+          "margin": [
+            {
+              "text": "Alan Turing",
+              "col": 47,
+              "fg": "#ee6060"
+            },
+            {
+              "text": "  2026-10-18",
+              "style": 6
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "1",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "right-triangle",
+            "style": 7
+          },
+          "runs": [
+            {
+              "text": "the overlay arrow of next-error"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "4",
+            "style": 2
+          },
+          "left": {
+            "bitmap": "fold-collapsed",
+            "style": 7
+          },
+          "right": {
+            "bitmap": "right-curly-arrow",
+            "style": 7
+          },
+          "runs": [
+            {
+              "text": "a collapsed section, a continued row"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "1",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "fold-expanded",
+            "style": 7
+          },
+          "right": {
+            "bitmap": "right-arrow",
+            "style": 7
+          },
+          "runs": [
+            {
+              "text": "an expanded section, a truncated row"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "2",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "bookmark",
+            "style": 6
+          },
+          "runs": [
+            {
+              "text": "a bookmark"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "3",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "vcs-added",
+            "style": 5
+          },
+          "runs": [
+            {
+              "text": "+ added (diff-hl)"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "4",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "vcs-changed",
+            "style": 2
+          },
+          "right": {
+            "bitmap": "left-arrow",
+            "style": 7
+          },
+          "runs": [
+            {
+              "text": "~ changed, hscrolled"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "5",
+            "style": 1
+          },
+          "left": {
+            "bitmap": "vcs-deleted",
+            "style": 3
+          },
+          "right": {
+            "bitmap": "left-curly-arrow",
+            "style": 7
+          },
+          "runs": [
+            {
+              "text": "- deleted below"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " fringes.json",
+            "style": 8
+          }
+        ],
+        "extend": 8
+      }
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

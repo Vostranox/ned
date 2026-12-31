@@ -1,0 +1,130 @@
+{
+  "description": "HiDPI: a renderer at scale 2, 17 × 38 cells: glyphs, sprites, fringe bitmaps, caps and cursors keyed by the new size, lines two pixels thick (an existing renderer re-keyed by set_scale draws the same: tests/render.rs)",
+  "scale": 2.0,
+  "fonts": "render.conf",
+  "cols": 30,
+  "rows": 6,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#f0ca54",
+      "weight": 700
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "wave",
+        "color": "#ee6060"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#ee6060"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        30,
+        5
+      ],
+      "gutter": 3,
+      "rows": [
+        {
+          "gutter": {
+            "text": "1"
+          },
+          "left": {
+            "bitmap": "double-arrow",
+            "style": 5
+          },
+          "runs": [
+            {
+              "text": "fn",
+              "style": 1
+            },
+            {
+              "text": " main() { "
+            },
+            {
+              "text": "err",
+              "style": 3
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "2"
+          },
+          "runs": [
+            {
+              "text": "╭──╮ █▀▄ 日本 👍 é"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "3"
+          },
+          "runs": [
+            {
+              "text": "╰──╯"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " "
+          },
+          {
+            "text": "",
+            "cap": "left",
+            "fg": "#f0ca54",
+            "style": 4
+          },
+          {
+            "text": "N",
+            "style": 2
+          },
+          {
+            "text": "",
+            "cap": "right",
+            "fg": "#f0ca54",
+            "style": 4
+          },
+          {
+            "text": " hidpi.json",
+            "style": 4
+          }
+        ],
+        "extend": 4
+      },
+      "cursors": [
+        {
+          "row": 0,
+          "col": 3,
+          "shape": "box",
+          "style": 2
+        }
+      ]
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

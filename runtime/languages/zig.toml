@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Zig"
+files = ["*.zig", "*.zon"]
+injection = "zig"
+
+[grammar]
+name = "zig"
+
+[queries]
+highlights = "ned/zig/highlights.scm"
+injections = "ned/zig/injections.scm"
+locals = "ned/zig/locals.scm"
+textobjects = "ned/zig/textobjects.scm"
+tags = "ned/zig/tags.scm"
+folds = "ned/zig/folds.scm"
+rainbows = "ned/zig/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 36.6
+comment_nodes = ["comment"]
+string_nodes = ["string", "multiline_string"]
+doc_prefixes = ["//!", "///"]

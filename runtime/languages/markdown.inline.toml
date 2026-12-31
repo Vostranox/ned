@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Markdown (inline)"
+injection = "markdown_inline"
+
+[grammar]
+name = "markdown_inline"
+
+[queries]
+highlights = "helix/markdown.inline/highlights.scm"
+injections = "helix/markdown.inline/injections.scm"

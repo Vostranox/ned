@@ -1,0 +1,4 @@
+// Default window layout.
+layout {
+    pane title="editor"
+}

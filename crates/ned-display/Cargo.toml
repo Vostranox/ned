@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-display"
+description = "The UI-core contract of ned: snapshots, rows, styles, input types, the publisher and terminal routing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+arc-swap = { workspace = true }
+bitflags = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+slotmap = { workspace = true }

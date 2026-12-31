@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+name: windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Check that this tag names the workspace version (v0.1.0); empty for none
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+
+# Use the caller's workflow name so a manual run cannot cancel a release.
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zip:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Visual Studio 2022. Newer images have 2026, whose C++ headers want a newer Clang than Zig's.
+          - arch: x86_64
+            runner: windows-2022
+          - arch: aarch64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch != 'x86_64' }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # On ARM64, let ned-vt-sys download the pinned x64 Zig. The native 0.16.0 compiler crashes.
+      - name: Zig 0.16.0
+        if: matrix.arch == 'x86_64'
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+          use-cache: false
+      - name: Toolchain 1.99.0
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.0
+      - name: Build settings
+        run: |
+          "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> $env:GITHUB_ENV
+          "CARGO_BUILD_JOBS=$env:NUMBER_OF_PROCESSORS" >> $env:GITHUB_ENV
+          # MSVC tools can fail on long paths.
+          "CARGO_TARGET_DIR=C:\t" >> $env:GITHUB_ENV
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: windows-zip-${{ matrix.arch }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-zip-${{ matrix.arch }}-rust-1.99.0-
+      - name: cargo xtask dist --check
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:TAG) { cargo xtask dist --check --tag $env:TAG } else { cargo xtask dist --check }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise the cross-compiled libghostty-vt on ARM64
+        if: matrix.arch == 'aarch64'
+        run: cargo test --locked -p ned-vt-sys --test link
+      - name: Registration in a scratch key
+        if: ${{ !cancelled() }}
+        run: cargo test -p ned-platform --lib register
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-zip-${{ matrix.arch }}
+          path: |
+            C:\t\archive\*.zip
+            C:\t\archive\*.zip.sha256
+          if-no-files-found: error

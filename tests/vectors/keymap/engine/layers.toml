@@ -1,0 +1,338 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Engine vectors of `cargo xtask golden keymap -- engine`. Every case starts from the core's built-ins
+# with `*scratch*` in the selected window.
+#
+# - `state`: the window's modal state; `text` (with point at `head`) replaces `*scratch*`; `spans` put a
+#   span `keymap` and/or `local_map` on a range; `cursors` gives the window that many selections;
+#   `minors` defines buffer-local minor modes (keymaps called like them) and turns them on in the window's
+#   buffer in that order, the last being the newest activation.
+# - `bind` rows are [map, keys, binding] or [map, keys, binding, class]: a command name, "undefined",
+#   "hide" or "prefix:<map>", in the owner class "base" (the default), "scheme", "package" or "user".
+#   Commands named in bindings exist; `edit.self_insert` too.
+# - `prompt` opens a prompt from the window (the minimal prompt, local map `prompt`, layer 500) in that
+#   modal state.
+# - `expect` rows are [keys, what] or [keys, what, where]: what is a command name, "prefix" or
+#   "undefined"; where is "focused" (the default: the prompt when one is open) or "origin" (the window
+#   the prompt was opened from).
+# - `major_off` names the major mode that describe-key and where-is report as switched off in the focused
+#   window (`keys.mode_map`); without it they report none.
+
+[[case]]
+name = "modal-state-beats-the-span-keymap-at-point"
+ref = "a key the state binds does the same on a section; the section's keymap has the keys the state leaves free"
+state = "special"
+text = "section one\nbody\n"
+head = 3
+spans = [{ from = 0, to = 11, keymap = "foldable-sections" }]
+bind = [
+  ["special", "a", "t.next_line"],
+  ["foldable-sections", "a", "t.section_apply"],
+  ["foldable-sections", "x", "t.section_apply"],
+  ["plain", "s", "t.stage"],
+]
+expect = [["a", "t.next_line"], ["x", "t.section_apply"], ["s", "t.stage"]]
+
+[[case]]
+name = "span-keymap-applies-only-at-point"
+ref = "the span keymap at the primary head"
+state = "special"
+text = "section one\nbody\n"
+head = 14
+spans = [{ from = 0, to = 11, keymap = "foldable-sections" }]
+bind = [
+  ["special", "a", "t.next_line"],
+  ["foldable-sections", "a", "t.section_apply"],
+]
+expect = [["a", "t.next_line"]]
+
+[[case]]
+name = "help-buttons-and-the-modes-own-keys"
+ref = "in special state the help page keeps q and the button keeps RET"
+state = "special"
+text = "See [the manual] for more.\n"
+head = 6
+spans = [{ from = 4, to = 16, keymap = "button" }]
+bind = [
+  ["special", "ESC", "t.quit_dwim"],
+  ["plain", "q", "t.quit_window"],
+  ["button", "RET", "t.push_button"],
+  ["global", "RET", "t.newline"],
+]
+expect = [
+  ["RET", "t.push_button"],
+  ["q", "t.quit_window"],
+  ["ESC", "t.quit_dwim"],
+]
+
+[[case]]
+name = "span-local-map-replaces-the-major-chain"
+ref = "layer 500"
+text = "field: value\n"
+head = 8
+spans = [{ from = 7, to = 12, local_map = "field" }]
+bind = [
+  ["plain", "C-c C-c", "t.major"],
+  ["field", "C-c C-k", "t.field"],
+  ["global", "C-c C-g", "t.global"],
+]
+expect = [["C-c C-c", "undefined"], ["C-c C-k", "t.field"], ["C-c C-g", "t.global"]]
+
+[[case]]
+name = "uppercase-letters-are-undefined-in-normal-state"
+ref = "no shift translation, the normal map remaps self-insert"
+state = "normal"
+bind = [
+  ["normal", "<remap> <edit.self_insert>", "undefined"],
+  ["normal", "k", "t.mark_line"],
+  ["normal", "A", "t.insert_line_below"],
+  ["plain", "|", "t.force_self_insert"],
+]
+expect = [
+  ["K", "undefined"],
+  ["k", "t.mark_line"],
+  ["A", "t.insert_line_below"],
+  ["q", "undefined"],
+  ["|", "t.force_self_insert"],
+  ["C-q", "undefined"],
+]
+
+[[case]]
+name = "insert-state-self-inserts-what-normal-leaves-undefined"
+ref = "a key the normal state leaves undefined types in insert state"
+state = "insert"
+bind = [["normal", "<remap> <edit.self_insert>", "undefined"]]
+expect = [["K", "edit.self_insert"], ["q", "edit.self_insert"]]
+
+[[case]]
+name = "layer-order-override-state-minor-major-global"
+ref = "900 above 800 above 500 above 100"
+state = "normal"
+bind = [
+  ["global", "C-d", "t.global"],
+  ["plain", "C-d", "t.major"],
+  ["plain", "C-o", "t.major"],
+  ["normal", "C-d", "t.state"],
+  ["normal", "C-o", "t.state"],
+  ["global-override", "C-d", "t.override"],
+]
+expect = [["C-d", "t.override"], ["C-o", "t.state"]]
+
+[[case]]
+name = "minor-modes-sit-between-the-state-and-the-major-mode-newest-activation-first"
+ref = "600 minor, ties go to the newest activation; 800 above, 500 below"
+state = "normal"
+minors = ["older-minor", "newer-minor"]
+bind = [
+  ["global", "C-d", "t.global"],
+  ["plain", "C-d", "t.major"],
+  ["plain", "C-o", "t.major"],
+  ["older-minor", "C-d", "t.older"],
+  ["older-minor", "C-o", "t.older"],
+  ["older-minor", "C-t", "t.older"],
+  ["newer-minor", "C-o", "t.newer"],
+  ["normal", "C-d", "t.state"],
+]
+expect = [["C-d", "t.state"], ["C-o", "t.newer"], ["C-t", "t.older"]]
+
+[[case]]
+name = "a-minor-modes-prefix-merges-with-the-major-modes"
+ref = "prefix maps merge across layers, the minor's binding first"
+minors = ["prefixing-minor"]
+bind = [
+  ["prefixing-minor", "C-c C-a", "t.minor_a"],
+  ["plain", "C-c C-a", "t.major_a"],
+  ["plain", "C-c C-b", "t.major_b"],
+]
+expect = [["C-c C-a", "t.minor_a"], ["C-c C-b", "t.major_b"]]
+
+[[case]]
+name = "a-higher-default-beats-lower-specific-keys"
+ref = "a minor-mode [t] beats global a"
+state = "normal"
+bind = [
+  ["normal", "[t]", "t.default"],
+  ["normal", "a", "t.next_line"],
+  ["global", "C-f", "t.forward"],
+]
+expect = [["a", "t.next_line"], ["C-f", "t.default"], ["C-x", "t.default"]]
+
+[[case]]
+name = "owner-classes-take-the-highest"
+ref = "the highest owner class that binds a key wins"
+bind = [
+  ["global", "C-c a", "t.base"],
+  ["global", "C-c a", "t.scheme", "scheme"],
+  ["global", "C-c b", "t.base"],
+  ["global", "C-c b", "hide", "user"],
+  ["global", "C-c c", "t.package", "package"],
+  ["global", "C-c c", "t.user", "user"],
+]
+expect = [["C-c a", "t.scheme"], ["C-c b", "undefined"], ["C-c c", "t.user"]]
+
+[[case]]
+name = "prefix-maps-merge-across-layers"
+ref = "each layer adds its keys to a prefix map"
+state = "normal"
+bind = [
+  ["normal", "C-x C-k", "t.state"],
+  ["global", "C-x C-f", "t.find"],
+  ["global", "C-x C-k", "t.global"],
+]
+expect = [["C-x", "prefix"], ["C-x C-f", "t.find"], ["C-x C-k", "t.state"], ["C-x C-z", "undefined"]]
+
+[[case]]
+name = "one-remap-pass"
+ref = "a remapped command is not remapped again"
+bind = [
+  ["global", "C-n", "t.next_line"],
+  ["plain", "<remap> <t.next_line>", "t.vundo_next"],
+  ["global", "<remap> <t.vundo_next>", "t.never"],
+]
+expect = [["C-n", "t.vundo_next"]]
+
+[[case]]
+name = "function-keys-fall-back-only-when-unbound"
+ref = "a function key takes its fallback only when nothing binds it"
+bind = [
+  ["global", "RET", "t.newline"],
+  ["global", "TAB", "t.indent"],
+  ["global", "<deletechar>", "t.delete_forward"],
+  ["plain", "TAB", "t.tab_key"],
+  ["global", "<f5>", "t.f5"],
+]
+expect = [
+  ["RET", "t.newline"],
+  ["TAB", "t.tab_key"],
+  ["<delete>", "t.delete_forward"],
+  ["S-<f5>", "t.f5"],
+  ["C-<f5>", "undefined"],
+]
+
+[[case]]
+name = "the-cursors-map-is-active-while-the-window-has-several-selections"
+ref = "the view-scoped multiple-cursors layer (600)"
+text = "one two three\n"
+cursors = 3
+bind = [
+  ["multiple-cursors", "C-g", "t.mc_quit"],
+  ["global", "C-g", "t.quit"],
+]
+expect = [["C-g", "t.mc_quit"]]
+
+[[case]]
+name = "normal-state-in-a-prompt-reaches-picker-commands-through-remap"
+ref = "the prompt remaps a motion from the state map"
+prompt = "normal"
+bind = [
+  ["normal", "a", "t.next_line"],
+  ["normal", "e", "t.previous_line"],
+  ["prompt", "<remap> <t.next_line>", "t.completion_next"],
+]
+expect = [["a", "t.completion_next"], ["e", "t.previous_line"]]
+
+[[case]]
+name = "the-leader-beats-the-prompts-space-in-normal-state"
+ref = "the state prefix wins over the local command"
+prompt = "normal"
+bind = [
+  ["normal", "SPC", "prefix:leader"],
+  ["leader", "f", "t.find_file"],
+  ["prompt", "SPC", "t.narrow"],
+]
+expect = [["SPC", "prefix"], ["SPC f", "t.find_file"]]
+
+[[case]]
+name = "insert-state-leaves-printable-keys-to-the-prompt"
+ref = "consult-style narrowing on SPC"
+prompt = "insert"
+bind = [
+  ["normal", "SPC", "prefix:leader"],
+  ["prompt", "SPC", "t.narrow"],
+]
+expect = [["SPC", "t.narrow"], ["a", "edit.self_insert"]]
+
+[[case]]
+name = "the-prompts-map-is-active-only-in-the-prompt"
+ref = "RET from another window"
+prompt = "insert"
+bind = [["global", "RET", "t.newline"], ["prompt", "RET", "prompt.submit"]]
+expect = [["RET", "prompt.submit"], ["RET", "t.newline", "origin"]]
+
+[[case]]
+name = "a-prompt-opened-from-many-cursors-does-not-see-their-map"
+ref = "C-g from an mc buffer"
+text = "one two three\n"
+cursors = 2
+prompt = "insert"
+bind = [["multiple-cursors", "C-g", "t.mc_quit"], ["prompt", "C-g", "prompt.abort"]]
+expect = [["C-g", "prompt.abort"], ["C-g", "t.mc_quit", "origin"]]
+
+[[case]]
+name = "the-user-override-is-off-in-prompts"
+ref = "`global-override` is off in the minibuffer"
+prompt = "insert"
+bind = [["global-override", "C-d", "t.other_window"]]
+expect = [["C-d", "undefined"], ["C-d", "t.other_window", "origin"]]
+
+[[case]]
+name = "a-mode-whose-map-is-off-resolves-through-the-global-map"
+ref = "`keys.mode_map` false is the user's (use-local-map nil)"
+mode_options = [["keys.mode_map", false]]
+bind = [
+  ["global", "C-d", "t.global"],
+  ["plain", "C-d", "t.major"],
+  ["plain", "C-c C-c", "t.major"],
+]
+expect = [["C-d", "t.global"], ["C-c C-c", "undefined"]]
+major_off = "plain"
+
+[[case]]
+name = "a-span-local-map-still-applies-when-the-mode-map-is-off"
+ref = "the span `local_map` replaces the major chain whatever `keys.mode_map` says"
+mode_options = [["keys.mode_map", false]]
+text = "local here\n"
+head = 2
+spans = [{ from = 0, to = 5, local_map = "span-local" }]
+bind = [
+  ["global", "C-d", "t.global"],
+  ["plain", "C-d", "t.major"],
+  ["span-local", "C-d", "t.local"],
+]
+expect = [["C-d", "t.local"]]
+
+[[case]]
+name = "a-prompt-local-map-still-applies-when-the-mode-map-is-off"
+ref = "a prompt's local map stays at layer 500"
+mode_options = [["keys.mode_map", false]]
+prompt = "insert"
+bind = [
+  ["global", "C-d", "t.global"],
+  ["prompt", "C-d", "t.prompt"],
+]
+expect = [["C-d", "t.prompt"], ["C-d", "t.global", "origin"]]
+
+[[case]]
+name = "a-state-prefix-shadows-commands-in-both-lower-layers"
+ref = "a prefix in the state map leaves neither lower command reachable"
+state = "normal"
+bind = [
+  ["global", "x", "t.global"],
+  ["plain", "x", "t.major"],
+  ["normal", "x y", "t.state"],
+  ["normal", "<remap> <edit.self_insert>", "undefined"],
+]
+expect = [["x", "prefix"], ["x y", "t.state"], ["x z", "undefined"], ["z", "undefined"]]
+
+[[case]]
+name = "special-state-leaves-unbound-printable-keys-to-the-buffer"
+ref = "the state wins for a bound key, with no normal-state remap in special state"
+state = "special"
+bind = [
+  ["global", "x", "t.global"],
+  ["plain", "x", "t.major"],
+  ["special", "x", "t.state"],
+  ["normal", "<remap> <edit.self_insert>", "undefined"],
+]
+expect = [["x", "t.state"], ["z", "edit.self_insert"]]

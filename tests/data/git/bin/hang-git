@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Before hook for test_tools::git_wrapper. Hold a named fetch until release or cancellation.
+case " $* " in
+  *" fetch "*" --all "*) test ! -f .git/hold-fetch || exit 1 ;;
+  *" fetch "*)
+    : > .git/fetch-started
+    while test -f .git/hold-fetch; do sleep 0.05 || exit 1; done ;;
+  *" pull "*) test ! -f .git/index.lock || exit 1; : > .git/pull-started ;;
+esac

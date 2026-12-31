@@ -1,0 +1,4 @@
+# Look up a book by title.
+type Book { title: String! }
+type Query { book(title: String!): Book }
+query FindBook { book(title: "Dune") { title } }

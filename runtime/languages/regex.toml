@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Regex"
+injection = "regex"
+
+[grammar]
+name = "regex"
+
+[queries]
+highlights = "ned/regex/highlights.scm"
+rainbows = "ned/regex/rainbows.scm"

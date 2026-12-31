@@ -1,0 +1,292 @@
+{
+  "description": "The terminal painter: a program's cells in their resolved colours with bold, italic, underline, strike-through, faint and inverse cells, a TUI frame drawn with box-drawing sprites, a wide CJK cell and a combining cluster, the program's bar cursor; beside it a terminal in copy state with a marked region, ned's box cursor over both cells of a wide character and the program's cursor drawn hollow",
+  "fonts": "render.conf",
+  "cols": 72,
+  "rows": 12,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#3e3b3c"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        40,
+        11
+      ],
+      "fringes": false,
+      "header": {
+        "runs": [
+          {
+            "text": " *claude* (char)",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      },
+      "terminal": {
+        "fg": "#d0d0d0",
+        "bg": "#101010",
+        "lines": [
+          [
+            {
+              "text": "$ ",
+              "fg": "#87bc61",
+              "bold": true
+            },
+            {
+              "text": "ls --color"
+            }
+          ],
+          [
+            {
+              "text": "src",
+              "fg": "#96a6c8",
+              "bold": true
+            },
+            {
+              "text": "  "
+            },
+            {
+              "text": "target",
+              "fg": "#96a6c8",
+              "bold": true
+            },
+            {
+              "text": "  Cargo.toml  "
+            },
+            {
+              "text": "run.sh",
+              "fg": "#87bc61"
+            }
+          ],
+          [
+            {
+              "text": "bold",
+              "bold": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "italic",
+              "italic": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "under",
+              "underline": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "strike",
+              "strike": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "faint",
+              "dim": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "inverse",
+              "inverse": true
+            }
+          ],
+          [
+            {
+              "text": "╭──────────────────────────────────╮",
+              "fg": "#ee8040"
+            }
+          ],
+          [
+            {
+              "text": "│",
+              "fg": "#ee8040"
+            },
+            {
+              "text": " > 日本 and é in cells            "
+            },
+            {
+              "text": "│",
+              "fg": "#ee8040"
+            }
+          ],
+          [
+            {
+              "text": "╰──────────────────────────────────╯",
+              "fg": "#ee8040"
+            }
+          ],
+          [
+            {
+              "text": " ✓ ",
+              "fg": "#101010",
+              "bg": "#87bc61"
+            },
+            {
+              "text": " done ",
+              "bg": "#303030"
+            },
+            {
+              "text": " 256 colours ",
+              "fg": "#ffaf00",
+              "bg": "#5f0087"
+            }
+          ],
+          [
+            {
+              "text": "$ ",
+              "fg": "#87bc61",
+              "bold": true
+            }
+          ]
+        ],
+        "cursor": {
+          "row": 7,
+          "col": 2,
+          "shape": "bar"
+        }
+      },
+      "mode_line": {
+        "runs": [
+          {
+            "text": " claude",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      }
+    },
+    {
+      "rect": [
+        40,
+        0,
+        32,
+        11
+      ],
+      "fringes": false,
+      "selected": false,
+      "header": {
+        "runs": [
+          {
+            "text": " *shell* (copy)",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      },
+      "terminal": {
+        "fg": "#d0d0d0",
+        "bg": "#181818",
+        "state": "copy",
+        "lines": [
+          [
+            {
+              "text": "$ ",
+              "fg": "#87bc61"
+            },
+            {
+              "text": "cargo test"
+            }
+          ],
+          [
+            {
+              "text": "test result: "
+            },
+            {
+              "text": "ok",
+              "fg": "#87bc61",
+              "bold": true
+            },
+            {
+              "text": ". 64 passed"
+            }
+          ],
+          [
+            {
+              "text": "copy mode marks a region"
+            }
+          ],
+          [
+            {
+              "text": "across 日本 rows of cells"
+            }
+          ],
+          [
+            {
+              "text": "$ ",
+              "fg": "#87bc61"
+            }
+          ]
+        ],
+        "cursor": {
+          "row": 4,
+          "col": 2,
+          "shape": "box"
+        },
+        "copy_cursor": {
+          "row": 3,
+          "col": 7,
+          "shape": "box"
+        },
+        "marks": [
+          {
+            "start": [
+              2,
+              5
+            ],
+            "end": [
+              3,
+              7
+            ],
+            "style": 1
+          }
+        ]
+      },
+      "mode_line": {
+        "runs": [
+          {
+            "text": " shell",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      }
+    }
+  ],
+  "dividers": [
+    {
+      "col": 40,
+      "row": 0,
+      "rows": 11
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

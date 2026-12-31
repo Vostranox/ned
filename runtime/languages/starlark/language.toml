@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Starlark"
+files = [
+    "*.bzl", "*.bazel", "*.star", "*.bxl", "*.starlark", "BUILD", "BUILD.*", "BUCK",
+    "PACKAGE", "WORKSPACE", "WORKSPACE.bzlmod",
+]
+interpreters = ["starlark"]
+injection = "starlark|bzl|bazel|buck"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-python"
+rev = "293fdc02038ee2bf0e2e206711b69c90ac0d413f"
+name = "python"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "<"],
+    ["'", "\""],
+    ["%&*+/<=>|-", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "starlark"
+
+[queries]
+highlights = "helix/starlark/highlights.scm"
+injections = "helix/starlark/injections.scm"
+locals = "helix/python/locals.scm"
+textobjects = "helix/starlark/textobjects.scm"
+tags = "ned/starlark/tags.scm"
+folds = "ned/python/folds.scm"
+rainbows = "helix/starlark/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string"]

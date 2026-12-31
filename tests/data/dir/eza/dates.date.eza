@@ -1,0 +1,12 @@
+.rw-r--r-- 3 me me 29 Feb  2040 y2040
+.rw-r--r-- 3 me me  1 Jan  2027 next-year
+.rw-r--r-- 3 me me 31 Dec 23:59 this-december
+.rw-r--r-- 3 me me  4 Mar 05:06 nanos
+.rw-r--r-- 3 me me  2 Jan 03:04 this-january
+drwxr-xr-x - me me  1 Jan 12:00 .
+drwxr-xr-x - me me  1 Jan 11:00 ..
+.rw-r--r-- 3 me me  1 Jan 00:00 this-new-year
+.rw-r--r-- 3 me me 31 Dec  2025 last-new-years-eve
+.rw-r--r-- 3 me me  1 Jan  2001 y2001
+.rw-r--r-- 3 me me 31 Dec  1999 y1999
+.rw-r--r-- 3 me me  1 Jan  1970 epoch

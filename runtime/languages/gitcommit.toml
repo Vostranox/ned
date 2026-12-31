@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Git commit message"
+files = ["COMMIT_EDITMSG", "MERGE_MSG", "TAG_EDITMSG"]
+injection = "git-?commit"
+
+[grammar]
+name = "gitcommit"
+
+[queries]
+highlights = "ned/git-commit/highlights.scm"
+injections = "ned/git-commit/injections.scm"
+textobjects = "ned/git-commit/textobjects.scm"
+
+[fontify]
+tree_bytes_per_byte = 10.5

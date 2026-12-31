@@ -1,0 +1,12 @@
+{
+    "name": "probe",
+    "version": 1,
+    "nested": {
+        "list": [1, 2, 3],
+        "objects": [
+            {"a": true},
+            {"b": null}
+        ]
+    },
+    "escaped": "quote \" and backslash \\"
+}

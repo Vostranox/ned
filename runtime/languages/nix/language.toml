@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Nix"
+files = ["*.nix"]
+injection = "nix"
+
+[grammar]
+git = "https://github.com/numtide/tree-sitter-nix"
+rev = "70f34e95e30b7ebcc40815d4385d68576c4a15cd"
+
+# Syntax from nix-mode.
+[syntax]
+entries = [
+    ["\n", "> b"],
+    ["#", "< b"],
+    ["/", ". 14"],
+    ["*", ". 23"],
+    ["-_'", "_"],
+    ["%&+<=>|", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "nix"
+
+[queries]
+highlights = "ned/nix/highlights.scm"
+injections = "ned/nix/injections.scm"
+locals = "ned/nix/locals.scm"
+textobjects = "ned/nix/textobjects.scm"
+tags = "ned/nix/tags.scm"
+rainbows = "ned/nix/rainbows.scm"
+folds = "ned/nix/folds.scm"

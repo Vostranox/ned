@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# gruvbox dark (medium) (https://github.com/morhetz/gruvbox)
+# Copyright (c) 2017 Pavel Pertsev. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "gruvbox-dark"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#282828"
+"bg-alt" = "#3c3836"
+"fg" = "#ebdbb2"
+"fg-dim" = "#928374"
+"accent" = "#83a598"
+"selection" = "#504945"
+"cursor" = "#ebdbb2"
+"red" = "#fb4934"
+"orange" = "#fe8019"
+"yellow" = "#fabd2f"
+"green" = "#b8bb26"
+"cyan" = "#8ec07c"
+"blue" = "#83a598"
+"magenta" = "#d3869b"
+"keyword" = "#fb4934"
+"function" = "#b8bb26"
+"number" = "#d3869b"
+"constant" = "#d3869b"
+"ansi-black" = "#282828"
+"ansi-red" = "#cc241d"
+"ansi-green" = "#98971a"
+"ansi-yellow" = "#d79921"
+"ansi-blue" = "#458588"
+"ansi-magenta" = "#b16286"
+"ansi-cyan" = "#689d6a"
+"ansi-white" = "#a89984"

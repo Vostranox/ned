@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `lang` vectors, in the format of
+# tests/data/oracles/<suite>/PROVENANCE.toml.
+
+suite = "lang"
+feeds = ["golden lang (crates/ned-lang/tests/golden_lang.rs)"]
+imported = "2026-10-15"
+
+notes = [
+  "golden/<file>.json: Emacs's answers for 19 probe files (words, sexps, lists, defuns, paragraphs, comment-line, joins, A/E, TAB, RET, indent-line, M-u); each file carries its probe text, so the corpus is not stored separately.",
+  "data/: the modes' variables (modes.jsonl), the standard syntax table (std.jsonl) and its runs above ASCII with the script table (unicode-*.json), which crates/ned-lang/src/syntax/unicode.rs is generated from.",
+  "overrides.json: the answers ned changes on purpose (differences in syntax and in the GLSL grammar, and with `breaks = \"crlf\"` the CRLF run's answers where a grammar tokenizes CRLF differently), each with its reason, and the vectors ned does not reproduce yet (`skip`).",
+  "Captured with ~/.emacs.d at eb040b4 on 2026-10-14 (equal to be09a38 for the language modes) and re-extracted at ee91d77 on 2026-10-19: every file of golden/ and data/ was regenerated; see [repin].",
+  "The tree vectors were captured with the grammars in ~/.emacs.d/var/treesit (and /usr/lib for C, Lua and Markdown; GLSL with the C grammar), plus tree-sitter-cmake e409ae33 since the re-pin; ned runs them on the pinned grammars in vendor/grammars/, with overrides where those differ.",
+  "sexp_mode_fwd and sexp_mode_bwd are the mode's own sexps: golden.el calls `(funcall (or forward-sexp-function #'forward-sexp-default-function) N)`, because since ee91d77 the configuration advises `forward-sexp` to use the syntax table only; sexp_syn_* are the syntax sexps.",
+  "CMakeLists.txt opens in cmake-ts-mode since ee91d77 (adh-treesit-excluded-modes is nil). The sandbox needs the tree-sitter-cmake grammar built from e409ae33 before the first visit so batch Emacs never starts the installer.",
+]
+
+[capture]
+date = "2026-10-19"
+oracle = "GNU Emacs 32.0.50 in batch mode with the pinned configuration (a sandboxed copy, HOME redirected)"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs (master 664f160297f9)"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/ && mkdir -p $S/emacsd/var && cp -r --reflink=auto ~/.emacs.d/var/treesit $S/emacsd/var/"
+grammars = "tree-sitter-cmake e409ae33f00e04cde30f2bcffb979caf1a33562a (cmake-ts-mode's recipe): HOME=$S/home emacs -Q --batch --eval \"(progn (require 'cmake-ts-mode) (treesit-install-language-grammar 'cmake \\\"$S/grammars\\\"))\"; libtree-sitter-cmake.so sha256 6353270bfb620c8a270c7c2f670c71ba0a21268617935518062cde0d262495bf"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "Re-extracted the vectors with the commands below after golden.el's sexp_mode change."
+result = "sexp_mode_* unchanged in every file; CMakeLists.txt from cmake-ts-mode (data/modes.jsonl: treesit defuns, comment-start \"# \", treesit indentation; golden: bod 109, eod 33, mark_defun 80 and tab_from13 10 vectors changed); down_list in the 7 tree-sitter samples with list motion (129) and up_list in sample.hlsl and sample.slang (76) re-extracted. ned now matches all 417 vectors once skipped in overrides.json. Emacs now agrees on up_list in strings, so 10 overrides were dropped."
+
+[[command]]
+run = "HOME=$S/home ADH_COPY=$S/emacsd emacs --batch -l emacs/load.el -l emacs/golden.el $S/golden $S/corpus/<file>"
+produces = ["golden/<file>.json"]
+
+[[command]]
+run = "HOME=$S/home ADH_COPY=$S/emacsd emacs --batch -l emacs/load.el -l emacs/dump-modes.el t.c t.cpp … Makefile"
+produces = ["data/modes.jsonl"]
+
+[[command]]
+run = "cd $S/work && HOME=$S/home ADH_COPY=$S/emacsd emacs --batch -l emacs/load.el -l emacs/dump-std.el"
+produces = ["data/std.jsonl"]
+
+[[command]]
+run = "cd $S/work && HOME=$S/home ADH_COPY=$S/emacsd emacs --batch -l emacs/load.el -l emacs/dump-unicode.el"
+produces = ["data/unicode-syntax.json", "data/unicode-script.json"]

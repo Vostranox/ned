@@ -1,0 +1,145 @@
+--- a/vendor/libghostty-vt/src/terminal/PageList.zig
++++ b/vendor/libghostty-vt/src/terminal/PageList.zig
+@@ -1479,6 +1479,11 @@
+         if (c.untrack) self.untrackPin(c.tracked_pin);
+     };
+ 
++    // Reserve room for every pin now, while a failed allocation still
++    // leaves the list as it was.
++    var row_pins: ReflowPins = try .init(self.pool.alloc, self.tracked_pins.count());
++    defer row_pins.deinit(self.pool.alloc);
++
+     // Update our cols. We have to do this early because grow() that we
+     // may call below relies on this to calculate the proper page size, but
+     // after preserved_cursor so that the cursor pin can resolve coordinates in
+@@ -1548,6 +1553,7 @@
+             try reflow_cursor.reflowRow(
+                 self,
+                 row,
++                row_pins.ofRow(self, row),
+                 if (preserved_cursor) |c| c.tracked_pin else null,
+                 trace,
+             );
+@@ -1637,6 +1643,52 @@
+     }
+ }
+ 
++/// The tracked pins of the source row being reflowed. Walking every
++/// tracked pin once per row, and once more per cell of a row that holds
++/// one, takes seconds when the embedder tracks thousands of cells. The
++/// rows of a page are reflowed one after the other, so one walk per page
++/// finds its pins and each row looks only through those.
++const ReflowPins = struct {
++    /// The source page whose pins `page` holds.
++    node: ?*List.Node,
++    page: std.ArrayList(*Pin),
++    row: std.ArrayList(*Pin),
++
++    /// Room for `count` pins, the most a page or a row can hold.
++    fn init(alloc: Allocator, count: usize) Allocator.Error!ReflowPins {
++        var page: std.ArrayList(*Pin) = try .initCapacity(alloc, count);
++        errdefer page.deinit(alloc);
++        return .{
++            .node = null,
++            .page = page,
++            .row = try .initCapacity(alloc, count),
++        };
++    }
++
++    fn deinit(self: *ReflowPins, alloc: Allocator) void {
++        self.page.deinit(alloc);
++        self.row.deinit(alloc);
++    }
++
++    /// The pins on `row`, valid until the next call. A pin that moved
++    /// to a destination page is on another node and drops out.
++    fn ofRow(self: *ReflowPins, list: *const PageList, row: Pin) []const *Pin {
++        if (self.node != row.node) {
++            self.node = row.node;
++            self.page.clearRetainingCapacity();
++            for (list.tracked_pins.keys()) |p| {
++                if (p.node == row.node) self.page.appendAssumeCapacity(p);
++            }
++        }
++
++        self.row.clearRetainingCapacity();
++        for (self.page.items) |p| {
++            if (p.node == row.node and p.y == row.y) self.row.appendAssumeCapacity(p);
++        }
++        return self.row.items;
++    }
++};
++
+ // We use a cursor to track where we are in the src/dst. This is very
+ // similar to Screen.Cursor, so see that for docs on individual fields.
+ // We don't use a Screen because we don't need all the same data and we
+@@ -1706,11 +1758,13 @@
+         };
+     }
+ 
+-    /// Reflow the provided row in to this cursor.
++    /// Reflow the provided row in to this cursor. `row_pins` are the
++    /// tracked pins on it.
+     fn reflowRow(
+         self: *ReflowCursor,
+         list: *PageList,
+         row: Pin,
++        row_pins: []const *Pin,
+         cursor_pin: ?*Pin,
+         trace: ?*ReflowTrace,
+     ) Allocator.Error!void {
+@@ -1741,15 +1795,9 @@
+         // is cheaper and avoids `page()` restoring unrelated
+         // compressed nodes purely for a comparison.
+         const content_len = cols_len;
+-        var row_has_pins = false;
++        const row_has_pins = row_pins.len > 0;
+         {
+-            const pin_keys = list.tracked_pins.keys();
+-            for (pin_keys) |p| {
+-                if (p.node != row.node or p.y != src_y) continue;
+-
+-                // This row has pins
+-                row_has_pins = true;
+-
++            for (row_pins) |p| {
+                 if (cursor_pin != null and p == cursor_pin.?) continue;
+ 
+                 // Reflow through the first blank after the text. Only then
+@@ -1813,7 +1861,7 @@
+                 // cell. Only the cursor can require a row of padding.
+                 if (x == content_len) {
+                     var wrap_cursor = false;
+-                    for (list.tracked_pins.keys()) |p| {
++                    for (row_pins) |p| {
+                         if (p.node != row.node or p.y != src_y) continue;
+                         if (p == cursor_pin) {
+                             wrap_cursor = true;
+@@ -1867,8 +1915,7 @@
+ 
+             // Move any tracked pins from the source.
+             if (row_has_pins) {
+-                const pin_keys = list.tracked_pins.keys();
+-                for (pin_keys) |p| {
++                for (row_pins) |p| {
+                     if (p.node != row.node or p.y != src_y) continue;
+                     if (x == content_len and p.x >= content_len and p != cursor_pin) {
+                         const last = content_len +| (self.page.size.cols - 1 - self.x);
+@@ -1896,7 +1943,7 @@
+                 .skip_next => {
+                     // Remap any tracked pins at the skipped position (x+1)
+                     // since we won't process that cell in the loop.
+-                    if (row_has_pins) for (list.tracked_pins.keys()) |p| {
++                    for (row_pins) |p| {
+                         if (p.node != row.node or
+                             p.y != src_y or
+                             p.x != x + 1) continue;
+@@ -1904,7 +1951,7 @@
+                         p.node = self.node;
+                         p.x = self.x;
+                         p.y = self.y;
+-                    };
++                    }
+ 
+                     x += 2;
+                 },

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Solarized Light (https://ethanschoonover.com/solarized/)
+# Copyright (c) 2011 Ethan Schoonover. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "solarized-light"
+kind = "light"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#fdf6e3"
+"bg-alt" = "#eee8d5"
+"fg" = "#657b83"
+"fg-dim" = "#93a1a1"
+"accent" = "#268bd2"
+"selection" = "#eee8d5"
+"cursor" = "#586e75"
+"red" = "#dc322f"
+"orange" = "#cb4b16"
+"yellow" = "#b58900"
+"green" = "#859900"
+"cyan" = "#2aa198"
+"blue" = "#268bd2"
+"magenta" = "#d33682"
+"keyword" = "#859900"
+"string" = "#2aa198"
+"number" = "#2aa198"
+"constant" = "#2aa198"
+"macro" = "#cb4b16"
+"ansi-black" = "#073642"
+"ansi-white" = "#eee8d5"
+"ansi-bright-black" = "#002b36"
+"ansi-bright-red" = "#cb4b16"
+"ansi-bright-green" = "#586e75"
+"ansi-bright-yellow" = "#657b83"
+"ansi-bright-blue" = "#839496"
+"ansi-bright-magenta" = "#6c71c4"
+"ansi-bright-cyan" = "#93a1a1"
+"ansi-bright-white" = "#fdf6e3"
+"bg-yellow-faint" = "#f0e2b8"
+"bg-red" = "#f7d1c1"
+"bg-mark-1" = "#e2dddd"
+"bg-mark-3" = "#d5e6d5"
+"bg-current" = "#dadacc"
+"fg-match" = "#cb4b16"

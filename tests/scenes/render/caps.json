@@ -1,0 +1,69 @@
+{
+  "description": "Mode-line caps: islands and pills drawn with the rounded caps U+E0B6 and U+E0B4 as half-ellipses as tall as the row, in a selected and an unselected window, over a translucent-looking bar colour; powerline triangles and chevrons; the caps in a 120 % row",
+  "cols": 64,
+  "rows": 9,
+  "clear": "#181818",
+  "styles": [
+    { "fg": "#c8c8d5", "bg": "#181818" },
+    { "fg": "#c8c8d5", "bg": "#181818" },
+    { "fg": "#181818", "bg": "#f0ca54", "weight": 700 },
+    { "fg": "#c8c8d5", "bg": "#282828" },
+    { "fg": "#96a6c8", "bg": "#282828" },
+    { "fg": "#6b7570", "bg": "#181818" },
+    { "fg": "#6b7570", "bg": "#1f1f1f" },
+    { "fg": "#87bc61", "bg": "#282828" },
+    { "fg": "#c8c8d5", "bg": "#3e3b3c", "size": 120, "weight": 700 },
+    { "fg": "#c8c8d5", "size": 120 }
+  ],
+  "views": [
+    {
+      "rect": [0, 0, 32, 4],
+      "rows": [
+        { "runs": [{ "text": "selected window" }] },
+        { "runs": [{ "text": "", "cap": "left", "fg": "#3e3b3c", "style": 9 }, { "text": " heading ", "style": 8 }, { "text": "", "cap": "right", "fg": "#3e3b3c", "style": 9 }] }
+      ],
+      "mode_line": {
+        "runs": [
+          { "text": " " , "style": 1 },
+          { "text": "", "cap": "left", "fg": "#f0ca54", "style": 1 },
+          { "text": "N", "style": 2 },
+          { "text": "", "cap": "right", "fg": "#f0ca54", "style": 1 },
+          { "text": " ", "style": 1 },
+          { "text": "", "cap": "left", "fg": "#282828", "style": 1 },
+          { "text": "caps.rs ", "style": 3 },
+          { "text": "", "style": 4 },
+          { "text": "", "cap": "right", "fg": "#282828", "style": 1 },
+          { "text": " ", "style": 1 },
+          { "text": "", "cap": "left", "fg": "#282828", "style": 1 },
+          { "text": "main", "style": 7 },
+          { "text": "", "cap": "right", "fg": "#282828", "style": 1 }
+        ],
+        "extend": 1
+      }
+    },
+    {
+      "rect": [32, 0, 32, 4],
+      "selected": false,
+      "rows": [{ "runs": [{ "text": "unselected window" }] }],
+      "mode_line": {
+        "runs": [
+          { "text": " ", "style": 5 },
+          { "text": "", "cap": "left", "fg": "#1f1f1f", "style": 5 },
+          { "text": "other.rs", "style": 6 },
+          { "text": "", "cap": "right", "fg": "#1f1f1f", "style": 5 }
+        ],
+        "extend": 5
+      }
+    },
+    {
+      "rect": [0, 4, 64, 4],
+      "fringes": false,
+      "rows": [
+        { "runs": [{ "text": " powerline: " }, { "text": "", "fg": "#87bc61" }, { "text": "", "fg": "#ee6060" }, { "text": " " }, { "text": "", "fg": "#96a6c8" }, { "text": " " }, { "text": "", "fg": "#f0ca54" }, { "text": " " }, { "text": "", "fg": "#c8c8d5" }, { "text": " " }, { "text": "", "fg": "#c8c8d5" }] },
+        { "runs": [{ "text": " segments: " }, { "text": " one ", "bg": "#87bc61", "fg": "#181818" }, { "text": "", "fg": "#87bc61", "bg": "#96a6c8" }, { "text": " two ", "bg": "#96a6c8", "fg": "#181818" }, { "text": "", "fg": "#96a6c8" }] },
+        { "runs": [{ "text": " pill: " }, { "text": "", "fg": "#ee6060" }, { "text": "error", "bg": "#ee6060", "fg": "#181818" }, { "text": "", "fg": "#ee6060" }] }
+      ]
+    }
+  ],
+  "echo": { "rows": [] }
+}

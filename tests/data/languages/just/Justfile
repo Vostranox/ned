@@ -1,0 +1,5 @@
+# Print the configured greeting.
+greeting := "hello"
+
+welcome name:
+    echo '{{greeting}}, {{name}}'

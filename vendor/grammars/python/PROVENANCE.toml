@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `python`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/tree-sitter/tree-sitter-python"
+rev = "293fdc02038ee2bf0e2e206711b69c90ac0d413f"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/tree-sitter/tree-sitter-python/tar.gz/293fdc02038ee2bf0e2e206711b69c90ac0d413f"
+modified = true
+patches = ["patches/0001-bound-serialized-state.patch"]
+patch_reason = "the scanner's serialize() wrote a two-byte indentation level when one byte of tree-sitter's 1 KiB state buffer was left: inside an odd number of open strings about 510 levels deep it wrote a byte past the buffer and failed tree-sitter's assertion, which aborts"
+link = "static"
+
+[[grammar]]
+name = "python"
+symbol = "tree_sitter_python"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE" = "d724405ce238a22c0d35769c5a36b386ad5958192efe8bbb304fb2896254575f"
+"patches/0001-bound-serialized-state.patch" = "57c818ea6d6bf435a83dea7c2af1aed6bfc4106f82b4e45e8b3cdbd4ba2ec574"
+"src/parser.c" = "a895f10b3cf7b2608f3283b43cd5cfed70971c7ee4a0136abbaaccbc4a7a25e0"
+"src/scanner.c" = "d5cbb9368d5883b37b825ef4a3e090723932e261f7e91219def3732cb4ed6f01"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

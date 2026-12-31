@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "JSON"
+files = [
+    "*.json", "*.jsonc", "*.jsonl", "*.geojson", "*.webmanifest", ".babelrc", ".eslintrc",
+    "flake.lock", "composer.lock", "*.code-workspace",
+]
+injection = "json|jsonc"
+
+[grammar]
+name = "json"
+
+[queries]
+highlights = "ned/json/highlights.scm"
+injections = "ned/json/injections.scm"
+textobjects = "ned/json/textobjects.scm"
+folds = "ned/json/folds.scm"
+rainbows = "ned/json/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 50.7
+comment_nodes = ["comment"]
+string_nodes = ["string"]

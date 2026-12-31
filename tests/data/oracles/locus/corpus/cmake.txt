@@ -1,0 +1,22 @@
+-- The C compiler identification is GNU 16.2.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+CMake Warning at CMakeLists.txt:4 (message):
+  careful here
+
+
+-- Configuring done (0.2s)
+CMake Error at CMakeLists.txt:3 (add_executable):
+  Cannot find source file:
+
+    missing.c
+
+
+CMake Error at CMakeLists.txt:3 (add_executable):
+  No SOURCES given to target: x
+
+
+CMake Generate step failed.  Build files cannot be regenerated correctly.

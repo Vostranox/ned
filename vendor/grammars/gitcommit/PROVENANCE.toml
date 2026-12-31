@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `gitcommit`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/gbprod/tree-sitter-gitcommit"
+rev = "49715a9e6f19ce3d33b875aacdd6ad8ddaee0ffe"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "WTFPL"
+licence_file = "LICENCE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/gbprod/tree-sitter-gitcommit/tar.gz/49715a9e6f19ce3d33b875aacdd6ad8ddaee0ffe"
+modified = false
+link = "static"
+
+[[grammar]]
+name = "gitcommit"
+symbol = "tree_sitter_gitcommit"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENCE" = "1b6af8a5f636127b540870c6dbba9cb81e044712494f498de9883b583508f9e7"
+"src/parser.c" = "75d5e1e20dc341ca2e5744285f6321c00c8086fb201c2d9fb449a1d60c6bdc20"
+"src/scanner.c" = "5a8fb91fcdf9f5497e8d248a27ee4232ebde2df4f87f5df280c492e927ff743b"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

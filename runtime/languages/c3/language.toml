@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "C3"
+files = ["*.c3", "*.c3i", "*.c3t"]
+interpreters = ["c3c"]
+injection = "c3"
+
+[grammar]
+git = "https://github.com/c3lang/tree-sitter-c3"
+rev = "15d3502510af0a6c888c663ec8d6aca8791216ce"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 124b"],
+    ["*", ". 23n"],
+    ["<", ". 1c"],
+    [">", ". 4c"],
+    ["'`", "\""],
+    ["$@", "_"],
+    ["%&+=|-", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|[/<]\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+[/>])"
+
+[indent]
+engine = "brace"
+offset = 4
+use_tabs = true
+tab_width = 4
+
+[mode]
+name = "c3"
+
+[queries]
+highlights = "helix/c3/highlights.scm"
+injections = "helix/c3/injections.scm"
+tags = "ned/c3/tags.scm"
+
+[fontify]
+comment_nodes = ["line_comment", "block_comment", "doc_comment"]
+string_nodes = ["string_literal", "raw_string_literal", "char_literal"]

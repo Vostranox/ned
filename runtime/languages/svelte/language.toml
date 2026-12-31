@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Svelte"
+files = ["*.svelte"]
+injection = "svelte"
+
+[grammar]
+git = "https://github.com/themixednuts/tree-sitter-htmlx"
+rev = "c9b9cc35709fff494a3a9e41cd9471b633649e45"
+subpath = "crates/tree-sitter-svelte"
+injects = ["javascript", "css"]
+
+[syntax]
+entries = [
+    ["\"", "\"\""],
+    ["'", "\"'"],
+    [".:", "_"],
+    ["<", "(>"],
+    [">", ")<"],
+    ["\\", "."],
+    ["\u00b7", "w"],
+]
+ignore_comments = false
+
+[comment]
+start = "<!-- "
+end = " -->"
+start_skip = "<!--[ \\t]*"
+end_skip = "[ \\t]*--[ \\t\\n]*>"
+use_syntax = false
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "svelte"
+parent = "text"
+
+[queries]
+highlights = "helix/svelte/highlights.scm"
+injections = "helix/svelte/injections.scm"
+locals = "helix/svelte/locals.scm"
+textobjects = "helix/svelte/textobjects.scm"
+tags = "ned/svelte/tags.scm"
+folds = "helix/svelte/folds.scm"
+rainbows = "helix/svelte/rainbows.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["comment", "line_comment", "block_comment"]
+string_nodes = ["quoted_attribute_value", "attribute_value"]

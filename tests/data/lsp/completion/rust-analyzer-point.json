@@ -1,0 +1,870 @@
+{
+ "isIncomplete": true,
+ "items": [
+  {
+   "label": "type_id()",
+   "labelDetails": {
+    "detail": "(use std::any::Any)",
+    "description": "fn(&self) -> TypeId"
+   },
+   "kind": 2,
+   "detail": "fn(&self) -> TypeId",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Gets the `TypeId` of `self`.\n\nIf called on a `dyn Any` trait object\n(or a trait object of a subtrait of `Any`),\nthis returns the `TypeId` of the underlying\nconcrete type, not that of `dyn Any` itself.\n\n# Examples\n\n```rust\nuse std::any::{Any, TypeId};\n\nfn is_string(s: &dyn Any) -> bool {\n    TypeId::of::<String>() == s.type_id()\n}\n\nassert_eq!(is_string(&0), false);\nassert_eq!(is_string(&\"cookie monster\".to_string()), true);\n```"
+   },
+   "sortText": "80000007",
+   "filterText": "type_id",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "type_id()$0",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "x",
+   "labelDetails": {
+    "description": "i32"
+   },
+   "kind": 5,
+   "detail": "i32",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Its horizontal position."
+   },
+   "preselect": true,
+   "sortText": "7ffffff6",
+   "filterText": "x",
+   "textEdit": {
+    "newText": "x",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "label",
+   "labelDetails": {
+    "description": "String"
+   },
+   "kind": 5,
+   "detail": "String",
+   "preselect": true,
+   "sortText": "7ffffff6",
+   "filterText": "label",
+   "textEdit": {
+    "newText": "label",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "try_into()",
+   "labelDetails": {
+    "detail": "(as TryInto)",
+    "description": "fn(self) -> Result<T, <Self as TryInto<T>>::Error>"
+   },
+   "kind": 2,
+   "detail": "fn(self) -> Result<T, <Self as TryInto<T>>::Error>",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Performs the conversion."
+   },
+   "sortText": "7ffffffb",
+   "filterText": "try_into",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "try_into()$0",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "into()",
+   "labelDetails": {
+    "detail": "(as Into)",
+    "description": "fn(self) -> T"
+   },
+   "kind": 2,
+   "detail": "fn(self) -> T",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Converts this type into the (usually inferred) input type."
+   },
+   "sortText": "7ffffffb",
+   "filterText": "into",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "into()$0",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "shift(\u2026)",
+   "labelDetails": {
+    "description": "fn(&mut self, i32) -> i32"
+   },
+   "kind": 2,
+   "detail": "fn(&mut self, i32) -> i32",
+   "documentation": {
+    "kind": "markdown",
+    "value": "Moves the point right by `dx` and returns its new position."
+   },
+   "preselect": true,
+   "sortText": "7ffffff6",
+   "filterText": "shift",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "shift(${1:dx})$0",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   }
+  },
+  {
+   "label": "ref",
+   "labelDetails": {
+    "description": "&expr"
+   },
+   "kind": 15,
+   "detail": "&expr",
+   "sortText": "7ffffffb",
+   "filterText": "ref",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "&p",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "refm",
+   "labelDetails": {
+    "description": "&mut expr"
+   },
+   "kind": 15,
+   "detail": "&mut expr",
+   "sortText": "7ffffffb",
+   "filterText": "refm",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "&mut p",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "deref",
+   "labelDetails": {
+    "description": "*expr"
+   },
+   "kind": 15,
+   "detail": "*expr",
+   "sortText": "7ffffffb",
+   "filterText": "deref",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "*p",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "box",
+   "labelDetails": {
+    "description": "Box::new(expr)"
+   },
+   "kind": 15,
+   "detail": "Box::new(expr)",
+   "sortText": "7ffffffb",
+   "filterText": "box",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "Box::new(p)",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "dbg",
+   "labelDetails": {
+    "description": "dbg!(expr)"
+   },
+   "kind": 15,
+   "detail": "dbg!(expr)",
+   "sortText": "7ffffffb",
+   "filterText": "dbg",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "dbg!(p)",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "dbgr",
+   "labelDetails": {
+    "description": "dbg!(&expr)"
+   },
+   "kind": 15,
+   "detail": "dbg!(&expr)",
+   "sortText": "7ffffffb",
+   "filterText": "dbgr",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "dbg!(&p)",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "call",
+   "labelDetails": {
+    "description": "function(expr)"
+   },
+   "kind": 15,
+   "detail": "function(expr)",
+   "sortText": "7ffffffb",
+   "filterText": "call",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "${1}(p)",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "let",
+   "labelDetails": {
+    "description": "let"
+   },
+   "kind": 15,
+   "detail": "let",
+   "sortText": "7ffffffb",
+   "filterText": "let",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "let $0 = p;",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "letm",
+   "labelDetails": {
+    "description": "let mut"
+   },
+   "kind": 15,
+   "detail": "let mut",
+   "sortText": "7ffffffb",
+   "filterText": "letm",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "let mut $0 = p;",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "match",
+   "labelDetails": {
+    "description": "match expr {}"
+   },
+   "kind": 15,
+   "detail": "match expr {}",
+   "sortText": "7ffffffb",
+   "filterText": "match",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "match p {\n    ${1:_} => {$0},\n}",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "unsafe",
+   "labelDetails": {
+    "description": "unsafe {}"
+   },
+   "kind": 15,
+   "detail": "unsafe {}",
+   "sortText": "7ffffffb",
+   "filterText": "unsafe",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "unsafe { p }",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "const",
+   "labelDetails": {
+    "description": "const {}"
+   },
+   "kind": 15,
+   "detail": "const {}",
+   "sortText": "7ffffffb",
+   "filterText": "const",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "const { p }",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "label": "return",
+   "labelDetails": {
+    "description": "return expr"
+   },
+   "kind": 15,
+   "detail": "return expr",
+   "sortText": "7ffffffb",
+   "filterText": "return",
+   "insertTextFormat": 2,
+   "textEdit": {
+    "newText": "return p;",
+    "insert": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    },
+    "replace": {
+     "start": {
+      "line": 19,
+      "character": 6
+     },
+     "end": {
+      "line": 19,
+      "character": 6
+     }
+    }
+   },
+   "additionalTextEdits": [
+    {
+     "range": {
+      "start": {
+       "line": 19,
+       "character": 4
+      },
+      "end": {
+       "line": 19,
+       "character": 6
+      }
+     },
+     "newText": ""
+    }
+   ]
+  }
+ ]
+}

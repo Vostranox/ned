@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `targets` oracle suite: the cross-check harness that `cargo xtask check-targets`
+# imports.
+
+suite = "targets"
+feeds = ["cargo xtask check-targets"]
+imported = "2026-10-14"
+
+notes = [
+  "xcheck/ is the probe crate ned-xcheck (GUI and core dependencies); scripts/ the harness: private sysroot, zig-cc wrappers and the MSVC proxy, without ~/.rustup changes.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "rustc 1.99.0 with rust-std 1.99.0 per target in a private sysroot; Zig 0.16.0 as the C compiler"
+machine = "Linux x86_64 (Wayland)"
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "x86_64-pc-windows-gnu"]
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "not re-run: rustc, rust-std and Zig cross checks"
+result = "the capture reads no file of ~/.emacs.d, so the update cannot change it; the files stay"
+
+[[command]]
+run = "scripts/xcheck.sh"
+note = "downloads rust-std 1.99.0 per target (sha256-checked against channel-rust-1.99.0.toml) into a private sysroot, then runs cargo check --keep-going --target <T> in xcheck/ with RUSTFLAGS=--sysroot=<private> and the zig-cc wrappers"
+
+[[command]]
+run = "scripts/ljx.sh"
+note = "LuaJIT hardened-runtime probe for aarch64-apple-darwin"
+
+[[command]]
+run = "scripts/ghostty-x.sh"
+note = "libghostty-vt cross builds: zig build -Demit-lib-vt -Doptimize=ReleaseFast -Dtarget=<zig target>"

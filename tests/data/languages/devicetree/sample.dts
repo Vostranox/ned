@@ -1,0 +1,9 @@
+/dts-v1/;
+
+// Board identity and serial port.
+/ {
+	model = "Example board";
+	serial0: serial@1000 {
+		compatible = "example,uart";
+	};
+};

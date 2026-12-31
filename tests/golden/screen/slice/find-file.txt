@@ -1,0 +1,23 @@
+ 1 fn·main()·{
+2  ····println!("hi");
+ 1 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  lib.rs  2:0                                               Rust  ⋯1  UTF-8/LF
+

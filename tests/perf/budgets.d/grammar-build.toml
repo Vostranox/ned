@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B47]
+title = "typing while a language pack's grammar builds in the background (headless core, B1's and B2's limits)"
+gate = "laptop"
+
+[[B47.limit]]
+name = "key_to_publish_p50"
+max = 2.0
+unit = "ms"
+provisional = true
+
+[[B47.limit]]
+name = "key_to_publish_p99"
+max = 16.7
+unit = "ms"
+provisional = true
+
+[[B47.limit]]
+name = "core_batch_p99"
+max = 4.0
+unit = "ms"
+provisional = true
+
+# Count stalls against B29's batch and task limits.
+[[B47.limit]]
+name = "core_stalls"
+max = 0.0
+unit = "stalls"
+provisional = true
+
+[[B47.limit]]
+name = "builds_while_typing"
+min = 1.0
+unit = "builds"
+provisional = true

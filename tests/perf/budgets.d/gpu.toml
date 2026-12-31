@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B6]
+title = "GPU pass 250 × 80"
+gate = "laptop"
+
+[[B6.limit]]
+name = "gpu_pass"
+max = 0.3
+unit = "ms"

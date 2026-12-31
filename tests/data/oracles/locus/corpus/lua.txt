@@ -1,0 +1,10 @@
+luajit: t.lua:2: attempt to perform arithmetic on a nil value
+stack traceback:
+	t.lua:2: in function 'f'
+	t.lua:4: in main chunk
+	[C]: at 0x55bae8e7fed0
+lua: t.lua:2: attempt to perform arithmetic on a nil value
+stack traceback:
+	t.lua:2: in local 'f'
+	t.lua:4: in main chunk
+	[C]: in ?

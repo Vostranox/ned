@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "GDScript"
+files = ["*.gd"]
+interpreters = ["godot", "godot4"]
+injection = "gdscript|gd"
+
+[grammar]
+git = "https://github.com/PrestonKnopp/tree-sitter-gdscript"
+rev = "1f1e782fe2600f50ae57b53876505b8282388d77"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "<"],
+    ["'", "\""],
+    ["%&*+/<=>|-", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+use_tabs = true
+tab_width = 4
+
+[mode]
+name = "gdscript"
+
+[queries]
+highlights = "helix/gdscript/highlights.scm"
+injections = "helix/gdscript/injections.scm"
+textobjects = "helix/gdscript/textobjects.scm"
+tags = "ned/gdscript/tags.scm"
+rainbows = "helix/gdscript/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string", "string_name"]

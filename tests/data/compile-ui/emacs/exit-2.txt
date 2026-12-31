@@ -1,0 +1,7 @@
+-*- mode: compilation; default-directory: "~/proj/" -*-
+Compilation started at Wed Oct 14 09:46:16
+
+printf 'main.c:3:5: error: x\n'; exit 2
+main.c:3:5: error: x
+
+Compilation exited abnormally with code 2 at Wed Oct 14 09:46:19, duration 3.42 s

@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `git` oracle suite.
+
+suite = "git"
+feeds = ["golden git-status", "golden git-patch fixtures"]
+imported = "2026-10-14"
+
+notes = [
+  "bin/git is a logging wrapper and bin/slow-editor a deliberately slow GIT_EDITOR used by the magit driver; summarize.py summarises the git logs.",
+  "status-collapsed.txt is magit's collapsed status buffer of the demo fixture (the point marker removed); golden git-status compares the engine's snapshot with it.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "git CLI and magit (the pinned settings) driven from batch Emacs on generated fixture repositories (fixed dates, GIT_CONFIG_GLOBAL pointing at the suite's gitconfig)"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "not re-run: the files here are the scripts and status-collapsed.txt; driver.el runs magit from ~/.emacs.d/elpa under emacs -Q with the pinned Magit settings set by hand"
+result = "the update leaves adh-magit.el's settings alone (it removes adh-switch-magit-buffer and adh-git-hunks), so nothing here changes"
+
+[[command]]
+run = "./mkfixture.sh"
+note = "builds repos/{demo,demo_wt,origin.git,other}: bare origin, divergence, stash, staged/unstaged/untracked"
+
+[[command]]
+run = "env -u GIT_EDITOR GIT_CONFIG_GLOBAL=$PWD/gitconfig GITLOG=<log> emacs --batch -Q --init-directory=<scratch> -l driver.el <repo>"
+note = "about 40 magit operations with the pinned settings; menus.el, view.el and view2.el drove the transient menus and views"

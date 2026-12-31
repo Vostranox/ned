@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "VHDL"
+files = ["*.vhd", "*.vhdl"]
+injection = "vhdl"
+
+[grammar]
+git = "https://github.com/jpt13653903/tree-sitter-vhdl"
+rev = "b8e31d110c6b039899d0f307792bdb0ff50ece2c"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["$%&+<=>\\|", "."],
+    ["*", ". 23"],
+    ["-", ". 12b"],
+    ["/", ". 14b"],
+]
+
+[comment]
+start = "--"
+start_skip = "--+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "vhdl"
+
+[queries]
+highlights = "ned/vhdl/highlights.scm"
+locals = "ned/vhdl/locals.scm"
+folds = "ned/vhdl/folds.scm"

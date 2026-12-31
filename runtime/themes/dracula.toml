@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Dracula (https://draculatheme.com/contribute)
+# Copyright (c) 2016 Dracula Theme. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "dracula"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#282a36"
+"bg-alt" = "#21222c"
+"fg" = "#f8f8f2"
+"fg-dim" = "#6272a4"
+"accent" = "#bd93f9"
+"selection" = "#44475a"
+"cursor" = "#f8f8f2"
+"red" = "#ff5555"
+"orange" = "#ffb86c"
+"yellow" = "#f1fa8c"
+"green" = "#50fa7b"
+"cyan" = "#8be9fd"
+"blue" = "#bd93f9"
+"magenta" = "#ff79c6"
+"function" = "#50fa7b"
+"type" = "#8be9fd"
+"string" = "#f1fa8c"
+"number" = "#bd93f9"
+"constant" = "#bd93f9"
+"operator" = "#ff79c6"
+"macro" = "#ff79c6"
+"ansi-black" = "#21222c"
+"ansi-bright-red" = "#ff6e6e"
+"ansi-bright-green" = "#69ff94"
+"ansi-bright-yellow" = "#ffffa5"
+"ansi-bright-blue" = "#d6acff"
+"ansi-bright-magenta" = "#ff92df"
+"ansi-bright-cyan" = "#a4ffff"
+"ansi-bright-white" = "#ffffff"

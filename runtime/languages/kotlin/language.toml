@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Kotlin"
+files = ["*.kt", "*.kts"]
+injection = "kotlin|kt"
+
+[grammar]
+git = "https://github.com/fwcd/tree-sitter-kotlin"
+rev = "f66d2908542e93c0204c6c241f794afe4e9cd5d1"
+
+# Syntax from kotlin-mode.
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|", "."],
+    ["'", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["@", "_"],
+    ["`", "\""],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "kotlin"
+
+[queries]
+highlights = "ned/kotlin/highlights.scm"
+injections = "ned/kotlin/injections.scm"
+locals = "ned/kotlin/locals.scm"
+textobjects = "ned/kotlin/textobjects.scm"
+tags = "ned/kotlin/tags.scm"
+rainbows = "ned/kotlin/rainbows.scm"
+folds = "ned/kotlin/folds.scm"

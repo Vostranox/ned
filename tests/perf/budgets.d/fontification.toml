@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B42]
+title = "first colours of a heavy file: syntax-table faces in the first frame, tree-sitter faces after the text"
+gate = "laptop + A/B"
+
+[[B42.limit]]
+name = "first_tree_faces"
+max = 50.0
+unit = "ms"
+provisional = true
+
+[[B42.limit]]
+name = "first_frames_without_table_faces"
+max = 0.0
+unit = "frames"
+
+[[B42.limit]]
+name = "top_chunk"
+unit = "ms"
+
+[[B42.limit]]
+name = "top_chunk_instructions"
+max = 150.0
+unit = "Minstr"
+os = ["linux"]
+
+[B43]
+title = "a typed character in a comment or string drawn in its final colour in its first frame; the core's work per key"
+gate = "laptop + A/B"
+
+[[B43.limit]]
+name = "frames_other_colour"
+max = 0.0
+unit = "frames"
+
+[[B43.limit]]
+name = "key_core"
+unit = "ms"
+
+[[B43.limit]]
+name = "key_syntax"
+max = 0.5
+unit = "ms"
+provisional = true
+
+[[B43.limit]]
+name = "correction_run"
+max = 20.0
+unit = "us"
+
+[[B43.limit]]
+name = "correction_frame"
+max = 0.25
+unit = "ms"
+
+[[B43.limit]]
+name = "viewport_highlight_recorded"
+unit = "ms"
+
+[B44]
+title = "typed code on a heavy file: the edit chunk tree lands"
+gate = "laptop + A/B"
+
+[[B44.limit]]
+name = "edit_chunk_landed_p50"
+max = 16.0
+unit = "ms"
+
+[[B44.limit]]
+name = "edit_chunk_landed_p99"
+max = 50.0
+unit = "ms"
+
+[[B44.limit]]
+name = "edit_chunk_p50"
+unit = "ms"
+
+[[B44.limit]]
+name = "edit_chunk_p99"
+unit = "ms"
+
+[[B44.limit]]
+name = "edit_chunk_instructions"
+max = 20.0
+unit = "Minstr"
+os = ["linux"]

@@ -1,0 +1,23 @@
+1  alpha·foo
+ 1 beta
+ 2 foo·gamma·foo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ lines "foo" in notes.txt   3 matches in 2 lines
+  1  alpha foo
+  3  foo gamma foo
+  lines: foo  2:0                                                      Results
+Searched 1 buffer; 3 matches for "foo"

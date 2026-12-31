@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Haskell"
+files = ["*.hs", "*.hs-boot", "*.hsc", "*.hsig", "*.gs"]
+interpreters = ["runhaskell|runghc|stack"]
+injection = "hs|haskell"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-haskell"
+rev = "0975ef72fc3c47b530309ca93937d7d143523628"
+
+# Syntax from haskell-mode (ELPA).
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["$%&*+/<=>\\|\u00A2\u00A3\u00A4\u00A5\u00A6\u00A8\u00A9\u00AC\u00AE\u00AF\u00B0\u00B1\u00B4\u00B6\u00B7\u00B8\u00D7\u00F7", "."],
+    ["'", "_"],
+    ["-", "< 123"],
+    ["`", "$`"],
+    ["{", "(}1bn"],
+    ["}", "){4bn"],
+    ["\u00AA\u00BA\u00BC\u00BD\u00BE", "w"],
+]
+ignore_comments = false
+
+[comment]
+start = "--"
+start_skip = "[-{]-[ \\t]*"
+end_skip = "[ \\t]*(?:-\\}|\\n)"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "haskell"
+
+[queries]
+highlights = "ned/haskell/highlights.scm"
+injections = "ned/haskell/injections.scm"
+locals = "ned/haskell/locals.scm"
+textobjects = "ned/haskell/textobjects.scm"
+tags = "ned/haskell/tags.scm"
+rainbows = "ned/haskell/rainbows.scm"
+folds = "ned/haskell/folds.scm"

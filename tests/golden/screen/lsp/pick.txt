@@ -1,0 +1,23 @@
+ 1 local·x·=·1   unused variable `x` [W1]
+2  local·y·=·z
+   ├─ `y` could be inlined
+             └─ undefined global `z` [E1]
+ 1 return·y
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ N   project/main.lua  2:10                        Lua  ⋯1   1   1  UTF-8/LF
+Diagnostic   1:7 unused variable `x`   2:1 `y` could be inlined   …       1/3

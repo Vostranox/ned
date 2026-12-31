@@ -1,0 +1,560 @@
+{
+  "description": "Floats and dividers: two windows split by a 1 px divider; a completion popup with a border, a highlighted current row, annotations and a scrollbar thumb in the border style's foreground, a documentation popup beside it, a centred picker above both, and a toast in the corner; each float hides what lies under it and stacks in z order",
+  "cols": 72,
+  "rows": 20,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#f0ca54",
+      "weight": 700
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#1f1f1f",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#282828"
+    },
+    {
+      "fg": "#87bc61",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#96a6c8",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#96a6c8",
+      "bg": "#6b7570"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#3e3b3c"
+    },
+    {
+      "fg": "#96a6c8",
+      "weight": 700
+    },
+    {
+      "fg": "#f0ca54",
+      "bg": "#3e3b3c"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        36,
+        19
+      ],
+      "gutter": 3,
+      "rows": [
+        {
+          "gutter": {
+            "text": "1"
+          },
+          "runs": [
+            {
+              "text": "use std::collections::HashMap;"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "2"
+          },
+          "runs": [
+            {
+              "text": ""
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "3"
+          },
+          "runs": [
+            {
+              "text": "fn main() {"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "4"
+          },
+          "runs": [
+            {
+              "text": "    let map = HashMap::new();"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "5"
+          },
+          "runs": [
+            {
+              "text": "    map.ins"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "6"
+          },
+          "runs": [
+            {
+              "text": "    map.insert(\"key\", 1);"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "7"
+          },
+          "runs": [
+            {
+              "text": "    println!(\"{map:?}\");"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "8"
+          },
+          "runs": [
+            {
+              "text": "}"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "9"
+          },
+          "runs": [
+            {
+              "text": ""
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "10"
+          },
+          "runs": [
+            {
+              "text": "// text under the popups"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "11"
+          },
+          "runs": [
+            {
+              "text": "// more text under the popups"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "12"
+          },
+          "runs": [
+            {
+              "text": "// and more text under them"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "13"
+          },
+          "runs": [
+            {
+              "text": "// the picker covers this"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "14"
+          },
+          "runs": [
+            {
+              "text": "// and this"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "15"
+          },
+          "runs": [
+            {
+              "text": "// the end"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " main.rs",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      },
+      "cursors": [
+        {
+          "row": 4,
+          "col": 11,
+          "shape": "bar",
+          "width": 2,
+          "style": 11
+        }
+      ]
+    },
+    {
+      "rect": [
+        36,
+        0,
+        36,
+        19
+      ],
+      "selected": false,
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "the other window, right of the divider"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "toast lands on its top right"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 3 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 4 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 5 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 6 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 7 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 8 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 9 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 10 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 11 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 12 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 13 of the right window"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "row 14 of the right window"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " notes.md",
+            "style": 2
+          }
+        ],
+        "extend": 2
+      }
+    }
+  ],
+  "dividers": [
+    {
+      "col": 36,
+      "row": 0,
+      "rows": 19
+    }
+  ],
+  "floats": [
+    {
+      "z": 10,
+      "rect": [
+        10,
+        5,
+        26,
+        6
+      ],
+      "border": {
+        "style": 7
+      },
+      "scrollbar": [
+        0,
+        2
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": " insert",
+              "style": 4
+            },
+            {
+              "text": "        fn(k, v)",
+              "style": 4
+            }
+          ],
+          "extend": 4
+        },
+        {
+          "runs": [
+            {
+              "text": " ins",
+              "style": 5
+            },
+            {
+              "text": "ert_entry",
+              "style": 2
+            },
+            {
+              "text": "   method",
+              "style": 6
+            }
+          ],
+          "extend": 2
+        },
+        {
+          "runs": [
+            {
+              "text": " ins",
+              "style": 5
+            },
+            {
+              "text": "pect",
+              "style": 2
+            },
+            {
+              "text": "         method",
+              "style": 6
+            }
+          ],
+          "extend": 2
+        },
+        {
+          "runs": [
+            {
+              "text": " ins",
+              "style": 5
+            },
+            {
+              "text": "ensitive",
+              "style": 2
+            },
+            {
+              "text": "     field",
+              "style": 6
+            }
+          ],
+          "extend": 2
+        }
+      ]
+    },
+    {
+      "z": 11,
+      "rect": [
+        36,
+        5,
+        24,
+        4
+      ],
+      "border": {
+        "style": 7
+      },
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": " Inserts a key-value",
+              "style": 2
+            }
+          ],
+          "extend": 2
+        },
+        {
+          "runs": [
+            {
+              "text": " pair into the map.",
+              "style": 2
+            }
+          ],
+          "extend": 2
+        }
+      ]
+    },
+    {
+      "z": 20,
+      "rect": [
+        14,
+        10,
+        44,
+        7
+      ],
+      "border": {
+        "style": 7
+      },
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": " Find file: ",
+              "style": 9
+            },
+            {
+              "text": "src/ma"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": " src/main.rs",
+              "style": 10
+            }
+          ],
+          "extend": 10
+        },
+        {
+          "runs": [
+            {
+              "text": " src/map.rs"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": " src/macros.rs"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": " 3/57",
+              "style": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "z": 30,
+      "rect": [
+        50,
+        0,
+        22,
+        3
+      ],
+      "border": {
+        "style": 7
+      },
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": " Saved notes.md",
+              "style": 2
+            }
+          ],
+          "extend": 2
+        }
+      ]
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

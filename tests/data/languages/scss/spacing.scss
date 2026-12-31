@@ -1,0 +1,9 @@
+// Keep spacing proportional.
+@function twice($size) {
+  @return $size * 2;
+}
+
+@mixin padded($size) {
+  padding: twice($size);
+  content: "card";
+}

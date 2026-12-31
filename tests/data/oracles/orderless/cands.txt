@@ -1,0 +1,3059 @@
+/usr/share/icons/breeze-dark/status/24/battery-020-symbolic.svg
+/usr/lib/go/test/wasmmemsize.dir/main.go
+/usr/lib/ruby/gems/3.4.0/doc/rubygems-3.6.9/ri/Gem/Requirement/_tilde_requirements-i.ri
+/usr/include/qt6/QtStateMachine/6.11.2/QtStateMachine/private/qbasicmouseeventtransition_p.h
+/usr/include/lldb/Utility/GDBRemote.h
+/usr/share/icons/Papirus/22x22/places/folder-bluegrey-photo.svg
+/usr/include/boost/range/as_literal.hpp
+/usr/share/icons/Bibata-Modern-Ice/cursors/dnd-move
+/usr/share/icons/Papirus/16x16/apps/org.kde.skanpage.svg
+/usr/include/qt6/QtQml/6.11.2/QtQml/private/qqmllocale_p.h
+/usr/share/icons/Papirus/16x16/symbolic/status/nvidia-card-symbolic.svg
+/usr/lib/python3.14/site-packages/pycparser/c_parser.py
+/usr/share/perl5/core_perl/Math/BigInt/Lib.pm
+/usr/lib/libKF6I18nLocaleData.so.6
+/usr/share/help/es/totem/figures/dvd-nautilus.png
+/usr/share/terminfo/h/h19kermit
+/usr/include/llvm/IR/IntrinsicsMips.td
+/usr/lib/go/src/internal/sync/mutex.go
+/usr/include/boost/log/keywords/ip_version.hpp
+/usr/share/icons/Papirus/48x48/apps/lutris_to-the-moon.svg
+/usr/lib/qt6/plugins/scxmldatamodel/libqscxmlecmascriptdatamodel.so
+/usr/include/qt6/QtQmlTypeRegistrar/6.11.2/QtQmlTypeRegistrar/
+/usr/share/icons/Papirus/32x32/apps/xine.svg
+/usr/lib/locale/ar_SY.utf8/LC_PAPER
+/usr/lib/python3.14/site-packages/mail/plugins/gtk/widgets/headerbar/menu/about_dialog.py
+/usr/share/icons/Papirus/16x16/apps/outlook-for-linux.svg
+/usr/include/qt6/QtCore/QtMinMax
+/usr/share/icons/Papirus/22x22/apps/ca.victorz.acr.AssaultCubeReloaded.svg
+/usr/share/icons/Papirus/22x22/apps/fmit.svg
+/usr/share/devhelp/books/GCalc-2/GCalc.Parser.TokenType.PLUS.html
+/usr/include/qt6/QtQuickTemplates2/6.11.2/QtQuickTemplates2/private/qquickdeferredpointer_p_p.h
+/usr/lib/go/src/log/syslog/example_test.go
+/usr/include/libgdata/gdata/atom/
+/usr/share/icons/Papirus/16x16/actions/edit-find.svg
+/usr/lib/systemd/system/sockets.target.wants/systemd-mute-console.socket
+/usr/share/man/de/man1/
+/usr/share/foomatic/db/source/PPD/Lanier/PS/Lanier-MP_C5503_PS.ppd.gz
+/usr/lib/gcc/x86_64-pc-linux-gnu/16/plugin/include/lto-compress.h
+/usr/share/icons/Papirus/64x64/apps/jazzradio.svg
+/usr/lib/llvm21/include/clang-tidy/abseil/TimeSubtractionCheck.h
+/usr/share/icons/Papirus/16x16/apps/beneath-a-steel-sky.svg
+/usr/share/dbus-1/system.d/org.freedesktop.RealtimeKit1.conf
+/usr/share/icons/Papirus/32x32/apps/maxima-new.svg
+/usr/lib/ghc-9.6.6/site-local/hlint-3.6.1/Language/
+/usr/lib/cmake/Qt6Multimedia/Qt6MultimediaTargets-relwithdebinfo.cmake
+/usr/share/icons/Papirus/24x24/apps/team-fortress-classic.svg
+/usr/share/icons/Papirus/24x24/apps/google-chat-linux.svg
+/usr/share/man/man5/sway-bar.5.gz
+/usr/share/man/man3/d2i_OSSL_CRMF_SINGLEPUBINFO.3ssl.gz
+/usr/include/boost/spirit/home/classic/core/composite/impl/alternative.ipp
+/usr/share/icons/Papirus/64x64/apps/tomboy-ng.svg
+/usr/include/llvm/LinkAllIR.h
+/usr/share/icons/Papirus/22x22/actions/object-order-front-calligra.svg
+/usr/include/qt6/QtGui/6.11.2/QtGui/private/qfontdatabase_p.h
+/usr/lib/python3.14/site-packages/dbus/__pycache__/types.cpython-314.pyc
+/usr/share/icons/breeze/actions/24/format-text-direction-horizontal-symbolic.svg
+/usr/share/icons/breeze/actions/22/preflight-verifier-symbolic.svg
+/usr/lib/qt6/modules/QDocCatchPrivate.json
+/usr/share/bash-completion/completions-fallback/bao.bash
+/usr/share/icons/breeze-dark/actions/16/view-financial-account-edit.svg
+/usr/share/icons/Papirus/22x22/apps/freedroid.svg
+/usr/share/icons/breeze/status/22/input-keyboard-battery.svg
+/usr/share/icons/Bibata-Original-Classic-Right/cursors/ibeam
+/usr/share/usb_modeswitch/1ee8:004a
+/usr/lib/python3.14/site-packages/pygments/formatters/__pycache__/groff.cpython-314.opt-1.pyc
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/gpu/drm/ast/ast.ko.zst
+/usr/share/locale/nl_NL/LC_MESSAGES/pamac.mo
+/usr/lib/kitty/kittens/desktop_ui/__pycache__/main.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/24x24/apps/nasc.svg
+/usr/share/locale/sk/LC_MESSAGES/NetworkManager-openconnect.mo
+/usr/share/icons/Papirus/48x48/mimetypes/application-xml.svg
+/usr/share/icons/breeze/mimetypes/24/x-kde-nsplugin-generated.svg
+/usr/share/plymouth/plymouthd.defaults
+/usr/share/help/pt_BR/gnome-calculator/functions.page
+/usr/share/man/man2const/Q_QUOTAON.2const.gz
+/usr/include/botan-3/botan/cmce_parameter_set.h
+/usr/lib/locale/ast_ES/LC_CTYPE
+/usr/share/icons/Papirus/64x64/places/user-breeze-desktop.svg
+/usr/share/terminfo/h/ha8686
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/mmc/host/mtk-sd.ko.zst
+/usr/share/poppler/cMap/Adobe-Japan1/UniJISPro-UCS2-HW-V
+/usr/share/doc/glib-2.0/method.VariantDict.remove.html
+/usr/share/help/ja/gnome-help/figures/keyboard-key-world.svg
+/usr/share/terminfo/c/concept100
+/usr/include/KF6/Baloo/baloo/filemonitor.h
+/usr/share/doc/lazygit/keybindings/Keybindings_pl.md
+/usr/share/icons/Papirus/48x48/apps/pulse-sms.svg
+/usr/share/icons/Papirus/22x22/apps/AdobeAfterEffect.svg
+/usr/share/locale/lv/LC_MESSAGES/purpose6_kdeconnectsms.mo
+/usr/share/man/man3/sd-journal.3.gz
+/usr/share/cups/model/gutenprint/5.3/Global/stp-hp-lj_m4345_mfp.5.3.sim.ppd.gz
+/usr/share/icons/Papirus/24x24/symbolic/status/network-cellular-acquiring-symbolic.svg
+/usr/share/icons/Papirus/24x24/apps/redhat-tools.svg
+/usr/share/help/pt/gnome-help/figures/keyboard-key-pause.svg
+/usr/include/c++/16/bits/binders.h
+/usr/include/boost/spirit/home/support/has_semantic_action.hpp
+/usr/share/locale/xh/LC_MESSAGES/kglobalaccel6_qt.qm
+/usr/share/icons/Papirus-Maia/24x24/places/folder-bluegrey-desktop.svg
+/usr/include/boost/units/base_units/metric/mmHg.hpp
+/usr/include/qt6/QtCore/qmimedatabase.h
+/usr/share/man/man3/XftDrawCreateBitmap.3.gz
+/usr/share/icons/Papirus/24x24/apps/org.tuxpaint.Tuxpaint.svg
+/usr/share/help/ta/gnome-help/nautilus-list.page
+/usr/share/doc/libimobiledevice/html/debugserver_8h_a5f7d7333140c63c250e9ba6f6ad55c6d.html
+/usr/share/icons/hicolor/256x256/apps/gnome-color-manager.png
+/usr/share/icons/breeze-dark/status/22/network-mobile-0-hsdpa-symbolic.svg
+/usr/include/linux/pps_gen.h
+/usr/share/icons/breeze-dark/actions/16/kt-encrypted.svg
+/usr/share/foomatic/db/source/printer/Sharp-AR-C170FP_PS.xml
+/usr/lib/go/test/fixedbugs/issue72090.go
+/usr/share/doc/HTML/pt/kioworker6/info/index.cache.bz2
+/usr/share/icons/Papirus-Light/16x16/panel/indicator-keyboard-Ph-9.svg
+/usr/include/qt6/QtGui/6.11.2/QtGui/qpa/qplatformsessionmanager.h
+/usr/lib/go/src/net/sendfile_nonwindows.go
+/usr/lib/zig/libc/include/generic-glibc/sys/fpregdef.h
+/usr/lib/locale/fur_IT/LC_PAPER
+/usr/lib/zig/libc/include/generic-openbsd/net/if_etherbridge.h
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/params/mml.embedding.mode.xml
+/usr/lib/ruby/gems/3.4.0/doc/rubygems-3.6.9/ri/Gem/Security/Signer/cdesc-Signer.ri
+/usr/share/icons/breeze/actions/24/gnumeric-comment-add.svg
+/usr/lib/kitty/kitty/choose_entry.py
+/usr/share/guile/3.0/language/cps/compile-bytecode.scm
+/usr/share/help/ro/gnome-help/files-rename-music-metadata.page
+/usr/share/icons/breeze-dark/apps/32/hwinfo.svg
+/usr/share/icons/Papirus/22x22/mimetypes/application-x-vnd.kde.kplato.work.svg
+/usr/lib/zig/libc/include/generic-netbsd/machine/lock.h
+/usr/lib/mutter-18/libmutter-mtk-18.so.0.0.0
+/usr/share/help/ca/gnome-help/figures/topbar-network-wired.svg
+/usr/share/icons/Papirus/32x32/apps/2048-qt.svg
+/usr/share/locale/uz/LC_MESSAGES/gnome-system-monitor.mo
+/usr/share/help/uk/gnome-help/files-search.page
+/usr/lib/ruby/gems/3.4.0/doc/irb-1.15.0/ri/IRB/Notifier/CompositeNotifier/level_notifier%3d-i.ri
+/usr/share/ibus/setup/__pycache__/enginetreeview.cpython-314.opt-2.pyc
+/usr/lib/python3.14/site-packages/news_reader/sources/maple.py
+/usr/lib/go/test/typeparam/issue53762.go
+/usr/share/doc/kitty/html/_images/social_previews/summary_actions_1745a1bd.png
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/iio/pressure/zpa2326_i2c.ko.zst
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/platform/x86/intel/ifs/intel_ifs.ko.zst
+/usr/lib/python3.14/site-packages/setuptools/command/install_scripts.py
+/usr/share/doc/ghc/html/libraries/containers-0.6.7/doc-index-33.html
+/usr/share/gtk-doc/html/Libvirt-gobject/left-insensitive.png
+/usr/share/icons/breeze/mimetypes/16/libreoffice-oasis-database.svg
+/usr/share/icons/Papirus/22x22/apps/pulse-sms.svg
+/usr/lib/ghc-9.6.6/site-local/lsp-types-2.0.2.0/Language/LSP/Protocol/Internal/Types/TextDocumentClientCapabilities.dyn_hi
+/usr/lib/go/src/debug/dwarf/testdata/typedef.elf4
+/usr/share/locale/it/LC_MESSAGES/purpose6_youtube.mo
+/usr/bin/exrstdattr
+/usr/share/lxsession/images/system-log-out.png
+/usr/share/foomatic/db/source/PPD/Lanier/PS/Lanier-SP_3600DN_PS.ppd.gz
+/usr/share/icons/breeze/actions/22/view-financial-category-add.svg
+/usr/share/man/man3/getnetbyname_r.3.gz
+/usr/share/icons/Papirus/16x16/actions/stock_media-pause.svg
+/usr/share/alsa/ucm2/codecs/max98090/InternalMic.conf
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/soc/codecs/snd-soc-pcm3060-i2c.ko.zst
+/usr/share/icons/Papirus/48x48/apps/QMapShack.svg
+/usr/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/script-allowed.js
+/usr/share/icons/breeze/preferences/32/financial-schedule.svg
+/usr/share/icons/Papirus/32x32/apps/lutris_crab-game.svg
+/usr/share/icons/breeze-dark/mimetypes/16/message-partial.svg
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/params/html.extra.head.links.xml
+/usr/share/foomatic/db/source/PPD/Ricoh/PS/Ricoh-IM_C300_PS.ppd.gz
+/usr/share/foomatic/db/source/PPD/Ricoh/PXL/Ricoh-Pro_906EX_PXL.ppd.gz
+/usr/lib/cmake/Qt6QmlCompilerPrivate/Qt6QmlCompilerPrivateVersionlessTargets.cmake
+/usr/share/icons/Papirus-Maia/22x22/places/folder-teal-favorites.svg
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/epub3/docbook.xsl
+/usr/include/boost/uuid/detail/nil_uuid.hpp
+/usr/share/doc/vulkan/man/html/VkMemoryUnmapFlags.html
+/usr/include/mpd/position.h
+/usr/lib/python3.14/idlelib/__pycache__/multicall.cpython-314.opt-2.pyc
+/usr/share/icons/breeze-dark/actions/22/view-financial-list-symbolic.svg
+/usr/lib/ghc-9.6.6/site-local/base-compat-batteries-0.14.1/System/IO/
+/usr/lib/firmware/ar3k/1020200/PS_ASIC.pst.zst
+/usr/share/man/man3/sd_event_unref.3.gz
+/usr/include/qt/QtNetwork/QDtlsClientVerifier
+/usr/lib/bash/accept
+/usr/share/digikam/themes/cleanframes/black.css
+/usr/share/icons/Papirus/16x16/actions/icon_radio.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/platform/x86/intel/speed_select_if/isst_if_mbox_msr.ko.zst
+/usr/share/icons/Papirus/48x48/apps/tdewalletmanager.svg
+/usr/include/boost/math/ccmath/isinf.hpp
+/usr/share/foomatic/db/source/printer/Ricoh-imagio_MP_4000.xml
+/usr/share/fonts/noto/NotoSerifDisplay-SemiCondensedLightItalic.ttf
+/usr/include/llvm/ExecutionEngine/Orc/TargetProcess/SimpleExecutorDylibManager.h
+/usr/lib/go/test/fixedbugs/issue4510.dir/f2.go
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-900PD.5.3.sim.ppd.gz
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/erc-xdcc-6855724d-dfb4c227.eln
+/usr/lib/go/src/go/internal/gcimporter/gcimporter_test.go
+/usr/share/icons/HighContrast/48x48/apps/brasero.png
+/usr/share/man/man3/EVP_aria_128_ofb.3ssl.gz
+/usr/share/icons/Papirus-Light/24x24/panel/both-low-signal.svg
+/usr/lib/locale/ta_IN/LC_MESSAGES/SYS_LC_MESSAGES
+/usr/lib/grub/i386-efi/lssal.mod
+/usr/share/icons/breeze/mimetypes/32/application-illustrator.svg
+/usr/share/icons/Papirus-Dark/22x22/actions/filename-year-amarok.svg
+/usr/share/icons/Papirus-Light/22x22/panel/remote-folder-sync.svg
+/usr/share/help/it/gnome-calculator/rounding.page
+/usr/share/locale/ml/LC_MESSAGES/accounts-service.mo
+/usr/include/boost/accumulators/statistics/error_of.hpp
+/usr/lib/gcc/x86_64-pc-linux-gnu/16/plugin/include/tree-cfg.h
+/usr/lib/llvm21/share/doc/clang-tools/html/_sources/clang-tidy/checks/misc/non-copyable-objects.rst.txt
+/usr/share/man/man3/Test2::Util::HashBase.3perl.gz
+/usr/lib/zig/libc/include/mips-netbsd-eabi/machine/ieeefp.h
+/usr/share/icons/Papirus-Light/22x22/panel/mouse-battery-caution.svg
+/usr/lib/zig/std/compress/flate/
+/usr/share/icons/Papirus/24x24/places/folder-red-notes.svg
+/usr/include/linux/ila.h
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Core/Opt/WorkWrap/Utils.dyn_hi
+/usr/share/icons/Papirus/64x64/apps/chrome-eigpmdhekjlgjgcppnanaanbdmnlnagl-Default.svg
+/usr/share/cups/model/gutenprint/5.3/Global/stp-escp2-picmate210.5.3.sim.ppd.gz
+/usr/lib/gcc/x86_64-pc-linux-gnu/16/plugin/include/analyzer/ana-state-to-diagnostic-state.h
+/usr/share/icons/Papirus/48x48/apps/facebook-facebook.com.svg
+/usr/share/krita/templates/design/Designcinema16_10_2484x1200_96dpiRGB_8bit_.desktop
+/usr/share/icons/Papirus/16x16/mimetypes/application-rtf.svg
+/usr/share/locale/sr/LC_MESSAGES/xdg-desktop-portal-gnome.mo
+/usr/include/boost/interprocess/sync/posix/named_semaphore.hpp
+/usr/share/doc/qt6/global/template/style/gsc.css
+/usr/share/icons/Papirus/16x16/panel/pomodoro-indicator-light-05.svg
+/usr/share/zsh/functions/Completion/Unix/_sisu
+/usr/lib/modules/6.1.0-1-generic/kernel/crypto/seqiv.ko.zst
+/usr/share/icons/HighContrast/22x22/mimetypes/package-x-generic.png
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/src/GHC.Core.DataCon.html
+/usr/share/icons/breeze/actions/22/system-search.svg
+/usr/share/icons/Papirus/64x64/apps/laditools.svg
+/usr/share/icons/breeze/actions/24/view-categories-expenditures.svg
+/usr/share/bash-completion/completions/portablectl
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/src/GHC.Cmm.LRegSet.html
+/usr/share/man/man3p/iswpunct.3p.gz
+/usr/lib/python3.14/site-packages/mesonbuild/dependencies/pkgconfig.py
+/usr/share/help/he/gnome-help/net-email.page
+/usr/lib/python3.14/site-packages/desktop_utility/constants/__pycache__/colors.cpython-314.opt-1.pyc
+/usr/lib/python3.14/site-packages/charset_normalizer-3.5.1.dist-info/METADATA
+/usr/share/icons/Papirus/24x24/mimetypes/application-wps-office.docx.svg
+/usr/share/icons/Papirus-Light/16x16/panel/skype-status-invisible-notification.svg
+/usr/share/icons/HighContrast/22x22/status/semi-starred-rtl.png
+/usr/include/linux/usb/g_hid.h
+/usr/lib/helix/runtime/queries/powershell/injections.scm
+/usr/lib/zig/libc/include/generic-netbsd/hpcarm/
+/usr/share/help/lv/gnome-help/figures/tile-hardware.svg
+/usr/lib/zig/libc/include/powerpc64-freebsd-none/machine/vdso.h
+/usr/share/man/man3p/wctomb.3p.gz
+/usr/lib/zig/libc/glibc/bits/stdlib-bsearch.h
+/usr/lib/pipewire-0.3/libpipewire-module-session-manager.so
+/usr/share/icons/breeze-dark/status/16/battery-080-profile-balanced.svg
+/usr/share/foomatic/db/source/printer/Ricoh-MP_3353.xml
+/usr/lib/kitty/kitty/fonts/__pycache__/fontconfig.cpython-314.pyc
+/usr/lib/go/src/math/rand/v2/zipf.go
+/usr/lib/llvm21/share/doc/clang-tools/html/_sources/clang-tidy/checks/modernize/unary-static-assert.rst.txt
+/usr/lib/go/src/cmd/vendor/golang.org/x/tools/go/analysis/passes/lostcancel/
+/usr/share/icons/Papirus-Dark/16x16/actions/bqm-diff.svg
+/usr/lib/python3.14/this.py
+/usr/share/man/man3/Parse.3o.gz
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Core/InstEnv.hi
+/usr/share/icons/breeze/emblems/24/emblem-unlocked.svg
+/usr/bin/aoss
+/usr/share/icons/breeze/places/22/folder_html-symbolic.svg
+/usr/share/cups/doc/help/man-cups-files.conf.html
+/usr/lib/appstreamcli-compose
+/usr/lib/locale/wa_BE.utf8/LC_COLLATE
+/usr/share/icons/hicolor/22x22/apps/nm-stage01-connecting03.png
+/usr/lib/python3.14/sysconfig/__main__.py
+/usr/share/icons/Papirus-Light/22x22/panel/indicator-keyboard-Lt-3.svg
+/usr/lib/zig/libc/mingw/libsrc/devguid.c
+/usr/share/icons/breeze-dark/actions/24/zoom-in-y-symbolic.svg
+/usr/lib/zig/libc/include/any-linux-any/linux/seg6_genl.h
+/usr/include/boost/compute/interop/opencv/highgui.hpp
+/usr/share/help/kk/system-admin-guide/login.page
+/usr/share/icons/breeze-dark/actions/16/office-chart-area-percentage.svg
+/usr/share/foomatic/db/source/printer/Lexmark-MC2325adw.xml
+/usr/lib/libsmartcols.so
+/usr/share/doc/girepository-2.0/func.DEPRECATED_MACRO_IN_2_52_FOR.html
+/usr/lib/zig/libc/musl/src/passwd/fgetgrent.c
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/core/oss/snd-pcm-oss.ko.zst
+/usr/share/fonts/noto/NotoSansTeluguUI-CondensedThin.ttf
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/power/supply/max77976_charger.ko.zst
+/usr/share/icons/Papirus/22x22/apps/xfce4-timer-plugin.svg
+/usr/share/icons/breeze-dark/actions/16/tools-media-optical-copy.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/ssb/
+/usr/share/icons/Papirus-Light/24x24/panel/rclonetray-connected-tray.svg
+/usr/share/man/man3/std::indirectly_movable.3.gz
+/usr/share/doc/glib-2.0/func.ascii_isalpha.html
+/usr/share/icons/Papirus/22x22/mimetypes/text-x-kvt.svg
+/usr/share/icons/Papirus/22x22/panel/riot-tray.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/fs/ocfs2/dlmfs/
+/usr/include/sodium/crypto_core_hchacha20.h
+/usr/share/groff/1.24.1/font/devps/symbolsl.afm
+/usr/lib/llvm21/share/doc/clang-tools/html/_sources/clang-tidy/checks/cppcoreguidelines/pro-type-vararg.rst.txt
+/usr/share/icons/Papirus/24x24/panel/indicator-keyboard-Ru-6.svg
+/usr/share/man/pl/man1/wall.1.gz
+/usr/share/help/de/gnome-calculator/logarithm.page
+/usr/lib/llvm20/include/llvm/MC/MCInst.h
+/usr/lib/python3.14/site-packages/urllib3/contrib/emscripten/__pycache__/request.cpython-314.pyc
+/usr/lib/helix/runtime/queries/opencl/highlights.scm
+/usr/share/yelp/dtd/isocyr2.ent
+/usr/lib/python3.14/site-packages/requests/__pycache__/auth.cpython-314.pyc
+/usr/share/locale/ta/LC_MESSAGES/kio6_tags.mo
+/usr/share/icons/breeze/actions/24/snap-orthogonal.svg
+/usr/lib/go/src/cmd/trace/procgen.go
+/usr/share/icons/Papirus/22x22/apps/io.jor.bugdom.svg
+/usr/share/man/man3/netsnmp_session_api.3.gz
+/usr/lib/python3.14/site-packages/babel/locale-data/bem_ZM.dat
+/usr/share/icons/Papirus/22x22/panel/amd-alto.svg
+/usr/share/foomatic/db/source/PPD/Lanier/PS/Lanier-Pro_8210_PS.ppd.gz
+/usr/lib/modules/6.1.0-1-generic/kernel/fs/hfsplus/hfsplus.ko.zst
+/usr/include/zbar/Scanner.h
+/usr/share/icons/breeze-dark/preferences/24/preferences-plugin.svg
+/usr/share/help/pl/gnome-system-monitor/process-identify-hog.page
+/usr/share/icons/Papirus/16x16/apps/preferences-desktop-remote-desktop.svg
+/usr/share/icons/Papirus/24x24/places/folder-nordic-activities.svg
+/usr/share/help/fi/gnome-help/figures/touch-overview.svg
+/usr/share/icons/Papirus/24x24/symbolic/apps/org.gnome.Settings-mouse-symbolic.svg
+/usr/lib/systemd/system-shutdown/fwupd.shutdown
+/usr/share/icons/breeze/actions/22/randomize.svg
+/usr/share/doc/glib-2.0/type_func.Array.sort.html
+/usr/share/icons/Papirus/24x24/actions/lpi-translate.svg
+/usr/share/icons/breeze/actions/22/align-horizontal-right-to-anchor-symbolic.svg
+/usr/share/fonts/noto/NotoSerifSinhala-Regular.ttf
+/usr/share/help/es/endeavour/give-star.page
+/usr/lib/llvm20/share/doc/clang-tools/html/clang-tidy/checks/clang-analyzer/osx.cocoa.SelfInit.html
+/usr/bin/cd-info
+/usr/lib/zig/std/math/atanh.zig
+/usr/share/doc/gio-2.0/method.DBusObjectManagerClient.get_name.html
+/usr/share/man/man8/sln.8.gz
+/usr/share/help/lt/gnome-help/power-batterywindows.page
+/usr/share/dotnet/sdk/10.0.111/Sdks/Microsoft.NET.Sdk/analyzers/build/config/analysislevelinteroperability_6_all_warnaserror.globalconfig
+/usr/share/icons/Papirus/32x32/apps/distributor-logo-q4os-m1.svg
+/usr/include/qt6/QtCore/qfloat16.h
+/usr/share/man/man3/print_variable.3.gz
+/usr/share/icons/Papirus/16x16/panel/pomodoro-indicator-light-55.svg
+/usr/share/icons/breeze/actions/22/music-amarok-symbolic.svg
+/usr/share/icons/Papirus/32x32/apps/cryptfolder-indicator.svg
+/usr/share/icons/Papirus-Maia/22x22/places/folder-grey-wifi.svg
+/usr/lib/cmake/clang/ClangConfigVersion.cmake
+/usr/share/icons/Papirus/24x24/apps/anatine.svg
+/usr/include/qt6/QtMultimedia/QCameraDevice
+/usr/lib/zig/libc/include/generic-openbsd/isofs/cd9660/iso.h
+/usr/share/doc/vulkan/man/html/VkExternalSemaphoreFeatureFlagsKHR.html
+/usr/share/vim/vim92/spell/en.latin1.sug
+/usr/include/gtkmm-4.0/gtkmm/dialog.h
+/usr/include/boost/mpl/vector/aux_/preprocessed/no_ctps/vector10.hpp
+/usr/share/icons/Papirus/16x16/places/folder-network.svg
+/usr/share/icons/breeze/status/24/audio-ready-symbolic-rtl.svg
+/usr/share/icons/Papirus/22x22/actions/bwtonal.svg
+/usr/include/KF6/TextAutoGenerateTextMcpProtocolCore/TextAutoGenerateTextMcpProtocolCore/McpProtocolMeta
+/usr/share/dotnet/sdk/10.0.111/Sdks/Microsoft.SourceLink.Bitbucket.Git/tools/net/es/
+/usr/lib/qt/mkspecs/features/win32/msvc_mp.prf
+/usr/lib/zig/libc/include/any-windows-any/vsanimation.h
+/usr/share/icons/Papirus/32x32/status/network-wired-activated-locked.svg
+/usr/share/icons/Papirus/64x64/places/folder-white-mail-cloud.svg
+/usr/lib/python3.14/pathlib/__pycache__/_local.cpython-314.opt-1.pyc
+/usr/share/locale/hr/LC_MESSAGES/iso_639_5.mo
+/usr/share/icons/breeze/status/22/network-wireless-bluetooth-symbolic.svg
+/usr/share/icons/Papirus/16x16/symbolic/apps/task-list-symbolic.svg
+/usr/share/icons/breeze/actions/22/tool_brush-symbolic.svg
+/usr/share/icons/Papirus-Light/22x22/panel/indicator-keyboard-Lo-2.svg
+/usr/share/icons/Papirus/16x16/places/folder-deeporange.svg
+/usr/lib/zig/libc/include/generic-openbsd/mips64/pte.h
+/usr/share/icons/Papirus/24x24/actions/internet-services.svg
+/usr/share/doc/v4l-utils/html/structdvb__desc__cable__delivery.html
+/usr/share/icons/Papirus/16x16/apps/GP6-icon.svg
+/usr/share/doc/llvm/html/AMDGPU/gfx7_dst.html
+/usr/share/help/da/gnome-calculator/mode-programming.page
+/usr/lib/libdv.so.4.0.3
+/usr/share/help/fi/zenity/figures/zenity-information-screenshot.png
+/usr/lib/locale/tpi_PG/LC_CTYPE
+/usr/share/icons/breeze-dark/mimetypes/16/text-html.svg
+/usr/share/help/C/gnome-help/figures/classic-topbar-network-wireless-signal.svg
+/usr/share/doc/pcre2/html/pcre2_set_heap_limit.html
+/usr/include/lldb/Symbol/UnwindPlan.h
+/usr/lib/go/src/internal/syscall/unix/at_solaris.go
+/usr/share/help/ca/gnome-logs/legal.xml
+/usr/include/lldb/Expression/DiagnosticManager.h
+/usr/lib/python3.14/site-packages/distro-1.9.0.dist-info/entry_points.txt
+/usr/share/man/man1/restic-prune.1.gz
+/usr/share/dotnet/sdk/10.0.111/FSharp/de/
+/usr/lib/guile/3.0/ccache/language/wisp.go
+/usr/share/man/man3/OSSL_CMP_CTX_reinit.3ssl.gz
+/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/ko/Microsoft.Interop.SourceGeneration.resources.dll
+/usr/lib/go/src/flag/example_value_test.go
+/usr/lib/locale/pl_PL.utf8/LC_COLLATE
+/usr/share/help/pl/gnome-help/figures/display-dual-monitors.webm
+/usr/lib/python3.14/site-packages/sentry_sdk/__pycache__/tracing_utils.cpython-314.opt-1.pyc
+/usr/include/boost/range/concepts.hpp
+/usr/share/foomatic/db/source/PPD/Ricoh/PS/Ricoh-Pro_8110_PS.ppd.gz
+/usr/share/help/hu/system-admin-guide/lockdown-printing.page
+/usr/lib/ruby/3.4.0/bundler/templates/newgem/spec/spec_helper.rb.tt
+/usr/lib/python3.14/site-packages/mail/plugins/gtk/widgets/headerbar/menu/__pycache__/menu.cpython-314.pyc
+/usr/lib/zig/std/Target/propeller.zig
+/usr/share/help/eu/iagno/figures/usual-start.png
+/usr/share/icons/Papirus/48x48/apps/akira.svg
+/usr/share/help/zh_CN/gnome-help/shell-workspaces-movewindow.page
+/usr/share/man/man3/mlx5dv_devx_obj_import.3.gz
+/usr/share/help/tr/gnome-help/mouse-touchpad-click.page
+/usr/lib/ghc-9.6.6/lib/package.conf.d/regex-base-0.94.0.3-6fVrfocUW2t4u08iX8Rj6b.conf
+/usr/share/icons/breeze-dark/places/24/folder-snap.svg
+/usr/share/man/man1/perllinux.1perl.gz
+/usr/share/man/sv/man1/chsh.1.gz
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4800.5.3.sim.ppd.gz
+/usr/share/perl5/core_perl/unicore/lib/Dash/Y.pl
+/usr/lib/zig/libc/glibc/sysdeps/unix/sysv/linux/dl-sysdep.h
+/usr/share/icons/Papirus/32x32/apps/byobu.svg
+/usr/share/icons/breeze-dark/actions/22/gnumeric-format-border-top.svg
+/usr/lib/qt/mkspecs/modules/qt_lib_eglfs_kms_support_private.pri
+/usr/share/fonts/noto/NotoSansLaoLooped-Regular.ttf
+/usr/share/icons/breeze-dark/mimetypes/32/application-x-applix-spreadsheet.svg
+/usr/share/man/man3/XpmReadFileToXpmImage.3.gz
+/usr/share/icons/Papirus/16x16/panel/weather-few-clouds-night-120.svg
+/usr/lib/ruby/gems/3.4.0/doc/typeprof-0.30.1/ri/TypeProf/Core/AST/SigFuncType/SigTyBaseSelfNode/show-i.ri
+/usr/share/icons/Papirus/64x64/places/folder-violet-cd.svg
+/usr/include/boost/units/systems/temperature/celsius.hpp
+/usr/lib/firmware/ti/vpdma-1b8.bin.zst
+/usr/share/doc/ghc/html/libraries/base-4.18.2.1/Data-Tuple.html
+/usr/lib/cmake/KF6Archive/KF6ArchiveTargets.cmake
+/usr/lib/evolution-addressbook-factory
+/usr/share/doc/openjpeg/html/t1__ht__generate__luts_8c.html
+/usr/share/locale/cy/LC_MESSAGES/kbookmarks6_qt.qm
+/usr/include/KF6/KMime/KMime/
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/media/dvb-frontends/mb86a20s.ko.zst
+/usr/lib/go/src/crypto/sha1/sha1block_arm64.s
+/usr/lib/locale/gl_ES.utf8/
+/usr/share/help/sl/gnome-help/figures/classic-topbar-night-light.svg
+/usr/lib/go/src/cmd/cgo/internal/testplugin/testdata/iface_b/
+/usr/share/help/sr@latin/gnome-help/disk-repair.page
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/nneething-d14c66f9-fa07bf60.eln
+/usr/share/icons/Papirus/48x48/apps/tennix.svg
+/usr/share/icons/breeze/actions/22/gtk-cancel-symbolic.svg
+/usr/share/icons/Papirus/16x16/apps/appimagekit-minetime.svg
+/usr/share/icons/Papirus/24x24/symbolic/status/security-medium-symbolic.svg
+/usr/lib/zig/libc/include/any-windows-any/eh.h
+/usr/include/boost/fusion/container/generation/detail/preprocessed/vector_tie50.hpp
+/usr/share/locale/gu/LC_MESSAGES/vlc.mo
+/usr/include/qt/QtOpenGLExtensions/QtOpenGLExtensionsVersion
+/usr/lib/ghc-9.6.6/site-local/lsp-types-2.0.2.0/Language/LSP/Protocol/Internal/Types/DeleteFilesParams.dyn_hi
+/usr/share/terminfo/a/att4415-rv
+/usr/include/lldb/Utility/Stream.h
+/usr/share/locale/yo/LC_MESSAGES/gnome-desktop-3.0.mo
+/usr/include/asm/statfs.h
+/usr/lib/graphviz/libgvplugin_neato_layout.so.8
+/usr/lib/python3.14/site-packages/babel/locale-data/moh.dat
+/usr/lib/libwireplumber-0.5.so.0
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/src/GHC.HsToCore.Foreign.Call.html
+/usr/include/c++/16/tr1/hashtable_policy.h
+/usr/share/locale/bs/LC_MESSAGES/gsettings-desktop-schemas.mo
+/usr/lib/locale/tl_PH/LC_MESSAGES/
+/usr/share/icons/Papirus-Maia/32x32/places/user-nordic-desktop.svg
+/usr/share/fcitx5/spell/en_dict.fscd
+/usr/share/man/man3/mlx5dv_dr_action_create_dest_ibv_qp.3.gz
+/usr/share/icons/Papirus/22x22/panel/gpm-ups-020.svg
+/usr/share/help/tr/totem/screenshot-gallery.page
+/usr/share/locale/zh_CN/LC_MESSAGES/kio-extras_kcms.mo
+/usr/lib/locale/en_GB.utf8/LC_IDENTIFICATION
+/usr/include/gtkmm-4.0/gtkmm/private/cssprovider_p.h
+/usr/share/icons/Papirus/48x48/mimetypes/application-vnd.google-earth.kml+xml.svg
+/usr/lib/python3.14/site-packages/mesonbuild/templates/__pycache__/dlangtemplates.cpython-314.opt-1.pyc
+/usr/lib/cmake/Qt6/QtPublicGitHelpers.cmake
+/usr/lib/zig/std/c/haiku.zig
+/usr/lib/go/src/cmd/go/testdata/script/get_panic_issue75251.txt
+/usr/lib/node_modules/npm/node_modules/chownr/dist/commonjs/
+/usr/lib/libnl-3.so.200
+/usr/share/doc/llvm/html/AMDGPU/gfx90a_vdst_bdb32f.html
+/usr/share/gnome-shell/extensions/space-bar@example/
+/usr/share/system-config-printer/__pycache__/SearchCriterion.cpython-314.pyc
+/usr/share/icons/Papirus/32x32/devices/media-flash-memory-stick.svg
+/usr/lib/llvm20/include/clang/DirectoryWatcher/DirectoryWatcher.h
+/usr/share/locale/tr/LC_MESSAGES/systemd.mo
+/usr/share/help/da/gnome-help/wacom-left-handed.page
+/usr/share/icons/breeze/actions/16/vcs-pull.svg
+/usr/lib/ruby/gems/3.4.0/gems/rbs-3.9.2/stdlib/net-http/0/manifest.yaml
+/usr/lib/go/src/crypto/internal/rand/random_fips140v1.0.go
+/usr/share/icons/breeze-dark/status/22/network-mobile-0-hspa.svg
+/usr/share/fonts/noto/NotoSansMedefaidrin-Regular.ttf
+/usr/lib/zig/libc/include/any-darwin-any/sys/_types/_blkcnt_t.h
+/usr/include/tbb/parallel_for_each.h
+/usr/include/drm/qaic_accel.h
+/usr/share/fonts/noto/NotoSerif-Black.ttf
+/usr/share/icons/Papirus/32x32/status/network-mobile-0-hspa-locked.svg
+/usr/share/icons/Papirus/48x48/apps/lutris_thomas-was-alone.svg
+/usr/lib/llvm20/include/llvm/Transforms/Utils/LoopPeel.h
+/usr/share/icons/breeze/actions/22/games-achievements.svg
+/usr/share/icons/Papirus-Light/24x24/panel/megapaused.svg
+/usr/share/locale/kw/LC_MESSAGES/addwater.mo
+/usr/share/help/da/gnome-help/figures/input-keyboard-symbolic.png
+/usr/lib/cmake/Qt6Qml/QmlPlugins/Qt6QmlNetworkpluginTargets.cmake
+/usr/share/icons/breeze-dark/actions/22/PrePostCondition.svg
+/usr/share/icons/breeze/actions/24/distribute-vertical-equal.svg
+/usr/share/icons/Papirus/64x64/apps/yast-support.svg
+/usr/share/icons/breeze-dark/mimetypes/16/application-x-chm.svg
+/usr/share/icons/Papirus/48x48/places/folder-yaru-publicshare-open.svg
+/usr/share/swcatalog/icons/archlinux-arch-extra/64x64/vice_vice-xvic.png
+/usr/lib/go/src/runtime/defs_linux_amd64.go
+/usr/lib/python3.14/site-packages/samba/tests/upgradeprovisionneeddc.py
+/usr/share/man/man3/Time::tm.3perl.gz
+/usr/lib/llvm20/include/llvm/DebugInfo/CodeView/Line.h
+/usr/lib/ocaml/compiler-libs/expunge.cmt
+/usr/lib/ruby/gems/3.4.0/doc/rdoc-6.14.0/ri/RDoc/Generator/POT/POEntry/translator_comment-i.ri
+/usr/share/icons/breeze-dark/status/22/fcitx-wubi-symbolic.svg
+/usr/include/qt/QtGui/QStandardItemModel
+/usr/lib/ImageMagick-7.1.2/modules-Q16HDRI/coders/farbfeld.la
+/usr/share/groff/1.24.1/font/devps/freeeuro.afm
+/usr/include/mozjs-140/js/Class.h
+/usr/lib/python3.14/site-packages/pip/_internal/build_env/__pycache__/installer.cpython-314.pyc
+/usr/share/help/el/baobab/legal.xml
+/usr/share/haskell/register/haskell-ansi-terminal.sh
+/usr/include/qt6/QtSpatialAudio/6.11.2/QtSpatialAudio/private/qtspatialaudioglobal_p.h
+/usr/lib/libboost_url.so.1.92.0
+/usr/share/man/man3/PEM_write_bio_PKCS8_PRIV_KEY_INFO.3ssl.gz
+/usr/share/icons/Papirus/64x64/places/folder-brown-snap.svg
+/usr/share/locale/it/LC_MESSAGES/purpose6_phabricator.mo
+/usr/lib/python3.14/site-packages/numpy/_core/tests/test_deprecations.py
+/usr/share/locale/ta/LC_MESSAGES/kitemviews5_qt.qm
+/usr/include/gstreamer-1.0/ges/ges-image-source.h
+/usr/share/icons/breeze-dark/actions/16/edit-select-original.svg
+/usr/lib/go/test/fixedbugs/bug206.out
+/usr/share/doc/glib-2.0/callback.OptionArgFunc.html
+/usr/share/locale/et/LC_MESSAGES/gvfs.mo
+/usr/share/help/da/gnome-help/net-firewall-on-off.page
+/usr/bin/flatpak
+/usr/lib/go/src/crypto/x509/testdata/nist-pkits/certs/keyUsageCriticalcRLSignFalseCACert.crt
+/usr/share/man/man3/EVP_aes_128_wrap_pad.3ssl.gz
+/usr/share/seahorse/icons/hicolor/48x48/apps/seahorse-key-personal.png
+/usr/share/icons/Papirus/48x48/apps/kali-unix-privesc-check.svg
+/usr/share/icons/breeze-dark/status/24/mic-on.svg
+/usr/lib/python3.14/site-packages/sphinxcontrib/applehelp/locales/hi/
+/usr/include/gtk-4.0/gtk/gtkemojichooser.h
+/usr/share/man/man3/XcursorFileLoadImage.3.gz
+/usr/lib/zig/libc/mingw/lib-common/tdh.def
+/usr/share/icons/breeze-dark/places/24/folder_html.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/base-4.18.2.1/Foreign/C/
+/usr/share/digikam/marble/maps/earth/openstreetmap/legend/mapicons/shopping_gift.p.12.png
+/usr/share/Kvantum/KvBlender/KvBlender.kvconfig
+/usr/share/man/man3/RSA_flags.3ssl.gz
+/usr/lib/nm-libnm-helper
+/usr/share/icons/Papirus-Light/24x24/panel/network-wireless-20-limited.svg
+/usr/share/locale/he/LC_MESSAGES/dev.geopjr.Collision.mo
+/usr/share/icons/breeze/actions/16/node-join-segment.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/unix-2.8.4.0/System/Posix/Unistd.dyn_hi
+/usr/lib/python3.14/site-packages/pygments/lexers/__pycache__/dylan.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/24x24/status/task-attention.svg
+/usr/bin/pambrighten
+/usr/include/boost/icl/type_traits/is_combinable.hpp
+/usr/share/locale/zh_TW/LC_MESSAGES/knotifyconfig6.mo
+/usr/include/boost/interprocess/detail/simple_swap.hpp
+/usr/share/doc/gobject-2.0/const.TYPE_RESERVED_GLIB_LAST.html
+/usr/share/foomatic/db/source/PPD/Ricoh/PS/Ricoh-Aficio_SP_C222DN_PS.ppd.gz
+/usr/share/icons/Papirus/22x22/apps/koala.svg
+/usr/include/glm/gtx/range.hpp
+/usr/share/foomatic/db/source/PPD/Samsung/PXL/Samsung_SCX-4x26_Series_PXL.ppd.gz
+/usr/include/linux/stm.h
+/usr/share/doc/appstream/html/api/method.Suggested.get_ids.html
+/usr/share/doc/appstream/html/api/method.AgreementSection.get_context.html
+/usr/share/nvim/runtime/syntax/specman.vim
+/usr/lib/libboost_wave.so
+/usr/share/icons/Papirus/22x22/apps/four-in-a-row.svg
+/usr/share/icons/breeze/actions/22/labplot-xy-curve-symbolic.svg
+/usr/lib/zig/libcxx/include/__ranges/ref_view.h
+/usr/share/foomatic/db/source/PPD/Savin/PS/Savin-SP_5210SR_PS.ppd.gz
+/usr/share/man/man3/XChangeProperty.3.gz
+/usr/share/icons/breeze/actions/24/auto-type-symbolic.svg
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/ol-bibtex-aa95cf9f-1fec0ea2.eln
+/usr/share/locale/ar/LC_MESSAGES/thunar.mo
+/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Collections.Immutable.dll
+/usr/share/emacs/31.1/lisp/cedet/ede/srecode.elc
+/usr/share/icons/Papirus/22x22/symbolic/actions/playlist-consecutive-symbolic.svg
+/usr/lib/ruby/gems/3.4.0/doc/rubygems-3.6.9/ri/Gem/InvalidSpecificationException/cdesc-InvalidSpecificationException.ri
+/usr/share/icons/Papirus/32x32/status/network-wireless-20-locked.svg
+/usr/share/man/pl/man1/coresched.1.gz
+/usr/share/icons/Papirus/24x24/actions/media-skip-forward.svg
+/usr/share/icons/breeze/actions/16/format-indent-more.svg
+/usr/share/icons/Papirus/32x32/apps/sigil.svg
+/usr/share/fonts/TTF/JetBrainsMonoNerdFontMono-Regular.ttf
+/usr/share/icons/Papirus/16x16/apps/steam_icon_1530.svg
+/usr/lib/python3.14/site-packages/lit/builtin_commands/_launch_with_limit.py
+/usr/lib/libupb.a
+/usr/include/linux/can/error.h
+/usr/share/dotnet/sdk/10.0.111/zh-Hans/NuGet.LibraryModel.resources.dll
+/usr/lib/systemd/system/initrd-switch-root.target.wants/
+/usr/share/zsh/site-functions/_gas
+/usr/lib/cmake/Qt6LabsSynchronizer/Qt6LabsSynchronizerTargets-relwithdebinfo.cmake
+/usr/lib/ruby/gems/3.4.0/doc/rdoc-6.14.0/ri/RDoc/Store/load_page-i.ri
+/usr/share/icons/Papirus-Maia/64x64/places/folder-custom-tar.svg
+/usr/share/icons/Papirus/32x32/apps/kali-powersploit.svg
+/usr/include/pangomm-2.48/pangomm/wrap_init.h
+/usr/include/X11/extensions/xcmiscproto.h
+/usr/share/icons/Papirus/22x22/places/folder-white-image-people.svg
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/AST/Declarations/Class/Super/hash-i.ri
+/usr/share/help/hu/gnome-help/printing-booklet.page
+/usr/lib/go/src/crypto/tls/testdata/Client-TLSv12-ECDHE-RSA-AES128-SHA256
+/usr/bin/qmlformat
+/usr/share/icons/Papirus-Maia/32x32/places/folder-bluegrey-vbox.svg
+/usr/include/llvm/IR/IntrinsicsAMDGPU.td
+/usr/share/icons/breeze/actions/16/media-track-show-active-symbolic.svg
+/usr/share/icons/Papirus/48x48/apps/tvtime.svg
+/usr/include/boost/hana/is_empty.hpp
+/usr/share/icons/Papirus/48x48/mimetypes/application-x-kicad-schematic.svg
+/usr/include/ffmpeg4.4/libavutil/
+/usr/share/help/ne/gnome-text-editor/index.page
+/usr/lib/go/src/go/printer/testdata/comments.x
+/usr/include/lldb/API/SBTypeEnumMember.h
+/usr/share/doc/openjpeg/html/t2_8h_source.html
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/cedar.cpython-314.opt-1.pyc
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Core/Opt/Specialise.dyn_hi
+/usr/lib/python3.14/site-packages/news_reader/sources/birch.py
+/usr/share/icons/breeze-dark/actions/16/games-config-background-symbolic.svg
+/usr/share/icons/Papirus-Light/16x16/panel/indicator-keyboard-En-3.svg
+/usr/share/man/man3/SSL_CTX_ctrl.3ssl.gz
+/usr/lib/libKF6TextGrammarCheck.so
+/usr/share/icons/Papirus-Maia/22x22/places/gnome-fs-home.svg
+/usr/share/locale/tr/LC_MESSAGES/kio6_thumbnail.mo
+/usr/include/net-snmp/library/mib.h
+/usr/lib/python3.14/site-packages/pygments-2.21.0.dist-info/
+/usr/include/OpenColorIO/OpenColorTypes.h
+/usr/lib/zig/std/testing.zig
+/usr/share/man/man3/ne_calloc.3.gz
+/usr/lib/go/src/cmd/compile/internal/ir/visit.go
+/usr/share/man/man3/xcb_dri3_pixmap_from_buffers.3.gz
+/usr/share/icons/Papirus/16x16/actions/manga.svg
+/usr/lib/llvm21/include/clang/Analysis/FlowSensitive/Formula.h
+/usr/share/emacs/31.1/lisp/term/README
+/usr/share/icons/Papirus-Maia/22x22/places/folder-green-drag-accept.svg
+/usr/include/qt6/QtCore/qobjectcleanuphandler.h
+/usr/share/icons/breeze/devices/24/multimedia-player-ipod-mini-blue-symbolic.svg
+/usr/share/locale/zh_CN/LC_MESSAGES/sushi.mo
+/usr/share/doc/netpbm/html/pbmtopk.html
+/usr/lib/python3.14/site-packages/sentry_sdk/integrations/__pycache__/pymongo.cpython-314.opt-1.pyc
+/usr/share/icons/breeze/actions/32/system-shutdown-update-symbolic.svg
+/usr/lib/ruby/gems/3.4.0/doc/typeprof-0.30.1/ri/TypeProf/Core/Source/to_s-i.ri
+/usr/share/icons/Papirus/24x24/places/folder-palebrown-yandex-disk.svg
+/usr/lib/zig/libc/include/generic-glibc/wordexp.h
+/usr/share/icons/breeze-dark/actions/16/svn-update-symbolic.svg
+/usr/share/icons/Papirus-Dark/22x22/actions/format-text-direction-vertical.svg
+/usr/share/icons/breeze-dark/actions/16/window-restore-pip.svg
+/usr/lib/firmware/intel/ibt-0040-2120.ddc.zst
+/usr/share/icons/Papirus/64x64/apps/tdewalletmanager.svg
+/usr/lib/libXvMCW.so
+/usr/share/locale/mr/LC_MESSAGES/iso_639-2.mo
+/usr/include/boost/accumulators/statistics/variance.hpp
+/usr/share/icons/Papirus-Light/22x22/panel/ayatana-indicator-keyboard-Sl.svg
+/usr/share/fish/vendor_completions.d/bat.fish
+/usr/share/man/de/man3/uuid_time.3.gz
+/usr/share/icons/breeze-dark/actions/16/document-import-symbolic.svg
+/usr/include/libaccounts-glib/ag-types.h
+/usr/share/icons/Papirus/48x48/places/folder-yellow-pcloud.svg
+/usr/share/icons/Papirus-Light-Maia/16x16/places/folder-white.svg
+/usr/share/locale/be/LC_MESSAGES/libakonadi6.mo
+/usr/share/libvirt/cpu_map/arm_Neoverse-N2.xml
+/usr/lib/go/src/cmd/vet/testdata/shift/shift.go
+/usr/lib/python3.14/site-packages/lldb/plugins/__pycache__/operating_system.cpython-314.opt-1.pyc
+/usr/include/srchilite/formatterfactory.h
+/usr/share/icons/Papirus/16x16/apps/orage.svg
+/usr/include/boost/test/tools/assertion_result.hpp
+/usr/share/man/man8/tc-simple.8.gz
+/usr/share/icons/Papirus/24x24/actions/pipe.svg
+/usr/lib/go/src/cmd/go/testdata/script/embed.txt
+/usr/lib/ruby/gems/3.4.0/doc/rexml-3.4.4/ri/REXML/Parsers/SAX2Parser/cdesc-SAX2Parser.ri
+/usr/lib/locale/it_CH/LC_NUMERIC
+/usr/share/icons/Papirus/16x16/symbolic/actions/edit-clear-symbolic.svg
+/usr/lib/zig/libc/include/generic-netbsd/dev/usb/vhci.h
+/usr/share/doc/HTML/sl/kcontrol6/proxy/index.cache.bz2
+/usr/share/libwacom/huion-rts-300.tablet
+/usr/lib/python3.14/site-packages/systemd/test/__pycache__/test_journal.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/64x64/mimetypes/application-x-tzo.svg
+/usr/share/help/id/system-admin-guide/mime-types-custom.page
+/usr/share/foomatic/db/source/PPD/Ricoh/PXL/
+/usr/include/aemu/host-common/host-common/display_agent.h
+/usr/lib/zig/libc/wasi/libc-bottom-half/sources/environ.c
+/usr/bin/mysofa2json
+/usr/share/help/hu/gnome-calculator/figures/org.gnome.Calculator.svg
+/usr/share/icons/breeze-dark/actions/22/gtk-select-font.svg
+/usr/share/help/zh_CN/gnome-help/color-whyimportant.page
+/usr/share/themes/adw-gtk3/gtk-4.0/gtk.css
+/usr/lib/ocaml/compiler-libs/tmc.cmt
+/usr/share/terminfo/n/ncr7901
+/usr/share/plymouth/themes/solar/lock.png
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-MG6700-series.5.3.sim.ppd.gz
+/usr/share/alsa/cards/vc4-hdmi.conf
+/usr/lib/locale/br_FR.utf8/LC_NUMERIC
+/usr/share/applications/gnome-wifi-panel.desktop
+/usr/bin/core_perl/encguess
+/usr/share/swcatalog/icons/archlinux-arch-extra/128x128/kstars_kstars.png
+/usr/share/qt/translations/linguist_bg.qm
+/usr/share/foomatic/db/source/PPD/Ricoh/PS/Ricoh-Pro_8110S_JPN.ppd.gz
+/usr/lib/locale/ug_CN/
+/usr/lib/ghc-9.6.6/lib/package.conf.d/StateVar-1.2.2-A6sCENWC9xLH02ziP9IDyb.conf
+/usr/share/gtk-doc/html/clutter/ClutterDragAction.html
+/usr/lib/go/src/cmd/go/internal/doc/signal_notunix.go
+/usr/lib/go/src/cmd/compile/internal/ssa/checkbce.go
+/usr/share/zoneinfo/UCT
+/usr/include/boost/units/base_units/us/gill.hpp
+/usr/lib/ruby/gems/3.4.0/doc/rubygems-3.6.9/ri/Gem/S3URISigner/ConfigurationError/
+/usr/share/icons/breeze-dark/mimetypes/22/text-javascript.svg
+/usr/share/icons/Papirus/22x22/apps/qjackctl.svg
+/usr/include/python3.14/listobject.h
+/usr/share/zsh/site-functions/_flutter
+/usr/share/help/cs/gnome-help/power-suspend.page
+/usr/lib/zig/libc/include/generic-netbsd/netinet6/ip6protosw.h
+/usr/include/qt6/QtStateMachine/QSignalTransition
+/usr/share/vim/vim92/lang/menu_en_gb.utf-8.vim
+/usr/lib/cmake/KF5WindowSystem/KF5WindowSystemTargets.cmake
+/usr/include/poppler/FontInfo.h
+/usr/lib/zig/libc/include/generic-glibc/fpu_control.h
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/msb-e477e33b-154de1ea.eln
+/usr/lib/python3.14/site-packages/sphinx/locale/et/LC_MESSAGES/sphinx.po
+/usr/share/doc/openjpeg/html/opj__codec_8h.html
+/usr/share/help/es/iagno/figures/org.gnome.Reversi.svg
+/usr/share/icons/breeze/actions/22/charcoaltool-symbolic.svg
+/usr/share/gdb/auto-load/usr/lib/
+/usr/share/doc/vulkan/man/html/VkPipelineShaderStageRequiredSubgroupSizeCreateInfoEXT.html
+/usr/share/man/man3/X509_PUBKEY_free.3ssl.gz
+/usr/share/icons/Adwaita/symbolic/legacy/accessories-calculator-symbolic.svg
+/usr/include/linux/surface_aggregator/
+/usr/share/foomatic/db/source/PPD/Oce/Oce-8465PS/1/
+/usr/share/icons/Papirus/32x32/apps/ch.tlaun.TL.svg
+/usr/share/icons/Papirus/64x64/apps/steam_icon_99700.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/HsToCore/Foreign/Utils.dyn_hi
+/usr/lib/kitty/kitty/clipboard.py
+/usr/include/qt6/QtQuickTest/6.11.2/QtQuickTest/
+/usr/share/help/vi/evince/figures/annotations-nav-to-page.png
+/usr/share/icons/Papirus-Maia/64x64/places/folder-orange-videos-open.svg
+/usr/lib/locale/ru_UA.utf8/LC_MESSAGES/SYS_LC_MESSAGES
+/usr/share/locale/am/LC_MESSAGES/baobab.mo
+/usr/share/icons/breeze/apps/48/ktouch.svg
+/usr/include/dts.h
+/usr/share/icons/Papirus/64x64/apps/steam_icon_274190.svg
+/usr/lib/enchant-2/enchant_aspell.so
+/usr/lib/go/test/fixedbugs/issue3925.go
+/usr/share/help/lv/gnome-help/a11y-font-size.page
+/usr/share/terminfo/q/qnxt
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-250.5.3.sim.ppd.gz
+/usr/share/locale/ga/LC_MESSAGES/kcoreaddons5_qt.qm
+/usr/share/locale/sq/LC_MESSAGES/kauth5_qt.qm
+/usr/lib/python3.14/site-packages/pip/_internal/req/req_install.py
+/usr/lib/python3.14/site-packages/babel/locale-data/za.dat
+/usr/share/icons/AdwaitaLegacy/32x32/places/network-server.png
+/usr/share/nvim/runtime/ftplugin/rhelp.vim
+/usr/share/man/man1/msgexec.1.gz
+/usr/share/icons/breeze/apps/48/vvave.svg
+/usr/share/icons/Papirus/48x48/apps/pdfstudio8.svg
+/usr/share/foomatic/db/source/PPD/Canon/cnadvc2030x1g.ppd.gz
+/usr/lib/locale/ca_FR/LC_TIME
+/usr/share/nvim/runtime/parser
+/usr/lib/samba/nss_info/sfu.so
+/usr/lib/node_modules/node-gyp/gyp/data/win/
+/usr/lib/python3.14/site-packages/gidocgen/templates/basic/RedHatDisplay-BlackItalic.woff
+/usr/share/icons/breeze/actions/24/shear-symbolic.svg
+/usr/share/icons/Papirus/64x64/mimetypes/x-content-video-dvd.svg
+/usr/share/icons/Papirus/22x22/mimetypes/application-x-javascript.svg
+/usr/lib/python3.14/site-packages/blueman/main/__pycache__/BatteryWatcher.cpython-314.pyc
+/usr/share/icons/Papirus-Maia/48x48/places/folder-teal-tar.svg
+/usr/share/man/man3/Image::ExifTool::Lang::fi.3pm.gz
+/usr/share/icons/Papirus-Maia/64x64/places/folder-yellow-kde.svg
+/usr/share/help/ca/simple-scan/figures/icon.svg
+/usr/lib/ocaml/compiler-libs/convert_primitives.cmt
+/usr/share/icons/Papirus/64x64/apps/thunderbolt.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/Cabal-3.10.3.0/Distribution/Backpack/PreExistingComponent.p_hi
+/usr/share/locale/nv/LC_MESSAGES/iso_3166.mo
+/usr/include/boost/log/keywords/ident.hpp
+/usr/share/doc/fish/cmds/jobs.html
+/usr/share/man/man3/Pod::Simple::PullParser.3perl.gz
+/usr/share/icons/Papirus/16x16/actions/composite-track-preview.svg
+/usr/include/boost/iostreams/detail/add_facet.hpp
+/usr/share/man/man1/wildmidi.1.gz
+/usr/lib/go/src/internal/trace/testtrace/expectation.go
+/usr/share/man/man3/strdupa.3.gz
+/usr/lib/zig/libc/include/s390x-linux-musl/bits/ioctl_fix.h
+/usr/share/icons/Papirus/24x24/apps/cumulonimbus.svg
+/usr/share/doc/llvm/html/AMDGPU/gfx904_vdst.html
+/usr/share/fonts/noto/NotoSansDevanagariUI-SemiCondensedBold.ttf
+/usr/share/help/uk/gnome-help/power.page
+/usr/share/foomatic/db/source/printer/Gestetner-MP_C4000.xml
+/usr/share/help/fr/gnome-help/power-nowireless.page
+/usr/share/icons/Papirus/24x24/actions/rabbitvcs-cleanup.svg
+/usr/lib/go/src/syscall/syscall_bsd_test.go
+/usr/share/cmake/Modules/Platform/Android/abi-mips64-Clang.cmake
+/usr/share/locale/de/LC_MESSAGES/evolution-data-server.mo
+/usr/share/qt/translations/qt_pt_PT.qm
+/usr/include/qt6/QtCore/QMutableMultiHashIterator
+/usr/share/icons/breeze/actions/24/kt-plugins-symbolic.svg
+/usr/share/locale/ka/LC_MESSAGES/exo.mo
+/usr/share/icons/Papirus/24x24/apps/me.timschneeberger.jdsp4linux.pulse.svg
+/usr/share/icons/Bibata-Original-Ice/cursors/cell
+/usr/lib/locale/es_CL/LC_IDENTIFICATION
+/usr/share/icons/breeze/actions/16/draw-triangle1-symbolic.svg
+/usr/share/icons/breeze/actions/22/labplot-zoom-out-x-symbolic.svg
+/usr/lib/python3.14/site-packages/sentry_sdk/integrations/spark/__pycache__/__init__.cpython-314.pyc
+/usr/include/boost/preprocessor/repeat_from_to_3rd.hpp
+/usr/share/doc/libtheora/latex/Makefile
+/usr/lib/python3.14/site-packages/pygments/__pycache__/plugin.cpython-314.opt-1.pyc
+/usr/share/man/man3/SSL_renegotiate.3ssl.gz
+/usr/share/help/zh_TW/evince/singlesided-13-16pages.page
+/usr/share/help/da/gnome-help/look-display-fuzzy.page
+/usr/share/help/ca/endeavour/add-notes.page
+/usr/share/gnome-shell/extensions/space-bar@example/preferences/custom-styles.js
+/usr/include/nspr/prsystem.h
+/usr/lib/file-roller/isoinfo.sh
+/usr/include/freerdp3/freerdp/client/geometry.h
+/usr/share/help/cs/gthumb/import.page
+/usr/share/help/lv/gnome-help/figures/classic-topbar-find-location.svg
+/usr/share/icons/Papirus/22x22/apps/lutris_garrys-mod.svg
+/usr/share/help/ko/system-admin-guide/appearance.page
+/usr/share/digikam/themes/elegant/resources/images/prev_green.gif
+/usr/include/lldb/DataFormatters/FormatClasses.h
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2-nons/params/htmlhelp.map.file.xml
+/usr/share/icons/Papirus/16x16/mimetypes/application-vnd.insync.link.drive.note.svg
+/usr/share/icons/Papirus-Dark/24x24/actions/draw-cross.svg
+/usr/share/help/pt_BR/evince/duplex-13pages.page
+/usr/lib/python3.14/site-packages/pygments/__pycache__/cmdline.cpython-314.opt-1.pyc
+/usr/lib/firmware/cirrus/cs35l63-a1-dsp1-misc-10280e27-spkid2.wmfw.zst
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/GHC-Platform-Reg.html
+/usr/lib/guile/3.0/ccache/scripts/list.go
+/usr/lib/go/test/typeparam/issue45547.go
+/usr/share/icons/Papirus/24x24/actions/edit-select-text.svg
+/usr/lib/firmware/cirrus/cs35l63-a1-dsp1-misc-10280e85-spkid2-04-l3u3.bin.zst
+/usr/share/icons/breeze/status/24/microphone-sensitivity-low-rtl.svg
+/usr/include/boost/fusion/view/joint_view.hpp
+/usr/share/icons/Papirus/22x22/mimetypes/application-rtf.svg
+/usr/include/KF6/TextAddonsWidgets/TextAddonsWidgets/
+/usr/share/digikam/marble/flags/flag_cl.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/soc/amd/ps/snd-soc-ps-mach.ko.zst
+/usr/lib/python3.14/site-packages/pip/_vendor/urllib3/util/__pycache__/timeout.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/24x24/apps/credentials-preferences.svg
+/usr/share/perl5/core_perl/ExtUtils/MM_Win95.pm
+/usr/share/man/man1/jpeg2ktopam.1.gz
+/usr/lib/locale/es_US/LC_MESSAGES/SYS_LC_MESSAGES
+/usr/share/yelp/mathjax/fonts/HTML-CSS/TeX/woff/
+/usr/share/icons/Papirus/64x64/apps/chrome-fmgjjmmmlfnkbppncabfkddbjimcfncm-Default.svg
+/usr/share/help/C/system-admin-guide/lockdown-printing.page
+/usr/lib/firmware/qca/nvm_usb_00190200_0106.bin.zst
+/usr/share/doc/netpbm/html/pnmpaste.html
+/usr/include/clang/AST/TextNodeDumper.h
+/usr/share/locale/si/LC_MESSAGES/libpwquality.mo
+/usr/share/icons/Papirus/64x64/apps/Ardour-Ardour_6.0.0.svg
+/usr/share/icons/Papirus/16x16/apps/org.phoenicis.playonlinux.svg
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/UnitTest/Convertibles/ToR/new-c.ri
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2-nons/params/running.foot.properties.xml
+/usr/lib/go/src/cmd/go/internal/verylongtest/testdata/script/mod_insecure_issue63845.txt
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/GHC-Tc-Deriv-Generics.html
+/usr/share/digikam/marble/maps/earth/clouds/0/
+/usr/include/KPim6/AkonadiContactWidgets/Akonadi/EmailAddressSelectionWidget
+/usr/share/icons/Papirus/48x48/apps/steam_icon_278360.svg
+/usr/share/locale/ru/LC_MESSAGES/purpose6_phabricator.mo
+/usr/share/icons/Papirus-Dark/24x24/actions/y-zoom-out.svg
+/usr/share/vim/vim92/lang/menu_slovak_slovak_republic.1250.vim
+/usr/share/gnome-maps/icons/hicolor/16x16/apps/build-alt-symbolic.svg
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/Collection/Cleaner/lock-i.ri
+/usr/share/icons/Papirus-Light/24x24/panel/knemo-network-error.svg
+/usr/share/icons/Papirus/24x24/panel/indicator-keyboard-Pt-6.svg
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/willow.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/64x64/apps/vnote.svg
+/usr/lib/python3.14/site-packages/pygments/lexers/trafficscript.py
+/usr/include/hyprland/src/devices/Mouse.hpp
+/usr/share/help/sr/gnome-help/figures/topbar-battery-charging.svg
+/usr/share/man/man3/xcb_xkb_get_device_info.3.gz
+/usr/include/qt6/QtDesigner/6.11.2/QtDesigner/private/qdesigner_dnditem_p.h
+/usr/include/nss/jarfile.h
+/usr/share/doc/libmpdclient/README.rst
+/usr/share/icons/breeze/actions/24/latex.svg
+/usr/share/help/en_GB/evince/synctex-beamer.page
+/usr/lib/kitty/kittens/show_key/__pycache__/__init__.cpython-314.opt-1.pyc
+/usr/lib/python3.14/site-packages/pip/_internal/operations/build/__pycache__/metadata.cpython-314.opt-1.pyc
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/EnvironmentWalker/cdesc-EnvironmentWalker.ri
+/usr/lib/qt6/qml/Qt/labs/wavefrontmesh/
+/usr/share/man/man3/__ppc_set_ppr_med_high.3.gz
+/usr/lib/python3.14/site-packages/aiohttp/compression_utils.py
+/usr/share/icons/Papirus-Light/16x16/panel/process-syncing-idle.svg
+/usr/share/mlt-7/core/filter_brightness.yml
+/usr/lib/zig/libc/glibc/sysdeps/unix/sysv/linux/csky/kernel_stat.h
+/usr/share/foomatic/db/source/PPD/Kyocera/it/Kyocera_FS-C5025N_it.ppd.gz
+/usr/share/foomatic/db/source/printer/Savin-C3828.xml
+/usr/lib/ruby/gems/3.4.0/doc/rubygems-3.6.9/ri/Gem/Commands/ExecCommand/check_executable-i.ri
+/usr/lib/llvm20/include/llvm/DebugInfo/PDB/DIA/DIADataStream.h
+/usr/share/emacs/31.1/lisp/url/url-mailto.elc
+/usr/share/doc/glm/api/a00581_source.html
+/usr/share/icons/Papirus/24x24/symbolic/actions/camera-switch-symbolic.svg
+/usr/share/emacs/31.1/etc/images/symbols/heart_fill_16.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Core/Opt/SpecConstr.dyn_hi
+/usr/share/icons/Papirus-Light/16x16/panel/battery-060-charging-profile-performance.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-prim-0.10.0/GHC/Tuple.p_hi
+/usr/share/locale/mn/LC_MESSAGES/gnome-system-monitor.mo
+/usr/share/doc/vulkan/man/html/PrimitivePointIndicesEXT.html
+/usr/lib/python3.14/site-packages/news_reader/sources/aspen.py
+/usr/share/icons/breeze-dark/actions/22/animal-symbolic.svg
+/usr/lib/python3.14/site-packages/numpy/random/bit_generator.cpython-314-x86_64-linux-gnu.so
+/usr/share/locale/eu_ES/LC_MESSAGES/pacman.mo
+/usr/lib/zig/libc/include/generic-freebsd/x86/mptable.h
+/usr/lib/firmware/cirrus/cs35l63-a1-dsp1-misc-10280e38-spkid3.wmfw.zst
+/usr/share/icons/Papirus-Light/16x16/panel/ayatana-indicator-keyboard-Th.svg
+/usr/share/doc/vulkan/man/html/vkEnumeratePhysicalDeviceGroupsKHR.html
+/usr/lib/python3.14/site-packages/mail/plugins/gtk/widgets/headerbar/menu/settings/common.py
+/usr/share/icons/breeze/devices/32/phone-battery-symbolic.svg
+/usr/share/foomatic/db/source/PPD/Lexmark/Lexmark_X546.ppd.gz
+/usr/include/qt/QtSql/qsqldatabase.h
+/usr/share/source-highlight/haskell_literate.lang
+/usr/share/cmake/Help/command/include/FIND_XXX_REGISTRY_VIEW.rst
+/usr/include/qt/QtGui/QTextOption
+/usr/lib/python3.14/site-packages/attr/__pycache__/_cmp.cpython-314.pyc
+/usr/include/at-spi-2.0/atspi/atspi-device-a11y-manager.h
+/usr/lib/siconv/cp1258
+/usr/share/help/uk/gnome-help/a11y-mag.page
+/usr/lib/node_modules/npm/node_modules/@sigstore/protobuf-specs/dist/__generated__/rekor/v2/hashedrekord.js
+/usr/include/qt6/QtNetwork/6.11.2/QtNetwork/private/qdecompresshelper_p.h
+/usr/share/man/man7/EVP_PKEY-SLH-DSA-SHAKE-192s.7ssl.gz
+/usr/share/cmake/Help/cpack_gen/bundle.rst
+/usr/share/help/sv/baobab/index.page
+/usr/share/bash-completion/completions-core/wine64-development.bash
+/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-10431a83-spkid0-l0.bin.zst
+/usr/include/boost/beast/core/buffer_traits.hpp
+/usr/lib/ruby/3.4.0/rubygems/request/connection_pools.rb
+/usr/share/bash-completion/completions/ges-launch-1.0
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/Cabal-syntax-3.10.3.0/Distribution/Types/ForeignLib.dyn_hi
+/usr/lib/go/test/fixedbugs/bug020.go
+/usr/share/icons/Papirus/24x24/panel/indicator-keyboard-Fa-4.svg
+/usr/share/icons/Papirus-Dark/24x24/actions/download-amarok.svg
+/usr/include/ghostscript/ierrors.h
+/usr/share/locale/ml/LC_MESSAGES/kcodecs6_qt.qm
+/usr/share/foomatic/db/source/printer/Epson-L210_Series.xml
+/usr/share/man/man3/TS_VERIFY_CTX_init.3ssl.gz
+/usr/share/man/man3/tep_plugin_add_option.3.gz
+/usr/share/gutenprint/5.3/xml/escp2/inks/pro_ultrachrome_k3v4.xml
+/usr/share/doc/gio-2.0/struct.OutputMessage.html
+/usr/lib/firmware/cirrus/cs35l63-a1-dsp1-misc-10280e60-spkid2.wmfw.zst
+/usr/bin/lprm
+/usr/include/gsl/gsl_sort_int.h
+/usr/share/locale/uk/LC_MESSAGES/gvfs.mo
+/usr/include/boost/geometry/strategies/geographic/buffer_side_straight.hpp
+/usr/lib/ruby/gems/3.4.0/doc/csv-3.3.5/ri/CSV/Parser/prepare_parser-i.ri
+/usr/lib/qt6/qml/QtQuick/Controls/FluentWinUI3/dark/images/spinbox-indicator-up-background-up-pressed@2x.png
+/usr/lib/systemd/system/poweroff.target
+/usr/share/icons/Papirus/32x32/apps/net.sourceforge.Teo.svg
+/usr/lib/python3.14/encodings/__pycache__/cp037.cpython-314.opt-2.pyc
+/usr/share/man/man3/OSSL_STORE_INFO_new_CRL.3ssl.gz
+/usr/share/icons/breeze-dark/places/24/folder-recent-symbolic.svg
+/usr/share/man/man3/Tcl_SourceRCFile.3.gz
+/usr/lib/qt6/mkspecs/devices/linux-odroid-xu3-g++/qplatformdefs.h
+/usr/lib/libraw_r.so.25.0.0
+/usr/include/qt/QtWaylandCompositor/5.15.19/QtWaylandCompositor/private/wayland-xdg-decoration-unstable-v1-server-protocol.h
+/usr/share/help/lt/gnome-help/printing-paperjam.page
+/usr/lib/zig/libc/mingw/lib64/aqueue.def
+/usr/share/man/man3/X509_STORE_add_lookup.3ssl.gz
+/usr/share/icons/Papirus/64x64/apps/kuiviewer.svg
+/usr/share/help/pt_BR/gnome-help/shell-apps-favorites.page
+/usr/lib/ruby/gems/3.4.0/gems/minitest-5.27.0/test/minitest/
+/usr/share/cups/templates/da/option-boolean.tmpl
+/usr/share/man/man3/EVP_mdc2.3ssl.gz
+/usr/share/icons/Papirus-Light/24x24/panel/opensnitch-tray-red.svg
+/usr/share/krita/patterns/DITH_0808_PANL.pat
+/usr/share/icons/AdwaitaLegacy/22x22/mimetypes/
+/usr/lib/python3.14/site-packages/pygments/lexers/__pycache__/pascal.cpython-314.opt-1.pyc
+/usr/lib/ruby/gems/3.4.0/doc/rdoc-6.14.0/ri/RDoc/Generator/Darkfish/generate_class_index_content-i.ri
+/usr/include/gtest/internal/custom/gtest.h
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-MG2460.5.3.sim.ppd.gz
+/usr/include/gtk-4.0/gdk/x11/gdkx11dnd.h
+/usr/share/icons/breeze-dark/actions/16/source-smart-playlist.svg
+/usr/include/qt6/QtCore/6.11.2/QtCore/private/qlockfile_p.h
+/usr/include/qt6/QtCore/QRegularExpressionMatch
+/usr/lib/go/src/cmd/cgo/internal/test/issue9400_linux.go
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/TypeName/relative%21-i.ri
+/usr/include/llvm/Transforms/Vectorize/LoopVectorize.h
+/usr/share/poppler/cMap/Adobe-Korea1/Adobe-Korea1-H-Host
+/usr/share/cups/model/gutenprint/5.3/Global/stp-escp2-960.5.3.sim.ppd.gz
+/usr/share/vim/vim92/syntax/z8a.vim
+/usr/share/man/man3/gnutls_x509_crq_verify.3
+/usr/include/glm/ext/matrix_double4x4_precision.hpp
+/usr/lib/go/src/cmd/go/testdata/script/mod_list_std.txt
+/usr/share/bash-completion/completions-core/puppetd.bash
+/usr/share/locale/en_GB/LC_MESSAGES/kcoreaddons6_qt.qm
+/usr/share/doc/appstream/html/compose-api/method.Unit.get_relevant_paths.html
+/usr/bin/tiffsplit
+/usr/share/emacs/31.1/etc/images/tree-widget/folder/
+/usr/share/emacs/31.1/lisp/leim/quail/quick-b5.el.gz
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/lingonberry.cpython-314.opt-1.pyc
+/usr/lib/cmake/Qt6TestPrivate/
+/usr/share/icons/Papirus-Light/22x22/panel/battery-050-profile-balanced.svg
+/usr/share/icons/breeze-dark/actions/16/view-task-add-symbolic.svg
+/usr/share/cmake/Help/variable/CMAKE_MAKE_PROGRAM.rst
+/usr/share/doc/clang-tools/html/clang-tidy/checks/cert/con36-c.html
+/usr/share/help/el/gdm/index.docbook
+/usr/share/icons/Papirus-Light/16x16/panel/internxt-drive-standby.svg
+/usr/lib/locale/ltg_LV.utf8/LC_MESSAGES/SYS_LC_MESSAGES
+/usr/share/icons/breeze/actions/24/gnumeric-format-border-rev-diag-symbolic.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/base-4.18.2.1/Foreign/Marshal/Utils.dyn_hi
+/usr/share/perl5/vendor_perl/Net/HTTP/
+/usr/share/doc/gnupg/examples/systemd-user/keyboxd.service
+/usr/share/doc/glib-2.0/type_func.Variant.parser_get_error_quark.html
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/rowan.cpython-314.pyc
+/usr/share/alsa/firmware/vxloader/bd563s3.boot
+/usr/share/swcatalog/icons/archlinux-arch-extra/48x48/qt6-tools_designer.png
+/usr/share/icons/Papirus-Dark/24x24/actions/viewmagfit.svg
+/usr/share/man/man3/EVP_KEM_fetch.3ssl.gz
+/usr/share/fonts/noto/NotoSerif-ExtraCondensedBlackItalic.ttf
+/usr/share/icons/Papirus/64x64/places/user-red-home.svg
+/usr/lib/python3.14/__pycache__/socketserver.cpython-314.opt-2.pyc
+/usr/share/cmake/Help/manual/file_api/schema_cmakeFiles.json
+/usr/lib/zig/libc/musl/src/thread/pthread_cond_signal.c
+/usr/lib/python3.14/site-packages/sphinx/search/non-minified-js/english-stemmer.js
+/usr/share/help/gl/gnome-help/printing-order.page
+/usr/include/vte-2.91-gtk4/vte/vtedeprecated.h
+/usr/include/evolution-data-server/camel/camel-search-utils.h
+/usr/share/icons/Papirus-Light/22x22/panel/xfpm-primary-040.svg
+/usr/share/icons/Papirus/48x48/apps/mupen64plus-qt.svg
+/usr/share/icons/Papirus/48x48/apps/gnupg.svg
+/usr/lib/zig/libc/include/any-windows-any/stdarg.h
+/usr/lib/samba/libads-private-samba.so
+/usr/share/help/th/gnome-help/net-wired-connect.page
+/usr/lib/cmake/Qt6QuickControls2FluentWinUI3StyleImpl/Qt6QuickControls2FluentWinUI3StyleImplConfigVersion.cmake
+/usr/include/libayatana-appindicator3-0.1/libayatana-appindicator/
+/usr/share/locale/fa/LC_MESSAGES/at-spi2-core.mo
+/usr/lib/libnvidia-egl-wayland.so.1.1.22
+/usr/share/doc/libnet/html/dir_4fef79e7177ba769987a8da36c892c5f.html
+/usr/include/boost/python/ptr.hpp
+/usr/share/terminfo/d/d430c-unix-s
+/usr/share/icons/Papirus/64x64/mimetypes/application-x-kicad-schematic.svg
+/usr/share/help/da/gnome-help/figures/touch-tap.svg
+/usr/share/doc/gio-2.0/flags.DBusPropertyInfoFlags.html
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/alder.cpython-314.opt-1.pyc
+/usr/lib/git-core/git-fetch
+/usr/share/polkit-1/actions/io.systemd.credentials.policy
+/usr/share/icons/breeze-dark/actions/16/help-about-symbolic.svg
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/poplar.cpython-314.pyc
+/usr/share/icons/Papirus/48x48/apps/sharik.svg
+/usr/lib/systemd/system/virtnodedevd.service
+/usr/lib/ruby/gems/3.4.0/doc/typeprof-0.30.1/ri/TypeProf/Core/ChangeSet/add_edge-i.ri
+/usr/share/doc/flashrom/html/_sources/supported_hw/supported_chipsets.rst.txt
+/usr/share/locale/ja/LC_MESSAGES/libpurpose6_widgets.mo
+/usr/share/icons/Papirus/16x16/actions/kdenlive-hide-audio.svg
+/usr/share/locale/dz/LC_MESSAGES/gnome-session.mo
+/usr/share/icons/AdwaitaLegacy/48x48/legacy/format-text-italic.png
+/usr/lib/go/src/cmd/compile/internal/devirtualize/devirtualize.go
+/usr/lib/python3.14/site-packages/babel/locale-data/fr_CH.dat
+/usr/lib/libxkbfile.so.1.0.2
+/usr/share/gutenprint/doc/FAQ.html
+/usr/lib/python3.14/site-packages/sphinx/locale/yue/LC_MESSAGES/sphinx.mo
+/usr/lib/ghc-9.6.6/site-local/retrie-1.2.3/Retrie/
+/usr/share/doc/cmake/html/manual/cmake-env-variables.7.html
+/usr/share/nvim/runtime/lua/vim/_init_packages.lua
+/usr/share/doc/glib-2.0/method.HookList.clear.html
+/usr/share/locale/it/cups_it.po
+/usr/share/icons/Papirus/16x16/apps/litetweaks.svg
+/usr/share/doc/vulkan/man/html/vkCmdBeginQuery.html
+/usr/lib/zig/libc/include/any-windows-any/mspenum.h
+/usr/include/webkitgtk-6.0/webkit/WebKitFaviconDatabase.h
+/usr/share/icons/breeze-dark/devices/22/multimedia-player-ipod-mini-blue-symbolic.svg
+/usr/lib/go/src/go/scanner/
+/usr/share/nvim/runtime/doc/usr_11.txt
+/usr/share/icons/Papirus/64x64/places/folder-darkcyan-desktop.svg
+/usr/share/icons/Papirus/64x64/apps/appimagekit-odio.svg
+/usr/lib/python3.14/site-packages/systemd/test/__pycache__/test_login.cpython-314.pyc
+/usr/include/boost/math/tools/big_constant.hpp
+/usr/share/icons/breeze-dark/actions/16/resource-group-symbolic.svg
+/usr/lib/node_modules/npm/node_modules/validate-npm-package-name/lib/builtin-modules.json
+/usr/lib/cmake/DBus1/DBus1Config.cmake
+/usr/bin/gawkbug
+/usr/share/icons/Papirus-Light/24x24/panel/megaalert.svg
+/usr/share/doc/ghc/html/libraries/Cabal-3.10.3.0/Distribution-TestSuite.html
+/usr/share/help/sv/gnome-help/about-hostname.page
+/usr/share/man/man3/TS_VERIFY_CTX_set_flags.3ssl.gz
+/usr/include/google/protobuf/generated_enum_reflection.h
+/usr/share/doc/flashrom/html/intro.html
+/usr/share/nvim/runtime/syntax/ratpoison.vim
+/usr/share/doc/HTML/gl/kioworker6/sftp/index.docbook
+/usr/lib/node_modules/npm/node_modules/chalk/source/utilities.js
+/usr/lib/llvm20/include/llvm/Transforms/Scalar/ADCE.h
+/usr/share/icons/Papirus/16x16/apps/pidgin.svg
+/usr/share/man/man3p/pthread_spin_unlock.3p.gz
+/usr/lib/node_modules/node-gyp/gyp/pylib/packaging/LICENSE
+/usr/share/zoneinfo/MET
+/usr/share/icons/Papirus/64x64/places/folder-red-download.svg
+/usr/share/man/man8/rtkitctl.8.gz
+/usr/share/help/pt/gnome-help/screen-shot-record.page
+/usr/share/doc/sane/sane-backends.html
+/usr/src/
+/usr/lib/cmake/Qt6XmlPrivate/Qt6XmlPrivateConfigVersionImpl.cmake
+/usr/share/cups/model/gutenprint/5.3/Global/stp-kyocera-fs-1020d.5.3.sim.ppd.gz
+/usr/lib/python3.14/site-packages/sentry_sdk/integrations/celery/__pycache__/beat.cpython-314.opt-1.pyc
+/usr/include/ImageMagick-7/MagickCore/fourier.h
+/usr/share/man/man3/res_nsearch.3.gz
+/usr/share/man/man3/sd_event_source_set_cpu_pressure_type.3.gz
+/usr/lib/locale/pt_PT@euro/LC_NUMERIC
+/usr/include/libhandy-1/hdy-squeezer.h
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/parsec-3.1.16.1/Text/ParserCombinators/Parsec/Language.hi
+/usr/lib/go/src/cmd/internal/test2json/testdata/multiline-error.src
+/usr/include/FLAC/ordinals.h
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/HsToCore/Errors/
+/usr/lib32/gconv/CP1256.so
+/usr/share/man/man3/XSetWindowColormap.3.gz
+/usr/share/icons/AdwaitaLegacy/32x32/legacy/network-error.png
+/usr/share/man/man3/i2d_TS_MSG_IMPRINT_fp.3ssl.gz
+/usr/lib/go/test/fixedbugs/bug432.go
+/usr/share/icons/breeze_cursors/cursors/xterm
+/usr/include/boost/bimap/property_map/set_support.hpp
+/usr/share/doc/haskell-ghcide/
+/usr/lib/helix/runtime/queries/debian/highlights.scm
+/usr/share/icons/Papirus-Light/16x16/panel/bluetooth-active.svg
+/usr/share/icons/Papirus/48x48/apps/ktnef.svg
+/usr/share/help/nl/file-roller/archive-view.page
+/usr/share/dotnet/sdk/10.0.111/Sdks/Microsoft.SourceLink.GitHub/
+/usr/share/icons/hicolor/scalable/actions/xsi-zoom-out-symbolic.svg
+/usr/include/boost/math/distributions/find_location.hpp
+/usr/share/icons/hicolor/128x128/apps/emacs.png
+/usr/share/icons/Papirus/64x64/apps/steam_icon_304930.svg
+/usr/share/doc/glib-2.0/func.utf8_to_ucs4_fast.html
+/usr/share/icons/Papirus/32x32/places/folder-breeze-print.svg
+/usr/include/boost/intrusive/set_hook.hpp
+/usr/share/doc/gio-2.0/vfunc.Resolver.lookup_by_name_with_flags.html
+/usr/share/icons/breeze-dark/devices/16/computer-laptop-symbolic.svg
+/usr/share/doc/libsndfile/bugs.md
+/usr/share/icons/AdwaitaLegacy/24x24/legacy/user-busy.png
+/usr/share/doc/libimobiledevice/html/sbservices_8h_a3c645dd5419efe88743c6161fadf452d.html
+/usr/share/man/man3/SLIST_EMPTY.3bsd.gz
+/usr/share/help/tr/simple-scan/figures/scan_toolbar.png
+/usr/include/qt6/QtQuickControls2Imagine/QtQuickControls2ImagineVersion
+/usr/share/icons/Breeze_Light/cursors_scalable/text/
+/usr/share/icons/Papirus/24x24/apps/com.github.alecaddd.sequeler.svg
+/usr/share/man/man3/CMS_sign.3ssl.gz
+/usr/share/icons/AdwaitaLegacy/16x16/legacy/face-raspberry.png
+/usr/share/help/fr/gnome-calculator/factorial.page
+/usr/share/fonts/noto/NotoSansOldSogdian-Regular.ttf
+/usr/share/foomatic/db/source/printer/Ricoh-Pro_1107EX.xml
+/usr/lib/libpolkit-gobject-1.so.0
+/usr/share/cmake/Help/module/FindPkgConfig.rst
+/usr/share/help/gl/totem/channels.page
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Driver/Config/Cmm/
+/usr/bin/cryptsetup
+/usr/share/icons/breeze-dark/actions/24/view-multiple-objects.svg
+/usr/lib/ghc-9.6.6/site-local/cabal-fmt-0.1.10/CabalFmt/Fields/Extensions.dyn_hi
+/usr/share/help/th/gnome-help/shell-introduction.page
+/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-10433011-spkid0-r0.bin.zst
+/usr/include/boost/stacktrace/detail/collect_noop.ipp
+/usr/share/icons/AdwaitaLegacy/32x32/places/folder-music.png
+/usr/share/icons/Papirus/24x24/apps/org.parlatype.Parlatype.svg
+/usr/share/foomatic/db/source/printer/Ricoh-IM_C4510.xml
+/usr/share/icons/breeze-dark/actions/16/gtk-cdrom-symbolic.svg
+/usr/share/haskell/unregister/haskell-data-default-instances-old-locale.sh
+/usr/lib/pkgconfig/efiboot.pc
+/usr/share/ghostty/themes/Liquid Carbon
+/usr/lib/node_modules/npm/node_modules/archy/test/multi_line.js
+/usr/share/icons/Papirus/22x22/panel/indicator-keyboard-Sr-6.svg
+/usr/lib/libnss_mdns6_minimal.so.2
+/usr/share/devhelp/books/GCalc-2/GCalc.Multiply.Multiply.html
+/usr/include/boost/fusion/container/vector/detail/cpp03/preprocessed/vvector50.hpp
+/usr/share/icons/Papirus/16x16/apps/com.synology.SynologyAssistant.svg
+/usr/share/man/man3/FcDirCacheRescan.3.gz
+/usr/share/help/kn/gnome-help/user-changepicture.page
+/usr/lib/zig/libc/musl/src/math/asinhl.c
+/usr/lib/firmware/intel/sof-ipc4/rpl-s/sof-rpl-s.ri
+/usr/share/licenses/haskell-ed25519/
+/usr/share/doc/libimobiledevice/html/screenshotr_8h.html
+/usr/lib/ruby/3.4.0/coverage.rb
+/usr/share/icons/Papirus/48x48/places/folder-adwaita-apple.svg
+/usr/share/doc/gio-2.0/method.IOSchedulerJob.send_to_mainloop.html
+/usr/include/boost/test/utils/rtti.hpp
+/usr/lib/girepository-1.0/Anthy-9000.typelib
+/usr/share/icons/breeze-dark/mimetypes/32/application-x-source-rpm.svg
+/usr/share/icons/breeze/actions/32/align-vertical-bottom-symbolic.svg
+/usr/lib/python3.14/__pycache__/sched.cpython-314.opt-1.pyc
+/usr/share/locale/ru/LC_MESSAGES/sudo.mo
+/usr/lib/pkgconfig/gpgme.pc
+/usr/include/glm/ext/scalar_relational.inl
+/usr/share/icons/breeze/emblems/16/emblem-warning.svg
+/usr/share/ghostscript/Resource/ColorSpace/DefaultRGB
+/usr/include/qt/QtNetwork/5.15.19/QtNetwork/private/qnativesocketengine_winrt_p.h
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2-nons/roundtrip/normalise-common.xsl
+/usr/share/doc/botan-3.13.0/handbook/dev_ref/continuous_integration.rst
+/usr/share/m17n/am.lnm
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/src/GHC.StgToCmm.Ticky.html
+/usr/share/vala/vapi/vte-2.91.vapi
+/usr/lib/llvm20/include/llvm/IR/SymbolTableListTraits.h
+/usr/share/icons/Papirus-Light/22x22/panel/ayatana-indicator-keyboard-Th.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/base-4.18.2.1/Foreign/C/ConstPtr.hi
+/usr/share/icons/Papirus/32x32/apps/xterm-color_48x48.svg
+/usr/lib/go/src/net/unixsock_windows_test.go
+/usr/include/glm/gtx/integer.inl
+/usr/share/help/zh_TW/evince/textselection.page
+/usr/share/icons/Papirus/16x16/panel/state-warning.svg
+/usr/lib/ghc-9.6.6/site-local/regex-tdfa-1.3.2.6/Text/Regex/TDFA/NewDFA/MakeTest.dyn_hi
+/usr/share/icons/breeze-dark/mimetypes/32/text-x-generic.svg
+/usr/share/icons/HighContrast/16x16/status/weather-few-clouds.png
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/soc/sof/intel/snd-sof-intel-hda.ko.zst
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/octave-c299b6bc-ffc6daf1.eln
+/usr/lib/python3.14/site-packages/pygments/lexers/tnt.py
+/usr/lib/llvm20/include/llvm/Support/BLAKE3.h
+/usr/include/gtkmm-4.0/gtkmm/treedragdest.h
+/usr/share/icons/Papirus/22x22/actions/escape-direction-vertical.svg
+/usr/include/KF6/Attica/attica/metadata.h
+/usr/lib/ruby/gems/3.4.0/doc/racc-1.8.1/ri/Racc/Grammar/declare_precedence-i.ri
+/usr/lib/llvm21/include/clang-tidy/bugprone/MoveForwardingReferenceCheck.h
+/usr/share/cmake/Help/prop_sf/EXTERNAL_OBJECT.rst
+/usr/share/icons/Papirus-Maia/48x48/places/folder-black-dropbox.svg
+/usr/share/icons/Papirus/64x64/apps/steam_icon_224260.svg
+/usr/share/man/man3/xcb_input_get_device_dont_propagate_list.3.gz
+/usr/share/help/en_GB/evince/annotations-navigate.page
+/usr/share/man/man3/Tcl_SetEnsembleSubcommandList.3.gz
+/usr/share/icons/Papirus/24x24/apps/yast-firewall.svg
+/usr/lib/python3.14/site-packages/sphinx/locale/it/LC_MESSAGES/sphinx.mo
+/usr/share/help/eu/system-admin-guide/software.page
+/usr/share/icons/breeze-dark/mimetypes/24/application-vnd.sun.xml.draw.svg
+/usr/share/licenses/linux-firmware-other/LICENCE.wf200
+/usr/share/help/ta/gnome-help/figures/topbar-network-wired-disconnected.svg
+/usr/share/icons/breeze/actions/16/edit-download.svg
+/usr/lib/qt/plugins/bearer/libqconnmanbearer.so
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/i2c/busses/i2c-ljca.ko.zst
+/usr/share/graphviz/gvpr/anon
+/usr/bin/ghcide-test-preprocessor
+/usr/share/icons/breeze/actions/32/zoom-select-fit.svg
+/usr/share/gtksourceview-4/language-specs/typescript-js-modules.lang
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/linden.cpython-314.opt-1.pyc
+/usr/share/help/ta/gnome-help/figures/system-shutdown-symbolic.svg
+/usr/share/help/pl/gnome-help/printing-booklet-singlesided.page
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/hid/hid-winwing.ko.zst
+/usr/share/icons/Papirus-Light/24x24/panel/si-syncthing-6.svg
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/html/chunk-code.xsl
+/usr/lib/locale/yo_NG/LC_MEASUREMENT
+/usr/include/clang/Tooling/Syntax/Nodes.inc
+/usr/lib/ModemManager/libmm-plugin-wavecom.so
+/usr/share/man/man3/ESS_SIGNING_CERT_new.3ssl.gz
+/usr/share/help/ca/gnome-help/figures/gnome.svg
+/usr/lib/ruby/gems/3.4.0/doc/rexml-3.4.4/ri/REXML/Child/cdesc-Child.ri
+/usr/include/boost/spirit/include/classic_tree_to_xml.hpp
+/usr/share/gutenprint/5.3/xml/escp2/media/f360_ultrachrome_k3v.xml
+/usr/share/icons/breeze/actions/16/formula.svg
+/usr/share/icons/Papirus/32x32/places/folder-palebrown-image-people.svg
+/usr/share/emacs/31.1/lisp/erc/erc-sasl.el.gz
+/usr/include/gtest/internal/custom/gtest-port.h
+/usr/lib/httpd/modules/mod_authnz_fcgi.so
+/usr/include/boost/asio/detail/winrt_ssocket_service.hpp
+/usr/share/locale/lv/LC_MESSAGES/kio6.mo
+/usr/share/icons/Papirus/24x24/places/folder-yellow-wine.svg
+/usr/include/boost/geometry/strategies/spherical/distance_cross_track.hpp
+/usr/include/qt6/QtSvg/
+/usr/share/icons/breeze/actions/16/end_of_life.svg
+/usr/share/cmake/Modules/Internal/FeatureTesting.cmake
+/usr/lib/jack/jack_netone.so
+/usr/include/KF6/TextGrammarCheck/TextGrammarCheck/LanguageToolGetListOfLanguageJob
+/usr/include/ffmpeg4.4/libavformat/avformat.h
+/usr/lib/cmake/Qt6/FindLibproxy.cmake
+/usr/share/man/man3p/twalk.3p.gz
+/usr/lib/gstreamer-1.0/libgstmse.so
+/usr/share/help/hr/system-admin-guide/user-settings.page
+/usr/share/locale/oc/LC_MESSAGES/libsoup-3.0.mo
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Types/CostCentre.hi
+/usr/lib/zig/libc/include/powerpc-openbsd-eabihf/macppc/pte.h
+/usr/include/c++/16/debugging
+/usr/share/cups/model/gutenprint/5.3/Global/stp-hiti-p728l.5.3.sim.ppd.gz
+/usr/lib/go/src/go/parser/testdata/issue49175.go2
+/usr/share/doc/girepository-2.0/method.CallableInfo.get_instance_ownership_transfer.html
+/usr/share/icons/breeze-dark/status/24/battery-020-charging-profile-powersave.svg
+/usr/share/locale/km/LC_MESSAGES/kcoreaddons5_qt.qm
+/usr/share/help/pl/simple-scan/figures/preferences.png
+/usr/lib/tcl8.6/msgs/sw.msg
+/usr/lib/go/src/encoding/json/v2/example_orderedobject_test.go
+/usr/share/icons/breeze/actions/24/tool_flood_fill.svg
+/usr/share/help/it/gnome-text-editor/index.page
+/usr/share/doc/libnet/html/dir_e2a6c2b52a789a8f376829a91c948f0e_dep.png
+/usr/lib/ruby/gems/3.4.0/doc/net-imap-0.5.15/ri/Net/IMAP/SequenceSet/minmax-i.ri
+/usr/share/icons/Papirus/48x48/status/notification-battery-caution-symbolic.svg
+/usr/lib/go/src/internal/zstd/fuzz_test.go
+/usr/share/man/man1/perlapio.1perl.gz
+/usr/share/zoneinfo/right/UCT
+/usr/include/mpg123.h
+/usr/lib/python3.14/__pycache__/copy.cpython-314.pyc
+/usr/lib/ruby/gems/3.4.0/gems/net-smtp-0.5.1/lib/net/
+/usr/share/foomatic/db/source/printer/Oce-VarioPrint_2060PS.xml
+/usr/lib/ghc-9.6.6/site-local/cabal-install-solver-3.10.3.0/Distribution/Client/
+/usr/share/locale/ro/LC_MESSAGES/m4.mo
+/usr/share/man/man3/XkbKeysymToModifiers.3.gz
+/usr/share/cmake/Modules/Platform/Linker/AIX-AIX.cmake
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Tc/Errors/Types.dyn_hi
+/usr/share/locale/bs/LC_MESSAGES/kio6_man.mo
+/usr/lib/firmware/rtw89/rtw8922a_fw.bin.zst
+/usr/share/icons/breeze/actions/22/network-connect.svg
+/usr/include/mozjs-128/mozilla/NonDereferenceable.h
+/usr/share/icons/HighContrast/16x16/apps/cheese.png
+/usr/share/icons/Papirus-Maia/48x48/places/folder-teal-activities.svg
+/usr/share/icons/Papirus/16x16/actions/align-horizontal-left-to-anchor.svg
+/usr/share/icons/Papirus/22x22/symbolic/status/snap.telegram-desktop.-mute-symbolic.svg
+/usr/share/icons/Papirus/22x22/apps/drill-search.svg
+/usr/lib/cmake/Qt6Gui/Qt6QVkKhrDisplayIntegrationPluginTargets.cmake
+/usr/lib/go/src/cmd/compile/internal/test/testdata/pgo/devirtualize/mult.pkg/
+/usr/share/icons/Papirus/32x32/places/folder-green-development.svg
+/usr/share/backgrounds/gnome/map-d.svg
+/usr/share/man/man3/ll2_read_all.3.gz
+/usr/lib/zig/libc/include/mips-netbsd-eabi/machine/int_limits.h
+/usr/share/cmake/Modules/Platform/BlueGeneP-static-XL-CXX.cmake
+/usr/share/man/man3/mq_getattr.3.gz
+/usr/share/icons/Papirus/22x22/apps/chrome-cmkncekebbebpfilplodngbpllndjkfo-Default.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/spi/spi-intel-platform.ko.zst
+/usr/lib/ruby/gems/3.4.0/doc/rexml-3.4.4/ri/REXML/Parsers/BaseParser/reset-i.ri
+/usr/share/man/man3/CACA_LIGHTRED.3caca.gz
+/usr/include/boost/contract/detail/debug.hpp
+/usr/share/icons/breeze-dark/actions/22/password-generate.svg
+/usr/lib/python3.14/site-packages/news_reader/sources/juniper.py
+/usr/lib/zig/libc/mingw/misc/mingw_matherr.c
+/usr/include/qt6/QtScxmlQml/qtscxmlqmlexports.h
+/usr/lib/zig/libc/include/generic-freebsd/rpcsvc/rex.h
+/usr/share/icons/Papirus/48x48/apps/appimagekit-leocad.svg
+/usr/share/doc/flex/NEWS
+/usr/share/swcatalog/icons/archlinux-arch-extra/64x64/calligra-plan_calligraplanportfolio.png
+/usr/share/icons/Papirus/22x22/apps/gnome-twofactorauth.svg
+/usr/share/bash-completion/completions-fallback/yq.bash
+/usr/bin/cmp
+/usr/include/KF5/KConfigGui/kconfigskeleton.h
+/usr/lib/python3.14/site-packages/numpy/matrixlib/tests/__pycache__/test_interaction.cpython-314.opt-1.pyc
+/usr/lib/emacs/31.1/native-lisp/31.1-fff6fc40/nngateway-6c3b396d-e46a48cb.eln
+/usr/share/libgpg-error/
+/usr/share/help/bg/gnome-calculator/conv-weight.page
+/usr/share/help/uk/evince/duplex-11pages.page
+/usr/share/icons/Papirus/64x64/places/folder-red-books.svg
+/usr/share/man/man3/EVP_SignUpdate.3ssl.gz
+/usr/include/lv2/resize-port/resize-port.h
+/usr/lib/locale/hsb_DE/LC_NUMERIC
+/usr/share/icons/breeze/applets/256/org.kde.plasma.vault.svg
+/usr/lib/python3.14/site-packages/lollypop/view_albums_list.py
+/usr/include/oneapi/tbb/scalable_allocator.h
+/usr/include/hyprland/src/protocols/WaylandProtocol.hpp
+/usr/include/qt/QtGui/QScrollPrepareEvent
+/usr/bin/i3bar
+/usr/share/icons/Papirus/32x32/apps/topmenu-applet.svg
+/usr/share/foomatic/db/source/printer/Toshiba-e-Studio_205.xml
+/usr/share/locale/ru/LC_MESSAGES/libsecret.mo
+/usr/lib/cmake/Qt6OpenGLPrivate/
+/usr/share/icons/Papirus/24x24/actions/im-skype.svg
+/usr/share/man/man3/CMS_add0_cert.3ssl.gz
+/usr/share/icons/Papirus/48x48/apps/xcom-enemy-unknown.svg
+/usr/lib/python3.14/site-packages/mail/session/transports/utils/dns.py
+/usr/share/icons/AdwaitaLegacy/16x16/legacy/phone.png
+/usr/share/icons/Papirus/16x16/apps/rochard.svg
+/usr/share/man/man1/imginfo.1.gz
+/usr/share/icons/Papirus/22x22/apps/preferences-web-browser-identification.svg
+/usr/share/man/ro/man1/coresched.1.gz
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/text-2.0.2/
+/usr/share/foomatic/db/source/printer/Ricoh-IM_460.xml
+/usr/share/icons/Papirus-Light/24x24/panel/gpm-hibernate.svg
+/usr/lib/zig/compiler_rt/divtf3.zig
+/usr/share/doc/HTML/ca/kioworker6/nfs/index.cache.bz2
+/usr/lib/helix/runtime/themes/kinda_nvim_light.toml
+/usr/share/doc/cmake/html/prop_gbl/CMAKE_C_KNOWN_FEATURES.html
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/extcon/extcon-max3355.ko.zst
+/usr/share/icons/Papirus-Maia/64x64/places/folder-pink-apple.svg
+/usr/include/boost/spirit/home/classic/utility/grammar_def.hpp
+/usr/include/clang-tidy/misc/ThrowByValueCatchByReferenceCheck.h
+/usr/share/doc/glib-unix-2.0/RedHatText-MediumItalic.woff2
+/usr/share/doc/libvirt/html/logos/logo-square-128.png
+/usr/share/help/he/gnome-help/figures/classic-topbar-battery-discharging.svg
+/usr/share/locale/zh_TW/LC_MESSAGES/deja-dup.mo
+/usr/include/KPim6/AkonadiWidgets/Akonadi/StandardActionManager
+/usr/include/qt/QtCore/qstringbuilder.h
+/usr/share/icons/Papirus/32x32/apps/org.mypaint.MyPaint.svg
+/usr/share/cups/model/gutenprint/5.3/Global/stp-hp-clj_cp3505.5.3.sim.ppd.gz
+/usr/share/icons/Papirus/22x22/apps/com.github.wwmm.easyeffects.svg
+/usr/share/help/de/evince/develop.page
+/usr/share/icons/Papirus/24x24/mimetypes/application-x-cb7.svg
+/usr/share/icons/Papirus-Light/16x16/panel/safeeyes_disabled.svg
+/usr/lib/zig/libc/include/generic-openbsd/isofs/cd9660/cd9660_extern.h
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Types/ForeignCall.hi
+/usr/share/digikam/marble/svg/osmcarto/svg/shop/shop_convenience.svg
+/usr/include/libinstpatch-2/libinstpatch/IpatchSF2ModList.h
+/usr/include/xdp/xdp_stats_kern_user.h
+/usr/share/icons/Papirus/22x22/places/folder-violet-favorites.svg
+/usr/include/absl/meta/
+/usr/share/help/zh_CN/gnome-help/figures/color-space.png
+/usr/lib/go/test/fixedbugs/issue49143.dir/b.go
+/usr/share/nvim/runtime/indent/logtalk.vim
+/usr/share/doc/girepository-2.0/RedHatText-Medium.woff
+/usr/include/boost/
+/usr/lib/cmake/Qt6LabsSynchronizer/Qt6LabsSynchronizerConfigVersionImpl.cmake
+/usr/share/emacs/31.1/lisp/textmodes/refill.el.gz
+/usr/share/icons/Papirus/22x22/panel/indicator-linux.svg
+/usr/lib/python3.14/__pycache__/tokenize.cpython-314.opt-1.pyc
+/usr/lib/locale/sk_SK/LC_CTYPE
+/usr/share/icons/AdwaitaLegacy/16x16/legacy/view-refresh.png
+/usr/lib/gobject-introspection/giscanner/doctemplates/devdocs/Gjs/_signals.tmpl
+/usr/share/icons/Papirus/16x16/panel/rescuetime-offline.svg
+/usr/share/icons/Papirus/32x32/places/folder-yaru-locked.svg
+/usr/share/help/uk/gnome-help/nautilus-list.page
+/usr/share/doc/fish/design.html
+/usr/share/icons/Papirus/16x16/symbolic/actions/lucide-notebook-tabs-symbolic.svg
+/usr/share/swcatalog/icons/archlinux-arch-extra/64x64/freeciv-qt_freeciv-modpack.png
+/usr/include/qt/QtCore/QFloat16
+/usr/share/locale/si/LC_MESSAGES/kio6_nfs.mo
+/usr/include/mozjs-128/unicode/appendable.h
+/usr/share/icons/Papirus-Maia/24x24/places/folder-yaru-apple.svg
+/usr/share/icons/Papirus/32x32/mimetypes/text-x-hex.svg
+/usr/share/pixmaps/exo/exo-thumbnail-frame.png
+/usr/share/icons/breeze-dark/mimetypes/64/text-x-dtd.svg
+/usr/share/icons/breeze-dark/actions/24/lighttableadd-symbolic.svg
+/usr/share/gtksourceview-4/language-specs/vbnet.lang
+/usr/include/boost/date_time/gregorian/gregorian_types.hpp
+/usr/share/icons/Papirus-Maia/48x48/places/folder-yellow-remote-open.svg
+/usr/lib/zig/libc/musl/include/netinet/ether.h
+/usr/lib/python3.14/site-packages/gnupg.py
+/usr/lib/cmake/Qt6Quick/Qt6QuickDependencies.cmake
+/usr/lib/ruby/gems/3.4.0/doc/net-imap-0.5.15/ri/Net/IMAP/VanishedData/each-i.ri
+/usr/lib/python3.14/site-packages/setuptools/_distutils/__pycache__/archive_util.cpython-314.pyc
+/usr/share/wireguard-tools/examples/dns-hatchet/apply.sh
+/usr/share/dotnet/sdk/10.0.111/DotnetTools/dotnet-watch/10.0.111/tools/net10.0/any/ru/Microsoft.DotNet.Configurer.resources.dll
+/usr/share/qt6/translations/qtdeclarative_zh_TW.qm
+/usr/lib/go/src/crypto/x509/testdata/nist-pkits/certs/ValidrequireExplicitPolicyTest1EE.crt
+/usr/include/qt/QtNetwork/QtNetwork
+/usr/share/locale/bn/LC_MESSAGES/gnome-shell.mo
+/usr/share/icons/Papirus/22x22/panel/clipit-trayicon-panel.svg
+/usr/share/icons/breeze-dark/actions/24/mail-tagged-symbolic.svg
+/usr/share/icons/Papirus/24x24/actions/kdenlive-hide-audio.svg
+/usr/share/locale/ca/LC_MESSAGES/org.gnome.Decibels.mo
+/usr/lib/ruby/gems/3.4.0/doc/typeprof-0.30.1/ri/TypeProf/Core/AST/Node/cdesc-Node.ri
+/usr/share/doc/ghc/html/libraries/ghc-boot-9.6.6/src/highlight.js
+/usr/lib/libsamba-passdb.so
+/usr/share/icons/Papirus/16x16/symbolic/status/org.perezdecastro.Revolt-status-online-symbolic.svg
+/usr/share/ghostty/doc/ghostty.5.html
+/usr/share/doc/gio-2.0/property.IOStream.input-stream.html
+/usr/lib/python3.14/site-packages/babel/locale-data/hu_HU.dat
+/usr/lib/python3.14/site-packages/pip/_vendor/resolvelib/resolvers/__pycache__/abstract.cpython-314.pyc
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/unix-2.8.4.0/System/Posix/DynamicLinker/ByteString.hi
+/usr/share/doc/girepository-2.0/class.VFuncInfo.html
+/usr/share/man/man3/XNoExposeEvent.3.gz
+/usr/share/doc/vulkan/man/html/VkCoarseSampleLocationNV.html
+/usr/share/icons/breeze-dark/mimetypes/24/none.svg
+/usr/share/licenses/lib32-vulkan-mesa-implicit-layers/license.rst
+/usr/lib/go/src/internal/trace/testdata/generators/go125-sync.go
+/usr/share/zoneinfo/posix/Atlantic/Bermuda
+/usr/share/icons/Papirus/22x22/places/folder-adwaita-pcloud.svg
+/usr/share/icons/Papirus-Dark/24x24/actions/im-nov.svg
+/usr/share/help/lv/gnome-help/color-calibrate-scanner.page
+/usr/share/icons/Papirus/22x22/places/folder-yaru-open.svg
+/usr/share/pixmaps/distributor-logo.png
+/usr/include/aemu/base/files/GzipStreambuf.h
+/usr/share/icons/breeze-dark/actions/24/go-parent-folder.svg
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/laurel.cpython-314.opt-1.pyc
+/usr/share/icons/Papirus/24x24/apps/evince.svg
+/usr/share/swcatalog/icons/archlinux-arch-extra/64x64/widelands_org.widelands.Widelands.png
+/usr/share/locale/ota/LC_MESSAGES/iso_639_3.mo
+/usr/share/cmake/Help/module/DeployQt4.rst
+/usr/share/icons/Papirus/22x22/apps/edge-game.svg
+/usr/include/boost/callable_traits/detail/traits.hpp
+/usr/share/icons/Papirus/22x22/actions/view-calendar-whatsnext.svg
+/usr/lib/zig/libc/musl/src/mman/shm_open.c
+/usr/share/doc/gmodule-2.0/func.DEPRECATED_ENUMERATOR_IN_2_66_FOR.html
+/usr/include/evolution-data-server/libedataserver/e-source-selectable.h
+/usr/share/b2/src/options/help.jam
+/usr/lib/firmware/brcm/brcmfmac43455-sdio.pine64,quartz64-b.txt.zst
+/usr/lib/cmake/Qt6Network/Qt6NetworkConfigVersion.cmake
+/usr/lib/ruby/3.4.0/digest.rb
+/usr/lib/zig/libc/freebsd/lib/libc/
+/usr/lib/spa-0.2/filter-graph/libspa-filter-graph.so
+/usr/share/perl5/core_perl/pod/perlpod.pod
+/usr/include/botan-2/botan/hash_id.h
+/usr/include/glm/gtx/texture.hpp
+/usr/lib/locale/nn_NO/LC_PAPER
+/usr/share/emacs/31.1/lisp/emacs-lisp/elp.elc
+/usr/include/c++/16/decimal/decimal.h
+/usr/include/net-snmp/system/freebsd11.h
+/usr/include/clang-tidy/bugprone/SharedPtrArrayMismatchCheck.h
+/usr/share/icons/Papirus/22x22/apps/ubuntu-tweak.svg
+/usr/share/zsh/functions/VCS_Info/Backends/VCS_INFO_detect_fossil
+/usr/lib/python3.14/__pycache__/__future__.cpython-314.pyc
+/usr/share/icons/Papirus/32x32/places/folder-blue-sync.svg
+/usr/include/webkitgtk-4.1/webkit/WebKitUserContentFilterStore.h
+/usr/share/man/man3/SSL_VALUE_CLASS_FEATURE_REQUEST.3ssl.gz
+/usr/lib/locale/xh_ZA/LC_MEASUREMENT
+/usr/share/doc/cmake/html/command/find_file.html
+/usr/lib/llvm20/lib/cmake/llvm/TableGen.cmake
+/usr/share/doc/llvm/html/AMDGPU/gfx10_imm16_0533c2.html
+/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-10280beb-r0.bin.zst
+/usr/include/evolution-data-server/camel/camel-settings.h
+/usr/include/gtk-4.0/gtk/gtkfontdialog.h
+/usr/lib/libudisks2.so.0
+/usr/share/locale/tr/LC_MESSAGES/WebKitGTK-4.1.mo
+/usr/share/icons/breeze/places/24/folder-pictures-symbolic.svg
+/usr/include/boost/outcome/detail/basic_result_value_observers.hpp
+/usr/lib/locale/mag_IN/LC_MESSAGES/SYS_LC_MESSAGES
+/usr/include/boost/mpl/list/aux_/pop_front.hpp
+/usr/lib/llvm20/include/clang/StaticAnalyzer/Core/CheckerManager.h
+/usr/share/info/sieve.info.gz
+/usr/share/man/man1/perl5201delta.1perl.gz
+/usr/share/man/man3/hwloc_get_type_or_below_depth.3.gz
+/usr/share/help/th/gnome-help/session-screenlocks.page
+/usr/share/doc/qt6/global/includes/squish-tested-example.qdocinc
+/usr/include/glib-2.0/gio/gmemorymonitor.h
+/usr/share/cups/model/gutenprint/5.3/Global/stp-hiti-p518s.5.3.sim.ppd.gz
+/usr/share/locale/fy/LC_MESSAGES/kjobwidgets6_qt.qm
+/usr/share/locale/is/LC_MESSAGES/kio6_nfs.mo
+/usr/include/qt6/QtTextToSpeech/6.11.2/QtTextToSpeech/
+/usr/lib/ruby/gems/3.4.0/doc/repl_type_completor-0.1.15/ri/ReplTypeCompletor/TypeAnalyzer/DigTarget/evaluate_call_operator_write_node-i.ri
+/usr/share/swcatalog/icons/archlinux-arch-extra/48x48/gnucash_gnucash-icon.png
+/usr/share/icons/breeze/actions/16/emph.svg
+/usr/share/icons/Papirus-Light/24x24/panel/indicator-keyboard-No-2.svg
+/usr/share/locale/or/LC_MESSAGES/kconfig6_qt.qm
+/usr/include/botan-2/botan/aria.h
+/usr/share/terminfo/t/ti916-220-8
+/usr/include/libproc2/pids.h
+/usr/share/help/as/gnome-help/figures/topbar-network-cellular-signal.svg
+/usr/share/icons/Papirus/16x16/panel/network-cellular-edge.svg
+/usr/include/boost/metaparse/reject.hpp
+/usr/share/cmake/Modules/CheckIPOSupported.cmake
+/usr/share/icons/Papirus-Dark/16x16/actions/twitter-home.svg
+/usr/include/ruby-3.4.0/ruby/internal/encoding/string.h
+/usr/share/icons/Papirus/64x64/apps/cs-overview.svg
+/usr/share/icons/Papirus/32x32/apps/wordview.svg
+/usr/lib/go/src/runtime/testdata/testfds/main.go
+/usr/include/boost/icl/detail/design_config.hpp
+/usr/share/icons/Papirus/24x24/apps/multimedia.svg
+/usr/share/locale/pl/LC_MESSAGES/tinysparql3.mo
+/usr/lib/go/test/fixedbugs/issue62203.go
+/usr/share/icons/breeze-dark/actions/24/mail-signed-part.svg
+/usr/share/digikam/marble/flags/flag_kh.svg
+/usr/share/icons/Papirus/24x24/actions/stock_shared-by-me.svg
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/process-1.6.19.0/System/Process.p_hi
+/usr/share/man/hr/man1/pslog.1.gz
+/usr/lib/node_modules/npm/node_modules/@npmcli/config/lib/
+/usr/bin/mp3rtp
+/usr/share/licenses/java-openjdk/java.xml/jcup.md
+/usr/share/help/ko/gnome-help/accounts-whyadd.page
+/usr/include/boost/mqtt5/impl/codecs/message_decoders.hpp
+/usr/share/icons/breeze/actions/32/dialog-ok-apply.svg
+/usr/lib/go/test/fixedbugs/issue20811.go
+/usr/share/icons/Papirus/24x24/symbolic/status/user-invisible-symbolic.svg
+/usr/share/cmake/Modules/CMakeBackwardCompatibilityC.cmake
+/usr/share/icons/Papirus/24x24/mimetypes/virtualbox-vmdk.svg
+/usr/lib/python3.14/site-packages/babel/locale-data/mgh.dat
+/usr/share/icons/Papirus/24x24/apps/org.wireshark.Wireshark.svg
+/usr/lib/zig/compiler_rt/truncdfhf2.zig
+/usr/share/locale/id/LC_MESSAGES/openconnect.mo
+/usr/lib/python3.14/site-packages/pycparser/__pycache__/ast_transforms.cpython-314.pyc
+/usr/lib/python3.14/site-packages/news_reader/sources/elder.py
+/usr/share/icons/breeze/actions/24/mail-flag-symbolic.svg
+/usr/lib/ghc-9.6.6/site-local/network-3.1.4.0/Network/Socket/Buffer.dyn_hi
+/usr/lib/firmware/ar3k/1020201/
+/usr/include/boost/geometry/srs/iau2000.hpp
+/usr/share/help/id/gnome-help/figures/classic-topbar-microphone-sensitivity.svg
+/usr/share/icons/Papirus/32x32/apps/obconf.svg
+/usr/lib/cmake/Qt6Gui/Qt6QXcbEglIntegrationPluginConfigVersionImpl.cmake
+/usr/lib/zig/libc/include/any-windows-any/mfidl.h
+/usr/share/icons/HighContrast/22x22/status/media-playlist-shuffle.png
+/usr/include/boost/range/algorithm_ext/copy_n.hpp
+/usr/share/foomatic/db/source/printer/Lexmark-CX825dte.xml
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/xhtml-1_1/chunkfast.xsl
+/usr/lib/libkritaresourcewidgets.so.21
+/usr/share/help/sl/gnome-help/a11y-visualalert.page
+/usr/share/fonts/noto/NotoSerifHebrew-ExtraCondensedExtraLight.ttf
+/usr/share/man/man3/i2d_IPAddressOrRange.3ssl.gz
+/usr/lib/llvm20/bin/clang-linker-wrapper
+/usr/share/man/man1/vdir.1.gz
+/usr/lib/go/src/crypto/x509/testdata/nist-pkits/certs/requireExplicitPolicy0subsubCACert.crt
+/usr/share/help/cs/gnome-help/power-closelid.page
+/usr/share/icons/Papirus/64x64/apps/org.gnome.gbrainy.svg
+/usr/share/icons/breeze/actions/16/special-effects-symbolic.svg
+/usr/share/doc/gio-2.0/method.Socket.set_multicast_ttl.html
+/usr/share/zoneinfo/posix/Europe/Zaporozhye
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/larch.cpython-314.pyc
+/usr/share/icons/breeze-dark/actions/16/help-donate-cny-symbolic.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/pci/rme9652/snd-rme9652.ko.zst
+/usr/share/icons/Papirus/22x22/places/folder-violet-android.svg
+/usr/include/evolution-data-server/camel/camel-null-output-stream.h
+/usr/share/icons/HighContrast/48x48/actions/edit-find.png
+/usr/share/icons/Papirus/16x16/apps/org.flameshot.Flameshot.svg
+/usr/lib/zig/libc/include/any-windows-any/mcx.h
+/usr/share/icons/Papirus/22x22/symbolic/status/media-playback-stopped-symbolic.svg
+/usr/lib/zig/libcxx/include/__pstl/cpu_algos/for_each.h
+/usr/share/icons/breeze-dark/actions/22/key-enter.svg
+/usr/share/icons/Papirus/22x22/panel/discord-tray-muted.svg
+/usr/share/cups/templates/da/class-deleted.tmpl
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/input/misc/atc260x-onkey.ko.zst
+/usr/share/icons/breeze-dark/actions/16/office-chart-area.svg
+/usr/share/icons/breeze-dark/actions/24/dialog-ok-apply-symbolic.svg
+/usr/lib/go/src/cmd/asm/internal/asm/testdata/arm64.s
+/usr/share/icons/Papirus/16x16/apps/lutris_tabletop-simulator.svg
+/usr/share/doc/ghc/html/libraries/Cabal-3.10.3.0/src/Distribution.Compat.SnocList.html
+/usr/share/doc/HTML/en/dolphin/baloo-search-more-options.png
+/usr/share/man/man3/gnutls_pkcs11_token_get_url.3
+/usr/share/icons/Papirus-Dark/24x24/actions/similarartists-amarok.svg
+/usr/lib/go/src/cmd/vendor/golang.org/x/sys/unix/syscall_solaris.go
+/usr/share/icons/Papirus/16x16/places/folder-pcloud.svg
+/usr/share/doc/vulkan/man/html/VkDescriptorSetLayoutHostMappingInfoVALVE.html
+/usr/share/locale/bg/LC_MESSAGES/grilo-plugins.mo
+/usr/share/locale/ru/LC_MESSAGES/tar.mo
+/usr/share/doc/glib-2.0/func.unichar_isspace.html
+/usr/lib/zig/libcxx/include/__chrono/formatter.h
+/usr/lib/zig/libc/include/generic-openbsd/net/toeplitz.h
+/usr/share/man/man3/XGetKeyboardControl.3.gz
+/usr/share/icons/Papirus/24x24/actions/dialog-xml-editor.svg
+/usr/share/icons/HighContrast/32x32/status/folder-drag-accept.png
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/net/usb/ax88179_178a.ko.zst
+/usr/lib/python3.14/site-packages/news_reader/downloader/http.py
+/usr/share/alsa/firmware/pcxhrloader/dspb882hr.b56
+/usr/lib/ruby/gems/3.4.0/doc/erb-4.0.4.1/ri/ERB/Compiler/SimpleScanner/cdesc-SimpleScanner.ri
+/usr/lib/go/src/cmd/cgo/internal/testsanitizers/testdata/asan_global5.go
+/usr/share/doc/graphviz/osage.1.pdf
+/usr/lib/ruby/3.4.0/bundler/plugin/api/source.rb
+/usr/lib/cmake/Qt6LabsStyleKitImpl/Qt6LabsStyleKitImplConfigVersion.cmake
+/usr/share/man/man3p/aio_return.3p.gz
+/usr/share/foomatic/db/source/printer/HP-OfficeJet_350.xml
+/usr/lib/go/test/typeparam/issue50690b.go
+/usr/lib/firmware/i915/skl_guc_69.0.3.bin.zst
+/usr/share/system-config-printer/ppdsloader.py
+/usr/share/doc/appstream/html/compose-api/method.Unit.open.html
+/usr/lib/qt6/metatypes/qt6kirigamiplatform_metatypes.json
+/usr/share/locale/en@shaw/LC_MESSAGES/
+/usr/lib/llvm20/include/llvm/IR/IntrinsicImpl.inc
+/usr/share/doc/HTML/sv/dolphin/configurationwindow2.png
+/usr/lib/gconv/IBM1364.so
+/usr/share/vim/vim92/keymap/slovak_iso-8859-2.vim
+/usr/lib/python3.14/site-packages/cython-3.2.9.dist-info/entry_points.txt
+/usr/share/cmake/Help/prop_tgt/INTERFACE_COMPILE_DEFINITIONS.rst
+/usr/share/icons/breeze-dark/actions/16/resource-group-new.svg
+/usr/include/evolution-data-server/camel/camel-hostname-utils.h
+/usr/share/vulkansc/icd.d/
+/usr/share/foomatic/db/source/printer/Kyocera-FS-9500DN.xml
+/usr/share/help/as/gnome-help/figures/color-camera.png
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/src/GHC.Driver.Plugins.External.html
+/usr/share/help/hi/gnome-help/figures/input-methods-switcher.png
+/usr/share/locale/sr/LC_MESSAGES/libxfce4ui.mo
+/usr/share/icons/breeze-dark/actions/16/path-reverse.svg
+/usr/include/sys/vlimit.h
+/usr/lib/ocaml/stdlib__Obj.cmx
+/usr/lib/ruby/gems/3.4.0/doc/rdoc-6.14.0/ri/RDoc/Generator/POT/POEntry/extracted_comment-i.ri
+/usr/bin/mount.lowntfs-3g
+/usr/lib/python3.14/site-packages/numpy/_core/tests/__pycache__/test_strings.cpython-314.opt-1.pyc
+/usr/lib/qt6/mkspecs/modules/qt_lib_shadertools.pri
+/usr/share/icons/Papirus/24x24/apps/megazeux.svg
+/usr/share/icons/Papirus/22x22/apps/marktext.svg
+/usr/share/help/tr/gnome-help/shell-apps-favorites.page
+/usr/share/doc/ghc/html/libraries/base-4.18.2.1/Data-Maybe.html
+/usr/share/icons/Papirus/16x16/apps/softwarecenter-debian.svg
+/usr/share/doc/ghc/html/libraries/base-4.18.2.1/Control-Monad-IO-Class.html
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/base-4.18.2.1/System/CPUTime/Posix/Times.p_hi
+/usr/lib/vdpau/libvdpau_trace.so
+/usr/share/icons/Papirus-Maia/32x32/places/folder-yellow-java.svg
+/usr/lib/qt6/mkspecs/devices/common/freebsd_device_post.conf
+/usr/share/git-core/templates/hooks/sendemail-validate.sample
+/usr/share/doc/v4l-utils/html/dvb-demux_8h.html
+/usr/include/boost/mpl/list/aux_/include_preprocessed.hpp
+/usr/share/foomatic/db/source/PPD/Lanier/PS/Lanier-LD118_PS.ppd.gz
+/usr/lib/ruby/gems/3.4.0/doc/rbs-3.9.2/ri/RBS/CLI/Validate/run-i.ri
+/usr/share/foomatic/db/source/PPD/NRG/PXL/NRG-MP_C2500_PXL.ppd.gz
+/usr/lib/ghc-9.6.6/site-local/HsYAML-0.2.1.6/Data/YAML/Event/
+/usr/share/doc/clang-tools/html/clang-tidy/checks/llvmlibc/implementation-in-namespace.html
+/usr/share/help/tr/gnome-boxes/legal.xml
+/usr/share/icons/breeze/emblems/16/emblem-success.svg
+/usr/share/icons/Papirus-Maia/48x48/places/folder-custom-steam.svg
+/usr/include/glib-2.0/glib/deprecated/
+/usr/share/icons/hicolor/scalable/actions/org.gnome.Lollypop-artists-list-symbolic.svg
+/usr/share/icons/Papirus/16x16/panel/rocketchat-tray-1.svg
+/usr/lib/llvm20/share/doc/clang-tools/html/clang-tidy/checks/cppcoreguidelines/avoid-goto.html
+/usr/share/man/man3/XrmGetResource.3.gz
+/usr/lib32/alsa-lib/libasound_module_pcm_alsa_dsp.so
+/usr/share/icons/breeze-dark/mimetypes/24/message.svg
+/usr/share/help/ko/iagno/example.page
+/usr/lib/cmake/Qt6OpenGL/Qt6OpenGLConfigVersion.cmake
+/usr/include/KF6/Attica/attica/config.h
+/usr/lib/python3.14/site-packages/sphinx/search/_stopwords/__pycache__/ru.cpython-314.pyc
+/usr/share/icons/Papirus/48x48/apps/gaphor.svg
+/usr/lib/zig/libc/mingw/lib-common/shlwapi.def
+/usr/share/m17n/icons/th-pattachote-2.png
+/usr/lib/llvm20/include/llvm/CodeGen/AccelTable.h
+/usr/share/icons/Papirus/24x24/panel/fusion-icon-panel.svg
+/usr/share/osinfo/os/oracle.com/ol-9.0.xml
+/usr/include/boost/property_tree/id_translator.hpp
+/usr/share/icons/Papirus/16x16/apps/emule.svg
+/usr/share/icons/breeze/status/24/battery-020-charging-profile-powersave.svg
+/usr/share/icons/Papirus/64x64/apps/kasteroids.svg
+/usr/lib/llvm20/include/clang/StaticAnalyzer/Core/PathSensitive/ConstraintManager.h
+/usr/share/icons/Papirus-Light/24x24/panel/indicator-keyboard-It-6.svg
+/usr/share/icons/Papirus/64x64/places/folder-white-android.svg
+/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontPropo-ThinItalic.ttf
+/usr/share/icons/hicolor/96x96@2/emblems/
+/usr/share/icons/Papirus/22x22/symbolic/status/network-cellular-hardware-disabled-symbolic.svg
+/usr/share/cups/model/gutenprint/5.3/Global/stp-nrg-pro_c5100s.5.3.sim.ppd.gz
+/usr/share/icons/breeze-dark/actions/32/qa.svg
+/usr/share/icons/Papirus-Maia/32x32/places/folder-brown-meocloud.svg
+/usr/lib/go/src/syscall/dirent.go
+/usr/lib/go/test/fixedbugs/issue30659.go
+/usr/share/icons/breeze-dark/mimetypes/16/application-x-smb-server.svg
+/usr/share/icons/Papirus/22x22/symbolic/actions/add-files-to-archive-symbolic.svg
+/usr/share/dotnet/sdk/10.0.111/Extensions/tr/
+/usr/share/foomatic/db/source/printer/Sharp-AR-625S_PS.xml
+/usr/lib/node_modules/npm/LICENSE
+/usr/lib/python3.14/site-packages/sphinx/ext/duration.py
+/usr/share/locale/es/LC_MESSAGES/tinysparql3.mo
+/usr/share/foomatic/db/source/printer/Epson-XP-412_413_415_Series.xml
+/usr/share/help/zh_TW/totem/figures/org.gnome.Totem.svg
+/usr/include/xmlsec1/xmlsec/openssl/evp.h
+/usr/share/grub/themes/starfield/icons/siduction.png
+/usr/lib/node_modules/node-gyp/CHANGELOG.md
+/usr/share/help/fi/gnome-help/sound-alert.page
+/usr/share/foomatic/db/source/PPD/Kyocera/it/Kyocera_KM-3050_it.ppd.gz
+/usr/lib/ruby/gems/3.4.0/doc/rinda-0.2.0/ri/Rinda/TupleSpace/read_all-i.ri
+/usr/share/icons/Papirus/24x24/apps/securecrt_64.svg
+/usr/share/locale/ca/LC_MESSAGES/cpplib.mo
+/usr/share/doc/HTML/tr/kioworker6/help/documentationnotfound/
+/usr/share/doc/ghc/html/libraries/ghc-9.6.6/GHC-HsToCore-Match-Literal.html
+/usr/share/man/man3/xcb_configure_window.3.gz
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/common/sl.xml
+/usr/share/icons/Papirus/64x64/apps/augur.svg
+/usr/lib/python3.14/site-packages/blueman/plugins/applet/__pycache__/ConnectionNotifier.cpython-314.opt-1.pyc
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2-nons/params/column.count.front.xml
+/usr/share/icons/Papirus-Dark/24x24/actions/rabbitvcs-stop.svg
+/usr/lib/python3.14/site-packages/package_mirrors/translation/__pycache__/custom_help_formatter.cpython-314.opt-1.pyc
+/usr/lib/go/test/fixedbugs/issue8947.go
+/usr/lib/locale/en_BW.utf8/LC_TELEPHONE
+/usr/include/sigc++-2.0/sigc++/adaptors/bound_argument.h
+/usr/share/doc/vulkan/man/html/VK_QCOM_render_pass_store_ops.html
+/usr/share/help/mr/gnome-help/bluetooth-visibility.page
+/usr/share/icons/Papirus/32x32/apps/org.gnome.Tour.svg
+/usr/lib/python3.14/site-packages/news_reader/sources/spruce.py
+/usr/share/source-highlight/tml_macrolinks.lang
+/usr/share/licenses/sane/LicenseRef-GPL-2.0-or-later-with-linking-exception.txt
+/usr/share/icons/AdwaitaLegacy/16x16/legacy/mail-mark-unread.png
+/usr/share/icons/Papirus-Dark/16x16/actions/view-maximized.svg
+/usr/share/locale/sv/LC_MESSAGES/grilo.mo
+/usr/share/icons/Papirus/48x48/apps/lutris_alan-wake.svg
+/usr/share/man/ru/man8/groupdel.8.gz
+/usr/share/help/pl/evince/annotation-properties.page
+/usr/share/icons/HighContrast/24x24/actions/edit-undo.png
+/usr/lib/python3.14/site-packages/news_reader/sources/pinegrove.py
+/usr/share/locale/bg/LC_MESSAGES/gnome-control-center-2.0.mo
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-MAXIFY-iB4060.5.3.sim.ppd.gz
+/usr/share/doc/clang/html/_images/coro-generator-variables.png
+/usr/share/help/th/gnome-help/figures/search-results-order.png
+/usr/lib/llvm20/share/doc/clang/html/_sources/ThreadSafetyAnalysis.rst.txt
+/usr/share/icons/Papirus-Maia/22x22/places/folder-red-nextcloud.svg
+/usr/bin/icuinfo
+/usr/share/locale/ja/LC_MESSAGES/quadrapassel.mo
+/usr/share/man/man3/DSAparams_dup.3ssl.gz
+/usr/share/doc/cmake/html/module/FindHDF5.html
+/usr/share/man/man1/aplaymidi.1.gz
+/usr/share/swcatalog/icons/archlinux-arch-extra/48x48/lan-mouse_de.feschber.LanMouse.png
+/usr/share/icons/breeze/places/22/folder-magenta-symbolic.svg
+/usr/share/icons/breeze/mimetypes/16/text-vnd.abc.svg
+/usr/share/icons/Adwaita/scalable/mimetypes/model.svg
+/usr/share/man/man3/EVP_PKEY_get0_provider.3ssl.gz
+/usr/lib/zig/include/ppc_wrappers/tmmintrin.h
+/usr/share/man/man1/isotest.1.gz
+/usr/share/foomatic/db/source/printer/Infotec-Pro_C5310S.xml
+/usr/include/qt/QtPrintSupport/5.15.19/QtPrintSupport/qpa/qplatformprintplugin.h
+/usr/lib/libabsl_failure_signal_handler.so
+/usr/share/icons/Papirus/22x22/actions/rabbitvcs-unlock.svg
+/usr/share/swcatalog/icons/archlinux-arch-extra/128x128/input-leap_io.github.input_leap.input-leap.png
+/usr/lib/ocaml/compiler-libs/predef.cmi
+/usr/share/icons/Papirus/22x22/places/folder-yaru-documents-open.svg
+/usr/share/icons/breeze-dark/status/24/audio-ready-rtl.svg
+/usr/share/icons/Papirus/24x24/apps/workspace-switcher.svg
+/usr/share/gtk-doc/html/libaccountsservice/libaccountsservice.devhelp2
+/usr/share/gtk-doc/html/gupnp-dlna-gst/index.html
+/usr/lib/go/src/compress/flate/testdata/huffman-shifts.wb.expect
+/usr/lib/node_modules/node-gyp/node_modules/chownr/dist/commonjs/index.d.ts.map
+/usr/share/locale/ta/LC_MESSAGES/vte-2.91.mo
+/usr/share/doc/clang-tools/html/clang-tidy/checks/modernize/avoid-variadic-functions.html
+/usr/lib/cmake/Qt6QDocCatchPrivate/Qt6QDocCatchPrivateConfig.cmake
+/usr/share/icons/Papirus/22x22/apps/com.github.weclaw1.ImageRoll.svg
+/usr/lib/tcl8.6/encoding/cp950.enc
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/olive.cpython-314.opt-1.pyc
+/usr/lib/go/test/fixedbugs/issue49016.dir/
+/usr/share/icons/Papirus-Maia/64x64/places/folder-black-owncloud.svg
+/usr/share/osinfo/os/scientificlinux.org/scientificlinux-5.6.xml
+/usr/lib/zig/include/avx512vlcdintrin.h
+/usr/lib/python3.14/email/__pycache__/_policybase.cpython-314.opt-1.pyc
+/usr/share/foomatic/db/source/printer/Lexmark-Optra_T610.xml
+/usr/share/icons/breeze/actions/22/view-filter-symbolic.svg
+/usr/lib/go/test/fixedbugs/issue80517_3.go
+/usr/include/boost/system/detail/mutex.hpp
+/usr/share/icons/Papirus/22x22/panel/octopi-error.svg
+/usr/share/vim/vim92/ftplugin/ishd.vim
+/usr/lib/zig/libc/mingw/lib32/xinput1_3.def
+/usr/share/help/lt/gnome-help/figures/tile-home.svg
+/usr/lib/go/src/cmd/vendor/golang.org/x/tools/go/analysis/suite/vet/vet.go
+/usr/share/icons/breeze/actions/22/object-rotate-right-symbolic.svg
+/usr/share/dotnet/sdk/10.0.111/Sdks/Microsoft.NET.Sdk.StaticWebAssets/targets/Microsoft.NET.Sdk.StaticWebAssets.SingleTargeting.targets
+/usr/share/icons/breeze-dark/actions/24/draw-polygon-star.svg
+/usr/lib/locale/ar_AE/LC_MEASUREMENT
+/usr/share/icons/Papirus/16x16/devices/media-floppy-3_5.svg
+/usr/lib/firmware/intel/ibt-18-2.sfi.zst
+/usr/share/locale/bs/LC_MESSAGES/libsecret.mo
+/usr/share/help/fi/gnome-help/contacts-edit-details.page
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/walnut.cpython-314.pyc
+/usr/lib/kritaplugins/kritaxmp.so
+/usr/share/icons/Papirus-Light/24x24/panel/scrllock-on.svg
+/usr/share/icons/Papirus-Light/16x16/panel/opensnitch-tray-red.svg
+/usr/share/icons/Papirus/48x48/apps/org.xfce.panel.windowmenu.svg
+/usr/include/boost/metaparse.hpp
+/usr/share/icons/breeze/mimetypes/22/application-x-sqlite3.svg
+/usr/share/help/mr/gnome-help/net-vpn-connect.page
+/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Threading.AccessControl.dll
+/usr/share/help/ko/gnome-help/hardware-driver.page
+/usr/share/doc/cmake/html/command/get_source_file_property.html
+/usr/share/icons/breeze/actions/24/l2h-symbolic.svg
+/usr/lib/ruby/3.4.0/bundler/man/bundle-plugin.1.ronn
+/usr/share/icons/Papirus/48x48/apps/clipgrab.svg
+/usr/share/emacs/31.1/lisp/window-x.el.gz
+/usr/share/m17n/IBM864.map
+/usr/share/man/man1/pamtris.1.gz
+/usr/share/icons/Papirus-Dark/16x16/actions/window-duplicate.svg
+/usr/share/icons/Papirus/32x32/apps/org.milkytracker.MilkyTracker.svg
+/usr/share/icons/breeze/actions/24/kmouth-phrasebook.svg
+/usr/share/man/man2/fstatfs.2.gz
+/usr/share/icons/breeze-dark/actions/16/view-time-schedule-baselined-remove.svg
+/usr/share/zsh/functions/Completion/Unix/_mkfifo
+/usr/share/terminfo/Q/Q310-vip-H
+/usr/share/help/fi/gnome-help/net-wireless-disconnecting.page
+/usr/share/man/ar/man8/wipefs.8.gz
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/containers-0.6.7/Data/IntMap/Internal.hi
+/usr/share/icons/Bibata-Original-Ice-Right/cursors/x-cursor
+/usr/include/clutter-1.0/clutter/deprecated/clutter-alpha.h
+/usr/share/emacs/31.1/lisp/org/org-datetree.el.gz
+/usr/include/libgsf-1/gsf/gsf-output-memory.h
+/usr/share/man/man3/ber_bvecfree.3.gz
+/usr/include/boost/regex/v5/regex_split.hpp
+/usr/share/icons/breeze/actions/22/auto-type-symbolic.svg
+/usr/share/icons/breeze/mimetypes/22/text-xmcd.svg
+/usr/share/icons/breeze/mimetypes/64/application-x-bzdvi.svg
+/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Net.Ping.dll
+/usr/include/evolution-data-server/camel/camel-mime-part.h
+/usr/share/doc/ghc/html/libraries/transformers-0.6.1.0/src/Control.Monad.Trans.Except.html
+/usr/share/foomatic/db/source/PPD/NRG/PS/NRG-MP_C2011_PS.ppd.gz
+/usr/lib/modules/6.1.0-1-generic/kernel/sound/pci/ice1712/snd-ice17xx-ak4xxx.ko.zst
+/usr/share/man/man3/Alien::Build::Interpolate::Default.3pm.gz
+/usr/include/boost/mysql/impl/internal/connection_pool/
+/usr/share/man/man3/OSSL_CMP_ATAV_get_rsaKeyLen.3ssl.gz
+/usr/share/man/man3/CPAN::Nox.3perl.gz
+/usr/share/icons/Papirus-Light/24x24/panel/opensnitch-tray.svg
+/usr/share/icons/Papirus/16x16/mimetypes/qgis-img.svg
+/usr/share/icons/Papirus/32x32/apps/carla.svg
+/usr/lib/python3.14/site-packages/lldb/formatters/cpp/__pycache__/libcxx.cpython-314.opt-2.pyc
+/usr/share/locale/ar/LC_MESSAGES/akonadi_knut_resource.mo
+/usr/share/icons/breeze-dark/actions/24/tab-close-symbolic.svg
+/usr/share/foomatic/db/source/PPD/Kyocera/fr/Kyocera_FS-6300_fr.ppd.gz
+/usr/lib/go/src/go/types/predicates.go
+/usr/share/icons/Papirus/32x32/apps/brave-origin-nightly.svg
+/usr/include/qt6/QtHelp/QCompressedHelpInfo
+/usr/lib/zig/libc/include/generic-glibc/bits/libc-header-start.h
+/usr/lib/ruby/gems/3.4.0/doc/typeprof-0.30.1/ri/TypeProf/Core/EscapeBox/HashSplatBox/MAsgnBox/ret-i.ri
+/usr/share/icons/breeze-dark/places/48/folder-dropbox.svg
+/usr/share/icons/Papirus-Light/16x16/panel/indicator-keyboard-Mk.svg
+/usr/share/help/zh_CN/gpl/index.docbook
+/usr/share/qt6/wayland/extensions/hardware-integration.xml
+/usr/share/help/kn/gnome-help/net-wireless-troubleshooting-device-drivers.page
+/usr/lib/go/src/crypto/internal/fips140/rsa/pkcs1v22_test.go
+/usr/share/icons/Papirus/18x18/actions/draw-eraser-delete-objects.svg
+/usr/lib/ruby/gems/3.4.0/doc/debug-1.11.1/ri/DEBUGGER__/LineBreakpoint/to_s-i.ri
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Driver/CodeOutput.hi
+/usr/share/icons/breeze/actions/16/branch.svg
+/usr/lib/locale/bg_BG.utf8/LC_NAME
+/usr/share/licenses/python-wheel/LICENSE.txt
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/Cabal-3.10.3.0/Distribution/Simple/GHC/
+/usr/lib/zig/libc/include/generic-freebsd/dev/hwpmc/hwpmc_tsc.h
+/usr/share/man/it/man8/faillog.8.gz
+/usr/lib/locale/fa_IR/LC_IDENTIFICATION
+/usr/share/icons/Papirus/22x22/apps/itch.svg
+/usr/lib/libaudit.so.1
+/usr/share/emacs/31.1/lisp/finder.elc
+/usr/share/foomatic/db/source/PPD/Ricoh/PS/Ricoh-MP_3353_JPN.ppd.gz
+/usr/share/icons/Papirus/22x22/panel/ayatana-indicator-keyboard-Mn.svg
+/usr/share/help/zh_CN/gnome-help/figures/bluetooth-symbolic.svg
+/usr/share/icons/Papirus/48x48/apps/ice.svg
+/usr/share/icons/Papirus/16x16/apps/dev.ares.ares.svg
+/usr/include/libvirt-glib-1.0/libvirt-glib/
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2/params/chunk.toc.xml
+/usr/share/locale/rw/LC_MESSAGES/gnome-mines.mo
+/usr/share/dotnet/sdk/10.0.111/Sdks/Microsoft.NET.Sdk/codestyle/vb/zh-Hans/Microsoft.CodeAnalysis.CodeStyle.Fixes.resources.dll
+/usr/share/i18n/locales/en_US
+/usr/include/libdvbv5/header.h
+/usr/share/doc/vulkan/man/html/VkPipelineCacheCreateFlagBits.html
+/usr/share/icons/Papirus-Maia/16x16/places/folder-teal.svg
+/usr/include/qt6/QtNetwork/6.11.2/QtNetwork/private/bitstreams_p.h
+/usr/share/icons/breeze/actions/16/tag-reset.svg
+/usr/share/icons/Papirus/64x64/apps/mintsources-mint.svg
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-MULTIPASS-MP190.5.3.sim.ppd.gz
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/rtc/rtc-sd3078.ko.zst
+/usr/share/doc/kitty/html/_downloads/055e3591463099e42785a872ce39996a/quick_access_terminal.conf
+/usr/lib/python3.14/site-packages/gdms/
+/usr/include/KF6/Purpose/Purpose/PluginBase
+/usr/share/icons/breeze-dark/actions/16/align-horizontal-left-to-anchor-symbolic.svg
+/usr/lib/ghc-9.6.6/site-local/entropy-0.4.1.11/System/
+/usr/include/boost/math/distributions/saspoint5.hpp
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/bytestring-0.11.5.3/Data/ByteString/Unsafe.dyn_hi
+/usr/lib/helix/runtime/grammars/adl.so
+/usr/share/help/sl/gnome-help/files-autorun.page
+/usr/include/boost/math/tools/detail/polynomial_horner3_6.hpp
+/usr/share/groff/1.24.1/tmac/mm/
+/usr/share/man/man3/program_invocation_name.3.gz
+/usr/lib/ocaml/compiler-libs/bytegen.cmi
+/usr/share/swcatalog/icons/archlinux-arch-extra/64x64/gigolo_org.xfce.gigolo.png
+/usr/share/icons/Papirus/24x24/apps/aptdaemon-upgrade.svg
+/usr/lib/python3.14/site-packages/pip/__pycache__/
+/usr/share/themes/adw-gtk3-dark/gtk-3.0/assets/slider-vert-scale-has-marks-above.png
+/usr/share/man/man7/rdma_cm.7.gz
+/usr/share/terminfo/b/bg3.10rv
+/usr/share/media-player-info/samsung_yp-t9.mpi
+/usr/share/man/man1/perlthrtut.1perl.gz
+/usr/include/leancrypto/lc_pkcs8_common.h
+/usr/share/help/ca/gnome-chess/index.page
+/usr/share/icons/Papirus/16x16/actions/stock_new-appointment.svg
+/usr/share/icons/Papirus/24x24/apps/package_games_board.svg
+/usr/include/qt6/QtQuickVectorImageGenerator/6.11.2/QtQuickVectorImageGenerator/private/qquickvectorimageglobal_p.h
+/usr/share/icons/Papirus/64x64/mimetypes/font-x-generic.svg
+/usr/share/icons/Papirus/32x32/apps/system-users.svg
+/usr/share/icons/Papirus/24x24/actions/debug-step-into-instruction.svg
+/usr/include/KF6/KIOCore/kio/untrustedprogramhandlerinterface.h
+/usr/lib/llvm21/include/clang/Frontend/LogDiagnosticPrinter.h
+/usr/share/terminfo/d/d430-unix-s
+/usr/share/icons/Papirus/16x16/apps/gourmet.svg
+/usr/share/thumbnailers/totem.thumbnailer
+/usr/share/help/ru/gnome-calculator/legal.xml
+/usr/include/clang/StaticAnalyzer/Core/PathSensitive/BlockCounter.h
+/usr/lib/helix/runtime/themes/gruvbox_light_soft.toml
+/usr/share/xml/docbook/xsl-stylesheets-1.79.2-nons/xhtml/index.xsl
+/usr/lib/zig/libcxx/include/__random/mersenne_twister_engine.h
+/usr/share/icons/Papirus-Light/24x24/panel/indicator-keyboard-Tk-2.svg
+/usr/share/icons/AdwaitaLegacy/24x24/legacy/edit-delete.png
+/usr/share/icons/Papirus/64x64/apps/sheets.svg
+/usr/lib/llvm21/share/doc/clang-tools/html/_sources/clang-tidy/checks/readability/uniqueptr-delete-release.rst.txt
+/usr/share/doc/kitty/html/_images/social_previews/summary_rc_protocol_ea1138ef.png
+/usr/share/help/lv/gnome-help/figures/touch-unfullscreen.svg
+/usr/share/doc/ghc/html/users_guide/exts/kind_signatures.html
+/usr/lib/zig/libcxx/src/support/runtime/exception_fallback.ipp
+/usr/include/KPim6/AkonadiCore/Akonadi/TrashJob
+/usr/share/icons/Adwaita/symbolic/status/airplane-mode-disabled-symbolic.svg
+/usr/bin/gvmap.sh
+/usr/lib32/libhogweed.so.7
+/usr/lib/locale/tl_PH/LC_NAME
+/usr/lib/hwloc/
+/usr/lib/go/src/net/main_windows_test.go
+/usr/share/dotnet/sdk/10.0.111/Microsoft.Extensions.Options.ConfigurationExtensions.dll
+/usr/lib/pkgconfig/xcb-imdkit.pc
+/usr/share/help/oc/totem/properties.page
+/usr/include/X11/Xaw/TextP.h
+/usr/share/vim/vim92/syntax/povini.vim
+/usr/share/icons/Papirus/32x32/apps/slimbookamdcontroller.svg
+/usr/lib/python3.14/site-packages/numpy/_core/tests/data/recarray_from_file.fits
+/usr/share/icons/breeze-dark/actions/22/gtk-floppy-symbolic.svg
+/usr/share/doc/vulkan/man/html/vkCreatePipelineBinariesKHR.html
+/usr/include/qt6/QtQuickShapesDesignHelpers/qtquickshapesdesignhelpersversion.h
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXUS-MG5730.5.3.sim.ppd.gz
+/usr/share/fastfetch/presets/examples/14.jsonc
+/usr/share/doc/resvg/static.files/FiraSans-Medium-e1aa3f0a.woff2
+/usr/share/locale/sv/LC_MESSAGES/kcontacts6.mo
+/usr/share/icons/Papirus/32x32/apps/fs-uae-arcade.svg
+/usr/share/help/hi/gnome-help/keyboard-key-menu.page
+/usr/share/icons/breeze-dark/actions/22/distribute-graph.svg
+/usr/lib/go/src/cmd/compile/internal/dwarfgen/linenum_test.go
+/usr/include/qt6/QtQDocCatchGenerators/catch_generators/utilities/semantics/
+/usr/include/gcr-3/ui/gcr-certificate-renderer.h
+/usr/share/gtk-doc/html/gupnp-dlna/right.png
+/usr/include/qt6/QtCore/qtypes.h
+/usr/share/ghostty/themes/Rose Pine
+/usr/include/boost/asio/traits/static_query.hpp
+/usr/share/cmake/Help/prop_tgt/COMPILE_FEATURES.rst
+/usr/share/man/man3/tracefs_tracing_dir_is_mounted.3.gz
+/usr/share/locale/mk/LC_MESSAGES/nm-applet.mo
+/usr/lib/ghc-9.6.6/site-local/attoparsec-0.14.4/Data/Attoparsec/Internal/Fhthagn.dyn_hi
+/usr/share/help/kn/gnome-help/figures/printing-select.png
+/usr/include/spice-1/spice/stats.h
+/usr/share/gnome-maps/icons/hicolor/16x16/apps/navigate-north-symbolic.svg
+/usr/share/icons/Bibata-Modern-Ice-Right/cursors/03b6e0fcb3499374a867c041f52298f0
+/usr/share/icons/Papirus/16x16/apps/gxneur.svg
+/usr/share/icons/breeze-dark/actions/24/document-edit-decrypt-verify.svg
+/usr/share/icons/Papirus-Dark/16x16/actions/starred.svg
+/usr/share/bison/skeletons/variant.hh
+/usr/share/kf6/akonadi_knut_resource/
+/usr/lib/locale/ar_IQ/LC_CTYPE
+/usr/share/icons/Bibata-Original-Amber-Right/cursors/move
+/usr/lib/ghc-9.6.6/lib/x86_64-linux-ghc-9.6.6/ghc-9.6.6/GHC/Unit/Env.hi
+/usr/share/terminfo/i/ibmapa8
+/usr/share/icons/Papirus-Maia/24x24/places/folder-brown-projects.svg
+/usr/share/icons/hicolor/256x256@2/status/
+/usr/share/icons/breeze/status/22/network-mobile-40-hspa-locked.svg
+/usr/share/locale/cy/LC_MESSAGES/iso_639-2.mo
+/usr/share/icons/Papirus/16x16/actions/im-skype.svg
+/usr/lib/ruby/gems/3.4.0/doc/drb-2.2.3/ri/DRb/ExtServ/alive%3f-i.ri
+/usr/share/doc/glm/api/a00119_source.html
+/usr/share/locale/gu/LC_MESSAGES/gtk20-properties.mo
+/usr/include/qt6/QtCore/qrangemodeladapter.h
+/usr/share/man/man3/eddsa_pk_from_EVP_PKEY.3.gz
+/usr/include/KPim6/AkonadiCore/akonadi/collectiondeletejob.h
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/power/supply/
+/usr/share/dbus-1/services/org.gnome.Extensions.service
+/usr/share/icons/Papirus/16x16/apps/tux.svg
+/usr/share/icons/Adwaita/cursors/hand1
+/usr/lib/zig/libc/include/mips64el-openbsd-none/loongson/fenv.h
+/usr/lib/ruby/gems/3.4.0/doc/rdoc-6.14.0/ri/RDoc/Stats/doc_stats-i.ri
+/usr/share/cmake/Help/release/3.27.rst
+/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-MAXIFY-MB2150.5.3.sim.ppd.gz
+/usr/lib/python3.14/site-packages/news_reader/sources/__pycache__/beech.cpython-314.pyc
+/usr/share/icons/Papirus-Maia/64x64/places/folder-deeporange-pcloud.svg
+/usr/share/doc/libimobiledevice/html/reverse__proxy_8h_ab3af3307fa92a45a77f0abea194a5105.html
+/usr/share/digikam/marble/bitmaps/nation.png
+/usr/share/swcatalog/icons/archlinux-arch-extra/48x48/deepin-screen-recorder_deepin-screen-recorder.png
+/usr/share/doc/qt/global/template/style/list_expand.png
+/usr/lib/zig/libc/include/m68k-linux-any/asm/cachectl.h
+/usr/share/foomatic/db/source/PPD/Kyocera/es/Kyocera_FS-600_es.ppd.gz
+/usr/share/man/man8/systemd-integritysetup@.service.8.gz
+/usr/share/icons/Papirus/22x22/apps/kali-www.svg
+/usr/include/gtkmm-4.0/gtkmm/private/texttagtable_p.h
+/usr/share/vim/vim92/indent/hcl.vim
+/usr/lib/ocaml/compiler-libs/targetint.cmti
+/usr/share/icons/Papirus/24x24/apps/io.github.cges30901.hmtimer.svg
+/usr/lib/modules/6.1.0-1-generic/kernel/drivers/scsi/esp_scsi.ko.zst
+/usr/share/locale/en@shaw/LC_MESSAGES/baobab.mo
+/usr/share/icons/Papirus/64x64/apps/reddit.svg
+/usr/share/icons/breeze/actions/24/practice-stop-symbolic.svg
+/usr/share/icons/breeze-dark/status/22/network-mobile-80-edge-locked-symbolic.svg
+/usr/share/icons/breeze/actions/22/view-financial-account-edit-symbolic.svg
+/usr/include/boost/config/platform/beos.hpp
+/usr/share/icons/Papirus/64x64/apps/guvcview.svg
+./doc/misc/cc-mode.texi:6769:@end defun
+./lisp/org/org-pcomplete.el:184:(defun org-command-at-point ()
+./lisp/progmodes/vhdl-mode.el:7646:(defun vhdl-do-group (function &optional spacing)
+./lisp/org/ob-julia.el:218:(defun org-babel-julia-graphical-output-file (params)
+./lisp/gnus/gnus-util.el:766:(defun gnus-strip-whitespace (string)
+./doc/lispref/buffers.texi:483:@end defun
+./lisp/vc/log-edit.el:925:(defun log-edit-empty-buffer-p ()
+./doc/lispref/minibuf.texi:2547:@end defun
+./test/lisp/simple-tests.el:750:(defun undo-test-point-after-forward-kill ()
+./lisp/info.el:1576:(defun Info-dir-remove-duplicates ()
+./lisp/jka-cmpr-hook.el:105:(defun jka-compr-info-file-magic-bytes     (info)  (aref info 9))
+./doc/lispref/display.texi:2709:@end defun
+./lisp/erc/erc-stamp.el:1006:(defun erc-hide-timestamps ()
+./lisp/startup.el:2343:(defun use-fancy-splash-screens-p ()
+./lisp/ChangeLog.11:12698:	* window.el (window-current-scroll-bars): New defun.
+./lisp/org/ol.el:2381:(defun org-link--open-shortdoc (path _)
+./doc/lispref/positions.texi:601:@end defun
+./lisp/gnus/gnus-sum.el:9414:(defun gnus-summary-browse-url (&optional secondary)
+./lisp/progmodes/verilog-mode.el:4721:(defun verilog-uncomment-region ()
+./lisp/emacs-lisp/edebug.el:623:(defun edebug-make-top-form-data-entry (new-entry)
+./doc/lispref/os.texi:1232:@end defun
+./lisp/vc/ediff-util.el:1376:(defun ediff-visible-region ()
+./lisp/auth-source-pass.el:186:(defun auth-source-pass--get-attr (key entry-data)
+./lisp/progmodes/xscheme.el:1124:(defun xscheme-set-prompt-variable (string)
+./lisp/emacs-lisp/eieio-core.el:995:(defun eieio--class-precedence-list (class)
+./lisp/org/org-refile.el:243:(defun org-refile-cache-check-set (set)
+./lisp/net/ldap.el:428:(defun ldap-decode-address (str)
+./lisp/gnus/nnheader.el:1059:(defun nnheader-message-maybe (&rest args)
+./lisp/net/network-stream.el:240:(defun network-stream-certificate (host service parameters)
+./lisp/progmodes/tcl.el:1426:(defun tcl-restart-with-file (file &optional and-go)
+./lisp/org/org-element.el:3903:(defun org-element-latex-fragment-interpreter (latex-fragment _)
+./lisp/term/tty-colors.el:829:(defun tty-color-24bit (rgb &optional display)
+./lisp/simple.el:7865:(defun default-line-height ()
+./lisp/gnus/gnus-registry.el:966:;;;  (defun gnus-registry-set-article-Important-mark (&rest articles)
+./lisp/man.el:2138:(defun Man-context-menu (menu click)
+./doc/lispref/symbols.texi:886:@defun symbol-with-pos-p object
+./lisp/org/org-list.el:2852:(defun org-cycle-item-indentation ()
+./lisp/progmodes/antlr-mode.el:2932:(defun antlr-indent-command (&optional arg)
+./lisp/emacs-lisp/cl-extra.el:608:(defun cl-list-length (x)
+./test/manual/etags/ETAGS.good_3:2598:(defun find-tag-in-order 1055,42768
+./lisp/uniquify.el:361:(defun uniquify-rerationalize-w/o-cb (fix-list)
+./lisp/org/org-lint.el:309:(defun org-lint--ignore-checker ()
+./lisp/htmlfontify.el:830:(defun hfy-box (box)
+./lisp/mail/rmail.el:2373:(defun rmail-message-labels-p (msg labels)
+./lisp/calc/calc-prog.el:1012:(defun calc-user-define-permanent ()
+./lisp/org/org-capture.el:2061:(defun org-capture-escaped-% ()
+./lisp/gnus/gnus-topic.el:677:(defun gnus-topic-update-topics-containing-group (group)
+./ChangeLog.3:20264:	(tramp-crypt-handle-unlock-file): New defun.
+./doc/misc/org.texi:24301:@defun org-entry-add-to-multivalued-property pom property value
+./ChangeLog.3:78729:	(tramp-crypt-handle-file-writable-p): New defun.
+./lisp/gnus/mml-smime.el:167:(defun mml-smime-openssl-sign-query ()
+./lisp/cedet/mode-local.el:873:(defun describe-mode-local-bindings (buffer)
+./lisp/progmodes/tcl.el:505:;; that end-of-defun works correctly.  Tricky cases are:
+./lisp/progmodes/hideshow.el:1317:(defun turn-off-hideshow ()
+./lisp/isearch.el:3945:(defun isearch-no-upper-case-p (string regexp-flag)
+./lisp/emacs-lisp/re-builder.el:343:(defun re-builder ()
+./lisp/net/rcirc.el:3329:(defun rcirc-handler-NOTICE (process sender args text)
+./lisp/net/ange-ftp.el:4524:(defun ange-ftp-real-file-name-nondirectory (&rest args)
+./lisp/org/ox.el:5588:(defun org-export-collect-headlines (info &optional n scope)
+./lisp/nxml/rng-valid.el:1149:(defun rng-missing-attributes-message ()
+./lisp/progmodes/perl-mode.el:1191:(defun perl-beginning-of-function (&optional arg)
+./lisp/custom.el:648:(defun custom-add-option (symbol option)
+./lisp/textmodes/page.el:135:(defun page--count-lines-page ()
+./lisp/find-cmd.el:232:(defun find-to-string (form)
+./lisp/gnus/gnus-group.el:4028:(defun gnus-group-kill-level (level)
+./lisp/subr.el:829:(defun caddar (x)
+./doc/emacs/programs.texi:665:declaration (@code{c-indent-defun} in CC mode,
+./lisp/calc/calc-alg.el:248:(defun math-expand-formula (expr)
+./lisp/international/emoji.el:429:(defun emoji--add-to-group (group subgroup glyph)
+./lisp/progmodes/peg.el:353:(defun peg-run (peg-matcher &optional failure-function success-function)
+./lisp/cedet/srecode/getset.el:247:(defun srecode-position-new-field (class inclass)
+./lisp/emacs-lisp/map.el:761:(defun map--make-pcase-patterns (args)
+./lisp/transient.el:5541:(defun transient--resume-which-key-mode ()
+./lisp/nxml/rng-cmpct.el:126:(defun rng-c-advance ()
+./lisp/term/haiku-win.el:594:(defun handle-save-session (_event)
+./lisp/gnus/nnrss.el:934:(defun nnrss-rss-p (data)
+./lisp/cedet/semantic/wisent/comp.el:893:(defun wisent-print-firsts ()
+./lisp/password-cache.el:87:(defun password-read (prompt &optional key)
+./doc/lispref/frames.texi:5764:@defun color-defined-p color &optional frame
+./lisp/emulation/edt.el:346:(defun edt-page-forward (num)
+./lisp/calendar/lunar.el:59:(defun lunar-phase (index)
+./lisp/emacs-lisp/tabulated-list.el:765:(defun tabulated-list-widen-current-column (&optional n)
+./lisp/org/org-macro.el:317:(defun org-macro-extract-arguments (s)
+./doc/lispref/display.texi:3302:@end defun
+./lisp/emulation/viper-init.el:47:(defun viper-window-display-p ()
+./lisp/gnus/mml-sec.el:586:(defun mml-secure-add-secret-key-id (key-id)
+./lisp/emulation/cua-rect.el:174:(defun cua--rectangle-corner (&optional advance)
+./lisp/gnus/gnus-sum.el:6483:(defun gnus-summary-insert-subject (id &optional old-header use-old-header)
+./lisp/vc/vc-src.el:322:(defun vc-src-diff (files &optional oldvers newvers buffer _async)
+./lisp/textmodes/emacs-news-mode.el:201:(defun emacs-news-previous-untagged-entry ()
+./lisp/net/ange-ftp.el:5464:(defun ange-ftp-vms-make-compressed-filename (name &optional _reverse)
+./lisp/calc/calc-arith.el:102:(defun calc-min (arg)
+./doc/lispref/os.texi:1340:@defun system-groups
+./lisp/net/sasl.el:175:(defun sasl-unique-id-function ()
+./lisp/gnus/gnus-score.el:1976:(defun gnus-score-thread (scores header now expire &optional trace)
+./lisp/emacs-lisp/checkdoc.el:1254:Calls `checkdoc-defun' with spell-checking turned on.
+./lisp/progmodes/verilog-mode.el:4104:(defun verilog-get-declaration-re (&optional type)
+./doc/lispref/compile.texi:930:@defun native-compile-directory directory
+./lisp/elec-pair.el:706:(defun electric-pair-open-newline-between-pairs-psif ()
+./lisp/calc/calc-forms.el:160:(defun calc-hms-mode ()
+./lisp/erc/erc.el:3998:(defun erc-lurker-update-status (_message)
+./test/lisp/emacs-lisp/lisp-tests.el:369:                    (end-of-defun)
+./lisp/obsolete/url-ns.el:41:(defun dnsResolve (host)
+./lisp/vc/ediff-help.el:156:(defun ediff-set-help-overlays ()
+./lisp/obsolete/idlwave.el:7710:(defun idlwave-resolve (&optional arg)
+./lisp/textmodes/texinfmt.el:3361:  (texinfo-push-stack 'defun nil)
+./doc/lispref/display.texi:5211:@defun window-scroll-bars &optional window
+./test/lisp/emacs-lisp/lisp-mode-tests.el:207:\(defun test ()
+./ChangeLog.4:110450:	(js--treesit-beginning-of-defun, js--treesit-end-of-defun)
+./lisp/ChangeLog.17:25643:	* net/ange-ftp.el (ange-ftp-run-real-handler-orig): New defun,
+./lisp/play/gomoku.el:228:(defun gomoku-index-to-x (index)
+./lisp/eshell/em-basic.el:154:(defun eshell/umask (&rest args)
+./lisp/frame.el:1590:(defun frame-terminal-default-bg-mode (frame)
+./lisp/gnus/gnus-util.el:1407:(defun gnus-set-file-modes (filename mode &optional flag)
+./lisp/menu-bar.el:268:(defun nonincremental-repeat-search-forward ()
+./lisp/org/ob-C.el:109:(defun org-babel-expand-body:C++ (body params)
+./lisp/gnus/nnmairix.el:1069:(defun nnmairix-group-delete-recreate-this-group ()
+./lisp/emulation/viper-cmd.el:3374:(defun viper-heading-end (arg)
+./lisp/speedbar.el:2858:(defun speedbar-find-selected-file (file)
+./lisp/emulation/cua-rect.el:1450:(defun cua--rectangle-region-insert (orig &rest args)
+./lisp/net/tramp-sudoedit.el:532:(defun tramp-sudoedit-remote-selinux-p (vec)
+./lisp/calendar/holidays.el:628:(defun holiday-fixed (month day string)
+./lisp/vc/vc-src.el:261:(defun vc-src-checkin (files comment &optional _rev)
+./doc/lispref/processes.texi:2572:@defun tq-create process
+./lisp/org/org-src.el:432:(defun org-src--make-source-overlay (beg end edit-buffer)
+./lisp/calc/calc-arith.el:640:(defun math-known-num-integerp (a)
+./test/lisp/emacs-lisp/lisp-tests.el:506:    ;; mark-defun with arg=-2 when a defun is marked
+./lisp/textmodes/reftex-index.el:729:(defun reftex-index-previous (&optional _arg)
+./test/ChangeLog.1:2271:	* automated/python-tests.el (python-nav-backward-defun-2)
+./test/manual/etags/CTAGS.good_update:4339:tags-table-files	el-src/emacs/lisp/progmodes/etags.el	/^(defun tags-table-files ()$/
+./lisp/gnus/nndiary.el:233:(defun nndiary-version ()
+./test/manual/noverlay/overlay-perf.el:318:(defun perf-overlay-invisible-callback (ov)
+./doc/lispref/frames.texi:6129:@defun display-planes &optional display
+./lisp/cus-edit.el:1708:(defun customize-apropos-groups (regexp)
+./lisp/calendar/cal-html.el:407:(defun cal-html-one-month (month year dir)
+./doc/emacs/programs.texi:254:region by the appropriate number of defuns.  With negative prefix
+./lisp/proced.el:2264:(defun proced-why ()
+./doc/lispref/processes.texi:4009:@end defun
+./test/lisp/emacs-lisp/backtrace-tests.el:67:(defun backtrace-tests--backtrace-lines-with-locals ()
+./lisp/gnus/mml2015.el:274:(defun mml2015-mailcrypt-clear-decrypt ()
+./lisp/emacs-lisp/edebug.el:4507:(defun edebug-temp-display-freq-count ()
+./doc/misc/cl.texi:3338:@defun cl-mapcon function list &rest more-lists
+./lisp/net/ange-ftp.el:4530:(defun ange-ftp-real-expand-file-name (&rest args)
+./lisp/gnus/gnus-registry.el:1276:(defun gnus-registry-remove-extra-data (extra)
+./lisp/cus-edit.el:3453:(defun custom-variable-mark-to-reset-standard (widget)
+./lisp/gnus/nnatom.el:169:(defun nnatom--read-update (article)
+./test/lisp/net/tramp-archive-tests.el:75:(defun tramp-archive--test-delete (tmpfile)
+./test/manual/etags/ETAGS.good_6:3337:(defun etags-file-of-tag 1246,51015
+./lisp/svg.el:316:(defun svg-possibly-update-image (svg)
+./lisp/calc/calc-prog.el:1457:(defun calc-kbd-pop ()
+./lisp/org/ox-html.el:2488:(defun org-html-format-code (element info)
+./lisp/cedet/ede/speedbar.el:172:(defun ede-find-nearest-file-line ()
+./lisp/calc/calc-vec.el:470:(defun calc-conj-transpose (arg)
+./lisp/textmodes/reftex-cite.el:334:(defun reftex-bib-sort-year (e1 e2)
+./lisp/cedet/semantic/tag-write.el:98:(defun semantic-tag-write-tag-list (tlist &optional indent dontaddnewline)
+./lisp/international/kkc.el:215:(defun kkc-error (&rest args)
+./lisp/info.el:3299:(defun Info-next-reference-or-link (pat prop)
+./lisp/progmodes/fortran.el:1355:(defun fortran-mark-do ()
+./lisp/language/ind-util.el:458:(defun combinatorial (head &rest tail)
+./lisp/cedet/semantic/chart.el:37:(defun semantic-chart-tags-by-class (&optional tagtable)
+./lisp/window.el:1048:(defun display-buffer-in-side-window (buffer alist)
+./doc/lispintro/emacs-lisp-intro.texi:14137:* count-words-in-defun::        Very like @code{@value{COUNT-WORDS}}.
+./lisp/emacs-lisp/edebug.el:2474:(defun edebug-run-slow ()
+./doc/lispintro/emacs-lisp-intro.texi:10770:(defun reverse-list-with-while (list)
+./lisp/calendar/icalendar.el:2915:(defun icalendar-import-format-sample (event)
+./lisp/simple.el:499:(defun previous-error-this-buffer-no-select (&optional n)
+./test/manual/etags/c-src/etags.c:3110:	    case fdefunkey:
+./doc/misc/cc-mode.texi:6049:@defun c-lineup-after-whitesmith-blocks
+./lisp/progmodes/eglot.el:2999:(defun eglot--VersionedTextDocumentIdentifier ()
+./lisp/emulation/viper-cmd.el:3737:(defun viper-search-next (arg)
+./lisp/play/pong.el:289:(defun pong-update-bat (x y)
+./test/manual/etags/ETAGS.good_7:2189:(defun tags-table-mode 276,10984
+./lisp/subr.el:5253:(defun generate-new-buffer (name &optional inhibit-buffer-hooks)
+./lisp/calendar/icalendar-recur.el:155:(defun icr:make-interval (low high &optional next-low)
+./lisp/term/internal.el:41:(defun msdos-setup-keyboard (frame)
+./lisp/calc/calc-math.el:1024:(defun math-cos-raw (x)   ; [N N]
+./doc/lispref/package.texi:278:(defun superfrobnicator-fetch-image (file)
+./lisp/progmodes/ebnf2ps.el:5919:(defun ebnf-buffer-substring (chars)
+./doc/lispref/variables.texi:131:@defun keywordp object
+./lisp/which-key.el:1747:(defun which-key--highlight-face (description)
+./lisp/mh-e/mh-utils.el:885:(defun mh-header-field-beginning ()
+./lisp/allout.el:3722:(defun allout-open-supertopic (arg)
+./lisp/erc/erc.el:8811:(defun erc-remove-text-properties-region (start end &optional object)
+./lisp/gnus/gnus.el:3912:(defun gnus-group-name-to-method (group)
+./doc/misc/cl.texi:776:Byte-compiled, the above defun will result in the following code
+./lisp/wid-edit.el:2959:(defun widget-delete-button-action (widget &optional _event)
+./info/eintr.info:461:* count-words-in-defun::        Very like ‘count-words-example’.
+./test/src/comp-tests.el:1458:      ((defun comp-tests-ret-type-spec-f (x)
+./lisp/gnus/gnus-uu.el:665:(defun gnus-uu-invert-processable ()
+./lisp/timezone.el:107:(defun timezone-make-sortable-date (year month day time)
+./lisp/vc/vc-dir.el:198:(defun vc-dir-move-to-goal-column ()
+./lisp/emacs-lisp/eieio.el:646:(defun object-add-to-list (object slot item &optional append)
+./lisp/obsolete/idlwave.el:2318:(defun idlwave-end-of-subprogram (&optional nomark)
+./lisp/obsolete/idlwave.el:5004:(defun idlwave-save-buffer-update ()
+./doc/misc/modus-themes.org:2632:(defun my-demo-modus-operandi ()
+./lisp/vc/ediff-ptch.el:519:(defun ediff-prompt-for-patch-buffer ()
+./lisp/bs.el:787:(defun bs-save ()
+./lisp/completion.el:1087:(defun completion-locate-db-error ()
+./doc/misc/message.texi:2422:(defun my-message-header-setup-hook ()
+./lisp/ChangeLog.13:13529:	* progmodes/python.el (python-current-defun): Adjust to never fall
+./lisp/international/ja-dic-utl.el:76:(defun skkdic-merge-head-and-tail (heads tails postfix)
+./lisp/emacs-lisp/edebug.el:4217:(defun edebug (&optional arg-mode &rest args)
+./lisp/calendar/cal-move.el:142:(defun calendar-forward-year (arg)
+./lisp/mpc.el:2620:(defun mpc--songduration ()
+./lisp/international/ccl.el:1006:(defun ccl-dump-set-register (rrr cc)
+./lisp/org/ol-bibtex.el:639:(defun org-bibtex-create (&optional arg update-heading)
+./lisp/org/ob-octave.el:156:(defun org-babel-octave-initiate-session (&optional session _params matlabp)
+./lisp/cedet/semantic/edit.el:452:(defun semantic-parse-changes-failed (&rest args)
+./doc/misc/modus-themes.org:2952:(defun my-modes-themes-bold-italic-faces (&rest _)
+./lisp/gnus/gnus-int.el:590:(defun gnus-request-article (article group &optional buffer)
+./lisp/progmodes/sql.el:1549:  (defun sql-font-lock-keywords-builder (face boundaries &rest keywords)
+./lisp/mouse.el:2186:(defun mouse-set-mark-fast (click)
+./test/lisp/time-stamp-tests.el:933:(defun formatz-hours-exact-helper (form-string pattern-mod)
+./lisp/startup.el:2301:(defun fancy-about-screen ()
+./admin/admin.el:435:(defun manual-html-node (texi-file dir)
+./lisp/apropos.el:757:(defun apropos-symbols-internal (symbols keys &optional text)
+./lisp/org/ol-man.el:96:(defun org-man-get-page-name ()
+./lisp/progmodes/gdb-mi.el:4257:(defun gdb-disassembly-place-breakpoints ()
+./ChangeLog.2:34402:	* lisp/vc/log-view.el (log-view-end-of-defun-1):
+./ChangeLog.3:166270:	b8d74c4578 Fix mark-defun when there's no spaces between successive d...
+./lisp/progmodes/vhdl-mode.el:9639:(defun vhdl-template-if-use ()
+./lisp/emulation/cua-base.el:1233:(defun cua--shift-control-c-prefix ()
+./lisp/cedet/semantic/wisent/comp.el:2801:(defun wisent-goto-actions ()
+./lisp/progmodes/verilog-mode.el:7066:(defun verilog-skip-backward-comment-or-string ()
+./lisp/textmodes/rst.el:4269:(defun rst-compile-pdf-preview ()
+./lisp/emacs-lisp/comp.el:2400:(defun comp--log-block-info ()
+./ChangeLog.5:66496:	(tramp-archive-local-file-name): New defun.
+./test/lisp/progmodes/ruby-mode-tests.el:771:(ert-deftest ruby-end-of-defun-skips-to-next-line-after-the-method ()
+./doc/lispref/text.texi:4672:@end defun
+./lisp/progmodes/pascal.el:90:  "C-c C-d" #'pascal-goto-defun
+./lisp/gnus/gnus-cloud.el:428:(defun gnus-cloud-prune-old-chunks (headers)
+./test/manual/etags/ETAGS.good_2:2770:(defun tags-next-table 522,21350
+./lisp/vc/vc-dir.el:1734:(defun vc-dir-refresh-files (files)
+./lisp/comint.el:1188:(defun comint-complete-input-ring ()
+./lisp/progmodes/php-ts-mode.el:1276:		(php-ts-mode--defun-object-name
+./lisp/calc/calc-yank.el:401:(defun calc-do-grab-region (top bot arg)
+./test/lisp/emacs-lisp/bytecomp-resources/warn-save-excursion.el:2:(defun foo ()
+./lisp/erc/erc.el:3804:(defun erc--hide-message (value)
+./lisp/progmodes/verilog-mode.el:4672:          (verilog-beg-of-defun)
+./lisp/progmodes/verilog-mode.el:8969:(defun verilog-signals-memory (in-list)
+./lisp/gnus/gnus-cite.el:389:(defun gnus-dissect-cited-text ()
+./test/src/minibuf-tests.el:89:(defun minibuf-tests--try-completion-regexp (xform-collection)
+./lisp/help.el:2305:(defun help-split-fundoc (docstring def &optional section)
+./doc/lispref/keymaps.texi:543:@defun make-keymap &optional prompt
+./ChangeLog.5:4790:	* lisp/treesit.el (treesit-fill-reindent-defun): Display error
+./lisp/calc/calc-units.el:1824:(defun calcFunc-lupmul (a b)
+./lisp/frame.el:3441:(defun window-divider-mode-apply (enable)
+./lisp/hippie-exp.el:802:(defun he-list-beg ()
+./test/src/syntax-tests.el:430:(defun /*-in ()
+./lisp/info.el:1043:(defun Info--record-tag-table (nodename)
+./lisp/mail/rmail.el:4231:(defun rmail-delete-headers (regexp)
+./lisp/ChangeLog.7:1468:	(checkdoc-message-text, checkdoc-defun):
+./doc/lispref/keymaps.texi:172:@end defun
+./lisp/emacs-lisp/pp.el:104:(defun pp--region (beg end object-function)
+./lisp/mouse.el:1156:(defun mouse-drag-vertical-line (start-event)
+./doc/misc/calc.texi:34305:@end defun
+./lisp/ChangeLog.2:3591:	* lisp.el (end-of-defun):
+./lisp/progmodes/ebrowse.el:2900:(defun ebrowse-displaying-functions ()
+./lisp/allout.el:6126:(defun allout-encrypt-decrypted ()
+./lisp/cedet/mode-local.el:71:(defun get-mode-local-parent (mode)
+./doc/lispref/numbers.texi:907:@end defun
+./lisp/calc/calc-units.el:560:            (new-units (read-string (format-prompt "New units" defunits))))
+./doc/misc/cc-mode.texi:6521:@end defun
+./test/manual/etags/ETAGS.good_2:2819:(defun next-file 1685,67981
+./lisp/gnus/gnus.el:3837:(defun gnus-newsgroup-kill-file (newsgroup)
+./lisp/org/org-agenda.el:10756:(defun org-agenda-bulk-remove-overlays (&optional beg end)
+./lisp/vc/vc-src.el:280:(defun vc-src-revert (file &optional _contents-done)
+./lisp/cedet/semantic/db-find.el:1049:(defun semanticdb-find-toggle-logging ()
+./lisp/emacs-lisp/byte-opt.el:1223:(defun byte-optimize-and (form)
+./lisp/obsolete/tpu-edt.el:1262:(defun tpu-next-window nil
+./lisp/org/org.el:11350:(defun org-highlight-new-match (beg end)
+./lisp/gnus/gnus-group.el:4589:(defun gnus-import-other-newsrc-file (file)
+./lisp/faces.el:2215:(defun x-create-frame-with-faces (&optional parameters)
+./lisp/emulation/viper-cmd.el:669:(defun viper-change-state-to-emacs (&rest _)
+./lisp/emacs-lisp/vtable.el:210:(defun vtable--face-color (face1 face2 accessor slot)
+./doc/lispref/windows.texi:366:@end defun
+./lisp/vc/pcvs.el:2440:(defun cvs-revert-if-needed (fis)
+./lisp/emacs-lisp/elp.el:306:(defun elp-restore-package (prefix)
+./doc/misc/calc.texi:35126:@defun comp-first-char c
+./lisp/vc/add-log.el:450:		  (end-of-defun)
+./lisp/cedet/semantic/format.el:173:(defun semantic-format-tag-type-default (tag color)
+./lisp/emacs-lisp/cl-generic.el:1321:(defun cl--generic-specializers-apply-to-type-p (specializers type)
+./lisp/mh-e/mh-seq.el:481:(defun mh-add-to-sequence (seq msgs)
+./lisp/erc/erc-netsplit.el:105:(defun erc-netsplit-JOIN (proc parsed)
+./doc/misc/cl.texi:2920:@end defun
+./lisp/org/org-table.el:4689:(defun org-table-transpose-table-at-point ()
+./test/manual/cedet/ede-tests.el:47:(defun ede-locate-test-global (file)
+./lisp/calc/calc-bin.el:239:(defun math-binary-modulo-args (f a b w)
+./lisp/leim/quail/sisheng.el:196:(defun quail-make-sisheng-rules (syllable)
+./lisp/ffap.el:1125:(defun ffap-rfc (name)
+./lisp/calc/calc-math.el:1163:(defun math-sin-series (sum nfac n x xnegsqr)
+./lisp/allout.el:6381:(defun allout-count-trailing-whitespace-region (beg end)
+./lisp/transient.el:3181:(defun transient--emergency-exit (&optional id)
+./test/manual/etags/el-src/emacs/lisp/progmodes/etags.el:321:(defun tags-table-check-computed-list ()
+./doc/lispref/buffers.texi:378:@end defun
+./lisp/system-sleep.el:165:(defun system-sleep-unblock-sleep (token)
+./lisp/progmodes/verilog-mode.el:3609:(defun verilog-scan-region (beg end)
+./lisp/gnus/gnus-spec.el:106:      (eval-defun nil)
+./lisp/net/shr.el:553:(defun shr-probe-and-copy-url (url)
+./lisp/mail/rmail.el:3858:(defun rmail-reply (just-sender)
+./lisp/textmodes/reftex.el:1318:(defun reftex-select-external-document (xr-alist xr-index)
+./lisp/emacs-lisp/faceup.el:602:(defun faceup-normalize-face-property (value)
+./lisp/proced.el:1226:(defun proced-filter-parents (process-alist pid &optional omit-pid)
+./lisp/emacs-lisp/cl-indent.el:761:           (define-setf-method . defun)
+./lisp/wid-edit.el:2855:(defun widget-radio-value-get (widget)
+./lisp/gnus/gnus-topic.el:289:(defun gnus-topic-next-topic (topic &optional previous)
+./lisp/org/ox-odt.el:2561:(defun org-odt--enumerable-latex-image-p (element info)
+./lisp/calc/calccomp.el:1045:(defun math--comp-round-bracket (comp)
+./lisp/emacs-lisp/checkdoc.el:1225:(defun checkdoc-ispell-start ()
+./lisp/gnus/gnus-int.el:871:(defun gnus-request-replace-article (article group buffer &optional no-encode)
+./lisp/progmodes/verilog-mode.el:2933:(defconst verilog-end-defun-no-class-re
+./lisp/gnus/gnus-int.el:361:(defun gnus-request-list (command-method)
+./lisp/erc/erc.el:4588:(defun erc-cmd-CLEAR ()
+./lisp/calendar/cal-move.el:219:(defun calendar-scroll-toolkit-scroll (event)
+./lisp/isearch.el:3362:(defun isearch-process-search-string (string message)
+./lisp/org/org.el:19421:(defun org-occur-link-in-agenda-files ()
+./lisp/progmodes/antlr-mode.el:1571:(defun antlr-grammar-tokens ()
+./lisp/font-lock.el:1375:(defun font-lock--add-text-property (start end prop value object append)
+./lisp/erc/erc-stamp.el:897:(defun erc-stamp--time-as-day (current-time)
+./lisp/textmodes/rst.el:3007:(defun rst-forward-section (offset)
+./lisp/vc/emerge.el:599:(defun emerge-extract-diffs (diff-buffer)
+./lisp/icomplete.el:934:(defun icomplete--ensure-visible-lines-inside-buffer ()
+./lisp/gnus/gnus.el:3471:(defun gnus-group-prefixed-p (group)
+./lisp/cus-edit.el:1696:(defun customize-apropos-options (regexp &optional _ignored)
+./lisp/loaddefs.el:4376:Prefix argument is the same as for `checkdoc-defun'." t)
+./lisp/calc/calcalg2.el:1263:(defun math-integrate-by-good-substitution (expr u &optional user
+./lisp/use-package/use-package-lint.el:34:(defun use-package-lint-declaration (name plist)
+./lisp/calc/calc-poly.el:385:(defun math-poly-div-list (lst a)
+./lisp/calendar/todo-mode.el:1027:(defun todo-toggle-prefix-numbers ()
+./lisp/calc/calc-misc.el:135:(defun calc-big-or-small (arg)
+./lisp/comint.el:1696:(defun comint-history-isearch-message (&optional c-q-hack ellipsis)
+./lisp/calc/calcalg2.el:3514:(defun calcFunc-roots (expr var)
+./info/ccmode.info:3003:‘one-liner-defun’
+./lisp/term/android-win.el:91:(defun android-get-clipboard-1 (data-type)
+./lisp/textmodes/rst.el:2924:(defun rst-toc-mode-follow-link-kill ()
+./doc/lispintro/emacs-lisp-intro.texi:20899: "List specifying ranges for `defuns-per-range'.")
+./lisp/net/tramp.el:6272:(defun tramp-action-show-and-confirm-message (proc vec)
+./lisp/emacs-lisp/faceup.el:983:(defun faceup-clean-string (s)
+./lisp/ldefs-boot.el:28836:  If ARG is non-nil, point may move in order to make the whole defun
+./lisp/org/ox-texinfo.el:713:(defun org-texinfo--split-plain-list (plain-list items)
+./lisp/org/org-agenda.el:2763:(defun org-verify-change-for-undo (l1 l2)
+./lisp/window.el:6225:(defun balance-windows (&optional window-or-frame)
+./ChangeLog.2:17198:	CC Mode: Respect users' settings of open-paren-in-column-0-is-defun-start.
+./lisp/org/org.el:5361:(defun org-find-invisible-foreground ()
+./lisp/emacs-lisp/rx.el:900:(defun rx--translate-** (body)
+./lisp/emacs-lisp/timer.el:200:(defun timer-activate (timer &optional triggered-p reuse-cell)
+./doc/lispref/windows.texi:596:@defun set-frame-selected-window frame window &optional norecord
+./lisp/gnus/message.el:6470:(defun message-insert-courtesy-copy (message)
+./lisp/textmodes/reftex-parse.el:203:(defun reftex-parse-from-file (file docstruct master-dir)
+./lisp/cedet/semantic.el:722:(defun semantic-clear-parser-warnings ()
+./lisp/mail/rfc2047.el:1167:(defun rfc2047-pad-base64 (string)
+./lisp/progmodes/python.el:5933:(defun python-hideshow-find-next-block (regexp maxp comments)
+./lisp/gnus/gnus-art.el:7702:(defun gnus-button-handle-mid-or-mail (mid-or-mail)
+./lisp/progmodes/gud.el:4008:(defun gud-lldb-initialize ()
+./lisp/gnus/gnus-mh.el:98:(defun gnus-Folder-save-name (newsgroup _headers &optional last-folder)
+./ChangeLog.3:199489:	Remove defuns.  They are provided by the defstruct, or not
+./lisp/org/org-compat.el:318:  (defun org--flatten-tree (tree)
+./lisp/eshell/em-pred.el:315:(defun eshell-parse-modifiers ()
+./lisp/textmodes/sgml-mode.el:1629:(defun sgml-calculate-indent (&optional lcon)
+./lisp/gnus/nnheader.el:841:(defun nnheader-message (level &rest args)
+./doc/lispref/display.texi:5039:@end defun
+./lisp/progmodes/etags.el:1683:(defun tag-word-match-p (tag)
+./lisp/mh-e/mh-mime.el:1629:(defun mh-mml-tag-present-p ()
+./lisp/which-key.el:1272:(defun which-key--show-popup (act-popup-dim)
+./lisp/ChangeLog.16:6884:	the defun.
+./lisp/gnus/gnus-ml.el:159:(defun gnus-mailing-list-message (address)
+./lisp/gnus/gnus-sum.el:8465:(defun gnus-summary-limit-to-singletons (&optional threadsp)
+./lisp/gnus/message.el:4283:(defun message-position-on-field (header &rest afters)
+./doc/lispref/display.texi:8664:@end defun
+./lisp/svg.el:409:(defun svg--curveto-command (coordinates-list &rest args)
+./lisp/tool-bar.el:274:(defun tool-bar-local-item-from-menu (command icon in-map &optional from-map &rest props)
+./doc/lispref/keymaps.texi:792:@end defun
+./lisp/use-package/use-package-bind-key.el:170:(defun use-package-handler/:bind-keymap* (name keyword arg rest state)
+./ChangeLog.3:78428:	(bug-reference--run-auto-setup): New defun.
+./doc/lispref/parsing.texi:862:@defun treesit-search-forward start predicate &optional backward all
+./lisp/jit-lock.el:312:(defun jit-lock--debug-fontify ()
+./lisp/gnus/gnus-topic.el:1438:(defun gnus-topic-show-topic (&optional permanent)
+./lisp/array.el:317:(defun array-backward-column (&optional arg)
+./lisp/replace.el:1275:(defun kill-matching-lines (regexp &optional rstart rend interactive)
+./lisp/ses.el:3526:(defun ses-mark-column ()
+./doc/lispref/help.texi:776:@defun help-setup-xref item interactive-p
+./lisp/mail/rfc2231.el:32:(defun rfc2231-get-value (ct attribute)
+./lisp/nxml/xmltok.el:1598:(defun xmltok-parse-entity (name-def)
+./lisp/textmodes/reftex-sel.el:682:(defun reftex-select-mark-comma ()
+./doc/lispref/minibuf.texi:1120:@defun completing-read prompt collection &optional predicate require-match initial history default inherit-input-method
+./lisp/term.el:70:;; (defun term-send-right () (interactive) (term-send-raw-string "\eOC"))
+./lisp/allout.el:2848:(defun allout-ascend (&optional dont-move-if-unsuccessful)
+./lisp/org/org-macs.el:1046:(defun org-sort-function-fallback (a b &optional _ ignore-case)
+./lisp/use-package/use-package-core.el:1369:(defun use-package-handler/:magic (name _keyword arg rest state)
+./lisp/files.el:7473:(defun recover-this-file ()
+./doc/misc/wisent.texi:1278:@defun wisent-token-to-string token
+./lisp/emacs-lisp/hierarchy.el:480:(defun hierarchy-labelfn-button-if (labelfn buttonp actionfn)
+./lisp/textmodes/reftex-ref.el:357:(defun reftex-uniquify-label (label &optional force separator)
+./lisp/cus-edit.el:516:(defun custom--editable-field-p (widget)
+./lisp/textmodes/flyspell.el:2231:(defun flyspell-do-correct (replace poss word cursor-location start end save)
+./test/lisp/dnd-tests.el:79:(defun dnd-tests-verify-selection-data (type)
+./lisp/calc/calc-alg.el:76:(defun calc-expand-formula (arg)
+./lisp/gnus/mml2015.el:976:(defun mml2015-decrypt-test (_handle _ctl)
+./lisp/eshell/esh-mode.el:822:(defun eshell-end-of-output ()
+./lisp/org/org.el:6443:(defun org-remove-empty-overlays-at (pos)
+./test/infra/android/test-controller.el:216:(defun ats-getprop (device prop)
+./lisp/vc/vc-svn.el:646:(defun vc-svn-create-tag (dir name branchp)
+./lisp/mail/rmail.el:2383:(defun rmail-msgbeg (n)
+./ChangeLog.4:169440:	(tramp-sshfs-handle-set-file-times): New defun.
+./lisp/textmodes/bibtex.el:1960:(defun bibtex-parse-field-text ()
+./lisp/progmodes/cc-defs.el:326:	     (c-beginning-of-defun-1)
+./lisp/emacs-lisp/byte-opt.el:1061:(defun byte-optimize--fixnump (o)
+./lisp/emacs-lisp/elisp-scope.el:890:(defun elisp-scope-loop-for-being-the (local word rest)
+./lisp/ldefs-boot.el:35616:(function-put 'transient-inline-group 'lisp-indent-function 'defun)
+./lisp/net/ange-ftp.el:2246:(defun ange-ftp-send-cmd (host user cmd &optional msg cont nowait)
+./lisp/textmodes/rst.el:1541:(defun rst-update-section (hdr)
+./lisp/org/ox-man.el:1004:(defun org-man-table-cell (table-cell contents info)
+./lisp/xwidget.el:80:(defun xwidget-at (pos)
+./lisp/cedet/semantic/senator.el:483:(defun senator-fold-tag (&optional tag)
+./lisp/progmodes/hideif.el:1288:(defun hif-comp-expr ()
+./lisp/international/kkc.el:504:(defun kkc-show-conversion-list-or-next-group ()
+./doc/lispref/windows.texi:7472:@defun window-parameters &optional window
+./doc/lispref/frames.texi:891:@defun frame-geometry &optional frame
+./lisp/textmodes/nroff-mode.el:220:(defun nroff-backward-text-line (&optional cnt)
+./info/emacs.info:22285:default find the beginning and the end of the _innermost_ defun around
+./lisp/international/fontset.el:1398:(defun x-decompose-font-name (pattern)
+./lisp/org/org-list.el:406:(defun org-list-at-regexp-after-bullet-p (regexp)
+./test/lisp/repeat-tests.el:47:(defun repeat-tests-call-d (&optional arg)
+./lisp/calc/calc.el:2961:(defun math-quotient (a b)   ; [I I I] [Public]
+./lisp/mail/footnote.el:316:(defun footnote--latin (n)
+./lisp/align.el:985:(defun align-highlight-rule (beg end title &optional rules exclude-rules)
+./lisp/outline.el:921:(defun outline-map-region (fun beg end)
+./doc/misc/tramp.texi:2179:@end defun
+./lisp/progmodes/gdb-mi.el:1174:(defun gdb-non-stop-handler ()
+./lisp/gnus/gnus-group.el:1908:(defun gnus-group-universal-argument (arg &optional _groups func)
+./lisp/textmodes/texinfmt.el:1329:(defun texinfo-format-subsection ()
+./lisp/url/url-auth.el:217:(defun url-digest-auth-name-value-string (pairs)
+./lisp/textmodes/enriched.el:500:(defun enriched-decode-foreground (from to &optional color)
+./ChangeLog.2:30940:	* lisp/net/tramp.el (tramp-call-process-region): New defun.
+./lisp/htmlfontify.el:818:(defun hfy-box-to-style (spec)
+./doc/lispref/compile.texi:872:@end defun
+./lisp/progmodes/gud.el:3384:(defun gud-find-class (f _line)
+./lisp/progmodes/pascal.el:1422:			  (pascal-beg-of-defun))
+./lisp/org/ChangeLog.1:16406:	(org-table-eval-formula): Replacing call to now-defunct function
+./lisp/net/rcirc.el:1244:(defun rcirc-send-message (process target message &optional noticep silent)
+./lisp/vc/ediff-util.el:1840:(defun ediff-diff-at-point (buf-type &optional pos which-diff)
+./test/manual/etags/CTAGS.good_crlf:4002:tags-loop-continue	el-src/emacs/lisp/progmodes/etags.el	/^(defun tags-loop-continue (&optional first-time)$/
+./lisp/simple.el:4525:(defun async-shell-command (command &optional output-buffer error-buffer)
+./lisp/calendar/icalendar-parser.el:2911:(defun ical:property-w/tzid-validator (node)
+./lisp/textmodes/bibtex.el:3406:(defun bibtex-copy-summary-as-kill (&optional arg)
+./lisp/erc/erc-pcomplete.el:185:(defun pcomplete/erc-mode/WHOIS ()
+./test/lisp/net/tramp-tests.el:7562:(defun tramp--test-emacs29-p ()
+./lisp/progmodes/etags.el:1791:(defun tags-loop-eval (form)
+./lisp/mh-e/mh-mime.el:588:(defun mh-mime-display-alternative (handles)
+./lisp/obsolete/vc-arch.el:250:(defun vc-arch-default-version (file)
+./lisp/calc/calc-math.el:1004:(defun math-sin-raw (x &optional orgx)   ; [N N]
+./lisp/emulation/viper-cmd.el:1032:(defun viper-prefix-arg-com (char value com)
+./lisp/net/newst-treeview.el:1737:(defun newsticker--group-get-feeds (group &optional recursive)
+./lisp/vc/add-log.el:819:(defun add-change-log-entry (&optional whoami
+./lisp/net/mairix.el:576:(defun mairix-replace-invalid-chars (header)
+./lisp/gnus/mm-decode.el:909:(defun mm-display-external (handle method)
+./lisp/emulation/viper-init.el:321:(defun viper-activate-input-method ()
+./lisp/emacs-lisp/find-func.el:708:(defun find-function-other-frame (function)
+./lisp/gnus/nndoc.el:412:(defun nndoc-guess-type (subtype)
+./lisp/emacs-lisp/cl-seq.el:853:(defun cl-rassoc-if-not (pred list &rest cl-keys)
+./doc/lispref/text.texi:5107:@defun md5 object &optional start end coding-system noerror
+./lisp/leim/quail/ethiopic.el:1149:(defun ethio-select-a-translation ()
+./lisp/cedet/semantic/format.el:328:(defun semantic-format-tag-abbreviate-default (tag &optional parent color)
+./lisp/erc/erc-truncate.el:93:(defun erc-truncate--warn-about-logging (&rest _)
+./lisp/ido.el:4239:(defun ido-insert-buffer ()
+./lisp/emacs-lisp/cl-macs.el:3557:(defun cl-struct-slot-offset (struct-type slot-name)
+./lisp/net/soap-client.el:914:(defun soap-encode-xs-element-attributes (value element)
+./lisp/textmodes/texinfmt.el:1808:(defun texinfo-indextable-item (index-type)
+./test/lisp/emacs-lisp/bytecomp-tests.el:922:    '(progn (defmacro abc (arg) 1) (defun def () (abc 2))))
+./lisp/emulation/viper-macs.el:660:(defun viper-describe-one-macro (macro)
+./lisp/hexl.el:549:(defun hexl-goto-hex-address (hex-address)
+./lisp/erc/erc.el:2966:(cl-defun erc-tls (&key (server (erc-compute-server))
+./lisp/progmodes/verilog-mode.el:4999:(defun verilog-backward-up-list (arg)
+./lisp/woman.el:1919:(defun woman-mini-help ()
+./lisp/progmodes/ebnf2ps.el:4782:(defun ebnf-generate-optional (optional)
+./ChangeLog.3:165962:	1f7f03742d * lisp/emacs-lisp/generator.el (iter-defun): Add 'doc-stri...
+./lisp/emacs-lisp/checkdoc.el:1122:             (end (save-excursion (end-of-defun) (point))))
+./lisp/editorconfig-fnmatch.el:84:(defun editorconfig-fnmatch-p (string pattern)
+./lisp/play/mpuz.el:145:(defun mpuz-build-random-perm ()
+./lisp/org/org-colview.el:1883:(defun org-agenda-colview-compute (fmt)
+./lisp/ls-lisp.el:539:(defun ls-lisp-delete-matching (regexp list)
+./lisp/net/rcirc.el:1378:(defun rcirc-format-bold (replace)
+./lisp/nxml/rng-cmpct.el:501:(defun rng-c-parse-grammar-body (close-token &optional in-include)
+./lisp/org/org-keys.el:820:(defun org-speed-command-help ()
+./lisp/gnus/gnus-int.el:532:(defun gnus-retrieve-articles (articles group)
+./lisp/progmodes/hideif.el:1552:(defun hif-__TIME__ ()
+./lisp/misc.el:208:(defun mark-end-of-buffer ()
+./lisp/cedet/srecode/srt.el:59:(defun srecode-read-major-mode-name (prompt &optional initial hist _default)
+./lisp/face-remap.el:354:(defun text-scale-decrease (dec)
+./lisp/progmodes/opascal.el:351:(defun opascal-progress-done (&rest msgs)
+./lisp/gnus/mml-sec.el:401:(defun mml-secure-message-sign-pgp ()
+./lisp/progmodes/gdb-mi.el:4036:(defun gdb-memory-unit-menu (event)
+./lisp/minibuffer.el:4724:(defun completion--common-suffix (strs)
+./lisp/subr.el:1435:(defun keymap--menu-item-binding (val)
+./lisp/ChangeLog.16:836:	(tramp-condition-case-unless-debug): New defun.
+./lisp/mpc.el:1160:(defun mpc-cover-image-p (file)
+./lisp/org/ol.el:1321:(defun org-link-complete-file (&optional arg)
+./lisp/calc/calc-alg.el:1488:(defun math-multiple-of (expr term)
+./lisp/obsolete/idlw-help.el:1169:(defun idlwave-help-error (name _type class keyword)
+./lisp/org/ob-sqlite.el:72:(defun org-babel-execute:sqlite (body params)
+./lisp/which-key.el:1577:(defun which-key--match-replacement (key-binding replacement)
+./lisp/elec-pair.el:268:(defun electric-pair-conservative-inhibit (char)
+./lisp/erc/erc-log.el:304:(defun erc-log--insert-log-on-open (&rest _)
+./lisp/ChangeLog.4:7117:	add-log-current-defun.
+./lisp/outline.el:2088:(defun outline--insert-button (type)
+./lisp/dired.el:4455:(defun dired-plural-s (count)
+./test/src/comp-resources/comp-test-funcs.el:693:(defun comp-test-listN (x)
+./lisp/gnus/message.el:4100:(defun message-buffers ()
+./lisp/net/dictionary.el:1398:(defun dictionary-read-definition (_)
+./lisp/obsolete/idlwave.el:5694:(defun idlwave-complete (&optional arg module class)
+./lisp/gnus/gnus-art.el:2224:(defun gnus--variable-pitch-p (face)
+./lisp/textmodes/ispell.el:1551:(defun ispell-get-coding-system ()
+./lisp/emacs-lisp/package.el:4826:(defun package--quickstart-rel (file)
+./lisp/follow.el:889:(defun follow-redraw ()
+./lisp/profiler.el:261:(defun profiler-calltree-build-1 (tree log &optional reverse)
+./doc/lispref/windows.texi:3445:@defun display-buffer-use-least-recent-window buffer alist
+./lisp/dired-aux.el:3784:(defun dired-isearch-filenames-setup ()
+./lisp/vc/vc-git.el:1742:(defun vc-git-push (prompt)
+./lisp/master.el:93:(defun master-show-slave ()
+./lisp/cedet/semantic/sb.el:105:(defun semantic-sb-tag-children-to-expand-default (tag)
+./test/lisp/filenotify-tests.el:564:(defun file-notify--test-event-actions ()
+./lisp/textmodes/table.el:3224:(defun table--generate-source-scan-lines (dest-buffer _language origin-cell tail-cell col-list row-list)
+./lisp/hfy-cmap.el:808:(defun hfy-cmap--parse-buffer (buffer)
+./test/lisp/progmodes/m4-mode-tests.el:31:    (should (equal (m4-current-defun-name) "a"))
+./doc/lispref/files.texi:3099:@defun directory-empty-p directory
+./lisp/obsolete/elint.el:380:(defun elint-get-top-forms ()
+./lisp/xdg.el:186:(defun xdg--substitute-home-env (str)
+./lisp/mail/supercite.el:1631:(defun sc-eref-show (index)
+./doc/lispref/frames.texi:5535:@end defun
+./lisp/textmodes/reftex-toc.el:379:(defun reftex-toc-dframe-p (&optional frame error)
+./lisp/org/org-fold.el:561:(defun org-fold-hide-block-toggle (&optional force no-error element)
+./lisp/net/tramp.el:4517:(defun tramp-handle-file-exists-p (filename)
+./lisp/eshell/em-dirs.el:287:(defun eshell-complete-user-reference ()
+./lisp/obsolete/autoload.el:227:(defun autoload-insert-section-header (outbuf autoloads load-name file time)
+./doc/lispintro/emacs-lisp-intro.texi:11371:(defun triangle-using-cond (number)
+./lisp/doc-view.el:305:(defun doc-view-custom-set-epub-user-stylesheet (option-name new-value)
+./lisp/w32-fns.el:196:(defun w32-set-system-coding-system (coding-system)
+./lisp/emacs-lisp/re-builder.el:789:(defun reb-mark-non-matching-parenthesis (bound)
+./lisp/frame.el:1192:(defun minibuffer-frame-list ()
+./lisp/calendar/cal-coptic.el:182:(defun diary-coptic-date ()
+./lisp/image/image-dired.el:1376:(defun image-dired-mouse-display-image (event)
+./lisp/vc/pcvs.el:1507:(defun cvs-get-marked (&optional ignore-marks ignore-contents)
+./doc/misc/wisent.texi:617:@end defun
+./lisp/progmodes/gdb-mi.el:2120:(defun gdb-current-context-mode-name (mode)
+./lisp/org/org-agenda.el:3911:(defun org-agenda--get-buffer-name (sticky-name)
+./lisp/vc/log-view.el:623:(defun log-view-minor-wrap (buf f)
+./lisp/vc/add-log.el:634:(defun add-log-edit-next-comment (arg)
+./test/lisp/minibuffer-tests.el:500:(defun completion--sorted-flex-completions (pat list &optional point)
+./doc/misc/cl.texi:4883:(defun make-adder (n)
+./test/src/treesit-tests.el:1460:  ;; Nested defun navigation
+./lisp/calendar/cal-coptic.el:55:(defun calendar-coptic-last-day-of-month (month year)
+./lisp/vc/vc-bzr.el:652:(defun vc-bzr-previous-revision (_file rev)
+./lisp/net/shr.el:1714:(defun shr-tag-tt (dom)
+./lisp/so-long.el:824:  (defun provided-mode-derived-p (mode &rest modes)
+./lisp/international/titdic-cnv.el:239:(defun tit-generate-key-bindings (keys function-symbol)
+./lisp/custom.el:720:(defun custom-load-symbol (symbol)
+./lisp/epg.el:2013:(defun epg-generate-key-from-string (context parameters)
+./test/lisp/net/rcirc-tests.el:26:(defun rcirc-tests--parse-server-response (cmd text)
+./lisp/newcomment.el:1069:(defun comment-make-extra-lines (cs ce ccs cce min-indent max-indent &optional block)
+./src/ChangeLog.3:5525:	(find_defun_start): New function.
+./doc/misc/transient.texi:2704:@end defun
+./lisp/emacs-lisp/elisp-scope.el:2145:(defun elisp-scope-oclosure-lambda-1 (local bindings args body)
+./lisp/progmodes/opascal.el:1659:(defun opascal-match-token (token limit)
+./lisp/mail/sendmail.el:1808:(defun mail-insert-file (&optional file)
+./lisp/progmodes/cc-engine.el:7575:(defun c-ml-string-opener-around-point ()
+./lisp/transient.el:5497:(defun transient--isearch-exit ()
+./lisp/arc-mode.el:1553:(defun archive-previous-line (p)
+./lisp/org/ox-odt.el:2930:(defun org-odt--encode-tabs-and-spaces (line)
+./lisp/erc/erc-networks.el:1334:(defun erc-networks--ensure-announced (_ parsed)
+./lisp/net/newst-treeview.el:2107:(defun newsticker-treeview-tree-do-click (&optional pos event)
+./etc/themes/modus-themes.el:3771:(defun modus-themes-sort (themes background-mode)
+./lisp/gnus/spam.el:2166:(defun spam-ifile-register-ham-routine (articles &optional unregister)
+./lisp/international/ucs-normalize.el:158:  (defun nfkd (char)
+./lisp/nxml/rng-loc.el:241:(defun rng-match-document-element-rule (props)
+./lisp/gnus/gnus-util.el:1107:(defun gnus-create-info-command (node)
+./doc/misc/gnus.texi:20616:(defun custom-scoring (article-alist score)
+./lisp/profiler.el:723:(cl-defun profiler-report-render-calltree-1
+./lisp/help.el:270:(defun help-quick-toggle ()
+./lisp/emacs-lisp/package.el:1940:(defun package--sort-by-dependence (package-list)
+./lisp/gnus/message.el:8863:(defun message-simplify-recipients ()
+./lisp/mail/supercite.el:1911:(defun sc-open-line (arg)
+./lisp/calendar/cal-islam.el:286:(defun diary-islamic-insert-entry (arg)
+./admin/authors.el:2042:(defun authors-canonical-author-name (author file pos)
+./test/lisp/progmodes/python-tests.el:6812:(ert-deftest python-info-looking-at-beginning-of-defun-1 ()
+./lisp/obsolete/quickurl.el:231:(defun quickurl-url-description (url)
+./doc/lispref/files.texi:929:@defun file-writable-p filename
+./lisp/subr.el:4870:(defun insert-for-yank (string)
+./lisp/progmodes/simula.el:391:(defun simula-indent-command (&optional whole-exp)
+./test/src/comp-resources/comp-test-funcs.el:675:(defun comp-test-current-buffer () (current-buffer))
+./test/src/comp-resources/comp-test-funcs.el:789:(defun comp-test-=-nan (x)
+./lisp/window.el:5089:(defun bury-buffer (&optional buffer-or-name)
+./lisp/emulation/cua-rect.el:1042:(defun cua-close-rectangle (arg)
+./lisp/progmodes/prog-mode.el:91:                ,(lambda (e) (interactive "e") (mark-thing-at-mouse e 'defun))
+./lisp/cus-edit.el:5371:(defun custom-group-menu-create (_widget symbol)
+./doc/lispref/strings.texi:366:@defun string-trim string &optional trim-left trim-right
+./lisp/emacs-lisp/cconv.el:647:(defun cconv--analyze-use (vardata form varkind)
+./lisp/term.el:2958:(defun term-insert-char (char count)
+./lisp/progmodes/cc-awk.el:1123:       (let ((found t))	; Has the most recent regexp search found b-of-defun?
+./lisp/ps-print.el:3844:(defun ps-face-underlined-p (face)
+./lisp/ChangeLog.16:3244:	* emacs-lisp/lisp-mode.el (lisp-current-defun-name): New.
+./doc/lispref/keymaps.texi:316:@end defun
+./lisp/net/browse-url.el:581:(defun browse-url--browser-kind-browser (url)
+./lisp/progmodes/tcl.el:1141:    (end-of-defun)
+./doc/emacs/mark.texi:230:marks paragraphs (@pxref{Paragraphs}), @kbd{C-M-h} (@code{mark-defun})
+./lisp/emulation/cua-base.el:909:(defun cua-paste-pop (arg)
+./doc/lispref/strings.texi:510:@end defun
+./lisp/erc/erc.el:8306:(defun erc--inhibit-slash-cmd-insertion (state)
+./lisp/calendar/icalendar-utils.el:43:(defun ical:component-dtstart (component)
+./lisp/ChangeLog.4:1769:	(edebug-eval-defun): Repair check for edebug-all-defs.
+./lisp/org/org-list.el:1003:(defun org-list-get-last-item (item struct prevs)
+./lisp/eshell/esh-var.el:422:(defun pcomplete/eshell-mode/setq ()
+./lisp/calc/calc-lang.el:1138:(defun math-compose-eqn-matrix (a)
+./lisp/info-look.el:792:(defun info-complete (topic mode)
+./test/lisp/proced-tests.el:47:(defun proced--assert-emacs-pid-in-buffer ()
+./lisp/window.el:2656:(defun get-buffer-window-list (&optional buffer-or-name minibuf all-frames indirect)
+./doc/misc/org.org:22998:#+begin_defun
+./lisp/erc/erc-dcc.el:1130:(defun erc-cmd-SREQ (line &optional _force)
+./lisp/ChangeLog.14:20039:	(hs-minor-mode): Change from defun to define-minor-mode.
+./lisp/files.el:7245:(defun revert-buffer--default (ignore-auto noconfirm)
+./doc/lispref/variables.texi:2084:@end defun
+./lisp/cedet/semantic/grammar.el:548:    (insert (format "(defun %s ()\n%S\n%s)\n\n" name docstring body))
+./lisp/ChangeLog.5:4939:	(set-face-stipple, set-face-underline-p): Change defsubst to defun.
+./lisp/simple.el:2858:(defun command-query (command query &optional verbose)
+./lisp/org/org-attach.el:780:(defun org-attach-expand (file)
+./src/ChangeLog.10:27188:	* mocklisp.c (Fml_defun, Fml_while, Fml_substr): Remove commented
+./test/lisp/emacs-lisp/bytecomp-tests.el:1699:   '(defun zot (x)
+./test/manual/etags/ETAGS.good_6:3349:(defun tag-file-name-match-p 1596,64137
+./lisp/calc/calc-math.el:1612:(defun math-integer-log (x b)
+./lisp/progmodes/elisp-mode.el:1070:(defun elisp--shorthand-aware-boundp (sym)
+./lisp/emacs-lisp/bytecomp.el:2504:(defun byte-compile-insert-header (_filename outbuffer)
+./lisp/gnus/nnmaildir.el:365:(defun nnmaildir--emlink-p (err)
+./lisp/obsolete/pgg-gpg.el:299:(defun pgg-gpg-select-matching-key (message-keys secret-keys)
+./lisp/obsolete/idlwave.el:2811:(defun idlwave-calculate-indent ()
+./lisp/net/tramp-sh.el:4383:(defun tramp-get-sh-extra-args (shell)
+./test/lisp/ses-tests.el:46:(defun ses-tests-check-no-border-effect ()
+./lisp/find-file.el:313:(defun ff-get-other-file (&optional in-other-window)
+./lisp/obsolete/idlw-shell.el:2250:(defun idlwave-shell-valid-frame (frame)
+./lisp/mpc.el:2448:(defun mpc-toggle-shuffle ()
+./doc/misc/eshell.texi:313:@end defun
+./ChangeLog.4:121151:	(python-mark-defun-5, python-nav-end-of-defun-2)
+./test/manual/etags/ETAGS.good_3:2604:(defun etags-tags-completion-table 1256,51350
+./lisp/calendar/icalendar-macs.el:64:(defun ical:format-child-spec (child-spec)
+./test/lisp/textmodes/css-mode-tests.el:98:    (should (equal (css-current-defun-name) "body > .main a"))))
+./lisp/calculator.el:794:(defun calculator-reset ()
+./lisp/net/rcirc.el:2540:(defun rcirc-split-activity (activity)
+./lisp/isearch.el:1238:(defun isearch-mode (forward &optional regexp op-fun recursive-edit regexp-function)
+./lisp/ChangeLog.16:8832:	* progmodes/cc-cmds.el (c-defun-name): Recognize Objective-C methods
+./lisp/emacs-lisp/find-func.el:518:(defun find-function--any-subform-p (form pred)
+./lisp/progmodes/ebrowse.el:2753:(defun ebrowse-repeat-member-search (repeat)
+./lisp/gnus/nnfolder.el:745:(defun nnfolder-save-mail (group-art-list)
+./lisp/vc/vc-hg.el:531:(defun vc-hg-region-history-font-lock (limit)
+./doc/misc/dbus.texi:1612:(defun my-dbus-method-handler (&rest args)
+./doc/misc/org.org:22823:#+begin_defun
+./lisp/textmodes/reftex-toc.el:391:(defun reftex-toc-show-help ()
+./lisp/org/org-table.el:755:(defun org-at-TBLFM-p (&optional pos)
+./doc/lispref/display.texi:7352:@end defun
+./lisp/x-dnd.el:358:(defun x-dnd-insert-ctext (window action text)
+./lisp/net/tramp-container.el:673:(defun tramp-enable-toolbox-method ()
+./lisp/ChangeLog.2:1751:	Generate mocklisp-style defuns, not Lisp-style,
+./lisp/progmodes/cc-fonts.el:3490:(defun autodoc-font-lock-keywords ()
+./lisp/emacs-lisp/easy-mmode.el:843:       (defun ,next-sym (&optional count)
+./etc/ChangeLog.1:1186:	* NEWS: Move and improve the defun/defalias changes (bug#11686).
+./lisp/net/newst-backend.el:1769:(defun newsticker--image-save (buffer directory file-name)
+./lisp/progmodes/gud.el:1357:(defun gud-dguxdbx-marker-filter (string)
+./lisp/org/ox-man.el:627:(defun org-man-line-break (_line-break _contents _info)
+./lisp/dired-aux.el:1850:(defun dired-mark-confirm (op-symbol arg)
+./test/manual/etags/ETAGS.good_1:4082:\def\defunargs #1{defunargs2664,88172
+./lisp/net/newst-backend.el:729:(defun newsticker-get-news (feed-name)
+./lisp/kmacro.el:955:(defun kmacro-p (x)
+./doc/lispref/display.texi:9093:@defun standard-display-unicode-special-glyphs
+./lisp/mail/rmail.el:4880:(defun rmail-restore-desktop-buffer (file-name
+./lisp/obsolete/nnir.el:1015:(defun nnir-run-namazu (query server &optional _group)
+./lisp/ido.el:2585:(defun ido-undo-merge-work-directory (&optional text try refresh)
+./lisp/emulation/edt.el:873:(defun edt-delete-previous-character (num)
+./lisp/emacs-lisp/lisp-mode.el:896:(defun lisp-indent-calc-next (state)
+./doc/misc/calc.texi:34893:@end defun
+./lisp/ChangeLog.2:985:	Call to lisp-send-defun requires an arg.
+./ChangeLog.3:6797:	(tramp-fuse-cleanup, tramp-fuse-cleanup-all): New defuns.
+./lisp/calc/calc-math.el:173:(defun calc-pi ()
+./doc/misc/dbus.texi:868:@defun dbus-introspect-get-annotation bus service path interface name annotation
+./lisp/ChangeLog.12:2348:	* add-log.el (add-log-current-defun): Skip the semicolon ``;'' for
+./lisp/obsolete/idlw-help.el:729:(defun idlwave-help-select-help-frame ()
+./lisp/calendar/cal-julian.el:94:(defun calendar-julian-goto-date (date &optional noecho)
+./lisp/arc-mode.el:2003:(defun archive-lzh-chown-entry (newuid files)
+./doc/emacs/emacs.texi:709:                          starts a defun if it is at the left margin.
+./doc/misc/transient.texi:2169:@end defun
+./lisp/font-lock.el:1500:(defun font-lock-fontify-syntactic-anchored-keywords (keywords limit)
+./lisp/textmodes/ispell.el:3913:(defun ispell-minor-check ()
+./test/lisp/emacs-lisp/testcover-resources/testcases.el:338:(testcover-testcase-defun bar (+ 3 4))
+./lisp/gnus/gnus-int.el:702:(defun gnus-request-body (article group)
+./lisp/ChangeLog.13:14142:	(add-change-log-entry, add-log-current-defun, change-log-merge):
+./doc/misc/auth.texi:403:@end defun
+./lisp/international/textsec.el:419:(defun textsec-email-address-suspicious-p (address)
+./lisp/mh-e/mh-seq.el:984:(defun mh-rename-seq (sequence new-name)
+./lisp/emacs-lisp/bytecomp.el:4786:(defun byte-compile-while (form)
+./lisp/ChangeLog.15:8159:	(octave-end-of-defun, octave-mark-defun, octave-in-defun-p): Remove.
+./lisp/textmodes/artist.el:2081:(defun artist-no-rb-unset-points ()
+./lisp/language/thai-word.el:10775:(defun thai-find-word-ends (pos limit &optional ignore)
+./lisp/emacs-lisp/ert.el:3143:(defun ert--test-buffer-button-action (button)
+./lisp/eshell/esh-io.el:222:(defun eshell-parse-redirection ()
+./lisp/term/tty-colors.el:808:(defun tty-register-default-colors ()
+./lisp/help.el:2415:(defun help--make-usage (function arglist)
+./lisp/cedet/semantic/tag.el:178:(defun semantic-tag-in-buffer-p (tag)
+./lisp/net/dbus.el:1565:(defun dbus-introspect-get-signal-names (bus service path interface)
+./lisp/rect.el:402:(defun open-rectangle-line (startcol endcol fill)
+./doc/lispref/display.texi:1186:@end defun
+./lisp/progmodes/octave.el:1027:(defun octave-in-string-or-comment-p ()
+./lisp/files.el:8389:(defun insert-directory (file switches &optional wildcard full-directory-p)
+./lisp/vc/vc.el:2148:(defun vc-checkin
+./lisp/simple.el:6695:(defun zap-to-char (arg char &optional interactive)
+./lisp/custom.el:85:(defun custom-initialize-reset (symbol exp)
+./lisp/gnus/gnus-bookmark.el:327:(defun gnus-bookmark-maybe-load-default-file ()
+./lisp/type-break.el:511:(defun type-break ()
+./lisp/obsolete/idlw-shell.el:2186:(defun idlwave-shell-parse-stack-and-display ()
+./lisp/org/org-element.el:2141:(defun org-element-property-drawer-interpreter (_ contents)
+./lisp/progmodes/ebrowse.el:2249:(defun ebrowse-display-static-variables-member-list ()
+./lisp/vc/vc-svn.el:416:(defun vc-svn-delete-file (file)
+./lisp/org/org-list.el:2665:(defun org-get-checkbox-statistics-face ()
+./lisp/emacs-lisp/package.el:1483:(defun package--add-to-archive-contents (package archive)
+./lisp/progmodes/ebnf2ps.el:4694:(defun ebnf-newline (height)
+./test/lisp/progmodes/ruby-mode-tests.el:757:(ert-deftest ruby-beginning-of-defun-does-not-fold-case ()
+./lisp/faces.el:224:(defun make-empty-face (face)
+./lisp/org/org.el:21553:(defun org-goto-sibling (&optional previous)
+./doc/misc/widget.texi:596:@end defun
+./lisp/system-taskbar.el:323:(defun system-taskbar-dbus-ping-service ()
+./doc/misc/transient.texi:1941:(defun transient--default-infix-command ()
+./lisp/comint.el:2142:(defun comint-carriage-motion (start end)
+./lisp/progmodes/cc-cmds.el:1888:       (beginning-of-defun-function
+./lisp/gnus/gnus-topic.el:1645:(defun gnus-group-sort-topic (func reverse)
+./doc/lispref/text.texi:83:@defun char-after &optional position
+./doc/lispref/display.texi:7947:@defun xwidget-info xwidget
+./lisp/textmodes/reftex-cite.el:999:(defun reftex-format-names (namelist n)
+./lisp/emacs-lisp/timer.el:101:(defun timer-set-idle-time (timer secs &optional repeat)
+./lisp/textmodes/texinfmt.el:3850:(put 'deftp 'texinfo-format 'texinfo-format-defun)
+./lisp/vc/pcvs.el:1832:(defun cvs-emerge-merge (b1 b2 base out)
+./lisp/custom.el:1668:(defun disable-theme (theme)
+./lisp/gnus/mm-view.el:649:(defun mm-view-pkcs7-decrypt (handle &optional from)
+./lisp/progmodes/ebnf2ps.el:4795:(defun ebnf-generate-one-or-more (one-or-more)
+./lisp/textmodes/paragraphs.el:366:(defun backward-paragraph (&optional arg)
+./lisp/textmodes/markdown-ts-mode.el:2584:(defun markdown-ts--fill-list-item (item justify)
+./doc/emacs/programs.texi:245:(@code{mark-defun}), which sets the mark at the end of the current
+./lisp/vc/diff-mode.el:2943:                     (setq eodefun nil)))
+./lisp/calc/calc-ext.el:2576:(defun math-mat-dimens (m)
+./lisp/emacs-lisp/bytecomp.el:2761:(defun byte-compile-file-form-with-no-warnings (form)
+./lisp/progmodes/js.el:1632:(defun js-jsx--match-tag-beg (limit)
+./lisp/transient.el:2754:(defun transient--suffix-predicate (spec)
+./doc/lispref/positions.texi:823:@defopt defun-prompt-regexp
+./lisp/transient.el:4651:(defun transient--mode-line-format ()
+./admin/gitmerge.el:274:(defun gitmerge-skip-commit-p (commit skips)
+./doc/lispref/processes.texi:117:@defun exec-suffixes
+./ChangeLog.4:85384:	(c-ts-mode--emacs-defun-at-point): Now that we recognize both parts of
+./lisp/org/org.el:14259:(defun org-timestamp-inactive (&optional arg)
+./lisp/progmodes/octave.el:95:  "C-c C-i C-f" #'octave-send-defun
+./lisp/erc/erc-track.el:1158:(defun erc-track-face-priority (face)
+./info/emacs.info:22242:     Move to end of current or following defun (‘end-of-defun’).
+./lisp/org/org.el:7958:(defun org-sort (&optional with-case)
+./lisp/term/xterm.el:899:(defun xterm--query (query handlers &optional no-async)
+./lisp/net/eudc.el:515:(defun eudc-display-records (records &optional raw-attr-names)
+./lisp/obsolete/idlw-help.el:1105:(defun idlwave-help-find-first-header (&optional _arg)
+./lisp/gnus/mm-util.el:604:(defun mm-insert-file-contents (filename &optional visit beg end replace
+./doc/misc/htmlfontify.texi:1242:(defun rtfm-build-source-docs (section srcdir destdir)
+./lisp/man.el:607:(defun Man-init-defvars ()
+./test/lisp/erc/erc-match-tests.el:205:(defun erc-match-tests--assert-face-absent (face end)
+./doc/lispref/windows.texi:1050:@defun window-resize window delta &optional horizontal ignore pixelwise
+./lisp/cedet/semantic/db-find.el:1280:(defun semanticdb-find-tags-external-children-of-type
+./lisp/obsolete/tpu-edt.el:838:(defun tpu-version nil
+./lisp/textmodes/reftex-cite.el:936:(defun reftex-restrict-bib-matches (found-list)
+./doc/lispref/commands.texi:4037:@defun discard-input
+./lisp/emacs-lisp/testcover.el:237:(defun testcover-enter (func _args body)
+./lisp/textmodes/bibtex.el:3296:(defun bibtex-initialize (&optional current force select)
+./doc/lispref/strings.texi:636:@end defun
+./doc/lispref/display.texi:3455:@end defun
+./lib-src/etags.c:3333:	   fvdef = fdefunname;	/* GNU macro */
+./lisp/org/ob-octave.el:76:(defun org-babel-execute:octave (body params &optional matlabp)
+./lisp/play/dunnet.el:1639:(defun dun-ne (_args)
+./lisp/calc/calc-units.el:1748:(defun calc-lu-minus (arg)
+./lisp/ses.el:4163:(defun ses-dashfill (value &optional span printer)
+./lisp/obsolete/pgg.el:341:(defun pgg-sign (&optional cleartext start end passphrase)
+./lisp/emacs-lisp/ewoc.el:566:(defun ewoc-get-hf (ewoc)
+./doc/lispref/markers.texi:169:@defun point-marker
+./doc/misc/transient.texi:2165:@end defun
+./lisp/image.el:1523:(defun image--rotate-map (map rotation size)
+./doc/misc/transient.texi:2265:@end defun
+./lisp/calendar/cal-menu.el:210:(defun calendar-mouse-view-other-diary-entries (&optional event)
+./lisp/net/tramp.el:5424:(defun tramp-expand-args (vec parameter &optional default &rest spec-list)
+./lisp/net/soap-client.el:877:(defun soap-resolve-references-for-xs-element (element wsdl)
+./doc/lispref/frames.texi:1318:@defun set-frame-size-and-position-pixelwise frame width height x y &optional gravity
+./lisp/emacs-lisp/eieio-core.el:143:(defun eieio--class-print-name (class)
+./lisp/progmodes/cc-guess.el:207:(defun c-guess-region-no-install (start end &optional accumulate)
+./lisp/hl-line.el:218:(defun hl-line-highlight ()
+./info/eintr.info: WARNING: stopped searching binary file after match (found "\0" byte around offset 329775)
+./lisp/term/haiku-win.el:181:  (defun haiku-get-numeric-enum (name)
+./lisp/vc/vc-git.el:280:(defun vc-git-checkout-model (_files) 'implicit)
+./lisp/textmodes/reftex-cite.el:62:(defun reftex-default-bibliography ()
+./lisp/obsolete/landmark.el:1161:(defun landmark-nslify-wts ()
+./lisp/org/ChangeLog.1:2575:	(org-export-define-derived-backend): Make defuns and update
+./lisp/obsolete/vc-mtn.el:300:(defun vc-mtn-annotate-extract-revision-at-line ()
+./lisp/calendar/diary-icalendar.el:2581:(defun di:float-sexp-to-recurrence (sexp)
+./lisp/cedet/ede/base.el:360:(defun ede-load-cache ()
+./lisp/net/net-utils.el:768:(defun finger (user host)
+./lisp/kmacro.el:1570:(defun kmacro-menu--refresh ()
+./lisp/progmodes/vhdl-mode.el:15373:(defun vhdl-speedbar-expand-package (text token indent)
+./lisp/gnus/gnus.el:4112:(defun gnus-slave (&optional arg)
+./lisp/org/org-agenda.el:4089:(defun org-agenda-mark-clocking-task ()
+./lisp/net/nsm.el:445:(defun nsm-protocol-check--export-kx (_host _port status &optional _settings)
+./lisp/org/ob-core.el:2398:(defun org-babel-read-element (element)
+./lisp/net/soap-inspect.el:281:(defun soap-inspect-xs-element (element)
+./lisp/gnus/gnus-msg.el:1126:(defun gnus-summary-handle-replysign ()
+./lisp/gnus/nnfolder.el:855:(defun nnfolder-read-folder (group)
+./lisp/textmodes/texinfmt.el:3885:(put 'defivarx 'texinfo-format 'texinfo-format-defunx)
+./test/manual/etags/ETAGS.good_7:4077:\def\defunheader #1#2{defunheader2701,89239
+./doc/misc/calc.texi:33811:@defun numvecp x
+./lisp/ChangeLog.13:12256:	(tramp-get-local-gid): New defuns.
+./lisp/textmodes/reftex-parse.el:376:(defun reftex-using-biblatex-p ()
+./doc/lispref/display.texi:4412:@defun find-font font-spec &optional frame
+./lisp/vc/pcvs.el:1109:(defun-cvs-mode (cvs-mode-checkout . NOARGS) (dir)
+./lisp/image/image-dired-tags.el:48:(defun image-dired-sane-db-file ()
+./src/ChangeLog.10:11141:	* eval.c (Fdefun, Fdefmacro): Use (defun . FN_NAME) in LOADHIST_ATTACH.
+./lisp/international/quail.el:139:(defun quail-title ()
+./lisp/gnus/gnus-sum.el:5559:(defun gnus-group-get-list-identifiers (group)
+./lisp/calc/calc-forms.el:578:(defun math-dt-before-p (dt1 dt2)
+./test/manual/etags/ETAGS.good_1:2224:(defun etags-recognize-tags-table 1208,49186
+./test/infra/android/test-controller.el:853:(defun ats-reverse-list (device)
+./test/lisp/emacs-lisp/bytecomp-tests.el:1622:      (defun zot ()
+./lisp/expand.el:396:(defun expand-jump-to-next-slot ()
+./lisp/emulation/viper-cmd.el:907:(defun viper-toggle-key-action ()
+./lisp/subr.el:6514:(defun remove-from-invisibility-spec (element)
+./lisp/emacs-lisp/edebug.el:3511:If there is no containing sexp that is not the top level defun,
+./lisp/net/ange-ftp.el:4590:(defun ange-ftp-real-find-backup-file-name (&rest args)
+./test/manual/etags/el-src/emacs/lisp/progmodes/etags.el:2034:(defun select-tags-table-select (button)
+./lisp/org/oc-csl.el:525:(defun org-cite-csl--no-citelinks-p (info)
+./lisp/calendar/diary-icalendar.el:2192:(defun di:parse-entry-type ()
+./doc/emacs/glossary.texi:329:The current defun is the defun (q.v.@:) that point is in.  If point is
+./lisp/mail/mail-utils.el:369:(defun mail-parse-comma-list ()
+./lisp/progmodes/project.el:1226:(defun project-root-find-file (filename)
+./lisp/isearchb.el:167:(defun isearchb-follow-char ()
+./lisp/net/eww.el:1586:(defun eww-forward-url ()
+./doc/lispref/text.texi:5714:@defun shr-insert-document dom
+./lisp/org/org-agenda.el:8580:(defun org-agenda-filter-show-all-re nil
+./lisp/custom.el:823:(defun customize-mark-as-set (symbol)
+./lisp/textmodes/table.el:2038:(defun table-heighten-cell (n &optional no-copy no-update)
+./lisp/custom.el:670:(defun custom-add-package-version (symbol version)
+./lisp/vc/emerge.el:1766:(defun emerge-previous-difference ()
+./lisp/bookmark.el:1670:(defun bookmark-write-file (file)
+./lisp/nxml/rng-match.el:735:(defun rng-map-element-attribute (function pattern accum &rest args)
+./lisp/emacs-lisp/lisp-mnt.el:230:(defun lm-code-start ()
+./lisp/nxml/rng-cmpct.el:791:(defun rng-c-parse-text ()
+./lisp/org/ox.el:2975:(defun org-export--expand-links (tree info)
+./lisp/window.el:6927:(defun window-swap-states (&optional window-1 window-2 size)
+./doc/lispref/frames.texi:329:@defun delete-terminal &optional terminal force
+./lisp/progmodes/cc-cmds.el:3348:(defun c-outline-level ()
+./lisp/calendar/icalendar.el:482:(defun ical:-lineno-from-error ()
+./lisp/obsolete/rlogin.el:224:(defun rlogin-directory-tracking-mode (&optional prefix)
+./test/lisp/emacs-lisp/lisp-tests.el:659:\(defun foo ()
+./lisp/array.el:759:(defun array--untabify-backward ()
+./lisp/progmodes/cc-cmds.el:3789:(defun c-progress-update ()
+./lisp/gnus/spam.el:929:(defun spam-backend-spam-registration-function (backend)
+./lisp/net/tramp.el:3614:(defun tramp-parse-sknownhosts (dirname)
+./lisp/gnus/gnus-art.el:5520:(defun gnus-mime-view-part-as-charset (&optional handle arg event)
+./lisp/erc/erc.el:6315:(defun erc--pfx-skip-word-fwd ()
+./lisp/international/ccl.el:277:(defun ccl-increment-ic (inc)
+./lisp/org/ob-sql.el:142:(defun org-babel-sql-dbstring-oracle (host port user password database)
+./lisp/calendar/cal-china.el:253:(defun calendar-chinese-compute-year (y)
+./lisp/progmodes/cc-guess.el:532:(defun c-guess-view (&optional with-name)
+./lisp/net/shr.el:2054:(defun shr--parse-srcset (srcset &optional width)
+./lisp/progmodes/verilog-mode.el:8382:(defun verilog-complete-word ()
+./doc/lispref/windows.texi:6337:@end defun
+./lisp/cedet/semantic/wisent/grammar.el:135:(defun wisent-grammar-EXPANDTAG (raw-tag)
+./lisp/textmodes/artist.el:3936:(defun artist-key-undraw-2points (_x _y)
+./etc/themes/modus-themes.el:4394:(defun modus-themes--variable-pitch-ui ()
+./test/lisp/emacs-lisp/hierarchy-tests.el:571:(defun hierarchy-examples-delayed--childrenfn (hier-elem)
+./lisp/mail/smtpmail.el:515:(defun smtpmail-maybe-append-domain (recipient)
+./lisp/calc/calc-arith.el:413:(defun math-known-negp (a)
+./lisp/nxml/rng-valid.el:270:(defun rng-set-document-type-and-validate (type-id)
+./lisp/obsolete/idlw-shell.el:2496:(defun idlwave-shell-clear-bp (bp &optional no-query)
+./lisp/vc/ediff-help.el:299:(defun ediff-customize ()
+./lisp/ps-print.el:6270:(defun ps-set-face-attribute (face effect)
+./lisp/progmodes/flymake.el:1977:(defun flymake-goto-diagnostic (pos)
+./doc/lispref/os.texi:2200:@defun days-to-time days
+./doc/misc/use-package.texi:692:  (defun ess-site-load-path ()
+./lisp/ses.el:2337:(defun ses-recalculate-cell (&optional curcell)
+./lisp/net/newst-treeview.el:1464:(defun newsticker-treeview-customize-current-feed ()
+./lisp/vc/vc-git.el:1632:(defun vc-git-find-revision (file rev buffer)
+./lisp/url/url-queue.el:109:(defun url-queue-run-queue ()
+./lisp/gnus/mml-smime.el:237:(defun mml-smime-openssl-encrypt-query ()
+./lisp/cedet/semantic/db-el.el:199:(defun semanticdb-elisp-sym->tag (sym &optional toktype)
+./lisp/org/ox-org.el:332:(defun org-org-publish-to-org (plist filename pub-dir)
+./doc/misc/cl.texi:2949:@defun cl-digit-char-p char radix
+./lisp/org/ox-man.el:416:(defun org-man-entity (entity _contents _info)
+./ChangeLog.5:2713:	(treesit--explorer-tree-mode-cleanup): New defun.
+./lisp/textmodes/table.el:3307:(defun table-insert-sequence (str n increment interval justify)
+./lisp/ido.el:2713:(defun ido-toggle-vc ()
+./lisp/calc/calc-math.el:252:(defun calc-arccosh (arg)
+./lisp/gnus/gnus-mh.el:50:(defun gnus-summary-save-article-folder (&optional arg)
+./lisp/erc/erc-list.el:84:(defun erc-list-insert-item (channel users topic)
+./doc/lispref/sequences.texi:1704:@end defun
+./test/manual/etags/CTAGS.good_update:4285:tag-re-match-p	el-src/emacs/lisp/progmodes/etags.el	/^(defun tag-re-match-p (re)$/
+./lisp/emacs-lisp/ert.el:2234:(defun ert--setup-results-buffer (stats listener)
+./lisp/printing.el:5797:(defun pr-insert-section-4 ()
+./lisp/calendar/time-date.el:148:(defun date-to-time (date)
+./lisp/textmodes/texinfmt.el:3802:(put 'defspec 'texinfo-format 'texinfo-format-defun)
+./test/lisp/progmodes/python-tests.el:2733:                (python-nav-end-of-defun)
+./lisp/calc/calc-nlfit.el:750:(defun calc-fit-hubbert-linear-curve (&optional sdv)
+./lisp/progmodes/cperl-mode.el:9219:(defun cperl-here-doc-spell ()
+./lisp/obsolete/longlines.el:324:(defun longlines-find-break-forward ()
+./lisp/transient.el:3274:(defun transient--do-noop ()
+./lisp/cedet/semantic/wisent/comp.el:1269:(defun wisent-augment-automaton ()
+./lisp/net/tramp.el:1639:(defun tramp-file-name-host-port (vec)
+./lisp/isearch.el:4298:(defun isearch-lazy-highlight-match (mb me)
+./lisp/textmodes/texinfmt.el:952:(defun texinfo-format-begin ()
+./doc/misc/eshell.texi:264:@end defun
+./lisp/gnus/gnus-sum.el:11425:(defun gnus-summary-mark-below (score mark)
+./doc/misc/gnus.texi:26061:@end defun
+./lisp/progmodes/cc-mode.el:1746:(defun c-after-change-escape-NL-in-string (beg end _old_len)
+./etc/themes/modus-themes.el:4301:(defun modus-themes-preview-mode-copy-color ()
+./lisp/org/org.el:12470:(defun org-fast-tag-selection (current-tags inherited-tags tag-table &optional todo-table)
+./lisp/cedet/ede/system.el:36:(defun ede-web-browse-home ()
+./lisp/simple.el:2474:(defun command-completion-using-modes-and-keymaps-p (symbol buffer)
+./lisp/transient.el:1756:  (declare (indent defun))
+./lisp/net/ange-ftp.el:4608:(defun ange-ftp-insert-directory (file switches &optional wildcard full)
+./lisp/server.el:445:(defun server--on-display-p (frame display)
+./lisp/completion-preview.el:577:(defun completion-preview--try-update ()
+./doc/misc/transient.texi:2629:@defun transient-default-value obj
+./lisp/net/ntlm.el:430:(defun ntlm-smb-passwd-hash (passwd)
+./lisp/transient.el:3386:(defun transient--do-scroll ()
+./lisp/net/tramp-adb.el:923:(defun tramp-adb-handle-get-remote-gid (vec id-format)
+./lisp/obsolete/inversion.el:373:(defun inversion-find-version (package)
+./lisp/window-x.el:81:(defun window-layout-rotate-clockwise (&optional window)
+./lisp/ses.el:2625:(defun ses-clear-cell-backward (count)
+./lisp/org/org.el:10398:(defun org-entry-is-done-p ()
+./lisp/expand.el:425:		      (beginning-of-defun)
+./doc/lispref/buffers.texi:405:@end defun
+./info/ede.info:814:     (defun MY-FILE-FOR-DIR (&optional dir)
+./lisp/gnus/gnus-salt.el:837:(defun gnus-tree-highlight-article (article face)
+./lisp/progmodes/gud.el:2162:(defun gud-jdb-skip-string-literal ()
+./lisp/ses.el:592:(defun ses-local-printer-compile (printer)
+./doc/misc/cc-mode.texi:6168:@end defun
+./configure~:61741:      print "/*", prefix defundef, macro, "*/"
+./lisp/term.el:1889:(defun term-write-input-ring ()
+./lisp/image-file.el:172:(defun image-file-call-underlying (function operation &rest args)
+./lisp/man.el:806:(defun Man-default-man-entry (&optional pos)
+./test/src/minibuf-tests.el:54:(defun minibuf-tests--memq-of-collection (collection)
+./lisp/erc/erc.el:5711:(defun erc--wrap-banlist-cmd (slashcmd)
+./doc/lispref/os.texi:919:@end defun
+./lisp/eshell/esh-mode.el:818:(defun eshell-beginning-of-output ()
+./lisp/system-taskbar.el:183:(defun system-taskbar-badge (&optional count)
+./lisp/emulation/viper-util.el:1094:(defun viper-set-syntax-preference (&optional symbol value)
+./ChangeLog.3:198893:	* lisp/progmodes/cc-cmds.el (c-defun-name): Use
+./lisp/gnus/gnus-ml.el:57:(defun turn-on-gnus-mailing-list-mode ()
+./doc/misc/htmlfontify.texi:1227:(defun rtfm-build-page-footer (file) "\nMAIN_CONTENT\n")
+./lisp/progmodes/python.el:2742:(defun python-nav--up-list (&optional dir)
+./doc/misc/cc-mode.texi:6457:@end defun
+./lisp/net/sasl.el:96:(defun sasl-client-properties (client)
+./lisp/emacs-lisp/byte-opt.el:583:(defun byte-optimize-let-form (head form for-effect)
+./lisp/progmodes/octave.el:903:(defun inferior-octave-dynamic-list-input-ring ()
+./doc/lispref/variables.texi:717:@defun symbol-value symbol
+./test/manual/etags/el-src/emacs/lisp/progmodes/etags.el:1465:(defun etags-tags-apropos (string) ; Doc string?
+./doc/misc/eieio.texi:947:@end defun
+./lisp/mail/mail-extr.el:635:(defun mail-extr-demarkerize (marker)
+./lisp/gnus/gnus.el:714:(defun gnus-splash ()
+./doc/lispref/windows.texi:7018:@end defun
+./ChangeLog.3:237064:	New defun.
+./lisp/org/org.el:9401:(defun org--check-org-structure-template-alist (&optional checklist)
+./lisp/org/org-footnote.el:548:(defun org-footnote-goto-definition (label &optional location)
+./lisp/outline.el:1957:(defun outline-cycle (&optional event)
+./lisp/epg.el:742:(defun epg-wait-for-status (context status-list)
+./lisp/cedet/semantic/wisent/comp.el:2192:(defun wisent-count-rr-conflicts (state)
+./lisp/org/org-macs.el:1005:(defun org-url-p (s)
+./lisp/vc/diff-mode.el:2844:(defun diff--iterate-hunks (max fun)
+./lisp/calc/calc-mtx.el:55:(defun math-col-matrix (a)
+./lisp/completion-preview.el:589:(defun completion-preview--show ()
+./lisp/emulation/viper-util.el:457:(defun viper-push-onto-ring (item ring-var)
+./lisp/erc/erc.el:7833:(defun erc--update-user-modes (string)
+./ChangeLog.5:28365:	* lisp/files-x.el (exec-suffixes): New defun.  (Bug#78886)
+./exec/configure:8161:    defundef = substr(arg[1], 2)
+./test/lisp/emacs-lisp/lisp-tests.el:626:  ;; Bob, newline, comment, newline, defun
+./lisp/org/org-lint.el:1118:(defun org-lint-invalid-keyword-syntax (_)
+./lisp/mh-e/mh-show.el:724:(defun mh-header-subject-font-lock (limit)
+./lisp/textmodes/tex-mode.el:562:(defun tex-font-lock-append-prop (prop)
+./lisp/nxml/nxml-parse.el:72:(defun nxml-parse-file (file)
+./doc/lispref/display.texi:9356:@end defun
+./lisp/nxml/rng-match.el:1225:(defun rng-transform-interleave-single (f subster ipattern)
+./lisp/progmodes/tcl.el:1474:(defun tcl-electric-hash (&optional count)
+./lisp/progmodes/vhdl-mode.el:11182:(defun vhdl-case-keyword (keyword)
+./lisp/simple.el:6929:(defun insert-buffer (buffer)
+./lisp/progmodes/cc-fonts.el:2962:(defun c-font-lock-objc-methods (limit)
+./lisp/apropos.el:526:(defun apropos-variable (pattern &optional do-not-all)
+./lisp/bookmark.el:493:(defun bookmark-update-last-modified (bookmark-name-or-record)
+./lisp/progmodes/python.el:6030:(defun python-imenu--build-tree (&optional min-indent prev-indent tree)
+./doc/lispref/symbols.texi:151:cell, is derived from the idea that @code{defun} gives the symbol its
+./lisp/hilit-chg.el:448:(defun hilit-chg-hide-changes (&optional beg end)
+./lisp/gnus/gnus.el:2924:(defun gnus-shutdown (symbol)
+./lisp/progmodes/gdb-mi.el:2074:(defun gdb-mi-quote (string)
+./lisp/gnus/gnus-int.el:464:(defun gnus-request-compact-group (group)
+./lisp/org/org-element.el:1351:(defun org-element--headline-raw-value (headline beg-offset end-offset)
+./lisp/ChangeLog.16:23339:	(ada-no-auto-case, ada-capitalize-word, ada-untab, ada-narrow-to-defun):
+./lisp/cedet/semantic/decorate/include.el:804:(defun semantic-decoration-unparsed-include-reference-reset (table)
+./lisp/eshell/em-hist.el:377:(defun eshell-get-history (index &optional ring)
+./lisp/emacs-lisp/byte-opt.el:1562:(defun byte-optimize-append (form)
+./doc/lispref/keymaps.texi:1228:@end defun
+Foo-Bar
+foobar
+foo_bar_baz
+adh-consult-fd-project
+consult-buffer
+consult-ripgrep
+find-file
+a.b
+axb
+a+b
+aab
+x$
+xy
+café
+CAFÉ
+cafe
+naïve
+über
+Straße
+STRASSE
+K kelvin
+k lower
+ſ long s
+path with space
+path	with tab
+Lib/Python
+lib-python3
+lib_test.py
+test_lib.py
+[brackets]
+(paren)
+{brace}
+a|b
+back\slash
+^caret
+dollar$sign
+%percent
+!bang
+&amp
+,comma
+=equals
+~tilde
+bb
+b{2}
+fooBar
+FOOBAR
+snake_case_name
+kebab-case-name
+CamelCaseName
+x.y.z
+share/icons/hicolor/48x48/apps/foo.png
+src/main.rs
+Ünïcödé-ファイル.txt
+日本語
+foo (bar)
+foo  bar
+foo\ bar
+end$
+a\b

@@ -1,0 +1,526 @@
+--- a/vendor/libghostty-vt/include/ghostty/vt/terminal.h
++++ b/vendor/libghostty-vt/include/ghostty/vt/terminal.h
+@@ -2084,6 +2084,64 @@
+                                       uint32_t cell_height_px);
+ 
+ /**
++ * Receives one run of cells a reflow moved together: from src_col of row
++ * src_row on, cells went to dst_col and on of row dst_row, until the next run
++ * of src_row. Every old row has a run at its start and one at each wrap put
++ * inside its text. Blanks after a row's text follow its last run, clamped to
++ * the new width. Runs come in order of both their old and their new cells.
++ *
++ * @ingroup terminal
++ */
++typedef void (*GhosttyReflowRunFn)(void* userdata,
++                                   uint32_t src_row,
++                                   uint16_t src_col,
++                                   uint32_t dst_row,
++                                   uint16_t dst_col);
++
++/**
++ * Where ghostty_terminal_resize_mapped() put the rows of one screen,
++ * scrollback included.
++ *
++ * Old rows count from the oldest one before the resize. After a reflow, the
++ * new rows runs name count from the first one written; the oldest `removed`
++ * of them are gone. Without a reflow no run is reported and every row keeps
++ * its number less `removed`.
++ *
++ * @ingroup terminal
++ */
++typedef struct {
++  /** Passed to run. */
++  void* userdata;
++  /** Called for each run during the resize. It must not use the terminal. */
++  GhosttyReflowRunFn run;
++  /** Set on success: the screen's rows before, 0 without such a screen. */
++  uint32_t old_rows;
++  /** Set on success: the screen's rows after, 0 without such a screen. */
++  uint32_t new_rows;
++  /** Set on success: rows removed from the top. */
++  uint32_t removed;
++  /** Set on success: whether the rows were reflowed. */
++  bool reflowed;
++} GhosttyReflowMap;
++
++/**
++ * Resize the terminal like ghostty_terminal_resize() and record where the
++ * rows of each screen went, whichever is active.
++ *
++ * @param primary The map of the primary screen to fill, or NULL
++ * @param alternate The map of the alternate screen to fill, or NULL
++ *
++ * @ingroup terminal
++ */
++GHOSTTY_API GhosttyResult ghostty_terminal_resize_mapped(GhosttyTerminal terminal,
++                                             uint16_t cols,
++                                             uint16_t rows,
++                                             uint32_t cell_width_px,
++                                             uint32_t cell_height_px,
++                                             GhosttyReflowMap* primary,
++                                             GhosttyReflowMap* alternate);
++
++/**
+  * Set an option on the terminal.
+  *
+  * Configures terminal callbacks and associated state such as the
+@@ -2446,6 +2504,18 @@
+     GhosttyPoint point,
+     GhosttyTrackedGridRef *out_ref);
+ 
++/**
++ * ghostty_terminal_grid_ref_track() on a screen that need not be the active
++ * one. A screen the terminal does not have returns GHOSTTY_INVALID_VALUE.
++ *
++ * @ingroup terminal
++ */
++GHOSTTY_API GhosttyResult ghostty_terminal_grid_ref_track_on(
++    GhosttyTerminal terminal,
++    GhosttyTerminalScreen screen,
++    GhosttyPoint point,
++    GhosttyTrackedGridRef *out_ref);
++
+ /**
+  * Convert a grid reference back to a point in the given coordinate system.
+  *
+--- a/vendor/libghostty-vt/src/lib_vt.zig
++++ b/vendor/libghostty-vt/src/lib_vt.zig
+@@ -319,6 +319,7 @@
+         @export(&c.terminal_reset, .{ .name = "ghostty_terminal_reset" });
+         @export(&c.terminal_clear_screen, .{ .name = "ghostty_terminal_clear_screen" });
+         @export(&c.terminal_resize, .{ .name = "ghostty_terminal_resize" });
++        @export(&c.terminal_resize_mapped, .{ .name = "ghostty_terminal_resize_mapped" });
+         @export(&c.terminal_set, .{ .name = "ghostty_terminal_set" });
+         @export(&c.terminal_vt_write, .{ .name = "ghostty_terminal_vt_write" });
+         @export(&c.terminal_vt_write_until_ground, .{ .name = "ghostty_terminal_vt_write_until_ground" });
+@@ -370,6 +371,7 @@
+         }
+         if (features.grid_introspection) {
+             @export(&c.terminal_grid_ref_track, .{ .name = "ghostty_terminal_grid_ref_track" });
++            @export(&c.terminal_grid_ref_track_on, .{ .name = "ghostty_terminal_grid_ref_track_on" });
+         }
+         if (features.snapshot) {
+             @export(&c.snapshot_encode, .{ .name = "ghostty_snapshot_encode" });
+--- a/vendor/libghostty-vt/src/terminal/PageList.zig
++++ b/vendor/libghostty-vt/src/terminal/PageList.zig
+@@ -459,6 +459,10 @@
+ /// specifically for scrollbar information so we can have the total size.
+ total_rows: usize,
+ 
++/// Rows removed from the top by the limits, ever (wrapping). A traced resize
++/// compares two readings to number the rows that are left.
++pruned_rows: usize = 0,
++
+ /// The list of tracked pins. These are kept up to date automatically.
+ tracked_pins: PinSet,
+ 
+@@ -1237,6 +1241,9 @@
+     /// resize/reflow behavior depends on the cursor position.
+     cursor: ?Cursor = null,
+ 
++    /// When set, the resize records where every row went.
++    trace: ?*ReflowTrace = null,
++
+     pub const Cursor = struct {
+         x: size.CellCountInt,
+         y: size.CellCountInt,
+@@ -1247,6 +1254,71 @@
+     };
+ };
+ 
++/// Where a resize put the rows. A reflow reports the runs of cells it moved
++/// together, in order: from `src_x` of the old row on, cells went to `dst_x`
++/// and on of the new row, until the next run of that old row. Every old row
++/// has a run at its start and one at each wrap put inside its text. The
++/// blanks after a row's text follow its last run, clamped to the new width.
++///
++/// A trace only reports. The resize moves every pin and leaves the same
++/// screen as without one.
++///
++/// Old rows are numbered from the first row before the resize. New rows are
++/// numbered from the first row the reflow wrote: `removed` of them were
++/// removed from the top afterwards. Without a reflow no run is reported and
++/// every row keeps its number less `removed`.
++pub const ReflowTrace = struct {
++    userdata: ?*anyopaque,
++    run: *const fn (
++        userdata: ?*anyopaque,
++        src_row: usize,
++        src_x: size.CellCountInt,
++        dst_row: usize,
++        dst_x: size.CellCountInt,
++    ) void,
++
++    /// Rows removed from the top after the reflow, or by a resize without one.
++    removed: usize = 0,
++
++    /// Whether the rows were reflowed.
++    reflowed: bool = false,
++
++    /// The old row being reflowed.
++    src_row: usize = 0,
++
++    /// The last run reported for `src_row`, null before its first.
++    last: ?struct {
++        src_x: usize,
++        dst_row: usize,
++        dst_x: usize,
++    } = null,
++
++    /// Cell `src_x` of the current old row goes to `dst_x` of new row
++    /// `dst_row`: a new run unless it continues the last one.
++    fn cell(self: *ReflowTrace, src_x: usize, dst_row: usize, dst_x: usize) void {
++        if (self.last) |last| {
++            if (last.dst_row == dst_row and
++                dst_x >= last.dst_x and
++                dst_x - last.dst_x == src_x - last.src_x) return;
++        }
++        self.last = .{ .src_x = src_x, .dst_row = dst_row, .dst_x = dst_x };
++        self.run(
++            self.userdata,
++            self.src_row,
++            @intCast(src_x),
++            dst_row,
++            @intCast(dst_x),
++        );
++    }
++
++    /// The current old row is reflowed.
++    fn nextRow(self: *ReflowTrace) void {
++        assert(self.last != null);
++        self.last = null;
++        self.src_row += 1;
++    }
++};
++
+ /// Resize
+ /// TODO: docs
+ pub fn resize(self: *PageList, opts: Resize) Allocator.Error!void {
+@@ -1271,6 +1343,14 @@
+     // its too easy to get the logic wrong in here.
+     self.viewport_pin_row_offset = null;
+ 
++    // Rows the limits remove before a reflow never reach it. The reflow resets
++    // this count to those removed after it.
++    const pruned_before = self.pruned_rows;
++    defer if (opts.trace) |trace| {
++        const pruned = self.pruned_rows -% pruned_before;
++        trace.removed = if (trace.reflowed) pruned - trace.removed else pruned;
++    };
++
+     if (!opts.reflow) {
+         try self.resizeWithoutReflow(opts);
+         // Shrinking the active row count turns former active rows into
+@@ -1298,7 +1378,7 @@
+         .gt => {
+             // We grow rows after cols so that we can do our unwrapping/reflow
+             // before we do a no-reflow grow.
+-            try self.resizeCols(cols, opts.cursor);
++            try self.resizeCols(cols, opts.cursor, opts.trace);
+             try self.resizeWithoutReflow(opts);
+         },
+ 
+@@ -1310,7 +1390,8 @@
+                 copy.cols = self.cols;
+                 break :opts copy;
+             });
+-            try self.resizeCols(cols, opts.cursor);
++            if (opts.trace) |trace| trace.removed = self.pruned_rows -% pruned_before;
++            try self.resizeCols(cols, opts.cursor, opts.trace);
+         },
+     }
+ 
+@@ -1335,8 +1416,13 @@
+     self: *PageList,
+     cols: size.CellCountInt,
+     cursor: ?Resize.Cursor,
++    trace: ?*ReflowTrace,
+ ) Allocator.Error!void {
+     assert(cols != self.cols);
++    if (trace) |t| {
++        t.reflowed = true;
++        t.src_row = t.removed;
++    }
+ 
+     // If we have a cursor position (x,y), then we try under any col resizing
+     // to keep the same number remaining active rows beneath it. This is a
+@@ -1463,7 +1549,9 @@
+                 self,
+                 row,
+                 if (preserved_cursor) |c| c.tracked_pin else null,
++                trace,
+             );
++            if (trace) |t| t.nextRow();
+ 
+             // Once we're done reflowing a page, we're done with it, so
+             // make it available for reuse (or destroy it). Making it
+@@ -1624,6 +1712,7 @@
+         list: *PageList,
+         row: Pin,
+         cursor_pin: ?*Pin,
++        trace: ?*ReflowTrace,
+     ) Allocator.Error!void {
+         const src_page: *Page = row.node.page();
+         const src_row = row.rowAndCell().row;
+@@ -1680,6 +1769,11 @@
+         // Defer processing of blank rows so that blank rows
+         // at the end of the page list are never written.
+         if (cols_len == 0) {
++            if (trace) |t| t.cell(
++                0,
++                self.total_rows - 1 + self.new_rows,
++                if (self.new_rows == 0) self.x else 0,
++            );
+             // If this blank row was a wrap continuation somehow
+             // then we won't need to write it since it should be
+             // a part of the previously written row.
+@@ -1708,6 +1802,10 @@
+ 
+         self.copyRowMetadata(src_row);
+ 
++        // The blanks of a row without text go where its first one goes, on
++        // the row before when that is full.
++        if (trace) |t| if (content_len == 0) t.cell(0, self.total_rows - 1, self.x);
++
+         var x: usize = 0;
+         while (x < cols_len) {
+             if (self.pending_wrap) {
+@@ -1734,6 +1832,18 @@
+                 self.page_row.wrap_continuation = true;
+             }
+ 
++            // A wide character does not fit in the last column: a spacer goes
++            // there and the character is written on the next row, which is
++            // where the trace reports it.
++            if (trace) |t| {
++                const spacer = cells[x].wide == .wide and
++                    self.page.size.cols > 1 and
++                    self.x == self.page.size.cols - 1;
++                if (x < content_len and !spacer) {
++                    t.cell(x, self.total_rows - 1, self.x);
++                }
++            }
++
+             // Fast path: bulk-copy a run of simple cells directly
+             // into the destination row. The vast majority of cells
+             // are narrow cells or complete wide pairs, have no
+@@ -4029,6 +4139,7 @@
+             self.total_rows += first.rows();
+             break :prune;
+         }
++        self.pruned_rows +%= first.rows();
+ 
+         // If we have a pin viewport cache then we need to update it.
+         if (self.viewport == .pin) viewport: {
+@@ -7026,6 +7137,7 @@
+             // by paths that already adjusted total_rows.
+             pagelist.erasePage(first);
+             pagelist.total_rows -= first_rows;
++            pagelist.pruned_rows +%= first_rows;
+             removed += first_rows;
+         }
+ 
+--- a/vendor/libghostty-vt/src/terminal/Screen.zig
++++ b/vendor/libghostty-vt/src/terminal/Screen.zig
+@@ -2016,6 +2016,9 @@
+     /// currently at a prompt. This detects OSC133 prompts lines and clears
+     /// them. If set to `.last`, only the most recent prompt line is cleared.
+     prompt_redraw: osc.semantic_prompt.Redraw = .false,
++
++    /// When set, the resize records where every row went.
++    trace: ?*PageList.ReflowTrace = null,
+ };
+ 
+ const resize_tw = tripwire.module(enum {
+@@ -2112,6 +2115,7 @@
+             .y = self.cursor.y,
+             .pin = self.cursor.page_pin,
+         },
++        .trace = opts.trace,
+     });
+ 
+     // No more failures are possible after this. Enforced by compiler
+@@ -2124,7 +2128,11 @@
+     // If we have no scrollback and we shrunk our rows, we must explicitly
+     // erase our history. This is because PageList always keeps at least
+     // a page size of history.
+-    if (self.no_scrollback) self.pages.eraseHistory(null);
++    if (self.no_scrollback) {
++        const total = self.pages.total_rows;
++        self.pages.eraseHistory(null);
++        if (opts.trace) |trace| trace.removed += total - self.pages.total_rows;
++    }
+ 
+     // If our cursor was updated, we do a full reload so all our cursor
+     // state is correct.
+--- a/vendor/libghostty-vt/src/terminal/Terminal.zig
++++ b/vendor/libghostty-vt/src/terminal/Terminal.zig
+@@ -3988,6 +3988,10 @@
+         width: u32,
+         height: u32,
+     } = null,
++
++    /// When set, they record where the rows of their screen went.
++    primary_trace: ?*PageList.ReflowTrace = null,
++    alternate_trace: ?*PageList.ReflowTrace = null,
+ };
+ 
+ pub const ResizeError = error{
+@@ -4089,6 +4093,7 @@
+         .rows = opts.rows,
+         .reflow = self.modes.get(.wraparound),
+         .prompt_redraw = self.flags.shell_redraws_prompt,
++        .trace = opts.primary_trace,
+     });
+ 
+     // Alternate screen, if it exists, doesn't reflow. The primary resize
+@@ -4102,6 +4107,7 @@
+                 .cols = opts.cols,
+                 .rows = opts.rows,
+                 .reflow = false,
++                .trace = opts.alternate_trace,
+             }) catch |err| break :resize err;
+ 
+             // Resize succeeded.
+--- a/vendor/libghostty-vt/src/terminal/c/main.zig
++++ b/vendor/libghostty-vt/src/terminal/c/main.zig
+@@ -185,6 +185,7 @@
+ pub const terminal_reset = terminal.reset;
+ pub const terminal_clear_screen = terminal.clearScreen;
+ pub const terminal_resize = terminal.resize;
++pub const terminal_resize_mapped = terminal.resize_mapped;
+ pub const terminal_set = terminal.set;
+ pub const terminal_vt_write = terminal.vt_write;
+ pub const terminal_vt_write_until_ground = terminal.vt_write_until_ground;
+@@ -228,6 +229,7 @@
+ pub const search_get_multi = search.get_multi;
+ pub const terminal_grid_ref = terminal.grid_ref;
+ pub const terminal_grid_ref_track = terminal.grid_ref_track;
++pub const terminal_grid_ref_track_on = terminal.grid_ref_track_on;
+ pub const terminal_point_from_grid_ref = terminal.point_from_grid_ref;
+ 
+ pub const snapshot_encode = snapshot.encode;
+--- a/vendor/libghostty-vt/src/terminal/c/terminal.zig
++++ b/vendor/libghostty-vt/src/terminal/c/terminal.zig
+@@ -1526,6 +1526,85 @@
+     return .success;
+ }
+ 
++/// C: GhosttyReflowMap
++pub const ReflowMap = extern struct {
++    userdata: ?*anyopaque,
++    run: ?*const fn (
++        userdata: ?*anyopaque,
++        src_row: u32,
++        src_col: u16,
++        dst_row: u32,
++        dst_col: u16,
++    ) callconv(lib.calling_conv) void,
++    old_rows: u32,
++    new_rows: u32,
++    removed: u32,
++    reflowed: bool,
++
++    fn rowsOf(t: *const ZigTerminal, key: ScreenSet.Key) u32 {
++        const screen = t.screens.get(key) orelse return 0;
++        return std.math.lossyCast(u32, screen.pages.total_rows);
++    }
++
++    fn report(
++        userdata: ?*anyopaque,
++        src_row: usize,
++        src_x: size.CellCountInt,
++        dst_row: usize,
++        dst_x: size.CellCountInt,
++    ) void {
++        const self: *const ReflowMap = @ptrCast(@alignCast(userdata.?));
++        (self.run orelse return)(
++            self.userdata,
++            std.math.lossyCast(u32, src_row),
++            src_x,
++            std.math.lossyCast(u32, dst_row),
++            dst_x,
++        );
++    }
++};
++
++/// `resize` that records where the rows of each screen went.
++pub fn resize_mapped(
++    terminal_: Terminal,
++    cols: size.CellCountInt,
++    rows: size.CellCountInt,
++    cell_width_px: u32,
++    cell_height_px: u32,
++    primary: ?*ReflowMap,
++    alternate: ?*ReflowMap,
++) callconv(lib.calling_conv) Result {
++    const wrapper = terminal_ orelse return .invalid_value;
++    const t = wrapper.terminal;
++    var traces: [2]PageList.ReflowTrace = undefined;
++    const keys = [2]ScreenSet.Key{ .primary, .alternate };
++    const maps = [2]?*ReflowMap{ primary, alternate };
++    for (&traces, keys, maps) |*trace, key, map_| {
++        trace.* = .{ .userdata = map_, .run = ReflowMap.report };
++        if (map_) |map| map.old_rows = ReflowMap.rowsOf(t, key);
++    }
++    wrapper.stream.handler.resize(.{
++        .cols = cols,
++        .rows = rows,
++        .cell_size_px = .{
++            .width = cell_width_px,
++            .height = cell_height_px,
++        },
++        .primary_trace = if (primary != null) &traces[0] else null,
++        .alternate_trace = if (alternate != null) &traces[1] else null,
++    }) catch |err| return switch (err) {
++        error.InvalidValue => .invalid_value,
++        error.OutOfMemory => .out_of_memory,
++    };
++    for (&traces, keys, maps) |*trace, key, map_| if (map_) |map| {
++        map.new_rows = ReflowMap.rowsOf(t, key);
++        map.removed = std.math.lossyCast(u32, trace.removed);
++        map.reflowed = trace.reflowed;
++    };
++
++    return .success;
++}
++
+ pub fn reset(terminal_: Terminal) callconv(lib.calling_conv) void {
+     const t: *ZigTerminal = (terminal_ orelse return).terminal;
+     t.fullReset();
+@@ -1826,11 +1905,22 @@
+     out_ref: ?*grid_ref_tracked_c.CTrackedGridRef,
+ ) callconv(lib.calling_conv) Result {
+     const wrapper = terminal_ orelse return .invalid_value;
++    return grid_ref_track_on(terminal_, wrapper.terminal.screens.active_key, pt, out_ref);
++}
++
++/// `grid_ref_track` on a screen that need not be the active one.
++pub fn grid_ref_track_on(
++    terminal_: Terminal,
++    key: TerminalScreen,
++    pt: point.Point.C,
++    out_ref: ?*grid_ref_tracked_c.CTrackedGridRef,
++) callconv(lib.calling_conv) Result {
++    const wrapper = terminal_ orelse return .invalid_value;
+     const out = out_ref orelse return .invalid_value;
+     out.* = null;
+ 
+     const t: *ZigTerminal = wrapper.terminal;
+-    const list = &t.screens.active.pages;
++    const list = &(t.screens.get(key) orelse return .invalid_value).pages;
+     const p = list.pin(.fromC(pt)) orelse return .invalid_value;
+     const tracked_pin = list.trackCell(p) catch return .out_of_memory;
+ 
+@@ -1842,8 +1932,8 @@
+     ref.* = .{
+         .alloc = alloc,
+         .terminal = wrapper,
+-        .screen_key = t.screens.active_key,
+-        .screen_generation = t.screens.generation(t.screens.active_key),
++        .screen_key = key,
++        .screen_generation = t.screens.generation(key),
+         .pin = tracked_pin,
+     };
+ 

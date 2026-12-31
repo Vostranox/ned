@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# The ned server as a systemd user unit: `server.autostart` installs it with ned-editor's path.
+
+[Unit]
+Description=Ned editor server
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ned-editor --fg-daemon
+Restart=on-failure
+# The default KillMode=control-group stays, so a crashed server's jobs go with it; the clipboard keeper
+# starts in a transient scope of its own (systemd-run --user --scope), so a copy outlives the stop.
+
+[Install]
+WantedBy=graphical-session.target

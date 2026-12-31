@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `diff`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/the-mikedavis/tree-sitter-diff"
+rev = "2520c3f934b3179bb540d23e0ef45f75304b5fed"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/the-mikedavis/tree-sitter-diff/tar.gz/2520c3f934b3179bb540d23e0ef45f75304b5fed"
+modified = false
+link = "static"
+
+[[grammar]]
+name = "diff"
+symbol = "tree_sitter_diff"
+dir = "."
+abi = 15
+
+[sha256]
+"LICENSE" = "bb98faf5a86e9458536a6c745e02b53775d01066f1e51dda4ae220a3c0b050f4"
+"src/parser.c" = "48a3973e7c0e60120c61d92184a67ac6da2d9227b20289aea1414f375ecd44bb"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

@@ -1,0 +1,261 @@
+{
+ "now": [
+  1796638932,
+  424556770
+ ],
+ "tz": "JST-9",
+ "entries": [
+  {
+   "name": ".hidden",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322800,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "a.o",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322861,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "broken-link",
+   "type": "l",
+   "mode": 511,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 7,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322922,
+    123456789
+   ],
+   "link": "missing",
+   "is_dir": false,
+   "broken": true
+  },
+  {
+   "name": "file10.txt",
+   "type": "-",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322983,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "file2.txt",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323044,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "link-to-file2",
+   "type": "l",
+   "mode": 511,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 9,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323105,
+    123456789
+   ],
+   "link": "file2.txt",
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "link-to-sub2",
+   "type": "l",
+   "mode": 511,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 4,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323166,
+    123456789
+   ],
+   "link": "sub2",
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "sub10",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323227,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "sub2",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323288,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "with space.md",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 12,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323349,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": ".",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 174,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767236400,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "..",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 6,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767232800,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  }
+ ]
+}

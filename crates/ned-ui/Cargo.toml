@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-ui"
+description = "The ned UI thread: application, startup, input and C-g, typing bypass, IME, clipboard and rescue"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+test-hooks = ["ned-platform/test-hooks"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }
+ned-render = { path = "../ned-render", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["gui"] }
+arc-swap = { workspace = true }
+crossbeam-channel = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+unicode-segmentation = { workspace = true }
+winit = { workspace = true }
+
+[dev-dependencies]
+ned-render = { path = "../ned-render", default-features = false, features = ["offscreen"] }
+tokio = { workspace = true }
+
+# AppKit needs the main thread. The test harness runs tests on other threads.
+[[test]]
+name = "mac_surface_layers"
+harness = false
+required-features = ["test-hooks"]
+
+[[test]]
+name = "windows_acrylic"
+harness = false
+required-features = ["test-hooks"]

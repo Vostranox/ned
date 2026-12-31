@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `cmake`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/uyha/tree-sitter-cmake"
+rev = "c7b2a71e7f8ecb167fad4c97227c838439280175"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/uyha/tree-sitter-cmake/tar.gz/c7b2a71e7f8ecb167fad4c97227c838439280175"
+modified = false
+link = "static"
+
+[[grammar]]
+name = "cmake"
+symbol = "tree_sitter_cmake"
+dir = "."
+abi = 14
+
+[sha256]
+"LICENSE" = "97334c0f9c0962b33cbe03223f584b8ed64c2d14419ce80cc2e945eb8d367d28"
+"src/parser.c" = "71843d5d805b60d2a1f16c56dd886f00da66e265e578e3226b4975a6b1a30784"
+"src/scanner.c" = "6f8973c8091994cf6b8eea8c8d88cc931464bc64c8f3dc7e3226db9973ac8270"
+"src/tree_sitter/alloc.h" = "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea"
+"src/tree_sitter/array.h" = "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

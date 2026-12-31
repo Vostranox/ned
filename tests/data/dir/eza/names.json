@@ -1,0 +1,1059 @@
+{
+ "now": [
+  1796638932,
+  459635390
+ ],
+ "tz": "JST-9",
+ "entries": [
+  {
+   "name": "#auto#",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 25,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322800,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "-d",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322861,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "-dash",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 27,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322922,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "..dotdot",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 23,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767322983,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": ".dotfile",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 22,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323044,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "0",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 28,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323105,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "00",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 29,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323166,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "007",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 30,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323227,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "1.0",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 31,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323288,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "1.0.0",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 32,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323349,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "1.001",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 33,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323410,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "1.02",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 34,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323471,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "A20",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 8,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323532,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "B",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 9,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323593,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "Dir2",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323654,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "Zebra",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 20,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323715,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "_under",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 24,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323776,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323837,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a 3",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 11,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323898,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a01",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767323959,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a1",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 2,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324020,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a1.10",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 6,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324081,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a1.9",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 7,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324142,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a10",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 5,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324203,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a2",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 4,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324264,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "apple",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 21,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324325,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "a~",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 1,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324386,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "big",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 10,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324447,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "dir10",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324508,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "dir9",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324569,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "dirA",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 0,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324630,
+    123456789
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "file.1",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 40,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324691,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "file.10",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 41,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324752,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "file.2",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 42,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324813,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "foo",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 16,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324874,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "foo-0.9.tar.gz",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 15,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324935,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "foo-1.0.tar.gz",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 14,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767324996,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "foo.tar",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 13,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325057,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "foo.tar.gz",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 12,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325118,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "v1.10.0",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 39,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325179,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "v1.2.3",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 38,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325240,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "v1.2.3-rc1",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 37,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325301,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "x-y",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 18,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325362,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "xY",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 19,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325423,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "x_y",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 17,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325484,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "~tilde",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 26,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325545,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "é-accent",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 35,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325606,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "日本",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 36,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767325667,
+    123456789
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": ".",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 472,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767236400,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "..",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 6,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767232800,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  }
+ ]
+}

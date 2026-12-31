@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "CMake"
+files = ["*.cmake", "CMakeLists.txt"]
+injection = "cmake"
+errors = "override"
+
+[grammar]
+name = "cmake"
+
+[queries]
+highlights = "ned/cmake/highlights.scm"
+injections = "ned/cmake/injections.scm"
+textobjects = "ned/cmake/textobjects.scm"
+folds = "ned/cmake/folds.scm"
+rainbows = "ned/cmake/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 64.5
+comment_nodes = ["line_comment", "bracket_comment"]
+string_nodes = ["quoted_argument", "bracket_argument"]

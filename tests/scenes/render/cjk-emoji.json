@@ -1,0 +1,152 @@
+{
+  "description": "Clusters and fallback: CJK from the pinned CJK face in two cells each, colour emoji fitted to two cells, ZWJ and skin-tone sequences and a flag as one ligature from the colour font, a keycap and VS16, text presentation with VS15, decomposed combining marks shaped onto their base next to the precomposed letters, Hebrew from its fallback face, a character no face has (the missing-glyph box), and a box cursor over a wide character",
+  "fonts": "render.conf",
+  "font": {
+    "fallback_lang": "ja"
+  },
+  "cols": 56,
+  "rows": 10,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#96a6c8"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#87bc61"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        56,
+        9
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "cjk:   ",
+              "style": 1
+            },
+            {
+              "text": "日本語のテキスト 漢字 中文「東京都」。"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "full:  ",
+              "style": 1
+            },
+            {
+              "text": "ＡＢ１２ー and ASCII side by side"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "emoji: ",
+              "style": 1
+            },
+            {
+              "text": "👍 🦀 ✨ 🔥 ✅ 🚀 in two cells each"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "zwj:   ",
+              "style": 1
+            },
+            {
+              "text": "👩‍💻 👨‍👩‍👧 skin 👍🏽 flag 🇯🇵 keycap 1️⃣"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "vs:    ",
+              "style": 1
+            },
+            {
+              "text": "❤️ (VS16) ❤ (text) ✨︎ (VS15)"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "marks: ",
+              "style": 1
+            },
+            {
+              "text": "é ñ ä ô (decomposed) é ñ ä ô (precomposed)"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "rtl:   ",
+              "style": 1
+            },
+            {
+              "text": "שלום from Noto Sans Hebrew"
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "none:  ",
+              "style": 1
+            },
+            {
+              "text": "猫 has no pinned face",
+              "style": 4
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " cjk-emoji.json",
+            "style": 3
+          }
+        ],
+        "extend": 3
+      },
+      "cursors": [
+        {
+          "row": 0,
+          "col": 9,
+          "cells": 2,
+          "shape": "box",
+          "style": 2
+        }
+      ]
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

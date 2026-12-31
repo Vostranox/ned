@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Makefile"
+files = ["Makefile", "makefile", "GNUmakefile", "*.mk", "*.make", "*.mak"]
+interpreters = ["make|gmake"]
+injection = "make|makefile|mk"
+
+[grammar]
+git = "https://github.com/alemuller/tree-sitter-make"
+rev = "a4b9187417d6be349ee5fd4b6e77b4172c6827dd"
+
+# Recipes require literal tabs.
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["$=", "."],
+    ["'`", "\""],
+]
+
+[comment]
+start = "#"
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "tab"
+use_tabs = true
+
+[mode]
+name = "makefile"
+
+[queries]
+highlights = "ned/make/highlights.scm"
+injections = "ned/make/injections.scm"
+folds = "ned/make/folds.scm"

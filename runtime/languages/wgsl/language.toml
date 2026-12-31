@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "WGSL"
+files = ["*.wgsl"]
+injection = "wgsl"
+
+[grammar]
+git = "https://github.com/szebniok/tree-sitter-wgsl"
+rev = "272e89ef2aeac74178edb9db4a83c1ffef80a463"
+
+# Syntax from wgsl-mode.
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|", "."],
+    ["*", ". 23n"],
+    ["/", ". 124b"],
+    ["@", "_"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "wgsl"
+
+[queries]
+highlights = "ned/wgsl/highlights.scm"
+injections = "ned/wgsl/injections.scm"
+textobjects = "ned/wgsl/textobjects.scm"
+tags = "ned/wgsl/tags.scm"
+rainbows = "ned/wgsl/rainbows.scm"
+folds = "ned/wgsl/folds.scm"

@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "abi": {
+    "target": "x86_64",
+    "os": "linux",
+    "environment": "gnu",
+    "pointer_size": 8,
+    "usize_size": 8,
+    "max_alignment": 16,
+    "endian": "little"
+  },
+  "library_version": "0.1.0-dev",
+  "commit": null,
+  "types": {
+    "GhosttyCell": {
+      "kind": "packed",
+      "size": 8,
+      "align": 8,
+      "underlying": "u64",
+      "bits": {
+        "content_tag": {
+          "lsb": 0,
+          "width": 2,
+          "type": "GhosttyCellContentTag"
+        },
+        "content": {
+          "lsb": 2,
+          "width": 24,
+          "kind": "union",
+          "tag": "content_tag",
+          "arms": {
+            "CODEPOINT": {
+              "kind": "packed",
+              "width": 24,
+              "bits": {
+                "codepoint": {
+                  "lsb": 0,
+                  "width": 21,
+                  "type": "u21"
+                }
+              }
+            },
+            "CODEPOINT_GRAPHEME": {
+              "kind": "packed",
+              "width": 24,
+              "bits": {
+                "codepoint": {
+                  "lsb": 0,
+                  "width": 21,
+                  "type": "u21"
+                }
+              }
+            },
+            "BG_COLOR_PALETTE": {
+              "kind": "packed",
+              "width": 24,
+              "bits": {
+                "index": {
+                  "lsb": 0,
+                  "width": 8,
+                  "type": "GhosttyColorPaletteIndex"
+                }
+              }
+            },
+            "BG_COLOR_RGB": {
+              "kind": "packed",
+              "width": 24,
+              "bits": {
+                "r": {
+                  "lsb": 0,
+                  "width": 8,
+                  "type": "u8"
+                },
+                "g": {
+                  "lsb": 8,
+                  "width": 8,
+                  "type": "u8"
+                },
+                "b": {
+                  "lsb": 16,
+                  "width": 8,
+                  "type": "u8"
+                }
+              }
+            }
+          }
+        },
+        "style_id": {
+          "lsb": 26,
+          "width": 16,
+          "type": "GhosttyStyleId"
+        },
+        "wide": {
+          "lsb": 42,
+          "width": 2,
+          "type": "GhosttyCellWide"
+        },
+        "protected": {
+          "lsb": 44,
+          "width": 1,
+          "type": "bool"
+        },
+        "hyperlink": {
+          "lsb": 45,
+          "width": 1,
+          "type": "bool"
+        },
+        "semantic_content": {
+          "lsb": 46,
+          "width": 2,
+          "type": "GhosttyCellSemanticContent"
+        }
+      }
+    }
+  }
+}

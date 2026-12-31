@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B18]
+title = "key→present while a compile streams 100 MB/s; after a 300 ms Lua stall during the flood, no following batch > 4 ms"
+gate = "laptop; CI variant B18-core"
+
+[[B18.limit]]
+name = "flood_key_to_present_p50"
+max = 3.0
+unit = "ms"
+
+[[B18.limit]]
+name = "flood_key_to_present_p99"
+max = 16.0
+unit = "ms"
+
+[[B18.limit]]
+name = "flood_batch_after_stall"
+max = 4.0
+unit = "ms"
+
+# Low throughput can hide input lag. Count bytes reaching the buffer (1 MB = 1,000,000 bytes).
+[[B18.limit]]
+name = "flood_rate"
+min = 2.0
+unit = "MB/s"

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Just"
+files = ["Justfile", "justfile", ".justfile", ".Justfile", "*.just"]
+interpreters = ["just"]
+injection = "just|justfile"
+
+[grammar]
+git = "https://github.com/poliorcetics/tree-sitter-just"
+rev = "00859eebfb774d371af174ea1e582d46e697b469"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["'`", "\""],
+    ["-", "_"],
+    [":=", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "just"
+
+[queries]
+highlights = "helix/just/highlights.scm"
+injections = "helix/just/injections.scm"
+locals = "helix/just/locals.scm"
+textobjects = "helix/just/textobjects.scm"
+tags = "ned/just/tags.scm"
+folds = "helix/just/folds.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["string", "external_command"]

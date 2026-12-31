@@ -1,0 +1,120 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -17,6 +17,8 @@
+ mod state;
+ mod worker;
+ 
++pub const IMAGE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
++
+ /// The reader drains foreign offers with its own size limit and deadline.
+ pub enum Selection {
+     /// This client still serves the original bytes.
+@@ -63,6 +65,11 @@
+         self.ask(worker::Command::Load, deadline)
+     }
+ 
++    /// Receive an offered image without passing its bytes through a text conversion.
++    pub fn load_image(&self, deadline: Instant) -> Result<Selection> {
++        self.ask(worker::Command::LoadImage, deadline)
++    }
++
+     /// Store to a clipboard.
+     ///
+     /// Stores to a clipboard on a last observed seat.
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -154,7 +154,7 @@
+     }
+ 
+     /// Hand the receive pipe to the reader so an idle owner cannot keep a transfer alive.
+-    pub fn load_selection(&mut self, ty: SelectionTarget) -> Result<Selection> {
++    pub fn load_selection(&mut self, ty: SelectionTarget, image: bool) -> Result<Selection> {
+         if let Some(text) = self.owned_selection(ty) {
+             return Ok(Selection::Owned(text));
+         }
+@@ -171,7 +171,7 @@
+             return Err(Error::new(ErrorKind::Other, "client doesn't have focus"));
+         }
+ 
+-        let (read_pipe, mime_type) = match ty {
++        let (read_pipe, plain) = match ty {
+             SelectionTarget::Clipboard => {
+                 let selection = seat
+                     .data_device
+@@ -179,19 +179,23 @@
+                     .and_then(|data| data.data().selection_offer())
+                     .ok_or_else(|| Error::new(ErrorKind::Other, "selection is empty"))?;
+ 
+-                let mime_type =
+-                    selection.with_mime_types(MimeType::find_allowed).ok_or_else(|| {
+-                        Error::new(ErrorKind::NotFound, "supported mime-type is not found")
+-                    })?;
+-
++                let mime_type = selection.with_mime_types(|offered| {
++                    if image {
++                        crate::IMAGE_TYPES.iter().find(|&&mime| offered.iter().any(|s| s == mime))
++                            .map(|mime| mime.to_string())
++                    } else {
++                        MimeType::find_allowed(offered).map(|mime| mime.to_string())
++                    }
++                }).ok_or_else(|| Error::new(ErrorKind::NotFound, "supported mime-type is not found"))?;
++                let plain = mime_type.starts_with("text/plain");
+                 (
+-                    selection.receive(mime_type.to_string()).map_err(|err| match err {
++                    selection.receive(mime_type).map_err(|err| match err {
+                         DataOfferError::InvalidReceive => {
+                             Error::new(ErrorKind::Other, "offer is not ready yet")
+                         },
+                         DataOfferError::Io(err) => err,
+                     })?,
+-                    mime_type,
++                    plain,
+                 )
+             },
+             SelectionTarget::Primary => {
+@@ -206,14 +210,14 @@
+                         Error::new(ErrorKind::NotFound, "supported mime-type is not found")
+                     })?;
+ 
+-                (selection.receive(mime_type.to_string())?, mime_type)
++                (selection.receive(mime_type.to_string())?, mime_type != MimeType::Utf8String)
+             },
+         };
+ 
+         // SAFETY: read_pipe owns the descriptor until after the duplicate is made.
+         let fd = unsafe { BorrowedFd::borrow_raw(read_pipe.as_raw_fd()) };
+         let file = std::fs::File::from(fd.try_clone_to_owned()?);
+-        Ok(Selection::Pipe(file, mime_type != MimeType::Utf8String))
++        Ok(Selection::Pipe(file, plain))
+     }
+ 
+     fn send_request(&mut self, ty: SelectionTarget, write_pipe: WritePipe, mime: String) {
+--- a/src/worker.rs
++++ b/src/worker.rs
+@@ -33,6 +33,7 @@
+     StorePrimary(String),
+     /// Load data from a clipboard, replying on the load's own channel.
+     Load(Sender<Result<Selection>>),
++    LoadImage(Sender<Result<Selection>>),
+     /// Load primary selection, replying on the load's own channel.
+     LoadPrimary(Sender<Result<Selection>>),
+     /// What the clipboard still holds, replying on the query's own channel.
+@@ -73,12 +74,15 @@
+                         state.store_selection(SelectionTarget::Clipboard, contents);
+                     },
+                     Command::Load(reply) if state.data_device_manager_state.is_some() => {
+-                        let _ = reply.send(state.load_selection(SelectionTarget::Clipboard));
++                        let _ = reply.send(state.load_selection(SelectionTarget::Clipboard, false));
+                     },
+                     Command::LoadPrimary(reply) if state.data_device_manager_state.is_some() => {
+-                        let _ = reply.send(state.load_selection(SelectionTarget::Primary));
++                        let _ = reply.send(state.load_selection(SelectionTarget::Primary, false));
+                     },
+-                    Command::Load(reply) | Command::LoadPrimary(reply) => {
++                    Command::LoadImage(reply) if state.data_device_manager_state.is_some() => {
++                        let _ = reply.send(state.load_selection(SelectionTarget::Clipboard, true));
++                    },
++                    Command::Load(reply) | Command::LoadPrimary(reply) | Command::LoadImage(reply) => {
+                         let _ = reply.send(Err(Error::new(
+                             ErrorKind::Other,
+                             "requested selection is not supported",

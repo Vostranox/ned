@@ -1,0 +1,7 @@
+It's a "quoted (phrase) here" and 'single one' too.
+Don't touch Bob's "keys", said `ann` (twice).
+He said \"not this\" but "this one" and it's 'fine'.
+A *starred* word, a _plain_ one, and |pipes| around.
+
+Lists: (one [two {three} two] one) and <angle> marks.
+The cat's toy isn't 'lost', it's "hidden (under the bed)".

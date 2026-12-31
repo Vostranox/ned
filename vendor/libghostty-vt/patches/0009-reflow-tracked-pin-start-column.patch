@@ -1,0 +1,73 @@
+--- a/vendor/libghostty-vt/src/terminal/PageList.zig
++++ b/vendor/libghostty-vt/src/terminal/PageList.zig
+@@ -1651,6 +1651,7 @@
+         // rather than pages since a node owns exactly one page; this
+         // is cheaper and avoids `page()` restoring unrelated
+         // compressed nodes purely for a comparison.
++        const content_len = cols_len;
+         var row_has_pins = false;
+         {
+             const pin_keys = list.tracked_pins.keys();
+@@ -1662,18 +1663,9 @@
+ 
+                 if (cursor_pin != null and p == cursor_pin.?) continue;
+ 
+-                // If this pin is in the blanks on the right and past the end
+-                // of the dst col width then we move it to the end of the dst
+-                // col width instead.
+-                if (p.x >= cols_len) p.x = @min(
+-                    p.x,
+-                    self.page.size.cols - 1 - self.x,
+-                );
+-
+-                // We increase our col len to at least include this pin.
+-                // This ensures that blank rows with pins are processed,
+-                // so that the pins can be properly remapped.
+-                cols_len = @max(cols_len, p.x + 1);
++                // Reflow through the first blank after the text. Only then
++                // do we know how much space remains on its destination row.
++                if (p.x >= content_len) cols_len = content_len + 1;
+             }
+         }
+ 
+@@ -1719,6 +1711,23 @@
+         var x: usize = 0;
+         while (x < cols_len) {
+             if (self.pending_wrap) {
++                // The text fills the row. Keep trailing pins on its last
++                // cell. Only the cursor can require a row of padding.
++                if (x == content_len) {
++                    var wrap_cursor = false;
++                    for (list.tracked_pins.keys()) |p| {
++                        if (p.node != row.node or p.y != src_y) continue;
++                        if (p == cursor_pin) {
++                            wrap_cursor = true;
++                            continue;
++                        }
++                        p.node = self.node;
++                        p.x = self.x;
++                        p.y = self.y;
++                    }
++                    if (!wrap_cursor) break;
++                }
++
+                 self.page_row.wrap = true;
+                 try self.cursorScrollOrNewPage(list, cap);
+                 self.copyRowMetadata(src_row);
+@@ -1750,9 +1759,13 @@
+             if (row_has_pins) {
+                 const pin_keys = list.tracked_pins.keys();
+                 for (pin_keys) |p| {
+-                    if (p.node != row.node or
+-                        p.y != src_y or
+-                        p.x != x) continue;
++                    if (p.node != row.node or p.y != src_y) continue;
++                    if (x == content_len and p.x >= content_len and p != cursor_pin) {
++                        const last = content_len +| (self.page.size.cols - 1 - self.x);
++                        p.x = @min(p.x, last);
++                        cols_len = @max(cols_len, p.x + 1);
++                    }
++                    if (p.x != x) continue;
+ 
+                     p.node = self.node;
+                     p.x = self.x;

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B36]
+title = "1 000 cursors on 50 MB with a Lua each body that reads a span and an anchor"
+gate = "A/B + laptop"
+
+[[B36.limit]]
+name = "lua_each_1000_cursors"
+max = 10.0
+unit = "ms"
+provisional = true

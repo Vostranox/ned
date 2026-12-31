@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Before hook for test_tools::git_wrapper.
+# Before `add`, let another process write the index first, as an agent racing ned would: while the
+# file "$NED_TEST_MEDDLE_TRIGGER" exists, the next `add` removes it and runs
+# `git add -- "$NED_TEST_MEDDLE"` right before the command itself.
+case " $* " in
+  *" add "*)
+    if [ -n "${NED_TEST_MEDDLE_TRIGGER:-}" ] && [ -e "$NED_TEST_MEDDLE_TRIGGER" ]; then
+      rm -f "$NED_TEST_MEDDLE_TRIGGER"
+      git add -- "$NED_TEST_MEDDLE"
+    fi ;;
+esac

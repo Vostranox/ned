@@ -1,0 +1,22 @@
+# List only direct children of the root and docs/.
+.cargo
+.clippy.toml
+.gitattributes
+.github
+.gitignore
+.rustfmt.toml
+Cargo.lock
+Cargo.toml
+LICENSE
+README.md
+crates
+docs
+examples
+runtime
+tests
+vendor
+xtask
+
+docs/guides
+docs/legal
+docs/plugins

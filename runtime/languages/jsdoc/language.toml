@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "JSDoc"
+files = []
+injection = "jsdoc"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-jsdoc"
+rev = "658d18dcdddb75c760363faa4963427a7c6b52db"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+]
+
+[indent]
+engine = "relative"
+offset = 2
+
+[queries]
+highlights = "ned/jsdoc/highlights.scm"
+injections = "ned/jsdoc/injections.scm"

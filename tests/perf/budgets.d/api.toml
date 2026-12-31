@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B22]
+title = "ned-api requests (ping, a read, an edit, an agent's command); CLI round trip; `ned FILE` hand-off, with the real ned binary"
+gate = "laptop"
+
+[[B22.limit]]
+name = "api_request"
+max = 0.5
+unit = "ms"
+
+[[B22.limit]]
+name = "api_read"
+max = 0.5
+unit = "ms"
+
+[[B22.limit]]
+name = "api_edit"
+max = 0.5
+unit = "ms"
+
+[[B22.limit]]
+name = "api_agent_command"
+max = 0.5
+unit = "ms"
+
+[[B22.limit]]
+name = "cli_round_trip"
+max = 2.5
+unit = "ms"
+
+[[B22.limit]]
+name = "handoff"
+max = 2.0
+unit = "ms"

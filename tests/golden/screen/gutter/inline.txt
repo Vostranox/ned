@@ -1,0 +1,23 @@
+ 2 line·1
+ 1 line·2
+   line·3
+3  line·3·changed
+ 1 line·4
+ 2 line·5
+ 3 line·6
+ 4 line·7
+ 5 line·8
+ 6 line·9
+ 7 line·10
+ 8 line·11
+ 9 line·12
+10 line·13
+11 line·14
+12 line·15
+13 line·16
+14 line·17
+15 line·18
+16 line·19
+17 line·20
+  demo/a.txt  3:0                                   Text  ⋯2  UTF-8/LF   main
+

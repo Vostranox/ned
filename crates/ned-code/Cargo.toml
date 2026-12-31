@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-code"
+description = "ned LSP integration and the diagnostics UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["lua54"]
+lua54 = ["ned-lua/lua54"]
+luajit = ["ned-lua/luajit"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-core = { path = "../ned-core", default-features = false }
+ned-lang = { path = "../ned-lang", default-features = false }
+ned-lua = { path = "../ned-lua", default-features = false }
+ned-lsp = { path = "../ned-lsp", default-features = false }
+ned-complete = { path = "../ned-complete", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys"] }
+ned-proc = { path = "../ned-proc", default-features = false }
+futures-util = { workspace = true }
+parking_lot = { workspace = true }
+rustc-hash = { workspace = true }
+serde_json = { workspace = true }
+slotmap = { workspace = true }
+smallvec = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }
+tracing = { workspace = true }
+unicode-segmentation = { workspace = true }
+xxhash-rust = { workspace = true }
+
+[dev-dependencies]
+ned-app = { path = "../ned-app", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }

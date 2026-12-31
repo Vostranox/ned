@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B25]
+title = "anchor/interval update at 100 k; decoration bulk 10 k; key resolution; option read and theme parse; undo plans, merges and pruning within B29's batch"
+gate = "A/B"
+
+[[B25.limit]]
+name = "anchor_update_100k"
+max = 1.0
+unit = "us"
+
+[[B25.limit]]
+name = "anchor_update_grouped_100k"
+max = 1.0
+unit = "us"
+
+[[B25.limit]]
+name = "interval_update_100k"
+max = 1.0
+unit = "us"
+
+[[B25.limit]]
+name = "interval_update_mixed_100k"
+max = 2.0
+unit = "us"
+
+[[B25.limit]]
+name = "decoration_bulk_10k"
+max = 2.0
+unit = "ms"
+
+[[B25.limit]]
+name = "decoration_bulk_data_10k"
+max = 2.0
+unit = "ms"
+
+[[B25.limit]]
+name = "undo_plan_across_16k"
+max = 16.0
+unit = "ms"
+
+[[B25.limit]]
+name = "undo_segment_merge_32k"
+max = 5.0
+unit = "us"
+
+[[B25.limit]]
+name = "undo_region_first_80k"
+max = 16.0
+unit = "ms"
+
+[[B25.limit]]
+name = "undo_prune_pass"
+max = 16.0
+unit = "ms"
+
+[[B25.limit]]
+name = "key_resolution"
+max = 5.0
+unit = "us"
+
+[[B25.limit]]
+name = "option_read"
+max = 50.0
+unit = "ns"
+
+[[B25.limit]]
+name = "theme_parse"
+max = 1.0
+unit = "ms"

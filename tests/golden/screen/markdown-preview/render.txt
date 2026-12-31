@@ -1,0 +1,44 @@
+1  #·Preview·*demo*
+ 1
+ 2 Some·**bold**·text,·`code`·and·a·
+   [link](other.md).
+ 3
+ 4 ##·Table
+ 5
+ 6 |·Name·|·Age·|
+ 7 |:-----|----:|
+ 8 |·Ada··|·36··|
+ 9
+10 ```rust
+11 fn·main()·{}
+12 ```
+13
+14 -·one
+15 -·[·]·two
+16 -·[x]·three
+17
+18 3.·third
+19 4.·fourth
+
+  Preview demo
+  ──────────────────────────────────
+
+  Some bold text, code and a link.
+
+  Table
+  ──────────────────────────────────
+
+  ╭──────┬─────╮
+  │ Name │ Age │
+  ├──────┼─────┤
+  │ Ada  │  36 │
+  ╰──────┴─────╯
+
+                                 rust
+    fn main() {}
+
+
+    • one
+    ☐ two
+ N   README.md  1:0                                     Markdown  ⋯2  UTF-8/LF
+

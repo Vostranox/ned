@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# The label tests in crates/ned-code/src/completion/label.rs and the PNG scenes
+# complete/popup_* replay these textDocument/completion replies from real servers.
+
+suite = "lsp-completion"
+feeds = ["cargo test -p ned-code", "png complete"]
+
+notes = [
+  "Recorded headlessly with a small JSON-RPC client sending ned's completion capabilities (snippets, Markdown documentation, labelDetails, insert-replace; clangd's with resolve of documentation/detail/additionalTextEdits, which clangd ignores, rust-analyzer's with resolve of additionalTextEdits only, as ned now sends them) and, unless noted, signature help, at `v.` after `std::vector<int> v;` (C++), `v.` after `let mut v: Vec<u32>` and `p.` on a struct with fields and methods (Rust).",
+  "`score` and rust-analyzer's `data` (absolute paths of the scratch project) were dropped; rust-analyzer-vec keeps the members of `Vec` (no chained `iter().…` items); clangd-vector-bundled keeps four items.",
+  "clangd's documentation is libstdc++'s Doxygen text (GPL-3.0 with the GCC runtime library exception), a few lines per item, as clangd sends it.",
+  "rust-analyzer's documentation is the Rust standard library's doc comments (MIT OR Apache-2.0), as rust-analyzer sends them.",
+]
+
+[capture]
+date = "2026-11-12"
+machine = "Linux x86_64"
+
+[files]
+"clangd-vector.json" = "clangd 22.1.8 --header-insertion=never --completion-style=detailed, signature help announced: one item per overload"
+"clangd-vector-bundled.json" = "clangd 22.1.8 --header-insertion=never (no --completion-style), signature help announced: overloads bundled, `[2 overloads]`"
+"clangd-point.json" = "clangd 22.1.8 --completion-style=detailed on a struct of two fields and a const method"
+"rust-analyzer-vec.json" = "rust-analyzer 1.99.0 (b940084 2026-09-28) on a Vec<u32>"
+"rust-analyzer-point.json" = "rust-analyzer 1.99.0 (b940084 2026-09-28) on a struct of two fields, a method and an associated constant"

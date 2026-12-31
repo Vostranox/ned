@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 4c1b0525d6309c286873d5daae331bb8c8c0a2e6ee3eadad0f9919c6174bb81e # shrinks to old = [], new = []
+cc 5dfea39891d7e9552a96f49b794b0191d6f9fb0e09aa390d0a8d75bf674b07a9 # shrinks to a = [], b = [], c = [], seen = [], unseen = [], streamed = false
+cc c5e22c7dba5af6a36d356bd039c8f2472680284746390920b5c0430a0a571838 # shrinks to a = [Section { ty: "b", value: "1", hidden: true, heading: None, tag: None, body: [Section { ty: "b", value: "1", hidden: false, heading: Some("h"), tag: None, body: [Line("x")] }] }], b = [Section { ty: "b", value: "1", hidden: true, heading: Some("h"), tag: None, body: [Section { ty: "b", value: "1", hidden: false, heading: None, tag: None, body: [Line("x")] }] }], c = [], again = false, seen = [], unseen = [], streamed = false

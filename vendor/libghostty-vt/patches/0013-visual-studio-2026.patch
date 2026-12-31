@@ -1,0 +1,33 @@
+--- a/pkg/highway/build.zig
++++ b/pkg/highway/build.zig
+@@ -101,6 +101,8 @@
+         });
+     } else if (target.result.abi == .msvc) {
+         try flags.appendSlice(b.allocator, &.{
++            // Visual Studio 2026's C++ headers ask for a newer Clang than Zig's.
++            "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
+             // -fno-autolink also drops UCRT's /alternatename fallback.
+             "-D_Avx2WmemEnabledWeakValue=_Avx2WmemEnabled",
+             "-fno-autolink",
+--- a/pkg/simdutf/build.zig
++++ b/pkg/simdutf/build.zig
+@@ -55,6 +55,8 @@
+         if (target.result.abi == .msvc) {
+             try flags.appendSlice(b.allocator, &.{
+                 "-D_USE_STD_VECTOR_ALGORITHMS=0",
++                // Visual Studio 2026's C++ headers ask for a newer Clang than Zig's.
++                "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
+                 // -fno-autolink also drops UCRT's /alternatename fallback.
+                 "-D_Avx2WmemEnabledWeakValue=_Avx2WmemEnabled",
+                 "-fno-autolink",
+--- a/src/build/SharedDeps.zig
++++ b/src/build/SharedDeps.zig
+@@ -999,6 +999,8 @@
+             "-fno-sanitize-trap=undefined",
+         });
+         if (target.result.abi == .msvc) try flags.appendSlice(b.allocator, &.{
++            // Visual Studio 2026's C++ headers ask for a newer Clang than Zig's.
++            "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
+             // -fno-autolink also drops UCRT's /alternatename fallback.
+             "-D_Avx2WmemEnabledWeakValue=_Avx2WmemEnabled",
+             "-fno-autolink",

@@ -1,0 +1,245 @@
+{
+  "description": "Decorations: straight, double, wave (flycheck), dotted and dashed underlines tiled cell by cell, overline (diff-hl peek), strike-through, one- and two-pixel boxes, inverse video, an extended background, and hatched filler rows of an aligned diff whose stripes run on across cells and rows",
+  "cols": 56,
+  "rows": 12,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "line",
+        "color": "#96a6c8"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "double",
+        "color": "#87bc61"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "wave",
+        "color": "#ee6060"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "dotted",
+        "color": "#f0ca54"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "underline": {
+        "kind": "dashed",
+        "color": "#96a6c8"
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "overline": "#96a6c8"
+    },
+    {
+      "fg": "#c8c8d5",
+      "strike": "#ee6060"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#282828",
+      "boxed": {
+        "color": "#6b7570",
+        "width": 1
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#282828",
+      "boxed": {
+        "color": "#f0ca54",
+        "width": 2
+      }
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#3e3b3c",
+      "inverse": true
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#2d3a2f"
+    },
+    {
+      "fg": "#3e3b3c",
+      "bg": "#1f1f1f",
+      "hatch": true
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#ee6060",
+      "underline": {
+        "kind": "wave",
+        "color": "#ee6060"
+      },
+      "weight": 700
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        56,
+        11
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "line",
+              "style": 1
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "double",
+              "style": 2
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "wave of an error",
+              "style": 3
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "dotted",
+              "style": 4
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "dashed",
+              "style": 5
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "overline",
+              "style": 6
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "strike",
+              "style": 7
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": " box 1 ",
+              "style": 8
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": " box 2 ",
+              "style": 9
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": " inverse ",
+              "style": 10
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "let x = 1;",
+              "style": 0
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "unused",
+              "style": 14
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "+ an added line with an extended background",
+              "style": 11
+            }
+          ],
+          "extend": 11
+        },
+        {
+          "runs": [],
+          "extend": 12
+        },
+        {
+          "runs": [],
+          "extend": 12
+        },
+        {
+          "runs": [
+            {
+              "text": "+ after two filler rows",
+              "style": 11
+            }
+          ],
+          "extend": 11
+        },
+        {
+          "runs": [
+            {
+              "text": " filler ",
+              "style": 12
+            },
+            {
+              "text": " next to text"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " decorations.json",
+            "style": 13
+          }
+        ],
+        "extend": 13
+      }
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

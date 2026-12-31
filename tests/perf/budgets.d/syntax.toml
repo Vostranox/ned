@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B10]
+title = "viewport highlight; syntax motion"
+gate = "A/B + laptop"
+
+[[B10.limit]]
+name = "viewport_highlight"
+max = 0.3
+unit = "ms"
+
+[[B10.limit]]
+name = "viewport_highlight_p99"
+unit = "ms"
+
+[[B10.limit]]
+name = "viewport_highlight_long_line"
+unit = "ms"
+
+[[B10.limit]]
+name = "viewport_highlight_long_line_p99"
+unit = "ms"
+
+[[B10.limit]]
+name = "parse_keystroke"
+unit = "ms"
+
+[[B10.limit]]
+name = "parse_keystroke_p99"
+unit = "ms"
+
+[[B10.limit]]
+name = "syntax_motion"
+max = 5.0
+unit = "us"
+
+[[B10.limit]]
+name = "tree_motion_per_cursor"
+max = 100.0
+unit = "us"
+
+[[B10.limit]]
+name = "match_pair_object"
+max = 100.0
+unit = "us"
+provisional = true
+
+[[B10.limit]]
+name = "match_pair_unclosed"
+max = 16.0
+unit = "ms"
+provisional = true
+
+[[B10.limit]]
+name = "syntactic_viewport"
+max = 0.1
+unit = "ms"
+
+[[B10.limit]]
+name = "viewport_highlight_composed_ratio"
+max = 1.15
+unit = "x"

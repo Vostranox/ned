@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Protocol Buffers"
+files = ["*.proto"]
+injection = "proto|protobuf"
+
+[grammar]
+git = "https://github.com/sdoerner/tree-sitter-proto"
+rev = "35a6a3b543e418b7037328261f40e912c767c598"
+
+# Syntax from protobuf-mode.
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|", "."],
+    ["'", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "protobuf"
+
+[queries]
+highlights = "ned/protobuf/highlights.scm"
+injections = "ned/protobuf/injections.scm"
+textobjects = "ned/protobuf/textobjects.scm"
+tags = "ned/protobuf/tags.scm"
+folds = "ned/protobuf/folds.scm"

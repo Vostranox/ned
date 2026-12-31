@@ -1,0 +1,6 @@
+-*- mode: compilation; default-directory: "~/proj/" -*-
+Compilation started at Wed Oct 14 09:46:16
+
+kill -SEGV $$
+
+Compilation segmentation fault (core dumped) at Wed Oct 14 10:48:21, duration 1:02:05

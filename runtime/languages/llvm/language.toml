@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "LLVM IR"
+files = ["*.ll"]
+injection = "llvm|llvm-ir|ll"
+
+[grammar]
+git = "https://github.com/benwilliamgraham/tree-sitter-llvm"
+rev = "c14cb839003348692158b845db9edda201374548"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    [";", "<"],
+    ["@%.", "_"],
+]
+
+[comment]
+start = "; "
+start_skip = ";+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "llvm"
+
+[queries]
+highlights = "helix/llvm/highlights.scm"
+injections = "helix/llvm/injections.scm"
+locals = "helix/llvm/locals.scm"
+textobjects = "helix/llvm/textobjects.scm"
+tags = "ned/llvm/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string", "cstring"]

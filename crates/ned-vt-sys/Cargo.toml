@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-vt-sys"
+description = "Raw FFI to libghostty-vt, built with Zig 0.16.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+links = "ghostty-vt"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "XML"
+files = ["*.xml", "*.xsl", "*.slnx", "*.dbk"]
+# Use the XML declaration only as a fallback so SVG and XHTML keep their own modes.
+first_line = "^<\\?xml "
+injection = "xml"
+
+[grammar]
+git = "https://github.com/RenjiSann/tree-sitter-xml"
+rev = "48a7c2b6fb9d515577e115e6788937e837815651"
+
+[syntax]
+entries = [
+    ["\"", "\"\""],
+    ["'", "\"'"],
+    [".:_", "_"],
+    ["$%&*+/", "."],
+    ["<", "(>"],
+    [">", ")<"],
+]
+ignore_comments = false
+
+[comment]
+start = "<!-- "
+end = " -->"
+start_skip = "<!--[ \\t\\r\\n]*"
+end_skip = "[ \\t\\r\\n]*-->"
+use_syntax = false
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "xml"
+parent = "text"
+
+[queries]
+highlights = "helix/xml/highlights.scm"
+injections = "helix/xml/injections.scm"
+textobjects = "helix/xml/textobjects.scm"
+rainbows = "helix/xml/rainbows.scm"
+folds = "ned/xml/folds.scm"

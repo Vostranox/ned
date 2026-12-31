@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "AWK"
+files = ["*.awk", "*.gawk", "*.nawk", "*.mawk"]
+interpreters = ["gawk|nawk|mawk|awk"]
+injection = "awk"
+
+[grammar]
+git = "https://github.com/Beaglefoot/tree-sitter-awk"
+rev = "34bbdc7cce8e803096f47b625979e34c1be38127"
+
+[syntax]
+entries = [
+    ["\n\u000C\r", ">"],
+    ["#", "<"],
+    ["%&*+-/<=>|", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "awk"
+
+[queries]
+highlights = "ned/awk/highlights.scm"
+injections = "ned/awk/injections.scm"
+locals = "ned/awk/locals.scm"
+textobjects = "ned/awk/textobjects.scm"

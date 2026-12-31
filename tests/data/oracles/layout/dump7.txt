@@ -1,0 +1,9 @@
+TW=57
+WW L1 len=64 starts=(0 53)
+WW L2 len=57 starts=(0)
+WW L3 len=62 starts=(0 53)
+WW L4 len=61 starts=(0 51)
+WW L5 len=57 starts=(0)
+WW L6 len=58 starts=(0 57)
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/P7-ww.png
+DONE

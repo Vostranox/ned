@@ -1,0 +1,228 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -5,8 +5,9 @@
+ 
+ #![deny(clippy::all, clippy::if_not_else, clippy::enum_glob_use)]
+ use std::ffi::c_void;
+-use std::io::Result;
++use std::io::{Error, ErrorKind, Result};
+ use std::sync::mpsc;
++use std::time::Instant;
+ 
+ use sctk::reexports::calloop::channel::{self, Sender};
+ use sctk::reexports::client::backend::Backend;
+@@ -16,6 +17,14 @@
+ mod state;
+ mod worker;
+ 
++/// The reader drains foreign offers with its own size limit and deadline.
++pub enum Selection {
++    /// This client still serves the original bytes.
++    Owned(String),
++    /// A receive pipe and whether its MIME type is text/plain.
++    Pipe(std::fs::File, bool),
++}
++
+ /// Access to a Wayland clipboard.
+ ///
+ /// ned's copy: every load waits on a reply channel of its own, so a `Clipboard` may be shared by threads
+@@ -50,8 +59,8 @@
+     /// Load clipboard data.
+     ///
+     /// Loads content from a clipboard on a last observed seat.
+-    pub fn load(&self) -> Result<String> {
+-        self.ask(worker::Command::Load)
++    pub fn load(&self, deadline: Instant) -> Result<Selection> {
++        self.ask(worker::Command::Load, deadline)
+     }
+ 
+     /// Store to a clipboard.
+@@ -65,21 +74,25 @@
+     /// Load primary clipboard data.
+     ///
+     /// Loads content from a  primary clipboard on a last observed seat.
+-    pub fn load_primary(&self) -> Result<String> {
+-        self.ask(worker::Command::LoadPrimary)
++    pub fn load_primary(&self, deadline: Instant) -> Result<Selection> {
++        self.ask(worker::Command::LoadPrimary, deadline)
+     }
+ 
+     /// Sends the load `request` with a reply channel of its own and waits for its reply.
+-    fn ask(&self, request: fn(mpsc::Sender<Result<String>>) -> worker::Command) -> Result<String> {
++    fn ask(
++        &self,
++        request: fn(mpsc::Sender<Result<Selection>>) -> worker::Command,
++        deadline: Instant,
++    ) -> Result<Selection> {
+         let (reply_sender, reply_receiver) = mpsc::channel();
+         let _ = self.request_sender.send(request(reply_sender));
+ 
+-        if let Ok(reply) = reply_receiver.recv() {
+-            reply
+-        } else {
+-            // The clipboard thread is dead, however we shouldn't crash downstream, so
+-            // propogating an error.
+-            Err(std::io::Error::new(std::io::ErrorKind::Other, "clipboard is dead."))
++        match reply_receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
++            Ok(reply) => reply,
++            Err(mpsc::RecvTimeoutError::Timeout) => Err(ErrorKind::TimedOut.into()),
++            Err(mpsc::RecvTimeoutError::Disconnected) => {
++                Err(Error::new(ErrorKind::Other, "clipboard is dead."))
++            },
+         }
+     }
+ 
+--- a/src/mime.rs
++++ b/src/mime.rs
+@@ -47,12 +47,3 @@
+         write!(f, "{}", ALLOWED_MIME_TYPES[*self as usize])
+     }
+ }
+-
+-/// Normalize CR and CRLF into LF.
+-///
+-/// 'text' mime types require CRLF line ending according to
+-/// RFC-2046, however the platform line terminator and what applications
+-/// expect is LF.
+-pub fn normalize_to_lf(text: String) -> String {
+-    text.replace("\r\n", "\n").replace('\r', "\n")
+-}
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -1,10 +1,7 @@
+-use std::borrow::Cow;
+ use std::collections::HashMap;
+-use std::io::{Error, ErrorKind, Read, Result, Write};
+-use std::mem;
+-use std::os::unix::io::{AsRawFd, RawFd};
++use std::io::{Error, ErrorKind, Result, Write};
++use std::os::unix::io::{AsRawFd, BorrowedFd, RawFd};
+ use std::rc::Rc;
+-use std::sync::mpsc::Sender;
+ 
+ use sctk::data_device_manager::data_device::{DataDevice, DataDeviceHandler};
+ use sctk::data_device_manager::data_offer::{DataOfferError, DataOfferHandler, DragOffer};
+@@ -37,7 +34,8 @@
+ };
+ use wayland_backend::client::ObjectId;
+ 
+-use crate::mime::{normalize_to_lf, MimeType, ALLOWED_MIME_TYPES};
++use crate::mime::{MimeType, ALLOWED_MIME_TYPES};
++use crate::Selection;
+ 
+ pub struct State {
+     pub primary_selection_manager_state: Option<PrimarySelectionManagerState>,
+@@ -155,12 +153,11 @@
+         self.holds_selection(ty).then(|| String::from_utf8_lossy(contents).into_owned())
+     }
+ 
+-    /// Load selection for the given target, replying on `reply` once its owner wrote it.
+-    pub fn load_selection(
+-        &mut self,
+-        ty: SelectionTarget,
+-        reply: &Sender<Result<String>>,
+-    ) -> Result<()> {
++    /// Hand the receive pipe to the reader so an idle owner cannot keep a transfer alive.
++    pub fn load_selection(&mut self, ty: SelectionTarget) -> Result<Selection> {
++        if let Some(text) = self.owned_selection(ty) {
++            return Ok(Selection::Owned(text));
++        }
+         let latest = self
+             .latest_seat
+             .as_ref()
+@@ -213,52 +210,10 @@
+             },
+         };
+ 
+-        // Mark FD as non-blocking so we won't block ourselves.
+-        unsafe {
+-            set_non_blocking(read_pipe.as_raw_fd())?;
+-        }
+-
+-        let mut reader_buffer = [0; 4096];
+-        let mut content = Vec::new();
+-        let reply = reply.clone();
+-        let _ = self.loop_handle.insert_source(read_pipe, move |_, file, _| {
+-            let file = unsafe { file.get_mut() };
+-            loop {
+-                match file.read(&mut reader_buffer) {
+-                    Ok(0) => {
+-                        let utf8 = String::from_utf8_lossy(&content);
+-                        let content = match utf8 {
+-                            Cow::Borrowed(_) => {
+-                                // Don't clone the read data.
+-                                let mut to_send = Vec::new();
+-                                mem::swap(&mut content, &mut to_send);
+-                                String::from_utf8(to_send).unwrap()
+-                            },
+-                            Cow::Owned(content) => content,
+-                        };
+-
+-                        // Post-process the content according to mime type.
+-                        let content = match mime_type {
+-                            MimeType::TextPlainUtf8 | MimeType::TextPlain => {
+-                                normalize_to_lf(content)
+-                            },
+-                            MimeType::Utf8String => content,
+-                        };
+-
+-                        let _ = reply.send(Ok(content));
+-                        break PostAction::Remove;
+-                    },
+-                    Ok(n) => content.extend_from_slice(&reader_buffer[..n]),
+-                    Err(err) if err.kind() == ErrorKind::WouldBlock => break PostAction::Continue,
+-                    Err(err) => {
+-                        let _ = reply.send(Err(err));
+-                        break PostAction::Remove;
+-                    },
+-                };
+-            }
+-        });
+-
+-        Ok(())
++        // SAFETY: read_pipe owns the descriptor until after the duplicate is made.
++        let fd = unsafe { BorrowedFd::borrow_raw(read_pipe.as_raw_fd()) };
++        let file = std::fs::File::from(fd.try_clone_to_owned()?);
++        Ok(Selection::Pipe(file, mime_type != MimeType::Utf8String))
+     }
+ 
+     fn send_request(&mut self, ty: SelectionTarget, write_pipe: WritePipe, mime: String) {
+--- a/src/worker.rs
++++ b/src/worker.rs
+@@ -8,6 +8,7 @@
+ use sctk::reexports::client::Connection;
+ 
+ use crate::state::{SelectionTarget, State};
++use crate::Selection;
+ 
+ /// Spawn a clipboard worker, which dispatches its own `EventQueue` and handles
+ /// clipboard requests.
+@@ -31,9 +32,9 @@
+     /// Store data to a primary selection.
+     StorePrimary(String),
+     /// Load data from a clipboard, replying on the load's own channel.
+-    Load(Sender<Result<String>>),
++    Load(Sender<Result<Selection>>),
+     /// Load primary selection, replying on the load's own channel.
+-    LoadPrimary(Sender<Result<String>>),
++    LoadPrimary(Sender<Result<Selection>>),
+     /// What the clipboard still holds, replying on the query's own channel.
+     Owned(Sender<Option<String>>),
+     /// What the primary selection still holds, replying on the query's own channel.
+@@ -72,14 +73,10 @@
+                         state.store_selection(SelectionTarget::Clipboard, contents);
+                     },
+                     Command::Load(reply) if state.data_device_manager_state.is_some() => {
+-                        if let Err(err) = state.load_selection(SelectionTarget::Clipboard, &reply) {
+-                            let _ = reply.send(Err(err));
+-                        }
++                        let _ = reply.send(state.load_selection(SelectionTarget::Clipboard));
+                     },
+                     Command::LoadPrimary(reply) if state.data_device_manager_state.is_some() => {
+-                        if let Err(err) = state.load_selection(SelectionTarget::Primary, &reply) {
+-                            let _ = reply.send(Err(err));
+-                        }
++                        let _ = reply.send(state.load_selection(SelectionTarget::Primary));
+                     },
+                     Command::Load(reply) | Command::LoadPrimary(reply) => {
+                         let _ = reply.send(Err(Error::new(

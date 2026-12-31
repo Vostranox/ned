@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B9]
+title = "1 000 cursors on 50 MB"
+gate = "laptop"
+
+[[B9.limit]]
+name = "cursors_1000_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "cursors_1000_regions_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "cursors_1000_marks_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "cursors_1000_spans_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "cursors_1000_decor_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "edit_self_insert_1000_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "edit_delete_backward_1000_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "move_word_forward_1000_per_key"
+max = 3.0
+unit = "ms"
+
+[[B9.limit]]
+name = "edit_kill_word_1000_per_key"
+max = 3.0
+unit = "ms"
+
+[B30]
+title = "core time of a bulk change at any size; core time of a save"
+gate = "A/B + laptop"
+
+[[B30.limit]]
+name = "apply_prepared"
+max = 2.0
+unit = "ms"
+
+[[B30.limit]]
+name = "paste_core"
+max = 2.0
+unit = "ms"
+
+[[B30.limit]]
+name = "save_core"
+max = 1.0
+unit = "ms"

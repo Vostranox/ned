@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B32]
+title = "terminals: UI wait on the terminal lock during a resize of a 100 k-row scrollback; the reflow itself; a copy-mode key during a 100 MiB/s flood"
+gate = "laptop"
+
+[[B32.limit]]
+name = "resize_ui_wait"
+max = 1.0
+unit = "ms"
+
+[[B32.limit]]
+name = "reflow_100k"
+max = 50.0
+unit = "ms"
+provisional = true
+
+[[B32.limit]]
+name = "reflow_100k_copy_mode"
+max = 50.0
+unit = "ms"
+provisional = true
+
+[[B32.limit]]
+name = "core_wait_reflow"
+max = 1.0
+unit = "ms"
+
+[[B32.limit]]
+name = "copy_mode_key_flood"
+max = 2.0
+unit = "ms"

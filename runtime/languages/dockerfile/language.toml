@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Dockerfile"
+files = ["Dockerfile", "Dockerfile.*", "Containerfile", "Containerfile.*", "*.dockerfile", "*.Dockerfile"]
+injection = "docker|dockerfile"
+
+[grammar]
+git = "https://github.com/camdencheek/tree-sitter-dockerfile"
+rev = "971acdd908568b4531b0ba28a445bf0bb720aba5"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "dockerfile"
+
+[queries]
+highlights = "ned/dockerfile/highlights.scm"
+injections = "ned/dockerfile/injections.scm"
+textobjects = "ned/dockerfile/textobjects.scm"

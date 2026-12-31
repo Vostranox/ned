@@ -1,0 +1,92 @@
+[
+ {
+  "name": "finished",
+  "dir": "~/proj",
+  "command": "true",
+  "start": 1791963976,
+  "duration": 0.02,
+  "status": {
+   "code": 0
+  }
+ },
+ {
+  "name": "exit-2",
+  "dir": "~/proj",
+  "command": "printf 'main.c:3:5: error: x\\n'; exit 2",
+  "start": 1791963976,
+  "duration": 3.42,
+  "status": {
+   "code": 2
+  }
+ },
+ {
+  "name": "interrupt",
+  "dir": "~/proj",
+  "command": "kill -INT $$",
+  "start": 1791963976,
+  "duration": 12.345,
+  "status": {
+   "signal": 2
+  }
+ },
+ {
+  "name": "terminated",
+  "dir": "~/proj",
+  "command": "kill -TERM $$",
+  "start": 1796165998,
+  "duration": 75.0,
+  "status": {
+   "signal": 15
+  }
+ },
+ {
+  "name": "killed",
+  "dir": "~/proj",
+  "command": "kill -KILL $$",
+  "start": 1796165998,
+  "duration": 9.996,
+  "status": {
+   "signal": 9
+  }
+ },
+ {
+  "name": "segfault",
+  "dir": "~/proj",
+  "command": "kill -SEGV $$",
+  "start": 1791963976,
+  "duration": 3725.5,
+  "status": {
+   "signal": 11
+  }
+ },
+ {
+  "name": "no-newline",
+  "dir": "~/proj",
+  "command": "printf 'no newline'",
+  "start": 1791963976,
+  "duration": 0.5,
+  "status": {
+   "code": 0
+  }
+ },
+ {
+  "name": "cd",
+  "dir": "~/proj",
+  "command": "cd sub; true",
+  "start": 1791963976,
+  "duration": 0.01,
+  "status": {
+   "code": 0
+  }
+ },
+ {
+  "name": "quoted-dir",
+  "dir": "~/q\"x\\y",
+  "command": "exit 101",
+  "start": 1796165998,
+  "duration": 1.005,
+  "status": {
+   "code": 101
+  }
+ }
+]

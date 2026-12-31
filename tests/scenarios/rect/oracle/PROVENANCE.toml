@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Rectangle commands as recorded from Emacs' rect.el.
+
+suite = "rect"
+feeds = [
+  "cargo test -p ned-edit --test rect_oracle (rect.json)",
+  "tests/scenarios/rect/*.lua take their texts and positions from it",
+]
+
+notes = [
+  "41 cases: kill-rectangle (corners in every order, short and partial lines with and without a prefix, TABs and wide characters across the edges, a read-only buffer, a last line without a break, zero width), yank-rectangle (padding, lines past the end, a final break, a TAB across the column, indent-tabs-mode, empty parts, nothing killed), open-rectangle (short lines with and without a prefix, indent-tabs-mode, a TAB across the edge), string-insert-rectangle (point at the right edge, padding, a default from the history, a read-only buffer), rectangle-exchange-point-and-mark (five presses, a ragged rectangle, a prefix) and rectangle-mark-mode (with and without an active region, toggled off, prefixes C-u, - and 0).",
+  "Each record holds its input and, after every press, the text, point and mark (0-based character offsets), whether the region and the rectangle are active, killed-rectangle, the error and the prompt read; and the messages of the case.",
+  "Presses run as the command loop runs them: this-command and last-command set, the prefix as current-prefix-arg, and the region deactivated after a change unless the command signalled an error. A prompt reads the case's string through a stub of read-string, which records the prompt.",
+  "Batch Emacs has no echo area: rectangle-mark-mode's 'enabled in current buffer' line, which an earlier message of the same command hides interactively, is in the records (toggle-sets-mark); ned shows the earlier message only, as interactive Emacs does.",
+  "The user's settings that matter: indent-tabs-mode nil and tab-width 4; cases marked tabs turn indent-tabs-mode on. The user's configuration changes rect.el only by unbinding C-t in rectangle-mark-mode-map, which no case uses, so the run reads no init file.",
+]
+
+[capture]
+date = "2026-10-26"
+oracle = "GNU Emacs 32.0.50 in batch mode, no init file (-Q)"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "HOME=$S/emacs-home in a scratch directory; ~/.emacs.d neither read nor written"
+command = "HOME=$S/emacs-home emacs -Q --batch -l tests/scenarios/rect/oracle/rect.el > rect.json, then one line per press (json.dumps of each state)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+library = "/home/me/opt/emacs/share/emacs/32.0.50/lisp/rect.el.gz"
+config = "none (-Q); the user's ~/.emacs.d at ee91d77 changes nothing these cases use"

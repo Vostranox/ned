@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B48]
+title = "a window from a running server: `ned -c FILE` to the new window's first present (no GPU start)"
+gate = "laptop"
+
+[[B48.limit]]
+name = "window_first_present"
+max = 60.0
+unit = "ms"
+provisional = true

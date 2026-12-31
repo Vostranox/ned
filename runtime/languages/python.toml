@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Python"
+files = ["*.py", "*.pyi", "*.pyw", "SConstruct", "SConscript"]
+interpreters = ["python[0-9.]*"]
+injection = "py|python[0-9.]*"
+
+[grammar]
+name = "python"
+
+[queries]
+highlights = "helix/python/highlights.scm"
+injections = "helix/python/injections.scm"
+locals = "helix/python/locals.scm"
+textobjects = "helix/python/textobjects.scm"
+tags = "helix/python/tags.scm"
+folds = "ned/python/folds.scm"
+rainbows = "helix/python/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 23.6
+comment_nodes = ["comment"]
+string_nodes = ["string"]

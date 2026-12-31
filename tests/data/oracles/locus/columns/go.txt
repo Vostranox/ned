@@ -1,0 +1,4 @@
+# command-line-arguments
+./columns.go:4:17: declared and not used: n
+./columns.go:4:25: cannot use s (variable of type string) as int value in variable declaration
+./columns.go:5:2: declared and not used: x

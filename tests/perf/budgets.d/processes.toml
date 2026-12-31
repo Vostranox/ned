@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B13]
+title = "terminal extraction 160 × 48 / parse / PTY actor throughput"
+gate = "A/B + laptop"
+
+[[B13.limit]]
+name = "term_extract"
+max = 100.0
+unit = "us"
+
+[[B13.limit]]
+name = "term_lock"
+max = 15.0
+unit = "us"
+
+[[B13.limit]]
+name = "term_lock_redraw"
+max = 25.0
+unit = "us"
+
+[[B13.limit]]
+name = "vt_parse"
+min = 100.0
+unit = "MiB/s"
+
+[[B13.limit]]
+name = "pty_throughput"
+min = 100.0
+unit = "MiB/s"
+
+[B34]
+title = "fork/exec on the core or tokio workers; spawn latency at 2 GB RSS"
+gate = "CI + laptop"
+
+[[B34.limit]]
+name = "forks_on_core_or_workers"
+max = 0.0
+unit = "forks"
+os = ["linux"]
+
+[[B34.limit]]
+name = "spawn_latency_2gb"
+max = 5.0
+unit = "ms"
+provisional = true

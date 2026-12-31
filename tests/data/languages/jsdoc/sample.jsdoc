@@ -1,0 +1,3 @@
+Greet someone.
+@param {string} name The name.
+@returns {string} The greeting.

@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.RuntimeException: boom
+	at Bar.boom(Bar.java:2)
+	at Bar.main(Bar.java:3)

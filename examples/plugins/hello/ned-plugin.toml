@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+name = "ned-hello"
+version = "0.1.0"
+ned = ">=1.0, <2"
+main = "hello"
+description = "Greets the current buffer: a command, a key, an option, a face and a minor mode."

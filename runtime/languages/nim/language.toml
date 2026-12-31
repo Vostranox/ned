@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Nim"
+files = ["*.nim", "*.nims", "*.nimble"]
+interpreters = ["nim"]
+injection = "nim"
+
+[grammar]
+git = "https://github.com/alaviss/tree-sitter-nim"
+rev = "c5f0ce3b65222f5dbb1a12f9fe894524881ad590"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "< 14"],
+    ["[", "(]2bn"],
+    ["]", ")[3bn"],
+    ["'", "\""],
+    ["`", "\""],
+    ["%&*+/<=>|-", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "nim"
+
+[queries]
+highlights = "helix/nim/highlights.scm"
+injections = "helix/nim/injections.scm"
+textobjects = "helix/nim/textobjects.scm"
+tags = "ned/nim/tags.scm"
+rainbows = "helix/nim/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment", "documentation_comment", "block_comment", "block_documentation_comment"]
+string_nodes = ["generalized_string", "interpreted_string_literal", "raw_string_literal", "long_string_literal", "char_literal"]

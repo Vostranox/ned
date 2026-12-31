@@ -1,0 +1,15 @@
+lookup	minibuffer-local-map	C-d	other-window
+lookup	vertico-map	C-d	other-window
+--- one window [M-x <f19> C-d <f19> C-d <f19> C-g]
+   start selected=first windows=1
+   depth=1 selected=minibuffer
+   depth=1 selected=first
+   depth=1 selected=minibuffer
+Quit
+--- two windows, M-x from the second [M-x <f19> C-d <f19> C-d <f19> C-d <f19> C-g]
+   start selected=other:b windows=2
+   depth=1 selected=minibuffer
+   depth=1 selected=first
+   depth=1 selected=other:b
+   depth=1 selected=minibuffer
+Quit

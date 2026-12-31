@@ -1,0 +1,8 @@
+diff --git added.txt added.txt
+new file mode 100644
+index 0000000..95c3c22
+--- /dev/null
++++ added.txt
+@@ -0,0 +0,2 @@
++fresh 1
++fresh 2

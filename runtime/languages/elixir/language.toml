@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Elixir"
+files = ["*.ex", "*.exs", "*.elixir", "mix.lock"]
+interpreters = ["elixir"]
+injection = "elixir|ex"
+
+[grammar]
+git = "https://github.com/elixir-lang/tree-sitter-elixir"
+rev = "7937d3b4d65fa574163cfa59394515d3c1cf16f4"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["!", "_"],
+    ["#", "<"],
+    ["'", "\""],
+    ["*+-/<>|", "."],
+    [":@", "'"],
+    ["?~", "w"],
+]
+
+[comment]
+start = "# "
+start_skip = "#[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "elixir"
+
+[queries]
+highlights = "ned/elixir/highlights.scm"
+injections = "ned/elixir/injections.scm"
+locals = "ned/elixir/locals.scm"
+textobjects = "ned/elixir/textobjects.scm"
+tags = "ned/elixir/tags.scm"
+rainbows = "ned/elixir/rainbows.scm"
+folds = "ned/elixir/folds.scm"

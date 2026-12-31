@@ -1,0 +1,3 @@
+# Use a common policy for generated files.
+[attr]generated -diff -merge
+*.bin generated

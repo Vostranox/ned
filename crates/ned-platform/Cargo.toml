@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-platform"
+description = "The only ned crate with cfg(target_os): files, watching, processes, PTYs, IPC and signals (sys); windows, fonts and the clipboard (gui)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["sys"]
+# Distribution binaries never look up files in the builder's checkout.
+dist = []
+sys = ["dep:etcetera", "dep:notify-rust", "dep:ignore", "dep:portable-pty", "dep:process-wrap", "dep:shell-words", "dep:trash"]
+gui = ["sys", "dep:ned-display", "dep:winit", "dep:raw-window-handle", "dep:arboard", "dep:png", "dep:fontconfig", "dep:yeslogic-fontconfig-sys", "dep:objc2-core-text", "dep:objc2-core-foundation", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:block2", "dep:objc2-metal", "dep:objc2-quartz-core", "dep:raw-window-metal", "dep:dwrote", "dep:winapi", "dep:wio", "dep:smithay-clipboard", "dep:wl-clipboard-rs", "dep:wayland-client", "dep:wayland-backend", "dep:wayland-protocols", "dep:wayland-protocols-plasma", "dep:x11rb", "dep:wgpu-hal", "dep:windows", "dep:windows-core", "dep:windows-numerics"]
+test-hooks = ["sys", "dep:objc2-core-graphics"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-display = { path = "../ned-display", default-features = false, optional = true }
+libc = { workspace = true }
+futures-util = { workspace = true }
+parking_lot = { workspace = true }
+tokio-util = { workspace = true }
+wgpu-hal = { workspace = true, optional = true }
+etcetera = { workspace = true, optional = true }
+winit = { workspace = true, optional = true }
+raw-window-handle = { workspace = true, optional = true }
+arboard = { workspace = true, optional = true }
+png = { workspace = true, optional = true }
+memmap2 = { workspace = true }
+percent-encoding = { workspace = true }
+thiserror = { workspace = true }
+xxhash-rust = { workspace = true }
+ignore = { workspace = true, optional = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+crossbeam-channel = { workspace = true }
+portable-pty = { workspace = true, optional = true }
+shell-words = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+serde_json = { workspace = true }
+proptest = { workspace = true }
+shell-words = { workspace = true }
+
+# AppKit needs the main thread. The test harness runs tests on other threads.
+[[test]]
+name = "macos_app"
+harness = false
+required-features = ["gui"]
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+winit = { workspace = true }
+objc2 = { workspace = true, features = ["std"] }
+objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
+objc2-app-kit = { workspace = true, features = ["std", "NSApplication", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = { workspace = true, optional = true }
+fontconfig = { workspace = true, optional = true }
+yeslogic-fontconfig-sys = { workspace = true, optional = true }
+smithay-clipboard = { workspace = true, optional = true }
+wl-clipboard-rs = { workspace = true, optional = true }
+wayland-client = { workspace = true, optional = true }
+wayland-backend = { workspace = true, optional = true }
+wayland-protocols = { workspace = true, optional = true }
+wayland-protocols-plasma = { workspace = true, optional = true }
+x11rb = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu-hal = { workspace = true, optional = true, features = ["metal"] }
+block2 = { workspace = true, optional = true, features = ["std"] }
+objc2-metal = { workspace = true, optional = true, features = ["MTLDrawable", "block2", "objc2-core-foundation"] }
+objc2-quartz-core = { workspace = true, optional = true, features = ["CABase", "objc2-core-foundation"] }
+objc2-core-graphics = { workspace = true, optional = true, features = ["CGEvent", "CGEventTypes", "CGRemoteOperation", "libc"] }
+raw-window-metal = { workspace = true, optional = true, features = ["std"] }
+trash = { workspace = true, optional = true }
+objc2-core-text = { workspace = true, optional = true, features = ["std", "CTFont", "CTFontDescriptor", "CTFontManager", "CTFontTraits"] }
+objc2-core-foundation = { workspace = true, optional = true, features = ["std", "CFArray", "CFCharacterSet", "CFData", "CFDictionary", "CFNumber", "CFPreferences", "CFString", "CFURL", "CFCGTypes"] }
+objc2 = { workspace = true, optional = true, features = ["std"] }
+objc2-foundation = { workspace = true, optional = true, features = ["std", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSGeometry", "NSObject", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
+objc2-app-kit = { workspace = true, optional = true, features = ["std", "libc", "NSApplication", "NSEvent", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication"] }
+
+[target.'cfg(windows)'.dependencies]
+dwrote = { workspace = true, optional = true }
+winapi = { workspace = true, optional = true, features = ["dwrite", "dwrite_1", "dwrite_2", "dwrite_3", "dxgi", "winerror", "unknwnbase"] }
+wio = { workspace = true, optional = true }
+cc = { workspace = true }
+windows-sys = { workspace = true, features = ["Wdk_System_SystemInformation", "Wdk_System_Threading", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_RestartManager", "Win32_System_Shutdown", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Controls", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+notify-rust = { workspace = true, optional = true }
+wgpu-hal = { workspace = true, optional = true, features = ["dx12"] }
+windows = { workspace = true, optional = true, features = [
+    "Graphics_DirectX", "Graphics_Effects", "System", "UI_Composition_Core", "UI_Composition_Desktop",
+    "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
+    "Win32_System_WinRT_Composition", "Win32_System_WinRT_Graphics_Direct2D",
+] }
+windows-core = { workspace = true, optional = true }
+windows-numerics = { workspace = true, optional = true }
+
+[target.'cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))'.dependencies]
+process-wrap = { workspace = true, features = ["std"], optional = true }

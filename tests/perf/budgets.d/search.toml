@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B12]
+title = "isearch on 100 MB, failing searches included"
+gate = "laptop"
+
+[[B12.limit]]
+name = "isearch_core_per_key"
+max = 1.0
+unit = "ms"
+
+[[B12.limit]]
+name = "isearch_match_shown"
+max = 30.0
+unit = "ms"
+
+[[B12.limit]]
+name = "isearch_highlight"
+max = 10.0
+unit = "us"
+
+[[B12.limit]]
+name = "isearch_highlight_long_line"
+max = 10.0
+unit = "us"
+
+[B21]
+title = "compile parse; apply of a 256 KiB batch"
+gate = "A/B + laptop"
+
+[[B21.limit]]
+name = "compile_parse"
+min = 50.0
+unit = "MB/s"
+
+[[B21.limit]]
+name = "compile_parse_dense"
+min = 10.0
+unit = "MB/s"
+
+[[B21.limit]]
+name = "batch_apply_256k"
+max = 2.0
+unit = "ms"

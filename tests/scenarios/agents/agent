@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+"""A scripted terminal agent for the agents scenarios: ned's tests drive this, never a real agent CLI.
+
+It asks for bracketed paste (mode 2004), draws an idle prompt box and appends every byte it reads to the log
+file named by its first argument, so a scenario sees exactly what ned typed into it: pasted context, a
+prompt and its Enter. `C-g` (0x07) does what Claude Code does with it: it runs `$EDITOR` (ned's `ned-edit`)
+on a prompt file of its own and, once the editor exits, logs `EDITED:<the file's text>` and a newline.
+`exit RET` ends it.
+"""
+
+import os
+import select
+import subprocess
+import sys
+import tempfile
+import termios
+import tty
+
+LOG = sys.argv[1]
+
+
+def out(text):
+    sys.stdout.write(text)
+    sys.stdout.flush()
+
+
+def log(data):
+    with open(LOG, "ab") as f:
+        f.write(data)
+
+
+def edit():
+    editor = os.environ.get("EDITOR")
+    if not editor:
+        log(b"EDITED:<no $EDITOR>\n")
+        return
+    fd, path = tempfile.mkstemp(prefix="agent-prompt-", suffix=".md")
+    os.close(fd)
+    subprocess.run(editor.split() + [path], check=False)
+    with open(path, "rb") as f:
+        text = f.read()
+        log(b"EDITED:" + text + b"\n")
+        if not os.path.exists(LOG + ".hide"):
+            out("\x1b[2J\x1b[H● Ready.\r\n\r\n❯ " + text.decode())
+    os.unlink(path)
+
+
+def main():
+    saved = termios.tcgetattr(sys.stdin)
+    tty.setraw(sys.stdin)
+    try:
+        out("\x1b[?2004h\x1b]0;agent\x07\x1b[2J\x1b[H● Ready.\r\n\r\n❯ \r\n")
+        line = b""
+        while True:
+            ready, _, _ = select.select([sys.stdin], [], [], None)
+            if not ready:
+                continue
+            data = os.read(sys.stdin.fileno(), 4096)
+            if not data:
+                return 0
+            log(data)
+            for byte in data:
+                if byte == 0x07:
+                    edit()
+                elif byte in (0x0D, 0x0A):
+                    if line.strip() == b"exit":
+                        return 0
+                    line = b""
+                else:
+                    line += bytes([byte])
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

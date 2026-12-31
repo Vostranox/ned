@@ -1,0 +1,6 @@
+-*- mode: compilation; default-directory: "~/proj/" -*-
+Compilation started at Wed Oct 14 09:46:16
+
+printf 'no newline'
+no newline
+Compilation finished at Wed Oct 14 09:46:16, duration 0.50 s

@@ -1,0 +1,15 @@
+--- a/tree-sitter-markdown/src/scanner.c	2026-10-15 11:28:23.385481257 +0900
++++ b/tree-sitter-markdown/src/scanner.c	2026-10-15 11:28:23.385481257 +0900
+@@ -244,6 +244,12 @@
+     buffer[size++] = (char)s->column;
+     buffer[size++] = (char)s->fenced_code_block_delimiter_length;
+     size_t blocks_count = s->open_blocks.size;
++    // ned: keep the state inside tree-sitter's buffer; the innermost blocks of a deeper nesting
++    // are dropped instead of overflowing it (tree-sitter-grammars/tree-sitter-markdown#243).
++    size_t room = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - size) / sizeof(Block);
++    if (blocks_count > room) {
++        blocks_count = room;
++    }
+     if (blocks_count > 0) {
+         memcpy(&buffer[size], s->open_blocks.items,
+                blocks_count * sizeof(Block));

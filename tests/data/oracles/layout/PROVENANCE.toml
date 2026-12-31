@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `layout` oracle suite.
+
+suite = "layout"
+feeds = ["golden layout"]
+imported = "2026-10-14"
+
+notes = [
+  "probe4.el's magit and compilation steps showed sample/panes, a small project with a build.sh, which is not kept: running them again needs such a project in W/sample/panes.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "GNU Emacs 32.0.50 (GUI frames) with the pinned configuration in a private headless sway (pixman renderer)"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "the seven probes re-run on 2026-10-19 at ee91d77 and at be09a38 with run.sh (HOME redirected, private paths) in a private headless sway"
+result = "the two revisions give the same dumps, so the update changes nothing here; both differ from the 2026-10-14 dumps only where that capture's steps failed (dump1.txt: A2-nows L5, L6, L11, L12, C-hscroll, D eob) and in probe4.el's magit step (sample/panes is not a git repository in the tree); the 2026-10-14 dumps stay, as golden layout reads them"
+
+[[command]]
+run = "W=$S/layout R=<short dir> ./run.sh probe1.el 240"
+produces = ["dump1.txt"]
+note = "run.sh starts a private headless sway (sway.conf, runtime directory R) and emacs --init-directory=$W/emacsd -l probeN.el with HOME=$W/home; probe-lib.el is shared; likewise probe2.el ... probe7.el produce dump2.txt ... dump7.txt"

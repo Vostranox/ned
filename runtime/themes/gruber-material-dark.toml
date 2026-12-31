@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Palette from gruber-material-dark v1.1 (9e7dd2ea).
+# https://github.com/Vostranox/gruber-material-dark
+# Copyright (c) 2025-2026 Vostranox. MIT (docs/legal/LICENSES/MIT.txt).
+
+[theme]
+name = "gruber-material-dark"
+kind = "dark"
+format = 1
+inherits = "gruber-material-dark-intense"
+
+[palette]
+"red" = "#dc6363"
+"green" = "#92b578"
+"yellow" = "#e8bf66"
+"brown" = "#948069"

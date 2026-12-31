@@ -1,0 +1,211 @@
+{
+  "description": "Procedural box drawing and blocks: light, heavy, double, mixed and rounded boxes whose lines join across cells and rows without seams, dashes, diagonals, every block, shade and quadrant, stacked full blocks, a box in a 120 % row, and a TUI frame as Claude Code draws it",
+  "cols": 60,
+  "rows": 18,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#96a6c8"
+    },
+    {
+      "fg": "#f0ca54"
+    },
+    {
+      "fg": "#87bc61"
+    },
+    {
+      "fg": "#c8c8d5",
+      "size": 120
+    },
+    {
+      "fg": "#ee6060"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        60,
+        17
+      ],
+      "rows": [
+        {
+          "runs": [
+            {
+              "text": "┌─┬─┐ ┏━┳━┓ ╔═╦═╗ ╒═╤═╕ ╓─╥─╖ ┍━┯━┑ ╭───╮ ",
+              "style": 1
+            },
+            {
+              "text": "┄┄┅┅ ┈┉ ╌╍",
+              "style": 2
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "│ │ │ ┃ ┃ ┃ ║ ║ ║ │ │ │ ║ ║ ║ │ │ │ │   │ ",
+              "style": 1
+            },
+            {
+              "text": "┆┇┊┋╎╏",
+              "style": 2
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "├─┼─┤ ┣━╋━┫ ╠═╬═╣ ╞═╪═╡ ╟─╫─╢ ┝━┿━┥ │   │ ",
+              "style": 1
+            },
+            {
+              "text": "╱╲╳",
+              "style": 2
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "│ │ │ ┃ ┃ ┃ ║ ║ ║ │ │ │ ║ ║ ║ │ │ │ │   │ ",
+              "style": 1
+            },
+            {
+              "text": "╴╵╶╷╸╹╺╻╼╽╾╿",
+              "style": 2
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "└─┴─┘ ┗━┻━┛ ╚═╩═╝ ╘═╧═╛ ╙─╨─╜ ┕━┷━┙ ╰───╯ ",
+              "style": 1
+            },
+            {
+              "text": "┞┟┡┢┦┧┩┪",
+              "style": 2
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "████ ▓▓▓▓ ▒▒▒▒ ░░░░ ",
+              "style": 3
+            },
+            {
+              "text": "▀▄▌▐ ▔▕ ",
+              "style": 3
+            },
+            {
+              "text": "▖▗▘▙▚▛▜▝▞▟",
+              "style": 3
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "████ ▓▓▓▓ ▒▒▒▒ ░░░░ ",
+              "style": 3
+            },
+            {
+              "text": "▁▂▃▄▅▆▇█ ▏▎▍▌▋▊▉█",
+              "style": 3
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "╭──────────────────────────────────────╮",
+              "style": 5
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "│",
+              "style": 5
+            },
+            {
+              "text": " > Claude Code draws its prompt here  "
+            },
+            {
+              "text": "│",
+              "style": 5
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "╰──────────────────────────────────────╯",
+              "style": 5
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "┃ 120 %: ",
+              "style": 4
+            },
+            {
+              "text": "┣━━┫ █▀▄",
+              "style": 4
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "┃ joins the rows above and below",
+              "style": 4
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "┼┼┼┼┼┼ ╋╋╋╋╋╋ ╬╬╬╬╬╬ ┽┾╀╁╂╃╄╅╆╇╈╉╊",
+              "style": 1
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "┼┼┼┼┼┼ ╋╋╋╋╋╋ ╬╬╬╬╬╬ ┭┮┯┰┱┲┵┶┷┸┹┺",
+              "style": 1
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " boxes.json",
+            "style": 6
+          }
+        ],
+        "extend": 6
+      }
+    }
+  ],
+  "echo": {
+    "rows": []
+  }
+}

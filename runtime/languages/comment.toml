@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Comment"
+injection = "comment"
+injectable = false
+
+[grammar]
+name = "comment"
+
+[queries]
+highlights = "ned/comment/highlights.scm"

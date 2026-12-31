@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "OCaml"
+files = ["*.ml"]
+interpreters = ["ocaml", "ocamlrun", "ocamlscript"]
+injection = "ocaml|ml"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-ocaml"
+rev = "59e2b9f63526db8b95cf59dde6b2402ec2e48b52"
+subpath = "grammars/ocaml"
+
+[syntax]
+entries = [
+    ["(", "()1n"],
+    ["*", ". 23n"],
+    [")", ")(4n"],
+    ["'", "_"],
+    ["%&+/<=>|-", "."],
+]
+
+[comment]
+start = "(*"
+end = "*)"
+start_skip = "\\(\\*+[ \\t]*"
+end_skip = "[ \\t]*\\*+\\)"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "ocaml"
+
+[queries]
+highlights = "helix/ocaml/highlights.scm"
+injections = "helix/ocaml/injections.scm"
+locals = "helix/ocaml/locals.scm"
+textobjects = "helix/ocaml/textobjects.scm"
+tags = "ned/ocaml/tags.scm"
+rainbows = "helix/ocaml/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string", "character", "quoted_string"]

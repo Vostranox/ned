@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-search"
+description = "ned search engines: regex flavours, rope search, grep, walking and the locus error rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["pcre2"]
+pcre2 = ["dep:pcre2", "dep:grep-pcre2"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys"] }
+fancy-regex = { workspace = true }
+grep-matcher = { workspace = true }
+grep-regex = { workspace = true }
+grep-searcher = { workspace = true }
+ignore = { workspace = true }
+memchr = { workspace = true }
+parking_lot = { workspace = true }
+regex = { workspace = true }
+regex-automata = { workspace = true }
+regex-cursor = { workspace = true }
+regex-syntax = { workspace = true }
+thiserror = { workspace = true }
+pcre2 = { workspace = true, optional = true }
+grep-pcre2 = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

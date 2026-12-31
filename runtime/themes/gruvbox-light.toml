@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# gruvbox light (medium) (https://github.com/morhetz/gruvbox)
+# Copyright (c) 2017 Pavel Pertsev. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "gruvbox-light"
+kind = "light"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#fbf1c7"
+"bg-alt" = "#ebdbb2"
+"fg" = "#3c3836"
+"fg-dim" = "#7c6f64"
+"accent" = "#076678"
+"selection" = "#d5c4a1"
+"cursor" = "#3c3836"
+"red" = "#9d0006"
+"orange" = "#af3a03"
+"yellow" = "#b57614"
+"green" = "#79740e"
+"cyan" = "#427b58"
+"blue" = "#076678"
+"magenta" = "#8f3f71"
+"fg-match" = "#8f3f71"
+"keyword" = "#9d0006"
+"function" = "#79740e"
+"number" = "#8f3f71"
+"constant" = "#8f3f71"
+"comment" = "#928374"
+"ansi-black" = "#fbf1c7"
+"ansi-red" = "#cc241d"
+"ansi-green" = "#98971a"
+"ansi-yellow" = "#d79921"
+"ansi-blue" = "#458588"
+"ansi-magenta" = "#b16286"
+"ansi-cyan" = "#689d6a"
+"ansi-white" = "#7c6f64"
+"ansi-bright-black" = "#928374"

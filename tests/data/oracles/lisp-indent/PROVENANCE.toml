@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `lisp-indent` oracle suite: how batch Emacs indents Emacs Lisp, Common
+# Lisp and Scheme with `indent-region` (lisp-indent-region) in emacs-lisp-mode, lisp-mode and scheme-mode.
+
+suite = "lisp-indent"
+feeds = ["cargo test -p ned-lang --test golden_lisp_indent (cargo xtask golden lisp_indent)"]
+
+notes = [
+  "<dialect>/input.*: a corpus written for the suite, every indented line moved to column 1 (a line at column 0 would start a defun for `beginning-of-defun`, which lisp-indent-defmethod calls); expected.* is Emacs's indentation of it.",
+  "The pinned configuration sets no Lisp indentation; its global defaults indent-tabs-mode nil and tab-width 4 are set by indent.el, and the libraries whose macros declare their indentation (cl-lib, pcase, …) are loaded first, as tables.el loads them for runtime/languages/{elisp,commonlisp,scheme}/indent.lua.",
+  "Clojure, Fennel and Janet have no oracle: clojure-mode, fennel-mode and janet-mode are not installed; the golden test checks them against their tables by hand.",
+]
+
+[capture]
+date = "2026-11-02"
+oracle = "GNU Emacs 32.0.50 in batch mode (`emacs -Q`), HOME a scratch directory"
+machine = "Linux x86_64"
+sandbox = "HOME=$(mktemp -d); no init file, no package, no file of ~/.emacs.d read"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs"
+config = "~/.emacs.d (not loaded: -Q)"
+config_revision = "c8f3f09"
+
+[[command]]
+run = "sh tests/data/oracles/lisp-indent/record.sh"
+produces = ["tests/data/oracles/lisp-indent/elisp/expected.el", "tests/data/oracles/lisp-indent/commonlisp/expected.lisp", "tests/data/oracles/lisp-indent/scheme/expected.scm"]
+
+[[command]]
+run = "sh tests/data/oracles/lisp-indent/record.sh tables"
+produces = ["the forms of runtime/languages/{elisp,commonlisp,scheme}/indent.lua"]

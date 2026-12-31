@@ -1,0 +1,11 @@
+diff --git region.txt region.txt
+index f985857..27ebed7 100644
+--- region.txt
++++ region.txt
+@@ -1,6 +1,5 @@
+ line 1
+ line 2
+-line 3
+ line 4
+ line 5
+ line 6

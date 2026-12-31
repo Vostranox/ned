@@ -1,0 +1,14 @@
+a shell outside ned: [500, 400] -> user
+ned's own process: [100] -> user
+git's ned-edit, started by ned: [300, 200, 100] -> job
+a command typed in a ned terminal: [310, 210, 100] -> user terminal 1
+an agent's tool in a ned terminal: [330, 320, 220] -> agent session 7
+an agent ned did not start: [340, 230] -> agent session 8
+git run by an agent in a ned terminal: [360, 350, 220] -> agent session 7
+a chain deeper than the walk: 64 levels -> agent
+live: a child of the editor -> job
+live: a terminal's shell -> user
+live: an agent -> agent
+live: an agent with a job's token -> job
+live: an agent with a user's token -> agent
+live: a terminal's shell with a job's token -> job

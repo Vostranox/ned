@@ -1,0 +1,14 @@
+[user]
+	name = Research Bot
+	email = research@example.invalid
+[init]
+	defaultBranch = main
+[core]
+	editor = false
+	pager = delta
+[merge]
+	conflictstyle = diff3
+[diff]
+	colorMoved = default
+[interactive]
+	diffFilter = delta --color-only

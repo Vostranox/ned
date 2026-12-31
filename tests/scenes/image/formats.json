@@ -1,0 +1,32 @@
+{
+  "description": "Images: a PNG with a transparent disc, a JPEG turned by its EXIF orientation (its red band on top), an SVG and a GIF's first frame in a window's text area, fitted to their rectangles; a float over the window shows a WebP 1:1 over the PNG, so a float's image covers the window's",
+  "cols": 60,
+  "rows": 12,
+  "clear": "#181818",
+  "styles": [
+    { "fg": "#c8c8d5", "bg": "#181818" },
+    { "fg": "#c8c8d5", "bg": "#1f1f1f" },
+    { "fg": "#c8c8d5", "bg": "#282828" }
+  ],
+  "views": [
+    {
+      "rect": [0, 0, 60, 11],
+      "rows": [{ "runs": [{ "text": "Pictures behind the rows: the rows draw first." }] }],
+      "mode_line": { "runs": [{ "text": " formats  PNG 64x40", "style": 1 }], "extend": 1 },
+      "images": [
+        { "id": 1, "rect": [8, 24, 128, 80], "fit": "contain", "file": "../../data/images/gradient.png" },
+        { "id": 2, "rect": [152, 24, 96, 72], "fit": "stretch", "file": "../../data/images/photo.jpg" },
+        { "id": 3, "rect": [264, 24, 120, 80], "fit": "contain", "file": "../../data/images/logo.svg" },
+        { "id": 4, "rect": [400, 24, 64, 64], "fit": "contain", "file": "../../data/images/spin.gif" }
+      ]
+    }
+  ],
+  "floats": [
+    {
+      "z": 20,
+      "rect": [2, 3, 12, 3],
+      "rows": [{ "runs": [{ "text": "float", "style": 2 }] }],
+      "images": [{ "id": 5, "rect": [40, 2, 24, 24], "fit": "actual", "file": "../../data/images/tile.webp" }]
+    }
+  ]
+}

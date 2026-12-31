@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Markdown (rustdoc)"
+
+[grammar]
+name = "markdown"
+
+[queries]
+highlights = "helix/markdown-rustdoc/highlights.scm"
+injections = "helix/markdown-rustdoc/injections.scm"

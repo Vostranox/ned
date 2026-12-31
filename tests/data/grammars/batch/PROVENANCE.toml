@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the test grammar tree `batch`: the generated C of the language pack's grammar at its
+# pin, from which the tests make a local `file://` repository, so the fetch and the build of a pack's grammar
+# run without network. Only the files a build needs are kept.
+
+upstream = "https://github.com/wharflab/tree-sitter-batch"
+rev = "5fc5f54267ef9a78e7a5319b80e092194252aabf"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-11-10"
+fetched_with = "git init; git fetch --depth 1 https://github.com/wharflab/tree-sitter-batch 5fc5f54267ef9a78e7a5319b80e092194252aabf; git checkout FETCH_HEAD"
+modified = false
+
+[[grammar]]
+name = "batch"
+symbol = "tree_sitter_batch"
+dir = "."
+abi = 14
+
+[sha256]
+"LICENSE" = "cf292ce6d84e3e1b55bd8b830bf7643423aa49dde66b8cc3b57a986d2a2b6538"
+"src/parser.c" = "4401af87a4ae7f5c49cffc7b299eb990310ced1f9776b870bc6561bc3312ad3d"
+"src/tree_sitter/parser.h" = "180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2"

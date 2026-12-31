@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Nushell"
+files = ["*.nu", "*.nuon"]
+interpreters = ["nu"]
+injection = "nu|nushell|nuon"
+
+[grammar]
+git = "https://github.com/nushell/tree-sitter-nu"
+rev = "cc4624fbc6ec3563d98fbe8f215a8b8e10b16f32"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "<"],
+    ["'`", "\""],
+    ["-", "_"],
+    ["+*/<=>|", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "nu"
+
+[queries]
+highlights = "helix/nu/highlights.scm"
+injections = "helix/nu/injections.scm"
+textobjects = "helix/nu/textobjects.scm"
+tags = "ned/nu/tags.scm"
+folds = "helix/nu/folds.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["val_string", "val_interpolated"]

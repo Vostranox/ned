@@ -1,0 +1,2 @@
+# size 20x3
+primary text\e[?1049h\e[Halternate\e[?1049l

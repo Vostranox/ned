@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B24]
+title = "disk change → reload of 1 MB, debounce included"
+gate = "laptop"
+
+[[B24.limit]]
+name = "reload_1mb"
+max = 120.0
+unit = "ms"
+
+# Both core limits must fit B30's bulk edit budget.
+[[B24.limit]]
+name = "reload_core_50mb"
+max = 2.0
+unit = "ms"
+
+[[B24.limit]]
+name = "reload_1mb_log"
+max = 120.0
+unit = "ms"
+
+[[B24.limit]]
+name = "reload_1mb_1000_lines"
+max = 120.0
+unit = "ms"
+
+[[B24.limit]]
+name = "reload_core_1000_hunks"
+max = 2.0
+unit = "ms"

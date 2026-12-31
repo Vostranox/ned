@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B20]
+title = "git status (401 / 6 k files); stage → reconciled"
+gate = "laptop"
+
+[[B20.limit]]
+name = "git_status"
+max = 100.0
+unit = "ms"
+
+[[B20.limit]]
+name = "stage_reconciled"
+max = 60.0
+unit = "ms"

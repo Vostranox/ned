@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# GitHub Light Default for VS Code (https://github.com/primer/github-vscode-theme)
+# Copyright (c) 2020 GitHub Inc. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "github-light"
+kind = "light"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#ffffff"
+"bg-alt" = "#f6f8fa"
+"fg" = "#24292f"
+"fg-dim" = "#57606a"
+"accent" = "#0969da"
+"selection" = "#cee1f8"
+"cursor" = "#044289"
+"red" = "#cf222e"
+"orange" = "#953800"
+"yellow" = "#9a6700"
+"green" = "#1a7f37"
+"cyan" = "#1b7c83"
+"blue" = "#0969da"
+"magenta" = "#8250df"
+"keyword" = "#cf222e"
+"function" = "#8250df"
+"type" = "#953800"
+"string" = "#0a3069"
+"number" = "#0550ae"
+"constant" = "#0550ae"
+"comment" = "#6e7781"
+"property" = "#0550ae"
+"operator" = "#cf222e"
+"macro" = "#8250df"
+"ansi-black" = "#24292f"
+"ansi-green" = "#116329"
+"ansi-yellow" = "#4d2d00"
+"ansi-white" = "#6e7781"
+"ansi-bright-red" = "#a40e26"
+"ansi-bright-yellow" = "#633c01"
+"ansi-bright-blue" = "#218bff"
+"ansi-bright-magenta" = "#a475f9"
+"ansi-bright-cyan" = "#3192aa"
+"ansi-bright-white" = "#8c959f"

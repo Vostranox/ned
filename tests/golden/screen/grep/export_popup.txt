@@ -1,0 +1,23 @@
+1  alpha
+ 1 beta
+
+
+
+
+
+
+
+
+ grep "kill-ring" in /   5 matches in 3 files
+lisp/adh-keybinds.el  3 matches
+   53  "C-sa" #'kill-ring-save
+  135  "C-l" #'kill-ring-save
+  313  '("l" . clipboard-kill-ring-save)
+
+examples/adh-keybinds-qwerty.el  1 match
+  219  '("y" . clipboard-kill-ring-save)
+
+examples/adh-keybindings.el  1 match
+   57  '("w" . clipboard-kill-ring-save)
+  grep: kill-ring  2:0                                             Results [5]
+

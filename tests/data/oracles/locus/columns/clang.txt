@@ -1,0 +1,13 @@
+columns.c:2:28: error: incompatible pointer to integer conversion initializing 'int' with an expression of type 'const char *' [-Wint-conversion]
+    2 |         const char *s = "é"; int n = s;
+      |                                  ^   ~
+columns.c:4:8: error: incompatible integer to pointer conversion initializing 'char *' with an expression of type 'int' [-Wint-conversion]
+    4 |         char *p = 42;
+      |               ^   ~~
+columns.c:3:6: warning: unused variable 'unused' [-Wunused-variable]
+    3 |         int unused = 3;
+      |             ^~~~~~
+columns.c:4:8: warning: unused variable 'p' [-Wunused-variable]
+    4 |         char *p = 42;
+      |               ^
+2 warnings and 2 errors generated.

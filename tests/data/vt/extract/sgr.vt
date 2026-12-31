@@ -1,0 +1,6 @@
+# size 30x6
+\e[31mred\e[0m \e[1;32mbold green\e[0m \e[38;5;208m256\e[0m \e[38;2;10;20;30mrgb\e[0m\r\n
+\e[3mitalic\e[0m \e[4munder\e[0m \e[2mdim\e[0m \e[9mstrike\e[0m \e[8mhid\e[0m\r\n
+\e[7minverse\e[0m \e[7;31;44mboth\e[0m \e[39;49;7mdefaults\e[0m\r\n
+\e[41m\e[K\e[0m\r\n
+\e[48;2;1;2;3m\e[3X\e[0m\e[4Cend

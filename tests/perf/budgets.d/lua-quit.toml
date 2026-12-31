@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B7]
+title = "C-g"
+gate = "CI ≤ 50 ms + laptop"
+
+[[B7.limit]]
+name = "cg_detect"
+max = 0.2
+unit = "ms"
+
+[[B7.limit]]
+name = "cg_visible_p50"
+max = 3.0
+unit = "ms"
+
+[[B7.limit]]
+name = "cg_ci"
+max = 50.0
+unit = "ms"
+
+[B39]
+title = "Lua guard entry"
+gate = "A/B"
+
+[[B39.limit]]
+name = "guard_entry"
+max = 50.0
+unit = "ns"

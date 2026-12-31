@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Slang"
+files = ["*.slang", "*.slangh"]
+injection = "slang"
+errors = "fill"
+
+[grammar]
+name = "slang"
+
+[queries]
+highlights = "helix/slang/highlights.scm"
+injections = "helix/slang/injections.scm"
+locals = "ned/slang/locals.scm"
+textobjects = "helix/slang/textobjects.scm"
+tags = "ned/slang/tags.scm"
+folds = "ned/slang/folds.scm"
+
+[fontify]
+tree_bytes_per_byte = 28.2
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "char_literal", "raw_string_literal", "system_lib_string"]

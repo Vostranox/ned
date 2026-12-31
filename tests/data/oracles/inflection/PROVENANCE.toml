@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `inflection` oracle suite.
+
+suite = "inflection"
+feeds = ["crates/ned-edit/src/case.rs, test `the_forms_and_cycles_are_string_inflections`"]
+package = "string-inflection 20251114.1041, ~/.emacs.d/elpa/string-inflection-20251114.1041/string-inflection.el (GPL-3.0-or-later; read and run, not copied)"
+
+[capture]
+date = "2026-11-08"
+oracle = "GNU Emacs 32.0.50, emacs -Q --batch (configuration untouched), string-inflection loaded by path"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "c8f3f09"
+
+[[command]]
+run = "HOME=$S/home emacs -Q --batch -l table.el ~/.emacs.d/elpa/string-inflection-20251114.1041/string-inflection.el > string-inflection.tsv"
+produces = ["string-inflection.tsv"]
+note = "one line per symbol of table.el, tab-separated: the symbol, its six forms (snake-case, upcase, pascal-case, camel-case, kebab-case, capital-snake-case functions), then its all-cycle and elixir-style-cycle functions"

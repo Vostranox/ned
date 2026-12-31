@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 47090778a9eb076ed12bf399275942ac74a66d0d867c3ee271a040a2fd8127ba # shrinks to steps = [Edit([], false), Edit([], false), Undo(1, false), Region(0, 0, 1, true)]
+cc a65cf7f0cf40cab00387fa8c5008b7fe486ae2163d6e4b3baa8fc2c6a13b8f1b # shrinks to steps = [Edit([], false), Edit([], false), Undo(1, false), Region(0, 0, 1, true)]
+cc 8684fd750ab0f178412b5b3dfcec4b3f8b0ae40a7c499da32499a79b604dc0be # shrinks to steps = [Edit([(7, 2, ""), (11, 2, ""), (32, 0, "a")], false), Edit([], false), Edit([], false), Edit([(27, 0, "éaa")], false), Redo(1), Region(0, 0, 1, false), Edit([], false), Region(6, 0, 1, false), Edit([(0, 0, "aa")], false), Edit([(8, 1, "")], false), Goto(1), Edit([(43, 3, "aé")], false), Region(4, 2, 1, false)]

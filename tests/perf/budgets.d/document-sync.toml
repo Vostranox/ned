@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B33]
+title = "DocSync::take on the core, any document size"
+gate = "A/B"
+
+[[B33.limit]]
+name = "docsync_take"
+max = 50.0
+unit = "us"

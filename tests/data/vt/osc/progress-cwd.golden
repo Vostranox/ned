@@ -1,0 +1,12 @@
+progress Set Some(10)
+progress Set Some(50)
+progress Indeterminate None
+progress Error Some(80)
+progress Pause Some(80)
+progress Remove None
+cwd "file://pc/home/me/src" -> Some("/home/me/src")
+cwd "file:///tmp/with%20space" -> Some("/tmp/with space")
+cwd "file://elsewhere/srv" -> None
+cwd "kitty-shell-cwd://pc/opt/x" -> Some("/opt/x")
+cwd "/var/tmp" -> Some("/var/tmp")
+cwd "/usr/share" -> Some("/usr/share")

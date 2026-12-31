@@ -1,0 +1,10 @@
+Head:     main Add helper
+Merge:    origin/main Upstream change
+Tag:      v1.0 (2)
+
+Untracked files (2)
+Unstaged changes (2)
+Staged changes (1)
+Stashes (1)
+Unmerged into origin/main (1)
+Unpulled from origin/main (1)

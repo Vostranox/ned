@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "C"
+files = ["*.c", "*.h"]
+injection = "c|h"
+formatter = "clang-format"
+errors = "fill"
+
+[grammar]
+name = "c"
+
+[queries]
+highlights = "helix/c/highlights.scm"
+injections = "helix/c/injections.scm"
+locals = "helix/c/locals.scm"
+textobjects = "helix/c/textobjects.scm"
+tags = "ned/c/tags.scm"
+folds = "ned/c/folds.scm"
+rainbows = "helix/c/rainbows.scm"
+
+[fontify]
+syntactic = true
+parse_ns_per_byte = 600.0
+tree_bytes_per_byte = 38.0
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "char_literal", "system_lib_string"]
+char_quote = "'"
+# Match tree-sitter-c's escape_sequence rule.
+escape = '\\(?:x[0-9a-fA-F]{1,4}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|[0-9]{2,3}|[^xuU])'

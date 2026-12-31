@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `keymap` oracle suite. Regenerated vectors must pin the same
+# `~/.emacs.d` revision.
+
+suite = "keymap"
+feeds = ["ned-core modal_model", "windows/buffer_cycle", "prompts/other_window"]
+imported = "2026-10-14"
+
+notes = [
+  "remap.tsv and prompt-cd.txt record the effects of the example profile. The `default` rows come from the configuration alone, their `example` rows from a sandbox whose adh-custom-post-init.el is examples/adh-custom-post-init.el (the example profile: adh-glsl-mode, major-mode keymaps off). Both sandboxes add copies of var/treesit for the tree-sitter modes.",
+  "prevbuf.txt: buffer cycling and the fallbacks of kill-buffer, bury-buffer and quit-window over a.txt, *m*, a Dired buffer and c.txt with the configuration loaded; since c8f3f09 M-h and M-i visit the hidden buffers and the fallbacks skip them (`switch-to-prev-buffer-skip` acts only when burying or killing), and a kill that leaves only hidden buffers shows the newest of them. Its last case (added 2026-10-26, same pin) kills the last buffer that is not hidden in the first of two windows: Emacs shows `other_buffer_safely`'s pick, the most recently selected buffer of `buffer-list`, which the other window shows; ned keeps no buffer-list and shows the newest of the window's history.",
+  "dirvish-default-layout is (1 0.11 0.55), the default of the fork (Vostranox/dirvish 2.3.0 at 5940119, `elpa/dirvish/dirvish.el:101`); c8f3f09 sets no value (`git grep dirvish-default-layout c8f3f09` finds only the `,` bindings of dirvish-layout-toggle). The full-frame layout is one parent window of min(0.11, (1 - 0.55 - 0.11) / 1) = 11 % of the frame's width, the preview 55 %, the listing the rest (`dirvish--create-parent-windows`, `dirvish--build-layout`); ned uses 9, 27 and 44 columns of 80.",
+]
+
+[capture]
+date = "2026-10-26"
+oracle = "GNU Emacs 32.0.50 in batch mode with a sandboxed copy of the pinned configuration"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "$S/emacsd: `git archive c8f3f09` of ~/.emacs.d plus copies of its elpa/ (consult-20261004.957, meow-20260915.2338) and etc/ (no var/ or .git); HOME=$S/home; the real ~/.emacs.d was never written"
+init = "INIT-ERRORS: nil count=0; FEATURES: meow=t adh-keybinds=t adh-meow=t"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "c8f3f09"
+config_commit = "c8f3f09a44e9ad15d548886e03832fdc476c502b"
+pin = "git -C ~/.emacs.d archive c8f3f09 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[[command]]
+run = "for p in default example; do SANDBOX=$S/emacsd-$p emacs --batch -l scripts/load.el -l scripts/remap.el | sed 's/\\x1b\\[[0-9] q//g'; done > remap.tsv"
+produces = ["remap.tsv"]
+note = "the mode set-auto-mode selects for the 15 file names of glsl.toml, the remap entries, and M-x glsl-mode; $S/emacsd-default is $S/emacsd plus var/treesit, $S/emacsd-example that plus examples/adh-custom-post-init.el as adh-custom-post-init.el"
+
+[[command]]
+run = "SANDBOX=$S/emacsd-default emacs --batch -l scripts/load.el -l scripts/prompt-cd.el | sed 's/\\x1b\\[[0-9] q//g' > prompt-cd.txt"
+produces = ["prompt-cd.txt"]
+note = "C-d in minibuffer-local-map and vertico-map, then M-x with C-d pressed from the prompt and from the windows, with one window and with two (M-x from the second)"
+
+[[command]]
+run = "SANDBOX=$S/emacsd emacs --batch -l scripts/load.el -l scripts/prevbuf.el | sed 's/\\x1b\\[[0-9] q//g' > prevbuf.txt"
+produces = ["prevbuf.txt"]
+note = "M-h, M-h, M-i, kill-buffer, bury-buffer, quit-window and a kill that leaves only hidden buffers, in one window that showed a.txt, *m*, a Dired buffer and c.txt (files under $HOME/pb/); then that kill in the first of two windows (e.txt, *n*, *k*; re-run 2026-10-26 on a fresh archive copy of c8f3f09 with today's elpa/ and etc/: the earlier lines are unchanged)"

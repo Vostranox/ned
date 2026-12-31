@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned-complete"
+description = "ned completion: sessions, sources, presenters, previews, pickers and in-buffer completion"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["lua54"]
+lua54 = ["ned-lua/lua54"]
+luajit = ["ned-lua/luajit"]
+
+[dependencies]
+ned-base = { path = "../ned-base", default-features = false }
+ned-core = { path = "../ned-core", default-features = false }
+ned-lua = { path = "../ned-lua", default-features = false }
+ned-match = { path = "../ned-match", default-features = false }
+ned-search = { path = "../ned-search", default-features = false }
+ned-store = { path = "../ned-store", default-features = false }
+ned-text = { path = "../ned-text", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }
+ned-layout = { path = "../ned-layout", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false }
+ned-proc = { path = "../ned-proc", default-features = false }
+ned-git = { path = "../ned-git", default-features = false }
+flate2 = { workspace = true }
+futures-util = { workspace = true }
+memchr = { workspace = true }
+parking_lot = { workspace = true }
+rustc-hash = { workspace = true }
+serde_json = { workspace = true }
+slotmap = { workspace = true }
+smallvec = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+ned-app = { path = "../ned-app", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["sys", "test-hooks"] }
+libc = { workspace = true }

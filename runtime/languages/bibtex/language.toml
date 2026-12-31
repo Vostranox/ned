@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "BibTeX"
+files = ["*.bib"]
+injection = "bib|bibtex"
+
+[grammar]
+git = "https://github.com/latex-lsp/tree-sitter-bibtex"
+rev = "8d04ed27b3bc7929f14b7df9236797dab9f3fa66"
+
+[syntax]
+entries = [
+    ["\n\u000C", ">"],
+    ["$", "$$"],
+    ["%", "<"],
+    ["'@", "w"],
+    ["=", "."],
+    ["~", " "],
+]
+ignore_comments = false
+
+[comment]
+start = "@Comment"
+start_skip = "@Comment\\b[ \\t]*"
+end_skip = "[ \\t]*\\n"
+use_syntax = false
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "bibtex"
+# A text parent would wrap words.
+parent = "plain"
+
+[queries]
+highlights = "ned/bibtex/highlights.scm"
+folds = "ned/bibtex/folds.scm"

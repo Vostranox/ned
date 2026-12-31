@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `agents` oracle suite.
+
+suite = "agents"
+feeds = ["agent-state fixtures (screens/)", "reply fixtures (replies/)"]
+imported = "2026-10-14"
+
+notes = [
+  "scripts/mockapi.py is the mock Anthropic API; drive.py, hooklog.py, acpclient.py, sdkprobe.py, mcpstub.py and ctx.py are the experiment drivers.",
+  "screens/ (2026-11-03) holds the idle, working, blocked and done states in an 80x24 ned terminal. tests/data/agents/claude draws the elements the detection manifest reads without starting Claude Code.",
+  "replies/ (2026-12-23): what a 100x30 ned terminal shows, scrollback included, of the real codex-cli 0.177.4 and Gemini CLI 0.74.1 in fixed conversations. Each CLI ran in a sandbox without network and with an empty home, against a local mock of its model API, in tmux; the recorded output was then replayed through ned's terminal engine and read as `agent.read` reads it. codex-inline, codex-markdown and codex-refused ran with `--no-alt-screen`, the other Codex ones full-screen. codex-still-working, codex-still-unbound and codex-notices (2026-12-24) ran with `[tui] animations = false`, codex-still-unbound also with `interrupt_turn = []` in `[tui.keymap.chat]`.",
+  "The fixtures' titles and expected states are in crates/ned-agents/tests/detect_fixtures.rs; `NED_BLESS=1` there captures the screens again.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "Claude Code 2.1.296 driven against the mock API"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "not re-run: Claude Code against the mock API, which agents do not start"
+result = "the capture reads no file of ~/.emacs.d, so the update cannot change it; the files stay"
+
+[[command]]
+run = "python3 -I scripts/mockapi.py"
+note = "serves the mock API that every Claude run of the ide suite used"
+
+[[command]]
+run = "NED_BLESS=1 cargo test -p ned-agents --features ghostty --test detect_fixtures -- the_scripted_agent_draws_the_fixtures"
+produces = ["screens/idle.txt", "screens/working.txt", "screens/blocked.txt", "screens/done.txt"]
+note = "2026-11-03: tests/data/agents/claude run by ned's terminal (python3 -I), snapshots read as detection reads them"

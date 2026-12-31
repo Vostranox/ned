@@ -1,0 +1,691 @@
+case chain
+init "" 0
+keys "t a <escape> t b <escape> t c <escape> b b b b"
+step adh-meow-insert nil "t" "" 0 nil nil nil
+step self-insert-command nil "a" "a" 1 nil nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step adh-meow-insert nil "t" "ab" 2 2 nil nil
+step self-insert-command nil "c" "abc" 3 2 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 2 nil nil
+step undo nil "b" "ab" 2 2 nil "Undo"
+step undo nil "b" "a" 1 1 nil "Undo"
+step undo nil "b" "" 0 0 nil "Undo"
+error undo nil "b" "No further undo information" "" 0 0 nil
+end
+case break-undoes-the-undos
+init "" 0
+keys "t a <escape> t b <escape> t c <escape> b b h b b b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step adh-meow-insert nil "t" "ab" 2 2 nil nil
+step self-insert-command nil "c" "abc" 3 2 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 2 nil nil
+step undo nil "b" "ab" 2 2 nil "Undo"
+step undo nil "b" "a" 1 1 nil "Undo"
+step backward-char nil "h" "a" 0 1 nil nil
+step undo nil "b" "ab" 1 2 nil "Redo"
+step undo nil "b" "abc" 2 2 nil "Redo"
+step undo nil "b" "ab" 2 2 nil "Undo"
+step undo nil "b" "a" 1 1 nil "Undo"
+end
+case redo
+init "" 0
+keys "t a <escape> t b <escape> t c <escape> b b B B B"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step adh-meow-insert nil "t" "ab" 2 2 nil nil
+step self-insert-command nil "c" "abc" 3 2 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 2 nil nil
+step undo nil "b" "ab" 2 2 nil "Undo"
+step undo nil "b" "a" 1 1 nil "Undo"
+step undo-redo nil "B" "ab" 1 2 nil "Redo"
+step undo-redo nil "B" "abc" 2 2 nil "Redo"
+error undo-redo nil "B" "No undone changes to redo" "abc" 2 2 nil
+end
+case redo-after-a-break
+init "" 0
+keys "t a <escape> t b <escape> b h B"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step undo nil "b" "a" 1 1 nil "Undo"
+step backward-char nil "h" "a" 0 1 nil nil
+step undo-redo nil "B" "ab" 1 1 nil "Redo"
+end
+case redo-with-a-count
+init "" 0
+keys "t a <escape> t b <escape> t c <escape> b b b C-/ 2 B b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step adh-meow-insert nil "t" "ab" 2 2 nil nil
+step self-insert-command nil "c" "abc" 3 2 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 2 nil nil
+step undo nil "b" "ab" 2 2 nil "Undo"
+step undo nil "b" "a" 1 1 nil "Undo"
+step undo nil "b" "" 0 0 nil "Undo"
+step universal-argument nil "C-/" "" 0 0 nil nil
+step digit-argument (4) "2" "" 0 0 nil nil
+step undo-redo 2 "B" "ab" 1 2 nil "Redo"
+step undo nil "b" "a" 1 1 nil "Undo"
+end
+case nothing-to-redo
+init "" 0
+keys "t a <escape> B"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+error undo-redo nil "B" "No undone changes to redo" "a" 1 0 nil
+end
+case count
+init "" 0
+keys "t a <escape> t b <escape> t c <escape> C-/ 2 b b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step adh-meow-insert nil "t" "ab" 2 2 nil nil
+step self-insert-command nil "c" "abc" 3 2 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 2 nil nil
+step universal-argument nil "C-/" "abc" 3 2 nil nil
+step digit-argument (4) "2" "abc" 3 2 nil nil
+step undo 2 "b" "a" 1 1 nil "Undo"
+step undo nil "b" "" 0 0 nil "Undo"
+error undo nil "b" "No further undo information" "" 0 0 nil
+end
+case amalgamation
+init "" 0
+keys "t a b c d e f g h i j k l m n o p q r s t u v w x y <escape> b b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step self-insert-command nil "b" "ab" 2 0 nil nil
+step self-insert-command nil "c" "abc" 3 0 nil nil
+step self-insert-command nil "d" "abcd" 4 0 nil nil
+step self-insert-command nil "e" "abcde" 5 0 nil nil
+step self-insert-command nil "f" "abcdef" 6 0 nil nil
+step self-insert-command nil "g" "abcdefg" 7 0 nil nil
+step self-insert-command nil "h" "abcdefgh" 8 0 nil nil
+step self-insert-command nil "i" "abcdefghi" 9 0 nil nil
+step self-insert-command nil "j" "abcdefghij" 10 0 nil nil
+step self-insert-command nil "k" "abcdefghijk" 11 0 nil nil
+step self-insert-command nil "l" "abcdefghijkl" 12 0 nil nil
+step self-insert-command nil "m" "abcdefghijklm" 13 0 nil nil
+step self-insert-command nil "n" "abcdefghijklmn" 14 0 nil nil
+step self-insert-command nil "o" "abcdefghijklmno" 15 0 nil nil
+step self-insert-command nil "p" "abcdefghijklmnop" 16 0 nil nil
+step self-insert-command nil "q" "abcdefghijklmnopq" 17 0 nil nil
+step self-insert-command nil "r" "abcdefghijklmnopqr" 18 0 nil nil
+step self-insert-command nil "s" "abcdefghijklmnopqrs" 19 0 nil nil
+step self-insert-command nil "t" "abcdefghijklmnopqrst" 20 0 nil nil
+step self-insert-command nil "u" "abcdefghijklmnopqrstu" 21 0 nil nil
+step self-insert-command nil "v" "abcdefghijklmnopqrstuv" 22 0 nil nil
+step self-insert-command nil "w" "abcdefghijklmnopqrstuvw" 23 0 nil nil
+step self-insert-command nil "x" "abcdefghijklmnopqrstuvwx" 24 0 nil nil
+step self-insert-command nil "y" "abcdefghijklmnopqrstuvwxy" 25 0 nil nil
+step meow-insert-exit nil "<escape>" "abcdefghijklmnopqrstuvwxy" 25 0 nil nil
+step undo nil "b" "abcdefghijklmnopqrstu" 21 0 nil "Undo"
+step undo nil "b" "" 0 0 nil "Undo"
+error undo nil "b" "No further undo information" "" 0 0 nil
+end
+case amalgamated-deletions
+init "alpha beta gamma\n" 10
+keys "t DEL DEL DEL <escape> b"
+step adh-meow-insert nil "t" "alpha beta gamma\n" 10 17 nil nil
+step delete-backward-char nil "DEL" "alpha bet gamma\n" 9 16 nil nil
+step delete-backward-char nil "DEL" "alpha be gamma\n" 8 15 nil nil
+step delete-backward-char nil "DEL" "alpha b gamma\n" 7 14 nil nil
+step meow-insert-exit nil "<escape>" "alpha b gamma\n" 7 10 nil nil
+step undo nil "b" "alpha beta gamma\n" 10 13 nil "Undo"
+end
+case redo-count-beyond-the-undos
+init "" 0
+keys "t a <escape> t b <escape> b C-/ 3 B"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step undo nil "b" "a" 1 1 nil "Undo"
+step universal-argument nil "C-/" "a" 1 1 nil nil
+step digit-argument (4) "3" "a" 1 1 nil nil
+step undo-redo 3 "B" "" 0 0 nil "Redo"
+end
+case redo-after-undoing-the-undos
+init "" 0
+keys "t a <escape> t b <escape> b b n n b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step undo nil "b" "a" 1 1 nil "Undo"
+step undo nil "b" "" 0 0 nil "Undo"
+step set-mark-command nil "n" "" 0 0 t "Mark activated"
+step set-mark-command nil "n" "" 0 0 nil "Mark deactivated"
+step undo nil "b" "a" 0 1 nil "Redo"
+step undo nil "b" "ab" 1 1 nil "Redo"
+keys "B B"
+step undo-redo nil "B" "a" 1 1 nil "Redo"
+step undo-redo nil "B" "" 0 0 nil "Redo"
+end
+case region-n-c-c-b-b
+init "one two three four five\n" 4
+keys "t X <escape> c c c t Y <escape> d d d d i i t Z <escape> d n c c b b b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 2 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 2 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 19 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 19 5 nil nil
+step self-insert-command nil "Y" "one Xtwo three fourY five\n" 20 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three fourY five\n" 20 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 15 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 9 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 4 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 0 19 nil nil
+step forward-char nil "i" "one Xtwo three fourY five\n" 1 19 nil nil
+step forward-char nil "i" "one Xtwo three fourY five\n" 2 19 nil nil
+step adh-meow-insert nil "t" "one Xtwo three fourY five\n" 2 20 nil nil
+step self-insert-command nil "Z" "onZe Xtwo three fourY five\n" 3 21 nil nil
+step meow-insert-exit nil "<escape>" "onZe Xtwo three fourY five\n" 3 2 nil nil
+step backward-word nil "d" "onZe Xtwo three fourY five\n" 0 2 nil nil
+step set-mark-command nil "n" "onZe Xtwo three fourY five\n" 0 0 t nil
+step forward-word nil "c" "onZe Xtwo three fourY five\n" 4 0 t nil
+step forward-word nil "c" "onZe Xtwo three fourY five\n" 9 0 t nil
+step undo nil "b" "one Xtwo three fourY five\n" 2 0 nil "Undo in region"
+step undo nil "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "one two three fourY five\n" 4 0 nil
+end
+case region-forced-by-a-raw-prefix
+init "one two three four five\n" 4
+keys "t X <escape> c c c t Y <escape> d d d d n n c c C-/ b b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 3 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 3 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 19 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 19 5 nil nil
+step self-insert-command nil "Y" "one Xtwo three fourY five\n" 20 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three fourY five\n" 20 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 15 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 9 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 4 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 0 19 nil nil
+step set-mark-command nil "n" "one Xtwo three fourY five\n" 0 0 t nil
+step set-mark-command nil "n" "one Xtwo three fourY five\n" 0 0 nil "Mark deactivated"
+step forward-word nil "c" "one Xtwo three fourY five\n" 3 0 nil nil
+step forward-word nil "c" "one Xtwo three fourY five\n" 8 0 nil nil
+step universal-argument nil "C-/" "one Xtwo three fourY five\n" 8 0 nil nil
+step undo (4) "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "one two three fourY five\n" 4 0 nil
+keys "b"
+step undo nil "b" "one Xtwo three fourY five\n" 4 0 nil "Redo"
+end
+case region-with-a-count
+init "one two three four five\n" 4
+keys "t X <escape> c t Z <escape> c c t Y <escape> d d d d n c c c C-/ 3 b b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 20 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 21 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 8 5 nil nil
+step self-insert-command nil "Z" "one XtwoZ three four five\n" 9 5 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three four five\n" 9 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 15 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 20 8 nil nil
+step adh-meow-insert nil "t" "one XtwoZ three four five\n" 20 9 nil nil
+step self-insert-command nil "Y" "one XtwoZ three fourY five\n" 21 9 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three fourY five\n" 21 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 16 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 10 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 4 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 0 20 nil nil
+step set-mark-command nil "n" "one XtwoZ three fourY five\n" 0 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 3 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 9 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 15 0 t nil
+step universal-argument nil "C-/" "one XtwoZ three fourY five\n" 15 0 t nil
+step digit-argument (4) "3" "one XtwoZ three fourY five\n" 15 0 t nil
+step undo 3 "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "one two three fourY five\n" 4 0 nil
+keys "b"
+step undo nil "b" "one XtwoZ three fourY five\n" 8 0 nil "Redo"
+end
+case redo-after-a-region-undo
+init "one two three four five\n" 4
+keys "t X <escape> c c c t Y <escape> d d d d n c c b B B"
+step adh-meow-insert nil "t" "one two three four five\n" 4 21 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 22 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 19 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 19 5 nil nil
+step self-insert-command nil "Y" "one Xtwo three fourY five\n" 20 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three fourY five\n" 20 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 15 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 9 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 4 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 0 19 nil nil
+step set-mark-command nil "n" "one Xtwo three fourY five\n" 0 0 t nil
+step forward-word nil "c" "one Xtwo three fourY five\n" 3 0 t nil
+step forward-word nil "c" "one Xtwo three fourY five\n" 8 0 t nil
+step undo nil "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+step undo-redo nil "B" "one Xtwo three fourY five\n" 4 0 nil "Redo in region"
+error undo-redo nil "B" "No undone changes to redo" "one Xtwo three fourY five\n" 4 0 nil
+keys "b"
+step undo nil "b" "one Xtwo three four five\n" 19 0 nil "Undo"
+keys "B"
+step undo-redo nil "B" "one Xtwo three fourY five\n" 19 0 nil "Redo"
+end
+case redo-inside-a-region-chain
+init "one two three four five\n" 4
+keys "t X <escape> c t Z <escape> c c t Y <escape> d d d d n c c c b b B b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 20 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 21 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 8 5 nil nil
+step self-insert-command nil "Z" "one XtwoZ three four five\n" 9 5 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three four five\n" 9 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 15 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 20 8 nil nil
+step adh-meow-insert nil "t" "one XtwoZ three four five\n" 20 9 nil nil
+step self-insert-command nil "Y" "one XtwoZ three fourY five\n" 21 9 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three fourY five\n" 21 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 16 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 10 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 4 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 0 20 nil nil
+step set-mark-command nil "n" "one XtwoZ three fourY five\n" 0 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 3 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 9 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 15 0 t nil
+step undo nil "b" "one Xtwo three fourY five\n" 8 0 nil "Undo in region"
+step undo nil "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+step undo-redo nil "B" "one Xtwo three fourY five\n" 4 0 nil "Redo in region"
+error undo nil "b" "No further undo information for region" "one Xtwo three fourY five\n" 4 0 nil
+keys "b b"
+step undo nil "b" "one XtwoZ three fourY five\n" 8 0 nil "Redo"
+step undo nil "b" "one XtwoZ three four five\n" 20 0 nil "Undo"
+end
+case plain-undo-after-a-region-undo
+init "one two three four five\n" 4
+keys "t X <escape> c c c t Y <escape> d d d d n c c b h b b b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 21 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 22 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 19 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 19 5 nil nil
+step self-insert-command nil "Y" "one Xtwo three fourY five\n" 20 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three fourY five\n" 20 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 15 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 9 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 4 19 nil nil
+step backward-word nil "d" "one Xtwo three fourY five\n" 0 19 nil nil
+step set-mark-command nil "n" "one Xtwo three fourY five\n" 0 0 t nil
+step forward-word nil "c" "one Xtwo three fourY five\n" 3 0 t nil
+step forward-word nil "c" "one Xtwo three fourY five\n" 8 0 t nil
+step undo nil "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+step backward-char nil "h" "one two three fourY five\n" 3 0 nil nil
+step undo nil "b" "one Xtwo three fourY five\n" 4 0 nil "Redo"
+step undo nil "b" "one Xtwo three four five\n" 19 0 nil "Undo"
+step undo nil "b" "one two three four five\n" 4 0 nil "Undo"
+end
+case region-rebased-through-later-changes
+init "alpha beta gamma delta\n" 11
+keys "t X <escape> d d t Y Y <escape> c c n d b b"
+step adh-meow-insert nil "t" "alpha beta gamma delta\n" 11 20 nil nil
+step self-insert-command nil "X" "alpha beta Xgamma delta\n" 12 21 nil nil
+step meow-insert-exit nil "<escape>" "alpha beta Xgamma delta\n" 12 11 nil nil
+step backward-word nil "d" "alpha beta Xgamma delta\n" 11 11 nil nil
+step backward-word nil "d" "alpha beta Xgamma delta\n" 6 11 nil nil
+step adh-meow-insert nil "t" "alpha beta Xgamma delta\n" 6 12 nil nil
+step self-insert-command nil "Y" "alpha Ybeta Xgamma delta\n" 7 13 nil nil
+step self-insert-command nil "Y" "alpha YYbeta Xgamma delta\n" 8 14 nil nil
+step meow-insert-exit nil "<escape>" "alpha YYbeta Xgamma delta\n" 8 6 nil nil
+step forward-word nil "c" "alpha YYbeta Xgamma delta\n" 12 6 nil nil
+step forward-word nil "c" "alpha YYbeta Xgamma delta\n" 19 6 nil nil
+step set-mark-command nil "n" "alpha YYbeta Xgamma delta\n" 19 19 t nil
+step backward-word nil "d" "alpha YYbeta Xgamma delta\n" 13 19 t nil
+step undo nil "b" "alpha YYbeta gamma delta\n" 13 18 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "alpha YYbeta gamma delta\n" 13 18 nil
+end
+case region-restores-a-deletion
+init "alpha beta gamma delta\n" 6
+keys "z c t Q <escape> d d d n c c c b b b"
+step kill-word nil "z" "alpha  gamma delta\n" 6 nil nil nil
+step forward-word nil "c" "alpha  gamma delta\n" 12 nil nil nil
+step adh-meow-insert nil "t" "alpha  gamma delta\n" 12 8 nil nil
+step self-insert-command nil "Q" "alpha  gammaQ delta\n" 13 8 nil nil
+step meow-insert-exit nil "<escape>" "alpha  gammaQ delta\n" 13 12 nil nil
+step backward-word nil "d" "alpha  gammaQ delta\n" 7 12 nil nil
+step backward-word nil "d" "alpha  gammaQ delta\n" 0 12 nil nil
+step backward-word nil "d" "alpha  gammaQ delta\n" 0 12 nil nil
+step set-mark-command nil "n" "alpha  gammaQ delta\n" 0 0 t nil
+step forward-word nil "c" "alpha  gammaQ delta\n" 5 0 t nil
+step forward-word nil "c" "alpha  gammaQ delta\n" 13 0 t nil
+step forward-word nil "c" "alpha  gammaQ delta\n" 19 0 t nil
+step undo nil "b" "alpha  gamma delta\n" 12 0 nil "Undo in region"
+step undo nil "b" "alpha beta gamma delta\n" 6 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "alpha beta gamma delta\n" 6 0 nil
+end
+case region-takes-part-of-a-command
+init "see the green tree here\n" 0
+keys "<f5> c c c n c c b b"
+step replay-every-e-starred nil "<f5>" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 0 nil nil nil
+step forward-word nil "c" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 1 nil nil nil
+step forward-word nil "c" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 3 nil nil nil
+step forward-word nil "c" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 5 nil nil nil
+step set-mark-command nil "n" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 5 5 t nil
+step forward-word nil "c" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 8 5 t nil
+step forward-word nil "c" "s*e*e th*e gr*e*en tr*e*e h*er*e\n" 10 5 t nil
+step undo nil "b" "s*e*e the gr*e*en tr*e*e h*er*e\n" 8 5 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "s*e*e the gr*e*en tr*e*e h*er*e\n" 8 5 nil
+end
+case region-restores-part-of-a-deletion
+init "axbx cxdx exfx\n" 0
+keys "<f6> c n c b b"
+step replay-every-x-deleted nil "<f6>" "ab cd ef\n" 0 nil nil nil
+step forward-word nil "c" "ab cd ef\n" 2 nil nil nil
+step set-mark-command nil "n" "ab cd ef\n" 2 2 t nil
+step forward-word nil "c" "ab cd ef\n" 5 2 t nil
+step undo nil "b" "abx cxdx ef\n" 3 2 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "abx cxdx ef\n" 3 2 nil
+end
+case region-undoes-an-undo
+init "alpha beta gamma\n" 6
+keys "t X <escape> b h d n c c b b b"
+step adh-meow-insert nil "t" "alpha beta gamma\n" 6 13 nil nil
+step self-insert-command nil "X" "alpha Xbeta gamma\n" 7 14 nil nil
+step meow-insert-exit nil "<escape>" "alpha Xbeta gamma\n" 7 6 nil nil
+step undo nil "b" "alpha beta gamma\n" 6 6 nil "Undo"
+step backward-char nil "h" "alpha beta gamma\n" 5 6 nil nil
+step backward-word nil "d" "alpha beta gamma\n" 0 6 nil nil
+step set-mark-command nil "n" "alpha beta gamma\n" 0 0 t nil
+step forward-word nil "c" "alpha beta gamma\n" 5 0 t nil
+step forward-word nil "c" "alpha beta gamma\n" 10 0 t nil
+step undo nil "b" "alpha Xbeta gamma\n" 6 0 nil "Undo in region"
+step undo nil "b" "alpha beta gamma\n" 6 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "alpha beta gamma\n" 6 0 nil
+end
+case empty-region
+init "" 0
+keys "t a <escape> t b <escape> n b b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step set-mark-command nil "n" "ab" 2 2 t nil
+step undo nil "b" "a" 1 1 nil "Undo in region"
+step undo nil "b" "" 0 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "" 0 0 nil
+end
+case nothing-inside-the-region
+init "alpha beta gamma\n" 5
+keys "t X Y <escape> d n i i i i b"
+step adh-meow-insert nil "t" "alpha beta gamma\n" 5 2 nil nil
+step self-insert-command nil "X" "alphaX beta gamma\n" 6 2 nil nil
+step self-insert-command nil "Y" "alphaXY beta gamma\n" 7 2 nil nil
+step meow-insert-exit nil "<escape>" "alphaXY beta gamma\n" 7 5 nil nil
+step backward-word nil "d" "alphaXY beta gamma\n" 0 5 nil nil
+step set-mark-command nil "n" "alphaXY beta gamma\n" 0 0 t nil
+step forward-char nil "i" "alphaXY beta gamma\n" 1 0 t nil
+step forward-char nil "i" "alphaXY beta gamma\n" 2 0 t nil
+step forward-char nil "i" "alphaXY beta gamma\n" 3 0 t nil
+step forward-char nil "i" "alphaXY beta gamma\n" 4 0 t nil
+error undo nil "b" "No further undo information for region" "alphaXY beta gamma\n" 4 0 t
+end
+case raw-prefix-with-an-empty-region
+init "" 0
+keys "t a <escape> t b <escape> n n C-/ b b b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step meow-insert-exit nil "<escape>" "a" 1 0 nil nil
+step adh-meow-insert nil "t" "a" 1 1 nil nil
+step self-insert-command nil "b" "ab" 2 1 nil nil
+step meow-insert-exit nil "<escape>" "ab" 2 1 nil nil
+step set-mark-command nil "n" "ab" 2 2 t nil
+step set-mark-command nil "n" "ab" 2 2 nil "Mark deactivated"
+step universal-argument nil "C-/" "ab" 2 2 nil nil
+step undo (4) "b" "a" 1 1 nil "Undo in region"
+step undo nil "b" "" 0 0 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "" 0 0 nil
+end
+case region-starts-at-a-deletion
+init "alpha beta gamma delta\n" 11
+keys "t X <escape> d d z n c b b b"
+step adh-meow-insert nil "t" "alpha beta gamma delta\n" 11 2 nil nil
+step self-insert-command nil "X" "alpha beta Xgamma delta\n" 12 2 nil nil
+step meow-insert-exit nil "<escape>" "alpha beta Xgamma delta\n" 12 11 nil nil
+step backward-word nil "d" "alpha beta Xgamma delta\n" 11 11 nil nil
+step backward-word nil "d" "alpha beta Xgamma delta\n" 6 11 nil nil
+step kill-word nil "z" "alpha  Xgamma delta\n" 6 7 nil nil
+step set-mark-command nil "n" "alpha  Xgamma delta\n" 6 6 t nil
+step forward-word nil "c" "alpha  Xgamma delta\n" 13 6 t nil
+step undo nil "b" "alpha beta Xgamma delta\n" 6 6 nil "Undo in region"
+step undo nil "b" "alpha beta gamma delta\n" 11 6 nil "Undo in region"
+error undo nil "b" "No further undo information for region" "alpha beta gamma delta\n" 11 6 nil
+end
+case amalgamated-typing-partly-inside
+init "" 0
+keys "t a b c <escape> h h n i b"
+step adh-meow-insert nil "t" "" 0 0 nil nil
+step self-insert-command nil "a" "a" 1 0 nil nil
+step self-insert-command nil "b" "ab" 2 0 nil nil
+step self-insert-command nil "c" "abc" 3 0 nil nil
+step meow-insert-exit nil "<escape>" "abc" 3 0 nil nil
+step backward-char nil "h" "abc" 2 0 nil nil
+step backward-char nil "h" "abc" 1 0 nil nil
+step set-mark-command nil "n" "abc" 1 1 t nil
+step forward-char nil "i" "abc" 2 1 t nil
+error undo nil "b" "No further undo information for region" "abc" 2 1 t
+end
+case region-redo-with-a-count
+init "one two three four five\n" 4
+keys "t X <escape> c t Z <escape> c c t Y <escape> d d d d n c c c b b C-/ 2 B"
+step adh-meow-insert nil "t" "one two three four five\n" 4 3 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 3 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 8 5 nil nil
+step self-insert-command nil "Z" "one XtwoZ three four five\n" 9 5 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three four five\n" 9 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 15 8 nil nil
+step forward-word nil "c" "one XtwoZ three four five\n" 20 8 nil nil
+step adh-meow-insert nil "t" "one XtwoZ three four five\n" 20 9 nil nil
+step self-insert-command nil "Y" "one XtwoZ three fourY five\n" 21 9 nil nil
+step meow-insert-exit nil "<escape>" "one XtwoZ three fourY five\n" 21 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 16 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 10 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 4 20 nil nil
+step backward-word nil "d" "one XtwoZ three fourY five\n" 0 20 nil nil
+step set-mark-command nil "n" "one XtwoZ three fourY five\n" 0 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 3 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 9 0 t nil
+step forward-word nil "c" "one XtwoZ three fourY five\n" 15 0 t nil
+step undo nil "b" "one Xtwo three fourY five\n" 8 0 nil "Undo in region"
+step undo nil "b" "one two three fourY five\n" 4 0 nil "Undo in region"
+step universal-argument nil "C-/" "one two three fourY five\n" 4 0 nil nil
+step digit-argument (4) "2" "one two three fourY five\n" 4 0 nil nil
+step undo-redo 2 "B" "one XtwoZ three fourY five\n" 8 0 nil "Redo in region"
+keys "b"
+step undo nil "b" "one XtwoZ three four five\n" 20 0 nil "Undo"
+end
+case redo-after-a-region-undo-then-a-plain-undo
+init "one two three four five\n" 4
+keys "t X <escape> h n c c b B b b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 21 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 22 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step backward-char nil "h" "one Xtwo three four five\n" 4 4 nil nil
+step set-mark-command nil "n" "one Xtwo three four five\n" 4 4 t "Mark activated"
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 t nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 t nil
+step undo nil "b" "one two three four five\n" 4 4 nil "Undo in region"
+step undo-redo nil "B" "one Xtwo three four five\n" 4 4 nil "Redo in region"
+step undo nil "b" "one two three four five\n" 4 4 nil "Undo"
+error undo nil "b" "No further undo information" "one two three four five\n" 4 4 nil
+end
+case redo-after-a-region-undo-continues-the-plain-chain
+init "one two three four five\n" 4
+keys "t X <escape> c c t Y <escape> b C-/ 4 <f7> n C-/ 6 <f7> b B b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 5 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 6 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 14 5 nil nil
+step self-insert-command nil "Y" "one Xtwo threeY four five\n" 15 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo threeY four five\n" 15 14 nil nil
+step undo nil "b" "one Xtwo three four five\n" 14 14 nil "Undo"
+step universal-argument nil "C-/" "one Xtwo three four five\n" 14 14 nil nil
+step digit-argument (4) "4" "one Xtwo three four five\n" 14 14 nil nil
+step replay-goto 4 "<f7>" "one Xtwo three four five\n" 4 14 nil nil
+step set-mark-command nil "n" "one Xtwo three four five\n" 4 4 t nil
+step universal-argument nil "C-/" "one Xtwo three four five\n" 4 4 t nil
+step digit-argument (4) "6" "one Xtwo three four five\n" 4 4 t nil
+step replay-goto 6 "<f7>" "one Xtwo three four five\n" 6 4 t nil
+step undo nil "b" "one two three four five\n" 4 4 nil "Undo in region"
+step undo-redo nil "B" "one Xtwo three four five\n" 4 4 nil "Redo in region"
+step undo nil "b" "one two three four five\n" 4 4 nil "Undo in region"
+end
+case redo-of-two-after-a-region-undo
+init "one two three four five\n" 4
+keys "t X <escape> c c t Y <escape> h n C-/ 0 <f7> b C-/ 2 B b"
+step adh-meow-insert nil "t" "one two three four five\n" 4 15 nil nil
+step self-insert-command nil "X" "one Xtwo three four five\n" 5 16 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo three four five\n" 5 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 8 4 nil nil
+step forward-word nil "c" "one Xtwo three four five\n" 14 4 nil nil
+step adh-meow-insert nil "t" "one Xtwo three four five\n" 14 5 nil nil
+step self-insert-command nil "Y" "one Xtwo threeY four five\n" 15 5 nil nil
+step meow-insert-exit nil "<escape>" "one Xtwo threeY four five\n" 15 14 nil nil
+step backward-char nil "h" "one Xtwo threeY four five\n" 14 14 nil nil
+step set-mark-command nil "n" "one Xtwo threeY four five\n" 14 14 t "Mark activated"
+step universal-argument nil "C-/" "one Xtwo threeY four five\n" 14 14 t nil
+step digit-argument (4) "0" "one Xtwo threeY four five\n" 14 14 t nil
+step replay-goto 0 "<f7>" "one Xtwo threeY four five\n" 0 14 t nil
+step undo nil "b" "one two threeY four five\n" 4 13 nil "Undo in region"
+step universal-argument nil "C-/" "one two threeY four five\n" 4 13 nil nil
+step digit-argument (4) "2" "one two threeY four five\n" 4 13 nil nil
+step undo-redo 2 "B" "one Xtwo three four five\n" 14 14 nil "Redo in region"
+step undo nil "b" "one two three four five\n" 4 13 nil "Undo"
+end
+case a-failed-redo-breaks-the-chain
+init "abc" 0
+keys "t X <escape> i i n n i C-/ b"
+step adh-meow-insert nil "t" "abc" 0 3 nil nil
+step self-insert-command nil "X" "Xabc" 1 4 nil nil
+step meow-insert-exit nil "<escape>" "Xabc" 1 0 nil nil
+step forward-char nil "i" "Xabc" 2 0 nil nil
+step forward-char nil "i" "Xabc" 3 0 nil nil
+step set-mark-command nil "n" "Xabc" 3 3 t nil
+step set-mark-command nil "n" "Xabc" 3 3 nil "Mark deactivated"
+step forward-char nil "i" "Xabc" 4 3 nil nil
+step universal-argument nil "C-/" "Xabc" 4 3 nil nil
+error undo (4) "b" "No further undo information for region" "Xabc" 4 3 nil
+keys "+B"
+error undo-redo nil "B" "No undone changes to redo" "Xabc" 4 3 nil
+keys "+b"
+step undo nil "b" "abc" 0 2 nil "Undo"
+end
+case region-restores-a-deletion-after-a-later-insertion
+init "aedbcgffga" 7
+keys "t DEL <escape> C-/ 5 <f7> n C-/ 9 <f7> b C-/ 1 <f7> t DEL <escape> C-/ 4 <f7> n C-/ 5 <f7> b"
+step adh-meow-insert nil "t" "aedbcgffga" 7 1 nil nil
+step delete-backward-char nil "DEL" "aedbcgfga" 6 1 nil nil
+step meow-insert-exit nil "<escape>" "aedbcgfga" 6 7 nil nil
+step universal-argument nil "C-/" "aedbcgfga" 6 7 nil nil
+step digit-argument (4) "5" "aedbcgfga" 6 7 nil nil
+step replay-goto 5 "<f7>" "aedbcgfga" 5 7 nil nil
+step set-mark-command nil "n" "aedbcgfga" 5 5 t nil
+step universal-argument nil "C-/" "aedbcgfga" 5 5 t nil
+step digit-argument (4) "9" "aedbcgfga" 5 5 t nil
+step replay-goto 9 "<f7>" "aedbcgfga" 9 5 t nil
+step undo nil "b" "aedbcgffga" 7 5 nil "Undo in region"
+step universal-argument nil "C-/" "aedbcgffga" 7 5 nil nil
+step digit-argument (4) "1" "aedbcgffga" 7 5 nil nil
+step replay-goto 1 "<f7>" "aedbcgffga" 1 5 nil nil
+step adh-meow-insert nil "t" "aedbcgffga" 1 6 nil nil
+step delete-backward-char nil "DEL" "edbcgffga" 0 5 nil nil
+step meow-insert-exit nil "<escape>" "edbcgffga" 0 1 nil nil
+step universal-argument nil "C-/" "edbcgffga" 0 1 nil nil
+step digit-argument (4) "4" "edbcgffga" 0 1 nil nil
+step replay-goto 4 "<f7>" "edbcgffga" 4 1 nil nil
+step set-mark-command nil "n" "edbcgffga" 4 4 t nil
+step universal-argument nil "C-/" "edbcgffga" 4 4 t nil
+step digit-argument (4) "5" "edbcgffga" 4 4 t nil
+step replay-goto 5 "<f7>" "edbcgffga" 5 4 t nil
+error undo nil "b" "No further undo information for region" "edbcgffga" 5 4 t
+end
+case region-restores-deletions-at-its-end
+init "alpha beta gamma\n" 6
+keys "t DEL <escape> z C-/ 0 <f7> n C-/ 5 <f7> b b"
+step adh-meow-insert nil "t" "alpha beta gamma\n" 6 0 nil nil
+step delete-backward-char nil "DEL" "alphabeta gamma\n" 5 0 nil nil
+step meow-insert-exit nil "<escape>" "alphabeta gamma\n" 5 6 nil nil
+step kill-word nil "z" "alpha gamma\n" 5 5 nil nil
+step universal-argument nil "C-/" "alpha gamma\n" 5 5 nil nil
+step digit-argument (4) "0" "alpha gamma\n" 5 5 nil nil
+step replay-goto 0 "<f7>" "alpha gamma\n" 0 5 nil nil
+step set-mark-command nil "n" "alpha gamma\n" 0 0 t nil
+step universal-argument nil "C-/" "alpha gamma\n" 0 0 t nil
+step digit-argument (4) "5" "alpha gamma\n" 0 0 t nil
+step replay-goto 5 "<f7>" "alpha gamma\n" 5 0 t nil
+step undo nil "b" "alphabeta gamma\n" 5 0 nil "Undo in region"
+step undo nil "b" "alpha beta gamma\n" 6 0 nil "Undo in region"
+end
+case region-restores-a-deletion-after-a-later-replacement
+init "alpha beta gamma\n" 6
+keys "t DEL <escape> <f8> C-/ 0 <f7> n C-/ 5 <f7> b"
+step adh-meow-insert nil "t" "alpha beta gamma\n" 6 5 nil nil
+step delete-backward-char nil "DEL" "alphabeta gamma\n" 5 5 nil nil
+step meow-insert-exit nil "<escape>" "alphabeta gamma\n" 5 6 nil nil
+step replay-replace-four nil "<f8>" "alphaWXYZ!! gamma\n" 11 5 nil nil
+step universal-argument nil "C-/" "alphaWXYZ!! gamma\n" 11 5 nil nil
+step digit-argument (4) "0" "alphaWXYZ!! gamma\n" 11 5 nil nil
+step replay-goto 0 "<f7>" "alphaWXYZ!! gamma\n" 0 5 nil nil
+step set-mark-command nil "n" "alphaWXYZ!! gamma\n" 0 0 t nil
+step universal-argument nil "C-/" "alphaWXYZ!! gamma\n" 0 0 t nil
+step digit-argument (4) "5" "alphaWXYZ!! gamma\n" 0 0 t nil
+step replay-goto 5 "<f7>" "alphaWXYZ!! gamma\n" 5 0 t nil
+error undo nil "b" "No further undo information for region" "alphaWXYZ!! gamma\n" 5 0 t
+keys "C-/ 0 <f7> n C-/ 12 <f7> b"
+step universal-argument nil "C-/" "alphaWXYZ!! gamma\n" 5 0 t nil
+step digit-argument (4) "0" "alphaWXYZ!! gamma\n" 5 0 t nil
+step replay-goto 0 "<f7>" "alphaWXYZ!! gamma\n" 0 0 t nil
+step set-mark-command nil "n" "alphaWXYZ!! gamma\n" 0 0 t "Mark activated"
+step universal-argument nil "C-/" "alphaWXYZ!! gamma\n" 0 0 t nil
+step digit-argument (4) "1" "alphaWXYZ!! gamma\n" 0 0 t nil
+step digit-argument 1 "2" "alphaWXYZ!! gamma\n" 0 0 t nil
+step replay-goto 12 "<f7>" "alphaWXYZ!! gamma\n" 12 0 t nil
+step undo nil "b" "alphabeta gamma\n" 5 0 nil "Undo in region"
+end

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "R"
+files = ["*.r", "*.R", ".Rprofile", "Rprofile.site", ".RHistory"]
+interpreters = ["Rscript|r|R"]
+injection = "r"
+
+[grammar]
+git = "https://github.com/r-lib/tree-sitter-r"
+rev = "0e6ef7741712c09dc3ee6e81c42e919820cc65ef"
+
+# Syntax from ess-r-mode.
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["'`", "\""],
+    ["._", "_"],
+    ["$%&*+-/<=>|!~^:@", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "r"
+
+[queries]
+highlights = "ned/r/highlights.scm"
+injections = "ned/r/injections.scm"
+locals = "ned/r/locals.scm"
+textobjects = "ned/r/textobjects.scm"
+tags = "ned/r/tags.scm"
+rainbows = "ned/r/rainbows.scm"

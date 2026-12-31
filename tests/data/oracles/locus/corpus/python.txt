@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/py/bad.py", line 7, in <module>
+    g()
+    ~^^
+  File "/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/py/bad.py", line 5, in g
+    return f(1)
+  File "/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/py/bad.py", line 2, in f
+    return x / 0
+           ~~^~~
+ZeroDivisionError: division by zero

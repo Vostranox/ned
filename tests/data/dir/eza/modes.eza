@@ -1,0 +1,16 @@
+drwxr-xr-x - me me  1 Jan 12:00 .
+drwxr-xr-x - me me  1 Jan 11:00 ..
+drwx------ - me me  2 Jan 12:01 closed
+drwxrwxrwt - me me  2 Jan 12:10 sticky
+drwxrwx--T - me me  2 Jan 12:11 sticky-noexec
+.rwxrwxrwx 7 me me  2 Jan 12:00 all
+.--------- 7 me me  2 Jan 12:02 m000
+.rw------- 7 me me  2 Jan 12:03 m600
+.rw-r--r-- 7 me me  2 Jan 12:04 m644
+.rwxr-xr-x 7 me me  2 Jan 12:05 m755
+|rw-r--r-- - me me  2 Jan 12:06 pipe
+.rwxr-sr-x 7 me me  2 Jan 12:07 sgid
+.rw-r-Sr-- 7 me me  2 Jan 12:08 sgid-noexec
+srwxr-xr-x - me me  2 Jan 12:09 sock
+.rwsr-xr-x 7 me me  2 Jan 12:12 suid
+.rwSr--r-- 7 me me  2 Jan 12:13 suid-noexec

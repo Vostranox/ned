@@ -1,0 +1,7 @@
+diff --git old.txt new name.txt
+similarity index 80%
+index 7b88c5e..07a138d 100644
+--- old.txt
++++ new name.txt	
+rename from old.txt
+rename to new name.txt

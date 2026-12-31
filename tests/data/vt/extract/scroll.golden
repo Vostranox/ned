@@ -1,0 +1,7 @@
+size 10x5 fg #e4e4e4 bg #181818
+cursor 4,4 visible=true shape=Block
+row 0 |one|
+row 1 |top|
+row 2 |three|
+row 3 |four|
+row 4 |last|

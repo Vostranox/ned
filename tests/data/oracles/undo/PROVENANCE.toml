@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `undo` oracle suite: Emacs undo chains and undo in region on the
+# configured keys, replayed through the real command loop in batch. Regenerated vectors must pin the same
+# `~/.emacs.d` revision.
+
+suite = "undo"
+feeds = ["golden undo"]
+
+notes = [
+  "35 cases: plain chains, amalgamation, undo-redo with counts, and undo in region: n c c b b, C-/ b, C-/ 3 b, B after a region undo, the `for region` messages; chained undos after B and after a failed B; where text a deletion removed comes back beside later edits left out.",
+  "Positions are 0-based; the texts are ASCII. Points after an undo are Emacs' (the position of the change); ned restores recorded selections after a plain undo, so `golden undo` compares texts, messages and errors, and the cursor only after an undo in region.",
+  "<f5> and <f6> are commands of scripts/replay.el that edit several places in one command, <f8> one that replaces four characters, C-/ N <f7> moves to position N. A key group starting with + goes on as the command loop does after the error that ended the group before (last-command is the failed command's this-command).",
+  "Regenerated 2026-10-19 with the same pin: the 28 earlier cases print byte for byte what the first capture printed; 7 cases were added.",
+]
+
+[capture]
+date = "2026-10-18"
+oracle = "GNU Emacs 32.0.50 in batch mode with a sandboxed copy of the pinned configuration"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "$S/emacsd: `git archive` of the pinned revision (be09a38 on 2026-10-18, ee91d77 since the re-pin) of ~/.emacs.d (init, early-init, lisp/, examples/, scripts/) plus copies of its elpa/ (meow-20260915.2338) and etc/; HOME=$S/home; no file of the real ~/.emacs.d changed"
+init = "INIT-ERRORS: nil count=0; FEATURES: meow=t adh-keybinds=t"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "the command below re-run on 2026-10-19 on archive copies of ee91d77 and of be09a38"
+result = "replays.txt byte for byte the file here at both revisions"
+
+[[command]]
+run = "HOME=$S/home SANDBOX=$S/emacsd emacs --batch -l scripts/load.el -l scripts/replay.el -l scripts/cases.el > replays.txt"
+produces = ["replays.txt"]
+note = "one block per case of scripts/cases.el; the line format is described at the top of scripts/replay.el"

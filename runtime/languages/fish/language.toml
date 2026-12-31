@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "fish"
+files = ["*.fish", "fish_funced.*"]
+interpreters = ["fish"]
+injection = "fish"
+
+[grammar]
+git = "https://github.com/ram02z/tree-sitter-fish"
+rev = "f435b0bd772578c70e5d158b85267bb886316f88"
+
+# Syntax from fish-mode (ELPA).
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["\"", "\"\""],
+    ["#", "<"],
+    ["$", "'"],
+    ["'", "\"'"],
+    ["\u00B7", "w"],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "fish"
+
+[queries]
+highlights = "ned/fish/highlights.scm"
+injections = "ned/fish/injections.scm"
+locals = "ned/fish/locals.scm"
+textobjects = "ned/fish/textobjects.scm"
+folds = "ned/fish/folds.scm"

@@ -1,0 +1,26 @@
+{
+  "description": "Rows are cut off at the edge of their area: a 120 % row pushes the last body row of the left view across its mode line, whose top the descenders leave untouched; the right view's header and mode line and the echo area keep to their rows.",
+  "cols": 40, "rows": 6, "clear": "#181818",
+  "styles": [
+    { "fg": "#c8c8d5" },
+    { "fg": "#f0ca54", "size": 120 },
+    { "fg": "#181818", "bg": "#96a6c8" },
+    { "fg": "#c8c8d5", "bg": "#3e3b3c" }
+  ],
+  "views": [
+    { "rect": [0, 0, 20, 5],
+      "rows": [{ "runs": [{ "text": "Tall 120 %", "style": 1 }] },
+               { "runs": [{ "text": "plain row" }] },
+               { "runs": [{ "text": "another row" }] },
+               { "runs": [{ "text": "gjpqy |_" }] },
+               { "runs": [{ "text": "never placed" }] }],
+      "mode_line": { "runs": [{ "text": " left", "style": 2 }], "extend": 2 } },
+    { "rect": [20, 0, 20, 5], "fringes": false,
+      "header": { "runs": [{ "text": " header gjpqy", "style": 3 }], "extend": 3 },
+      "rows": [{ "runs": [{ "text": "ÉÅ gjpqy" }] },
+               { "runs": [{ "text": "Tall", "style": 1 }, { "text": " and plain" }] },
+               { "runs": [{ "text": "gjpqy |_" }] }],
+      "mode_line": { "runs": [{ "text": " right", "style": 2 }], "extend": 2 } }
+  ],
+  "echo": { "rows": [{ "runs": [{ "text": "gjpqy in the echo area" }] }] }
+}

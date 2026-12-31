@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B50]
+title = "key→present beside a configured Emacs: typing in xdisp.c, ned (ned, highlighting, clangd, mode line) and Emacs (its configuration at c8f3f09), idle and under B1's load, timed from outside"
+gate = "laptop"
+os = ["linux"]
+
+[[B50.limit]]
+name = "ned_over_emacs_p50"
+max = 1.0
+unit = "x"
+provisional = true
+
+[[B50.limit]]
+name = "ned_over_emacs_loaded_p50"
+max = 1.0
+unit = "x"
+provisional = true
+
+[[B50.limit]]
+name = "ned_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "ned_p99"
+unit = "ms"
+
+[[B50.limit]]
+name = "ned_app_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "emacs_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "emacs_p99"
+unit = "ms"
+
+[[B50.limit]]
+name = "ned_loaded_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "ned_loaded_p99"
+unit = "ms"
+
+[[B50.limit]]
+name = "ned_loaded_app_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "emacs_loaded_p50"
+unit = "ms"
+
+[[B50.limit]]
+name = "emacs_loaded_p99"
+unit = "ms"
+
+# Both swap limits must fit B29's update budget.
+[B51]
+title = "inactive preprocessor regions of a large C file: ned's evaluation of one whole-file tree (CPU pool) at 1 MB and 10 MB; the core's swap-in of 20 000 regions over 10 MB"
+gate = "A/B"
+
+[[B51.limit]]
+name = "eval_1mb"
+max = 20.0
+unit = "ms"
+provisional = true
+
+[[B51.limit]]
+name = "eval_10mb"
+max = 150.0
+unit = "ms"
+provisional = true
+
+[[B51.limit]]
+name = "swap_in_20k"
+max = 2.0
+unit = "ms"
+provisional = true
+
+[[B51.limit]]
+name = "swap_in_20k_backlog"
+max = 2.0
+unit = "ms"
+provisional = true

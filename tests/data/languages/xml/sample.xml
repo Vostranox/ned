@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A sample for the xml pack. -->
+<project name="ned" default="build">
+  <target name="build" depends="clean">
+    <echo message="Building &amp; testing"/>
+    <![CDATA[ raw <text> ]]>
+  </target>
+</project>

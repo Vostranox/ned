@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[alias]
+xtask = "run --quiet --package xtask --"
+
+[env]
+PCRE2_SYS_STATIC = "1"

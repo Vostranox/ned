@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `compile-ui` oracle: Emacs' compilation buffers, header,
+# output and footer, with their mode lines, which `golden compile-ui` compares byte for byte.
+
+suite = "compile-ui"
+feeds = ["golden compile-ui"]
+
+notes = [
+  "`float-time` and `current-time-string` are advised to report each case's start while the header is written and start + duration while the footer is (scripts/record.el), so the dates and durations are known; the processes are real (/bin/sh on a PTY).",
+  "Dates are local time in the POSIX zone CET-1CEST,M3.5.0,M10.5.0/3: the October cases are in summer time, the December ones not.",
+  "The segfault case reports `(core dumped)`: the machine's systemd-coredump took the core. ned's job service reports no core flag yet, so the golden test names that one difference.",
+  "emacs -Q: the pinned configuration does not change compile.el's header or footer; it was not loaded.",
+]
+
+[capture]
+date = "2026-10-19"
+oracle = "GNU Emacs 32.0.50 (compilation-start, compilation-handle-exit), HOME redirected to a scratch directory, emacs -Q"
+machine = "Linux x86_64 (Wayland)"
+inputs = "cases.json: nine commands (success, exit codes, SIGINT, SIGTERM, SIGKILL, SIGSEGV, output without a final line feed, a leading cd, a directory with a quote and a backslash), durations around Emacs' 10 s and 60 s format boundaries"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "none (emacs -Q)"
+config_revision = "ee91d77"
+pin = "git -C /home/me/.emacs.d archive ee91d77 | tar -x -C $S/emacsd-ee91d77 (not loaded: emacs -Q)"
+
+[[command]]
+run = "scripts/record.sh $S && cp $S/out/* emacs/"
+produces = ["emacs/*.txt", "emacs/*.mode-line"]
+note = "TZ=CET-1CEST,M3.5.0,M10.5.0/3 SHELL=/bin/sh HOME=$S/home emacs -Q --batch -l scripts/record.el cases.json $S/out"

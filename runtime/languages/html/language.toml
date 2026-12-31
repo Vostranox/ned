@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "HTML"
+files = ["*.html", "*.htm", "*.shtml", "*.xhtml", "*.xht"]
+injection = "html"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-html"
+rev = "73a3947324f6efddf9e17c0ea58d454843590cc0"
+injects = ["css", "javascript"]
+
+[syntax]
+entries = [
+    ["\"", "\"\""],
+    ["'", "\"'"],
+    [".:", "_"],
+    ["<", "(>"],
+    [">", ")<"],
+    ["\\", "."],
+    ["\u00B7", "w"],
+]
+ignore_comments = false
+
+[comment]
+start = "<!-- "
+end = " -->"
+start_skip = "<!--[ \\t]*"
+end_skip = "[ \\t]*--[ \\t\\n]*>"
+use_syntax = false
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "html"
+parent = "text"
+
+[queries]
+highlights = "ned/html/highlights.scm"
+injections = "ned/html/injections.scm"
+textobjects = "ned/html/textobjects.scm"
+rainbows = "ned/html/rainbows.scm"
+folds = "ned/html/folds.scm"

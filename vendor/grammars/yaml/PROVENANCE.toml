@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored tree-sitter grammar tree `yaml`. Only the
+# generated C sources and headers a build needs are kept; everything else upstream is left out.
+
+upstream = "https://github.com/ikatyang/tree-sitter-yaml"
+rev = "0e36bed171768908f331ff7dff9d956bae016efb"
+pinned_by = "helix languages.toml at ba40e547426b0f9896c8bdc699a4ab11f2b37dbc"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-15"
+fetched_with = "curl https://codeload.github.com/ikatyang/tree-sitter-yaml/tar.gz/0e36bed171768908f331ff7dff9d956bae016efb"
+modified = false
+link = "static"
+
+[[grammar]]
+name = "yaml"
+symbol = "tree_sitter_yaml"
+dir = "."
+abi = 13
+
+[sha256]
+"LICENSE" = "b727eee929bee836e8102cecf749a795b199f291b58c885bcd81cae727ac5a46"
+"src/parser.c" = "03521a0b49dfba74a5f3cb631f4c9c1eae0692499699c426676ac03f24995935"
+"src/scanner.cc" = "d28a8a24a8e40385aff4100dde871c37ac76214995f79e0363e7cda7b34f1765"
+"src/schema.generated.cc" = "8d31f6ca64d8e81324107f35d72cea7877746d5c4766a9af1e12241d6e33ce6d"
+"src/tree_sitter/parser.h" = "05729ff0c43ba3aebd8429a71e13c25a5dc7944e0eb725438bc98fda44573285"

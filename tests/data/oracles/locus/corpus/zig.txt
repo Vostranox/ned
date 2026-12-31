@@ -1,0 +1,8 @@
+src/main.zig:3:20: error: expected type 'u32', found '*const [4:0]u8'
+    const x: u32 = "nope";
+                   ^~~~~~
+referenced by:
+    callMain [inlined]: /usr/lib/zig/std/start.zig:698:59
+    callMainWithArgs [inlined]: /usr/lib/zig/std/start.zig:638:20
+    posixCallMainAndExit: /usr/lib/zig/std/start.zig:590:38
+    2 reference(s) hidden; use '-freference-trace=5' to see all references

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Swift"
+files = ["*.swift", "*.swiftinterface"]
+injection = "swift"
+
+[grammar]
+git = "https://github.com/alex-pinkus/tree-sitter-swift"
+rev = "7b7909f2f6b9414be0958275f4c8e5d69c3bca43"
+
+# Syntax from swift-mode (ELPA).
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["#$@", "_"],
+    ["%&+-<=>|\u00A2\u00A3\u00A4\u00A5\u00A6\u00A9\u00AC\u00AE\u00B0\u00B1\u00B6\u00D7\u00F7", "."],
+    ["*", ". 23n"],
+    ["/", ". 124b"],
+    ["`", "\""],
+]
+
+[comment]
+start = "// "
+start_skip = "[ \\t]*(?://+:?|/\\*+:?|\\*+ )[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "swift"
+
+[queries]
+highlights = "ned/swift/highlights.scm"
+injections = "ned/swift/injections.scm"
+locals = "ned/swift/locals.scm"
+textobjects = "ned/swift/textobjects.scm"
+tags = "ned/swift/tags.scm"
+rainbows = "ned/swift/rainbows.scm"
+folds = "ned/swift/folds.scm"

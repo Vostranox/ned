@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit {rev}.
+// Modifications Copyright (C) {year} Vostranox: {summary}.

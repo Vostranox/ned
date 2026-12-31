@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Keep upstream notices verbatim for THIRD_PARTY-LICENSES.md.
+# Copy `repository` from Cargo.toml and set `published` to the commit in .cargo_vcs_info.json.
+# On a version bump, check the bundled code and update the notices and hashes or drop the entry.
+
+# objc2 0.5 uses the MIT notice from Steven Sheldon's rust-objc.
+
+[[crate]]
+name = "block2"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.5.1"]
+published = "4fc083f1c6d6784577e38b0ee8dbd344481e2fd2"
+files = [
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc-sys"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.3.5"]
+published = "4fc083f1c6d6784577e38b0ee8dbd344481e2fd2"
+files = [
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.5.3"]
+published = "5237cbf081d04ef75a1f6a207b4018e7c1ae7438"
+files = [
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/5237cbf081d04ef75a1f6a207b4018e7c1ae7438/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2-app-kit"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.2.2"]
+published = "e282618be4c3a3b9542957e0c8540e9588472ce8"
+files = [
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/e282618be4c3a3b9542957e0c8540e9588472ce8/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2-foundation"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.2.2"]
+published = "e282618be4c3a3b9542957e0c8540e9588472ce8"
+files = [
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/e282618be4c3a3b9542957e0c8540e9588472ce8/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+# objc2 0.6 needs both MIT notices. These releases predate LICENSE-MIT.txt (upstream #826).
+
+[[crate]]
+name = "block2"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.6.2"]
+published = "b4167b582b2f75f9a1be75495c41b765344fd03c"
+note = "Upstream's LICENSE.md names MIT for this crate but held no licence text at this version; LICENSE-MIT.txt is the text upstream added later, and LICENSE.txt the notice of the rust-objc code the crate keeps."
+files = [
+  { path = "madsmtm-objc2/LICENSE.md", source = "https://github.com/madsmtm/objc2/blob/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md", sha256 = "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54" },
+  { path = "madsmtm-objc2/LICENSE-MIT.txt", source = "https://github.com/madsmtm/objc2/blob/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt", sha256 = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070" },
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.6.5"]
+published = "d7d2fa23ceaa5e6096c923b081040e5d81b3b9df"
+note = "Upstream's LICENSE.md names MIT for this crate but held no licence text at this version; LICENSE-MIT.txt is the text upstream added later, and LICENSE.txt the notice of the rust-objc code the crate keeps."
+files = [
+  { path = "madsmtm-objc2/LICENSE.md", source = "https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md", sha256 = "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54" },
+  { path = "madsmtm-objc2/LICENSE-MIT.txt", source = "https://github.com/madsmtm/objc2/blob/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt", sha256 = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070" },
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2-encode"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["4.1.0"]
+published = "8d214f5477365ffcbcbb7de058c86ed9a518efb7"
+note = "Upstream's LICENSE.md names MIT for this crate but held no licence text at this version; LICENSE-MIT.txt is the text upstream added later, and LICENSE.txt the notice of the rust-objc code the crate keeps."
+files = [
+  { path = "madsmtm-objc2/LICENSE.md", source = "https://github.com/madsmtm/objc2/blob/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md", sha256 = "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54" },
+  { path = "madsmtm-objc2/LICENSE-MIT.txt", source = "https://github.com/madsmtm/objc2/blob/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt", sha256 = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070" },
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "objc2-foundation"
+repository = "https://github.com/madsmtm/objc2"
+versions = ["0.3.2"]
+published = "7b1abfd750a2cacaea71d6a56ecfb83cb7de560b"
+note = "Upstream's LICENSE.md names MIT for this crate but held no licence text at this version; LICENSE-MIT.txt is the text upstream added later, and LICENSE.txt the notice of the rust-objc code the crate keeps."
+files = [
+  { path = "madsmtm-objc2/LICENSE.md", source = "https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md", sha256 = "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54" },
+  { path = "madsmtm-objc2/LICENSE-MIT.txt", source = "https://github.com/madsmtm/objc2/blob/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt", sha256 = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070" },
+  { path = "madsmtm-objc2/LICENSE.txt", source = "https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+[[crate]]
+name = "dispatch"
+repository = "http://github.com/SSheldon/rust-dispatch"
+versions = ["0.2.0"]
+published = "82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748"
+note = "Its repository has no licence file; its manifest says MIT and names Steven Sheldon, and the text is the MIT licence of his rust-objc."
+files = [
+  { path = "SSheldon-rust-objc/LICENSE.txt", source = "https://github.com/SSheldon/rust-objc/blob/9961247c1a82027d6edbe6c516011b1363b9354c/LICENSE.txt", sha256 = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5" },
+]
+
+# For lua54, take the notice from lua.h without comment markers. The crate's LICENSE is from 2017.
+
+[[crate]]
+name = "lua-src"
+repository = "https://github.com/mlua-rs/lua-src-rs"
+versions = ["551.0.2"]
+published = "3c65a4674fd25a89fb924538ce7fe1c89c64a71b"
+bundles = { code = "Lua 5.4.9", licence = "MIT" }
+note = "Lua's notice stands at the end of its lua.h."
+files = [
+  { path = "lua-lua/LICENSE.txt", source = "https://github.com/lua/lua/blob/312b9efaa1061c2c4cad08554dbc1351c3270eef/lua.h", sha256 = "d1f51991ae78b089d96ed969246ddaa2b95fccda29a567b4235dfbd3335b81f3" },
+]
+
+# Match sljit to the submodule commit in the PCRE2 release built with PCRE2_SYS_STATIC.
+
+[[crate]]
+name = "pcre2-sys"
+repository = "https://github.com/BurntSushi/rust-pcre2"
+versions = ["0.2.10"]
+published = "fd05026e1bf3ad62b3876cf9bd952dc742368462"
+bundles = { code = "PCRE2 10.46 and its just-in-time compiler sljit", licence = "BSD-3-Clause WITH PCRE2-exception AND BSD-2-Clause" }
+files = [
+  { path = "PCRE2Project-pcre2/LICENCE.md", source = "https://github.com/PCRE2Project/pcre2/blob/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md", sha256 = "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a" },
+  { path = "zherczeg-sljit/LICENSE", source = "https://github.com/zherczeg/sljit/blob/e51eabbfb8eabc6526f56e4e88b29fb10d1ee048/LICENSE", sha256 = "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb" },
+]

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e5f31898f24629cbcf6d182935b5820d21dbce33655fafe2193437b62888f5ae # shrinks to ops = [Edit([(0, 3, "")]), Bulk(None, [0..0, 0..0, 19..20]), Edit([(2, 0, "aa"), (7, 5, ""), (28, 5, "a")]), Edit([(12, 6, "")]), Edit([(15, 1, "")]), Edit([]), Edit([]), Edit([(24, 1, "a")]), Next(0)]
+cc 8b84978eaf5f8eebe0f9ccd0de62bd18249b6606a4087933596cfeefd62f1e1c # shrinks to ops = [Replace(0, None, [Deco { range: 14..15, doc: false, priority: 0, viewed: None, gravity: (true, false), evaporate: false, face: 0 }]), Edit([(0, 3, "a"), (21, 3, "a"), (14, 6, "")]), Edit([(28, 5, "a")])]

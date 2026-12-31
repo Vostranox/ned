@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Gleam"
+files = ["*.gleam"]
+injection = "gleam"
+# ned cannot evaluate #is-not? local. Keep these line numbers in sync with the queries.
+skip = ["helix/gleam/highlights.scm:24", "helix/gleam/highlights.scm:42", "helix/gleam/highlights.scm:46"]
+
+[grammar]
+git = "https://github.com/gleam-lang/tree-sitter-gleam"
+rev = "c610c282ef73f830d80c1f0999dce8e83f024ef5"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 12b"],
+    ["%&*+<=>|-", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "//+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "gleam"
+
+[queries]
+highlights = "helix/gleam/highlights.scm"
+injections = "helix/gleam/injections.scm"
+locals = "helix/gleam/locals.scm"
+textobjects = "helix/gleam/textobjects.scm"
+tags = "ned/gleam/tags.scm"
+rainbows = "helix/gleam/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment", "statement_comment", "module_comment"]
+string_nodes = ["string"]

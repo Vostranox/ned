@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Indent subdirectories by two spaces and continuations by more.
+# a/{b,c} expands to a/mod.rs, a/b.rs and a/c.rs.
+
+ned-base/src/      lib id pos cancel interrupt clock reaper budget error thread trace script_ref cpu_pool batch case spawn_lock
+ned-text/src/      lib text meta change txmap changelog anchor interval/{node,iter,bulk} span decor/{kind,store}
+                   select undo/{node,log,plan,limits,region} diff naive/{anchor,interval,span,decor}
+                   decor/{graph}
+ned-display/src/   lib style row view frame float snapshot index publish input keys chord metrics width hit
+                   term route clip msg image
+                   backend icon text
+ned-platform/src/  lib dirs thread_signal thread_prio trash notify perf_counter machine_load time users mem path toolchain
+                   fs/{vfs,local,atomic,named,ops,privileged,save_copies,shell_windows,ssh,transfer,remote_attributes,rescue_format,windows,xattr}
+                   fs/named/{attributes,unix,windows,tests} fs/privileged/{macos,windows} notify/{macos,windows}
+                   audit/{seccomp,supervisor,stack,symbols,demangle}
+                   watch/{hub,sub,debounce,linux,macos,windows,engine,poll,tree,unwatched}
+                   proc/{spawn,spawner,opener,registry,reap,share_drive,signal,inspect_linux,inspect_macos,inspect_windows,windows_tree,procargs2,fds,wire,posix_spawn,windows}
+                   pty/{open,actor_unix,actor_windows,size} ipc/{unix,windows,instance} env/{shell,login}
+                   gui/{window,surface,keys,clipboard,lifecycle,keeper} fonts/{fontconfig,coretext,coretext_raster,directwrite,fallback_order,parse,pinned,raster}
+                   file_uri remote/ test_tools
+                   gpu text gui/{blur,menu,layers,windows,title_bar,display,presentation} autostart/{systemd,macos,windows} gui/macos/{delegate,front,glass,icon,menu,presentation,titlebar,zoom}
+                   register/{windows} desktop_windows cli_link open_with icon product
+                   quick gui/{ime,quick,tray} gui/macos/{quick,hotkey} gui/windows/{backdrop,caption,dxgi,host,ime,presentation,quick,tray,veil}
+ned-rpc/src/       lib message framing/{content_length,ndjson,ws_text} peer/{outbox,reader,writer} error limits
+ned-store/src/     lib journal document lock atomic migrate service settings_toml config
+                   schema/{history,recent,frecency,bookmarks,projects,menus,trust,startup,session}
+                   schema/{places,acp_trust}
+ned-layout/src/    lib params elements breaks fast cache fold block view scroll motion
+                   build/{runs,gutter,fringe,marks,virt,eol,bidi} hit screen_text rowindex align conv
+                   rows
+ned-render/src/    lib gpu pipelines shaders/quad.wgsl quad slots atlas glyph sprite/{boxes,canvas,shapes}
+                   font/{book,metrics,fallback,shape}
+                   frame term_paint offscreen png scene stats paint place image shaders/image.wgsl
+                   sprite/{commit_graph,graph,icons} font/{pitch}
+ned-lang/src/      lib def registry detect grammar/{builtin,dynamic,libs,fetch,install}
+                   query/{predicates,compat,faces,files,set} parse highlight inject
+                   electric preproc syntax/{table,standard,ppss,words,sexp,paragraph,comment,columns,cursor,join,lang,lexical,
+                   newcomment,node,overrides,python,unicode} thing/{index,defun,updown,lang,nav,pred,sexp}
+                   indent/{rules,python,relative,brace,lang,lisp,luadata,presets} pack               (+ build.rs)
+                   indent/{preproc}
+ned-search/src/    lib regex/{syntax,emacs,python,pcre,template,casing,charfold,standard}
+                   buffer/{find,fancy_lines,count,guard}
+                   grep/{words,options,sink} walk/{fd,listing} locus/{rule,builtin,engine,dirstack,columns}
+ned-match/src/     lib pattern arena matchers/{literal,regex,flex,initialism,nonword} refine coordinator
+                   frecency snapshot
+ned-proc/src/      lib spec jobs/{open,state,supervise} pipes pty kill env/{scrub} info output/{utf8,cr,sgr,batch,shown} remote
+ned-vt-sys/        build.rs src/lib.rs src/bindings
+ned-vt/src/        lib terminal render_state extract layout_json keys modes mouse paste focus effects/{callbacks}
+                   scrollback
+                   gridref search backend null ghostty reflow_map
+ned-git/src/       lib service error programs cli/{args,display,version} repo/{actor,lanes,class,retry,refresh,snapshot,stash,upkeep}
+                   parse/{status_v2,diff,log,refs,blame,progress,sequencer,quoted_path} patch ops gix_reads blobs
+                   gutter checkpoint worktree diff_model eol remote
+ned-lsp/src/       lib registry service server/{connect,outgoing,transport} sync encoding uri requests handlers
+                   progress log error remote semantic bin/ned-test-lsp
+ned-acp/src/       lib limits transport process intake conn client decode thread sessions log bin/ned-test-acp
+ned-core/src/      lib editor cx value registry builtins ext unit payload kill clipboard edit_session jobs_ui
+                   link
+                   api_registry help proposal term shell lua_syntax server/{commands,frames} image/{decode,cache,show} space/
+                   buffer/{state} compare/{base,commands,look,markers,model,session,tests,undo,words} decor/{icon,lines} exec
+                   files/{left_copies,marks} help_look list/{align,buffers,files,header,look,table} menu/{settings,where_is}
+                   modal/{normal_toggle} project/{ask,links} prompt/{annotation,messages_look} select/{shape}
+                   server/{tests,lifecycle,quick,restart} syntax/{snippet} view/{rows} image/{inline}
+  runtime/         core_loop inbox batch_apply gate task timer services supervisor defer spawn feed waits
+  buffer/          kind name narrow lifecycle provider external
+  edit/            open_tx commit readonly merge prepared repeat
+  select/          ops each rect goal marks
+  view/            view window frame tab float display_rule history jumps config ops pointer pop side wrap
+  prompt/          buffer choice echo messages notify completer history keys dir_pivot launch
+  command/         def args dispatch invocation history kbd_macro lookup lossage place lazy
+  keymap/          map layer resolve printable transient prefix_arg repeat describe leader sets testing key_hints header places
+                   source conflicts
+  modal/           state initial session
+  mode/            def activate detect
+  event/           kinds bus hooks
+  option/          def editing scope store provenance editorconfig literal
+  face/            spec realize theme fringe scale check contrast
+  decor/           producers viewport preedit
+  syntax/          state languages sched barrier decorator chunks composed fontify matching paint semantic
+  list/            index grammar locus editable provider mouse target locations line_targets
+  section/         doc build apply keyed plan installer replacement stream visibility
+  menu/            spec edit engine history layout navigate
+  files/           visit location context save sync revert conflict attribution encoding diff privileged recover remote wsl
+  diagnostics/     store map
+  project/         root config trust sha256 tasks remote watch
+  session/         record restore recipe doc
+  redisplay/       sig view echo floats frame_layout publish index shot images spinner
+                   modeline/{style,segments,parts,bar,place,column,pointer,lua,commands,core_lighters,activity,tests}
+ned-lua/src/       lib vm interrupt cx convert callable task unit require module error sandbox sampler stubs embed
+                   pkg/{spec,lock,install,commands,lazy,first_use} plugin/{local,manifest}
+  api/             buffer anchor decor command kill clipboard jump keymap modal mode filetype on option face theme
+                   modeline view window frame tab prompt message notify popup list section menu locus spawn timer
+                   fs project env history store ui input perf lua help language syntax diagnostics session
+                   test/{core,proc,git,api,term,lsp} kbd_macro side advice cmd space save_batch
+ned-complete/src/  lib session input history preview preview_image pivot act environment export lua symbol_index git_trust snippet/
+                   source/{fixed,process,inproc,multi,builtin,modes,feed,partial,relay,collect,joined}
+                   presenter/{inline,list,picker,popup,ghost,canvas,render,style,chips,wheel}
+                   pickers/{files,fd,rg,help,buffers,recent,mx,kill_ring,dirs,pins,symbols,lines,zoxide,locate,tabs,projects,
+                   references,prompt,visit,external,outline,marks,process,spaces}
+                   inbuffer/{popup,providers,shell,trigger,item,menu}
+                   inbuffer/{doc} pickers/{encodings,hosts,distros,fonts} presenter/{text_card} inbuffer/{settings}
+ned-edit/src/      lib motion insert delete mark kill undo undo_view cursors rect case lines modal isearch jump replace results
+                   vregex goto labels window buffer file file_extra structure textobj indent format comment whitespace paren
+                   kbd_macro repeat quit scroll eval settings help/{pages,describe,apropos,guide,lua_ls,annotate,example,examples,reflow,rows,search/}
+                   keymap_export language_install numbers color_preview tabify image_mode pdf count language_new transpose
+                   words word_classes subword pairs char_timer theme_select font_select hex markdown_preview/ fold
+                   buffer_props conflict/{merge/{tests},parse,tests} places stale
+ned-api-proto/src/ lib methods events errors schema client frame handoff
+                   usage
+ned-ext/src/       lib
+ned-api/src/       lib schema lua server/{listener,conn,identity,policy,question,audit,ring,fifo,ext/}
+                   methods/{core,file,editor,reach,prompt,askpass,buffer,selection,diagnostics,locations,command,notify,lua,shell}
+                   methods/{frame}
+ned-term/src/      lib feature manager record pty_handler text state route bypass prefix copy links osc133 mouse
+                   placement lifecycle env api external lua async_shell session shell_integration/ profiles
+                   scrollback span line/ remote editor_dir redraw_tests carry copy_model
+ned-compile/src/   lib feature request run worker buffer nav prompt input rich checkers lua session
+                   grep/{export,edit,tests}
+                   header
+ned-dir/src/     lib feature host_search jobs listing/{owners} listing_format natural_sort buffer marks ops edit subtree size
+                   attrs compress find regexp omit
+                   preview shell browse/{collapse,export,find,layout,narrow,yank} lua
+                   session paths git archive/{index,listing,member}
+                 index look side
+ned-git-ui/src/     lib feature sections point status staging apply commit message_mode diff_buffer revision log blame
+                   process_buffer menus listing branch remote stash stash_cleanup rebase merge sequencer refs worktree submodule gutter_ui
+                    edit_keys git_lines graph log_look marks modeline preview refs_look revision_look
+                    safety selection split status_look
+                   side_by_side/{blob,entry,in_place,index_side,sides}
+                   pickers option_readers lua diff_look diff_edit bisect cherry clone extras gitignore notes patch
+                   rebase_faces subtree suffixes wip repository/ arguments/{tests}
+ned-code/src/      lib feature attach completion definitions file_at_point symbols rename/{plan,world,commit} actions
+                   format hover
+                   diagnostics_ui/{annotate,commands,decorate,echo,list} inactive modeline man
+                   log_buffer lua util
+                   index_cache servers inlay lens semantic environment lookup moved
+ned-agents/src/    lib feature session arbiter hub api lua list_buffer live live_panel live_rows live_actions send_target
+                   notify context composer resume worktree git
+                   detect/{manifest,gates,regions,identify,hysteresis,explain,reply} claude/{ide_server,mcp,lockfile,
+                   bundle,hooks,registry} review/{proposal,checkpoint,buffer,api,apply,decor,model,udiff}
+                   list/ first_prompt acp/{launch,installer,session,sessions,auth,trust,confirm,prompt,permission,fs,
+                   buffer,render,markdown,draft,input,status,log_buffer,checkpoint,reply,commands,options,preferences,images,visit}
+ned-ui/src/        lib app/{draw,events,feed,handle} startup window input bypass ime clipboard terminals anim
+                   rescue link stats overlay test_support early_cache
+                   fonts stall quick tray
+ned-app/src/       lib features assemble runtime render_cli check_config server
+                   headless/{harness,keys,settle,screen,fixtures,fakes,lua,isolation,
+                   ext/{proc,git,api,term,lsp,clip,watch,pointer}}
+ned/src/           main cli gui logging marker probe vkbd/{screencopy} vulkan bin/ned (bin ned-editor)
+ned-cli/src/       lib probe exec client edit askpass hook mcp agent propose register review server shell

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Vue"
+files = ["*.vue"]
+injection = "vue"
+
+[grammar]
+git = "https://github.com/ikatyang/tree-sitter-vue"
+rev = "91fe2754796cd8fba5f229505a23fa08f3546c06"
+injects = ["javascript", "css"]
+
+[syntax]
+entries = [
+    ["\"", "\"\""],
+    ["'", "\"'"],
+    [".:", "_"],
+    ["<", "(>"],
+    [">", ")<"],
+    ["\\", "."],
+    ["\u00b7", "w"],
+]
+ignore_comments = false
+
+[comment]
+start = "<!-- "
+end = " -->"
+start_skip = "<!--[ \\t]*"
+end_skip = "[ \\t]*--[ \\t\\n]*>"
+use_syntax = false
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "vue"
+parent = "text"
+
+[queries]
+highlights = "helix/vue/highlights.scm"
+injections = "helix/vue/injections.scm"
+textobjects = "helix/vue/textobjects.scm"
+tags = "ned/vue/tags.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["quoted_attribute_value", "attribute_value"]

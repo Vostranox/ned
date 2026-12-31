@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `match` oracle suite: what
+# adh-match.el (`m i`/`m a`, `m m`), adh-mark-inside (`#`) and mark-sexp (`$`) do at sampled positions
+# of each corpus file.
+
+suite = "match"
+feeds = ["cargo test -p ned-edit --test textobj (tests/vectors/match/<file>.json)"]
+
+notes = [
+  "corpus/: the 19 probe files of the language suite (their texts as tests/vectors/lang/golden/*.json carry them) and 7 more samples: prose.txt (text-mode quotes, apostrophes, escapes), quirks.rs (-> and >= against <, brackets in strings and comments, #[test] and #[tokio::test]), tests.py, tests_test.go, html.md (HTML in Markdown), paragraphs.md (whitespace-only separator lines) and context.c (the string and comment rule).",
+  "Per file: up to 160 sampled positions (token boundaries and line ends, golden.el's sampling thinned evenly); objects ( [ { < \" ' backtick m * w W p, and with a parser f t a c T e x (without one f and c, the fallbacks), inside and around, counts 1-2 (w W p 1-3); match_jump with counts 1-2; mark_inside; mark_sexp; and at every fourth position the repeated presses twice, three times, around twice and around then inside for ( m and, with a parser, f t.",
+  "Positions are 0-based character offsets; a region is [beginning, end]; mark_sexp is [point, mark]; an error is ERR:<message>, the four frequent ones as codes (E1-E4, each file's `codes`).",
+  "Emacs with configuration ee91d77 has no cmake grammar in var/treesit (cmake-ts-mode runs without a parser) and edits JSON in json-mode: both use syntax-table fallbacks for f and c. ned uses its CMake parser and retains the fallback for JSON.",
+  "tests/vectors/match/overrides.json lists what ned answers on purpose: HTML in Markdown, GLSL's own grammar, CMake's parser and C++ and HLSL template headers. An index with a through field covers that inclusive range.",
+]
+
+[capture]
+date = "2026-10-20"
+oracle = "GNU Emacs 32.0.50 in batch mode with a sandboxed copy of the pinned configuration"
+machine = "Linux x86_64 (Wayland)"
+sandbox = "$S/emacsd: `git archive ee91d77` of ~/.emacs.d plus copies of its elpa/, etc/ and var/treesit/; HOME=$S/home; no file of the real ~/.emacs.d changed"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd; cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc ~/.emacs.d/var/treesit $S/emacsd/ (var/treesit into $S/emacsd/var/)"
+
+[[command]]
+run = "HOME=$S/home ADH_COPY=$S/emacsd emacs --batch -l tests/vectors/lang/emacs/load.el -l tests/data/oracles/match/scripts/match.el $S/raw tests/data/oracles/match/corpus/*"
+produces = ["$S/raw/<file>.json"]
+
+[[command]]
+run = "python3 -I tests/data/oracles/match/scripts/compact.py $S/raw tests/vectors/match"
+produces = ["tests/vectors/match/<file>.json"]
+note = "replaces the four frequent errors with codes"

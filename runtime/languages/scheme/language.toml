@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Scheme"
+files = ["*.scm", "*.sls", "*.sld", "*.stk", "*.ss", "*.sch", ".guile", "*.oak"]
+interpreters = ["scm|guile|scheme|chicken|csi|chibi-scheme|gosh|racket"]
+injection = "scheme"
+
+[grammar]
+git = "https://github.com/6cdh/tree-sitter-scheme"
+rev = "c6cb7c7d7a04b3f5d999c28e2e9c0c31b2d50ece"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%.:?^~\u007F", "_"],
+    ["\n", ">"],
+    ["#", "' 14"],
+    ["',@`", "'"],
+    [";", "<"],
+    ["|", "\" 23bn"],
+]
+
+[comment]
+start = ";"
+start_skip = ";+[ \\t]*"
+add = 1
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "scheme"
+
+[queries]
+highlights = "ned/scheme/highlights.scm"
+injections = "ned/scheme/injections.scm"
+locals = "ned/scheme/locals.scm"
+textobjects = "ned/scheme/textobjects.scm"
+tags = "ned/scheme/tags.scm"
+rainbows = "ned/scheme/rainbows.scm"
+folds = "ned/scheme/folds.scm"

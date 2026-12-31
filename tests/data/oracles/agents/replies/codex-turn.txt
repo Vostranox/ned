@@ -1,0 +1,30 @@
+› FIRST: how do I list files?
+• Use ls to list files.
+
+  That is the older reply.
+
+  Worked for <1s • 13:58
+
+
+› Now the SECOND thing: check the greeting
+
+
+▸ Worked for <1s • 13:59
+
+• The greeting works. This paragraph is deliberately longer than one hundred columns so that the
+  terminal has to wrap it onto a second row.
+
+  • first point
+  • second point
+
+  if true; then
+      echo hello
+  fi
+
+  Next step: run the tests.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-5.1-codex default · /work/proj · FIRST: how do I list files?
+  ← for agents · ? for shortcuts                                           ⚠ 1 warning · f2 to view

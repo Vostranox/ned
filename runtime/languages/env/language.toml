@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Dotenv"
+files = [".env", ".env.*", ".envrc", ".envrc.*", ".bazeliskrc", ".gitlab-ci-local-env"]
+injection = "env|dotenv"
+
+[grammar]
+name = "bash"
+git = "https://github.com/tree-sitter/tree-sitter-bash"
+rev = "a06c2e4415e9bc0346c6b86d401879ffb44058f7"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["'`", "\""],
+    ["$=|&;", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "dotenv"
+
+[queries]
+highlights = "helix/env/highlights.scm"
+textobjects = "helix/env/textobjects.scm"
+tags = "ned/env/tags.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["string", "raw_string", "ansi_c_string", "translated_string", "heredoc_body"]

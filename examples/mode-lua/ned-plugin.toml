@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+name = "ini-mode"
+version = "0.1.0"
+ned = ">=1.0, <2"
+main = "ini_mode"
+description = "A major mode for INI files: a language pack (grammar, queries, comments, indentation) and Lua (commands, keys, faces)."

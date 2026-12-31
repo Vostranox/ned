@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Java"
+files = ["*.java", "*.jav", "*.pde"]
+injection = "java"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-java"
+rev = "e10607b45ff745f5f876bfa3e94fbcc6b44bdc11"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["%&+-<=>|", "."],
+    ["'", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["@", "_"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "java"
+
+[queries]
+highlights = "ned/java/highlights.scm"
+injections = "ned/java/injections.scm"
+locals = "ned/java/locals.scm"
+textobjects = "ned/java/textobjects.scm"
+tags = "ned/java/tags.scm"
+rainbows = "ned/java/rainbows.scm"
+folds = "ned/java/folds.scm"

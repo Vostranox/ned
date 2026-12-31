@@ -1,0 +1,8 @@
+prompt rows at 90 columns: [0, 2, 4, 6, 9, 12]
+prompt rows at 40 columns: [0, 3, 6, 10, 14, 18]
+0: λ ❯ echo 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+3: λ ❯ echo 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+6: λ ❯ echo 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+10: λ ❯ echo 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+14: λ ❯ echo 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+18: λ ❯

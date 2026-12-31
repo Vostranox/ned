@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Perl"
+files = ["*.pl", "*.pL", "*.PL", "*.pm", "*.perl", "*.pod", "*.al", "*.t", "*.psgi"]
+interpreters = ["perl|perl5|miniperl|miniperl5"]
+injection = "perl|pl"
+
+[grammar]
+git = "https://github.com/tree-sitter-perl/tree-sitter-perl"
+rev = "72a08a496a23212f23802490ef6f4700d68cfd0e"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["$", "/"],
+    ["%@", ". p"],
+    ["&*+-/<=>|", "."],
+    ["'`", "\""],
+]
+
+[comment]
+start = "# "
+start_skip = "#+ *"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "perl"
+
+[queries]
+highlights = "ned/perl/highlights.scm"
+injections = "ned/perl/injections.scm"
+textobjects = "ned/perl/textobjects.scm"
+tags = "ned/perl/tags.scm"
+rainbows = "ned/perl/rainbows.scm"
+folds = "ned/perl/folds.scm"

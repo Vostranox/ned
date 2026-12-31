@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Meson"
+files = ["meson.build", "meson.options", "meson_options.txt"]
+injection = "meson"
+
+[grammar]
+git = "https://github.com/tree-sitter-grammars/tree-sitter-meson"
+rev = "c84f3540624b81fc44067030afce2ff78d6ede05"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["'", "\""],
+    ["\"", "."],
+    ["+<=>", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "meson"
+
+[queries]
+highlights = "helix/meson/highlights.scm"
+injections = "helix/meson/injections.scm"
+tags = "ned/meson/tags.scm"
+
+[fontify]
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["string"]

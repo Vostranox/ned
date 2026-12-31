@@ -1,0 +1,30 @@
+› now the LONG list
+  • item 43
+  • item 44
+  • item 45
+  • item 46
+  • item 47
+  • item 48
+  • item 49
+  • item 50
+  • item 51
+  • item 52
+  • item 53
+  • item 54
+  • item 55
+  • item 56
+  • item 57
+  • item 58
+  • item 59
+  • item 60
+
+  That was all.
+  └ Tip: Use /side to start a side conversation in a fork without polluting the main thread.
+
+  Worked for <1s • 13:59
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-5.1-codex default · /work/proj · FIRST: how do I list files?
+  ← for agents · ? for shortcuts                                           ⚠ 1 warning · f2 to view

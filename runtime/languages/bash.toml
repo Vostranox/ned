@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Bash"
+files = [
+    "*.sh", "*.bash", "*.zsh", "*.ksh", "*.ash", "*.dash", "*.ebuild", "*.eclass", ".bashrc",
+    "build.sh.in", # A folded BUILD.* matches before .in is stripped.
+    ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases", ".profile", ".zshrc", ".zshenv",
+    ".zprofile", ".zlogin", ".zlogout", ".xinitrc", ".xprofile", ".xsession", "APKBUILD", "PKGBUILD",
+]
+interpreters = ["(ba|da|k|mk|z|a)?sh"]
+injection = "sh|bash|shell|zsh|console"
+
+[grammar]
+name = "bash"
+
+[queries]
+highlights = "helix/bash/highlights.scm"
+injections = "helix/bash/injections.scm"
+locals = "helix/bash/locals.scm"
+textobjects = "helix/bash/textobjects.scm"
+tags = "helix/bash/tags.scm"
+folds = "ned/bash/folds.scm"
+rainbows = "helix/bash/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 24.6
+# The syntax table cannot tell where a heredoc ends.
+boundaries = false
+comment_nodes = ["comment"]
+string_nodes = ["string", "raw_string", "ansi_c_string", "translated_string", "heredoc_body"]

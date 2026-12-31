@@ -1,0 +1,8 @@
+// sample.proto
+syntax = "proto3";
+package sample;
+
+message Greeting {
+  string name = 1;
+  repeated int32 counts = 2;
+}

@@ -1,0 +1,4564 @@
+[
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 22,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 23,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 24,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 25,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 26,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 27,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 28,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 29,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 30,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 31,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 32,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 33,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 34,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 35,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 36,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 37,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 38,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "bod",
+  "index": 39,
+  "ned": 0,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 16,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 17,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 18,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 19,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 20,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 21,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 22,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 23,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "defined.c.json",
+  "kind": "eod",
+  "index": 24,
+  "ned": 100,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_line",
+  "index": 10,
+  "ned": [
+   "",
+   11,
+   1
+  ],
+  "reason": "`:` on the first line of a multi-line /* */ uncomments the whole comment; Emacs signals \"Modifications outside the announced region\""
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_line_roundtrip",
+  "index": 10,
+  "ned": "",
+  "reason": "`:` on the first line of a multi-line /* */ uncomments the whole comment; Emacs signals \"Modifications outside the announced region\""
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_line_roundtrip",
+  "index": 11,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_line_roundtrip",
+  "index": 12,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_line_roundtrip",
+  "index": 13,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_region3",
+  "index": 9,
+  "ned": [
+   "",
+   "",
+   " * A multi-line block comment"
+  ],
+  "reason": "`:` on the first line of a multi-line /* */ uncomments the whole comment; Emacs signals \"Modifications outside the announced region\""
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "comment_region3",
+  "index": 10,
+  "ned": [
+   "",
+   " * A multi-line block comment",
+   " * with leading stars."
+  ],
+  "reason": "`:` on the first line of a multi-line /* */ uncomments the whole comment; Emacs signals \"Modifications outside the announced region\""
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_above",
+  "index": 50,
+  "ned": [
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_above",
+  "index": 99,
+  "ned": [
+   "               ",
+   15
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_above",
+  "index": 108,
+  "ned": [
+   "                             ",
+   29
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_above",
+  "index": 119,
+  "ned": [
+   "                 ",
+   17
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_below",
+  "index": 49,
+  "ned": [
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_below",
+  "index": 98,
+  "ned": [
+   "               ",
+   15
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_below",
+  "index": 107,
+  "ned": [
+   "                             ",
+   29
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "open_below",
+  "index": 118,
+  "ned": [
+   "                 ",
+   17
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "ret_eol",
+  "index": 49,
+  "ned": [
+   "compute_sum(const int *values, size_t count,",
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "ret_eol",
+  "index": 98,
+  "ned": [
+   "        printf(\"%d (%s)\\n\", n->value,",
+   "               ",
+   15
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "ret_eol",
+  "index": 107,
+  "ned": [
+   "    int result = compute_sum(values, MAX_ITEMS,",
+   "                             ",
+   29
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.c.json",
+  "kind": "ret_eol",
+  "index": 118,
+  "ned": [
+   "    result = add(result,",
+   "                 ",
+   17
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 76,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 77,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 78,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 79,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 80,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 81,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 82,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 83,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 84,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 85,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 217,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 218,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 219,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 220,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 221,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 222,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 223,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 224,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 225,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 226,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 227,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 228,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 229,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 230,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 231,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 232,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 233,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 234,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 235,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 236,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 237,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 238,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 239,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 240,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 241,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 242,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 243,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 244,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 245,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 246,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 247,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 248,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 249,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 250,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 251,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 252,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 253,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "bod",
+  "index": 254,
+  "ned": 176,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 52,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 53,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 54,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 55,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 56,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 57,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 58,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 59,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 60,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 61,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 62,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 63,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 64,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 65,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 66,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 67,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 68,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 69,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 70,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 71,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 72,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 73,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 74,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 75,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 184,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 185,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 186,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 187,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 188,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 189,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 190,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 191,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 192,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 193,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 194,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 195,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 196,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 197,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 198,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 199,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 200,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 201,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 202,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 203,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 204,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 205,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 206,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 207,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 208,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 209,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 210,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 211,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 212,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 213,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 214,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 215,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "eod",
+  "index": 216,
+  "ned": 475,
+  "reason": "`class_specifier` is a defun; Emacs's `regexp-opt` quoted `^class_specifier$`, so classes never were"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 6,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 7,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 8,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 9,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 10,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 12,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 17,
+  "ned": [
+   "    ",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 27,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 33,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 35,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_line",
+  "index": 54,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 6,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 7,
+  "ned": "namespace detail",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 8,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 10,
+  "ned": "template <typename T, int N = 4>",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 11,
+  "ned": "class Buffer",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 12,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 13,
+  "ned": "public:",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 14,
+  "ned": "    Buffer() = default;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 15,
+  "ned": "    explicit Buffer(std::size_t n) : data_(n), size_(n) {}",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 17,
+  "ned": "    T &operator[](std::size_t i) { return data_[i]; }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 18,
+  "ned": "    std::size_t size() const noexcept",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 19,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 20,
+  "ned": "        return size_;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 21,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 23,
+  "ned": "private:",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 24,
+  "ned": "    std::vector<T> data_;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 25,
+  "ned": "    std::size_t size_ = 0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 26,
+  "ned": "};",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 28,
+  "ned": "struct Point",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 29,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 30,
+  "ned": "    double x = 0.0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 31,
+  "ned": "    double y = 0.0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 32,
+  "ned": "};",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 34,
+  "ned": "} // namespace detail",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 36,
+  "ned": "std::map<std::string, std::vector<int>> index_words(const std::vector<std::string> &words)",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 37,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 38,
+  "ned": "    std::map<std::string, std::vector<int>> out;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 39,
+  "ned": "    int i = 0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 40,
+  "ned": "    for (const auto &w : words)",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 41,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 42,
+  "ned": "        out[w].push_back(i++);",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 43,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 44,
+  "ned": "    auto lambda = [&out](int k) -> bool",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 45,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 46,
+  "ned": "        return out.size() > static_cast<std::size_t>(k);",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 47,
+  "ned": "    };",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 48,
+  "ned": "    if (lambda(3))",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 49,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 50,
+  "ned": "        out.clear();",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 51,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 52,
+  "ned": "    return out;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 53,
+  "ned": "}",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_orig",
+  "index": 55,
+  "ned": "} // namespace ned",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 6,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 7,
+  "ned": "namespace detail",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 8,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 10,
+  "ned": "template <typename T, int N = 4>",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 11,
+  "ned": "class Buffer",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 12,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 13,
+  "ned": "public:",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 14,
+  "ned": "    Buffer() = default;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 15,
+  "ned": "    explicit Buffer(std::size_t n) : data_(n), size_(n) {}",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 17,
+  "ned": "    T &operator[](std::size_t i) { return data_[i]; }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 18,
+  "ned": "    std::size_t size() const noexcept",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 19,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 20,
+  "ned": "        return size_;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 21,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 23,
+  "ned": "private:",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 24,
+  "ned": "    std::vector<T> data_;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 25,
+  "ned": "    std::size_t size_ = 0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 26,
+  "ned": "};",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 28,
+  "ned": "struct Point",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 29,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 30,
+  "ned": "    double x = 0.0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 31,
+  "ned": "    double y = 0.0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 32,
+  "ned": "};",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 34,
+  "ned": "} // namespace detail",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 36,
+  "ned": "std::map<std::string, std::vector<int>> index_words(const std::vector<std::string> &words)",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 37,
+  "ned": "{",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 38,
+  "ned": "    std::map<std::string, std::vector<int>> out;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 39,
+  "ned": "    int i = 0;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 40,
+  "ned": "    for (const auto &w : words)",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 41,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 42,
+  "ned": "        out[w].push_back(i++);",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 43,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 44,
+  "ned": "    auto lambda = [&out](int k) -> bool",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 45,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 46,
+  "ned": "        return out.size() > static_cast<std::size_t>(k);",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 47,
+  "ned": "    };",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 48,
+  "ned": "    if (lambda(3))",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 49,
+  "ned": "    {",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 50,
+  "ned": "        out.clear();",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 51,
+  "ned": "    }",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 52,
+  "ned": "    return out;",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 53,
+  "ned": "}",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "indent_region_stripped",
+  "index": 55,
+  "ned": "} // namespace ned",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 7,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 9,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 10,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 27,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 28,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 33,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 34,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 35,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 36,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 54,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_above",
+  "index": 55,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 6,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 8,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 9,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 26,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 27,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 32,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 33,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 34,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 35,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 53,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "open_below",
+  "index": 54,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 6,
+  "ned": [
+   "{",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 7,
+  "ned": [
+   "namespace detail",
+   "    ",
+   4
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 8,
+  "ned": [
+   "{",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 9,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 10,
+  "ned": [
+   "template <typename T, int N = 4>",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 12,
+  "ned": [
+   "{",
+   "    ",
+   4
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 17,
+  "ned": [
+   "    T &operator[](std::size_t i) { return data_[i]; }",
+   "    ",
+   4
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 26,
+  "ned": [
+   "};",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 27,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 32,
+  "ned": [
+   "};",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 33,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 34,
+  "ned": [
+   "} // namespace detail",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 35,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 53,
+  "ned": [
+   "}",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "ret_eol",
+  "index": 54,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 6,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 7,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 8,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 9,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 10,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 12,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 17,
+  "ned": "    ",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 27,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 33,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 35,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from0",
+  "index": 54,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 6,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 7,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 8,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 9,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 10,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 12,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 17,
+  "ned": "    ",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 27,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 33,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 35,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_from13",
+  "index": 54,
+  "ned": "",
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 6,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 7,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 8,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 9,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 10,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 12,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 17,
+  "ned": [
+   "    ",
+   "    "
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 27,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 33,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 35,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.cpp.json",
+  "kind": "tab_twice",
+  "index": 54,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "namespace bodies stay at the namespace's column and class members go one step in from their brace; Emacs's bsd style climbs a step per level and aligns members after a blank line with `public:`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "bod",
+  "index": 520,
+  "ned": 10340,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "eod",
+  "index": 516,
+  "ned": 11059,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "eod",
+  "index": 517,
+  "ned": 11059,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "eod",
+  "index": 518,
+  "ned": 11059,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "eod",
+  "index": 519,
+  "ned": 11059,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "eod",
+  "index": 520,
+  "ned": 11059,
+  "reason": "defun types are matched whole; Emacs's unanchored `preproc_def` also matched `preproc_defined`, so `]`, `[` and `\\` stopped on `defined(X)` in `#if` lines"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_line",
+  "index": 105,
+  "ned": [
+   "    ",
+   "nil"
+  ],
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_line",
+  "index": 266,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_line",
+  "index": 276,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_line",
+  "index": 277,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_line",
+  "index": 387,
+  "ned": [
+   "",
+   "nil"
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 105,
+  "ned": "    return (",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 106,
+  "ned": "            q(COLOR_IS_RGB, color_to_vec(c)) + q(COLOR_IS_INDEX, color_to_vec(color_table[c & BYTE_MASK])) +",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 107,
+  "ned": "            q(COLOR_IS_SPECIAL, special_val) + q(COLOR_NOT_SET, defval)",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 108,
+  "ned": "           );",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 266,
+  "ned": "vec3 fg_override(float under_luminance, float over_lumininace, vec3 under, vec3 over) {",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 267,
+  "ned": "    // If the difference in luminance is too small,",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 268,
+  "ned": "    // force the foreground color to be black or white.",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 269,
+  "ned": "    float diff_luminance = abs(under_luminance - over_lumininace);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 270,
+  "ned": "\tfloat override_level = (1.f - colored_sprite) * step(diff_luminance, FG_OVERRIDE_THRESHOLD);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 271,
+  "ned": "\tfloat original_level = 1.f - override_level;",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 272,
+  "ned": "\treturn original_level * over + override_level * vec3(step(under_luminance, 0.5f));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 273,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 277,
+  "ned": "vec3 fg_override(float under_luminance, float over_luminance, vec3 under, vec3 over) {",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 278,
+  "ned": "    float ratio = contrast_ratio(under_luminance, over_luminance);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 279,
+  "ned": "    vec3 diff = abs(under - over);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 280,
+  "ned": "    vec3 over_hsluv = rgbToHsluv(over);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 281,
+  "ned": "    const float min_contrast_ratio = FG_OVERRIDE_THRESHOLD;",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 282,
+  "ned": "    float target_lum_a = clamp((under_luminance + 0.05f) * min_contrast_ratio - 0.05f, 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 283,
+  "ned": "    float target_lum_b = clamp((under_luminance + 0.05f) / min_contrast_ratio - 0.05f, 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 284,
+  "ned": "    vec3 result_a = clamp(hsluvToRgb(vec3(over_hsluv.x, over_hsluv.y, target_lum_a * 100.f)), 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 285,
+  "ned": "    vec3 result_b = clamp(hsluvToRgb(vec3(over_hsluv.x, over_hsluv.y, target_lum_b * 100.f)), 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 286,
+  "ned": "    float result_a_ratio = contrast_ratio(under_luminance, dot(result_a, Y));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 287,
+  "ned": "    float result_b_ratio = contrast_ratio(under_luminance, dot(result_b, Y));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 288,
+  "ned": "    vec3 result = mix(result_a, result_b, step(result_a_ratio, result_b_ratio));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 289,
+  "ned": "    return mix(result, over, max(step(diff.r + diff.g + diff.b, 0.001f), step(min_contrast_ratio, ratio)));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 290,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_orig",
+  "index": 387,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 105,
+  "ned": "    return (",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 106,
+  "ned": "            q(COLOR_IS_RGB, color_to_vec(c)) + q(COLOR_IS_INDEX, color_to_vec(color_table[c & BYTE_MASK])) +",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 107,
+  "ned": "            q(COLOR_IS_SPECIAL, special_val) + q(COLOR_NOT_SET, defval)",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 108,
+  "ned": "           );",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 266,
+  "ned": "vec3 fg_override(float under_luminance, float over_lumininace, vec3 under, vec3 over) {",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 267,
+  "ned": "    // If the difference in luminance is too small,",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 268,
+  "ned": "    // force the foreground color to be black or white.",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 269,
+  "ned": "    float diff_luminance = abs(under_luminance - over_lumininace);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 270,
+  "ned": "    float override_level = (1.f - colored_sprite) * step(diff_luminance, FG_OVERRIDE_THRESHOLD);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 271,
+  "ned": "    float original_level = 1.f - override_level;",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 272,
+  "ned": "    return original_level * over + override_level * vec3(step(under_luminance, 0.5f));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 273,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 277,
+  "ned": "vec3 fg_override(float under_luminance, float over_luminance, vec3 under, vec3 over) {",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 278,
+  "ned": "    float ratio = contrast_ratio(under_luminance, over_luminance);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 279,
+  "ned": "    vec3 diff = abs(under - over);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 280,
+  "ned": "    vec3 over_hsluv = rgbToHsluv(over);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 281,
+  "ned": "    const float min_contrast_ratio = FG_OVERRIDE_THRESHOLD;",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 282,
+  "ned": "    float target_lum_a = clamp((under_luminance + 0.05f) * min_contrast_ratio - 0.05f, 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 283,
+  "ned": "    float target_lum_b = clamp((under_luminance + 0.05f) / min_contrast_ratio - 0.05f, 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 284,
+  "ned": "    vec3 result_a = clamp(hsluvToRgb(vec3(over_hsluv.x, over_hsluv.y, target_lum_a * 100.f)), 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 285,
+  "ned": "    vec3 result_b = clamp(hsluvToRgb(vec3(over_hsluv.x, over_hsluv.y, target_lum_b * 100.f)), 0.f, 1.f);",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 286,
+  "ned": "    float result_a_ratio = contrast_ratio(under_luminance, dot(result_a, Y));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 287,
+  "ned": "    float result_b_ratio = contrast_ratio(under_luminance, dot(result_b, Y));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 288,
+  "ned": "    vec3 result = mix(result_a, result_b, step(result_a_ratio, result_b_ratio));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 289,
+  "ned": "    return mix(result, over, max(step(diff.r + diff.g + diff.b, 0.001f), step(min_contrast_ratio, ratio)));",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 290,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "indent_region_stripped",
+  "index": 387,
+  "ned": "}",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 36,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 37,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 38,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 39,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 40,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 42,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 43,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 44,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 45,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 46,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 47,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 106,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 108,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 128,
+  "ned": [
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 133,
+  "ned": [
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 145,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 146,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 147,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 250,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 258,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 266,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 276,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 277,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_above",
+  "index": 327,
+  "ned": [
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 35,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 36,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 37,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 38,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 39,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 41,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 42,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 43,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 44,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 45,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 46,
+  "ned": [
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 105,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 107,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 127,
+  "ned": [
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 132,
+  "ned": [
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 144,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 145,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 146,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 249,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 257,
+  "ned": [
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 265,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 275,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 276,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "open_below",
+  "index": 326,
+  "ned": [
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 35,
+  "ned": [
+   "const uvec2 cell_pos_map[] = uvec2[4](",
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 36,
+  "ned": [
+   "                                      uvec2(1u, 0u),  // right, top",
+   "                                      ",
+   38
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 37,
+  "ned": [
+   "    uvec2(1u, 1u),  // right, bottom",
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 38,
+  "ned": [
+   "    uvec2(0u, 1u),  // left, bottom",
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 39,
+  "ned": [
+   "    uvec2(0u, 0u)   // left, top",
+   "    ",
+   4
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 41,
+  "ned": [
+   "const uint cursor_shape_map[] = uint[5](  // maps cursor shape to foreground sprite index",
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 42,
+  "ned": [
+   "                                        0u,  // NO_CURSOR",
+   "                                        ",
+   40
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 43,
+  "ned": [
+   "   0u,  // BLOCK  (this is rendered as background)",
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 44,
+  "ned": [
+   "   2u,  // BEAM",
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 45,
+  "ned": [
+   "   3u,  // UNDERLINE",
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 46,
+  "ned": [
+   "   4u   // UNFOCUSED",
+   "   ",
+   3
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 105,
+  "ned": [
+   "    return (",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument; the line itself goes to column 4, as a directive line does not change the indentation of the code after it"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 107,
+  "ned": [
+   "        q(COLOR_IS_SPECIAL, special_val) + q(COLOR_NOT_SET, defval)",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 127,
+  "ned": [
+   "    return ColorPair(if_less_than(a, b, thenval.bg, elseval.bg),",
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 132,
+  "ned": [
+   "    return ColorPair(if_one_then(condition, thenval.bg, elseval.bg),",
+   "                     ",
+   21
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 144,
+  "ned": [
+   "    ColorPair ans = ColorPair(",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 145,
+  "ned": [
+   "                              resolve_dynamic_color(extra_cursor_bg, main_cursor.bg, main_cursor.bg),",
+   "                              ",
+   30
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 146,
+  "ned": [
+   "        resolve_dynamic_color(extra_cursor_fg, cell_bg, main_cursor.fg)",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 249,
+  "ned": [
+   "    return (",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 257,
+  "ned": [
+   "        background_opacity_for(bg, bg_colors7, bg_opacities7)",
+   "        ",
+   8
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 265,
+  "ned": [
+   "#if (FG_OVERRIDE_ALGO == 1)",
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 266,
+  "ned": [
+   "vec3 fg_override(float under_luminance, float over_lumininace, vec3 under, vec3 over) {",
+   "    ",
+   4
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 275,
+  "ned": [
+   "#else",
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 276,
+  "ned": [
+   "",
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 277,
+  "ned": [
+   "vec3 fg_override(float under_luminance, float over_luminance, vec3 under, vec3 over) {",
+   "    ",
+   4
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 326,
+  "ned": [
+   "    effective_text_alpha = inactive_text_alpha * if_one_then(has_dim, dim_opacity, 1.0) * if_one_then(",
+   "            ",
+   12
+  ],
+  "reason": "in an open argument list Emacs's `c-ts-common--prev-standalone-sibling` signals on a nil NODE (`A` and `E` fail, `RET` swallows the error and leaves column 0); ned aligns the new line with the first argument"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "ret_eol",
+  "index": 387,
+  "ned": [
+   "}",
+   "",
+   0
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "sexp_mode_fwd",
+  "index": 6,
+  "ned": 174,
+  "reason": "ned parses GLSL with tree-sitter-glsl, where `layout(std140)` is a layout qualifier; Emacs used the C grammar, which read the uniform block as one function"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from0",
+  "index": 105,
+  "ned": "    ",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from0",
+  "index": 266,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from0",
+  "index": 276,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from0",
+  "index": 277,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from0",
+  "index": 387,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from13",
+  "index": 105,
+  "ned": "    ",
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from13",
+  "index": 266,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from13",
+  "index": 276,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from13",
+  "index": 277,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_from13",
+  "index": 387,
+  "ned": "",
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_twice",
+  "index": 105,
+  "ned": [
+   "    ",
+   "    "
+  ],
+  "reason": "a directive line does not change the indentation of the code after it; Emacs's c-ts-mode aligns `return (` after a `#define` in a function body with the `#define`, at column 0, and the arguments after it follow"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_twice",
+  "index": 266,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_twice",
+  "index": 276,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_twice",
+  "index": 277,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.glsl.json",
+  "kind": "tab_twice",
+  "index": 387,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "code in a preprocessor conditional's branches indents as it would without the directives, as cc-mode's c-mode and clang-format indent it; Emacs's c-ts-mode indents the code of an `#if` nested in another at top level a step in, and the `}` after an `#endif` like the code before the `#endif`"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "indent_region_stripped",
+  "index": 37,
+  "ned": "\treturn strings.ToUpper(p.Name)",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "indent_region_stripped",
+  "index": 60,
+  "ned": "\tgo func() {",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "indent_region_stripped",
+  "index": 61,
+  "ned": "\t\tdefer close(results)",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "indent_region_stripped",
+  "index": 62,
+  "ned": "\t}()",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_above",
+  "index": 44,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_above",
+  "index": 46,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_above",
+  "index": 48,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_above",
+  "index": 58,
+  "breaks": "crlf",
+  "ned": [
+   "\t\t",
+   8
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_below",
+  "index": 43,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_below",
+  "index": 45,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_below",
+  "index": 47,
+  "breaks": "crlf",
+  "ned": [
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "open_below",
+  "index": 57,
+  "breaks": "crlf",
+  "ned": [
+   "\t\t",
+   8
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "ret_eol",
+  "index": 43,
+  "breaks": "crlf",
+  "ned": [
+   "\t\treturn \"negative\"",
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "ret_eol",
+  "index": 45,
+  "breaks": "crlf",
+  "ned": [
+   "\t\treturn \"zero\"",
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "ret_eol",
+  "index": 47,
+  "breaks": "crlf",
+  "ned": [
+   "\t\treturn \"positive\"",
+   "\t",
+   4
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "ret_eol",
+  "index": 57,
+  "breaks": "crlf",
+  "ned": [
+   "\t\t\t\tj)",
+   "\t\t",
+   8
+  ],
+  "reason": "CRLF: tree-sitter-go's line terminator after a CRLF line ends at its LF, where after an LF line it takes the blank lines that follow too; so a new line after the last statement of a `case` lies outside the case's statement list and goes to the `switch`'s column, a step less than with LF line breaks"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "tab_from0",
+  "index": 37,
+  "ned": "\t",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "tab_from0",
+  "index": 60,
+  "ned": "\t",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "tab_from13",
+  "index": 37,
+  "ned": "    ",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.go.json",
+  "kind": "tab_from13",
+  "index": 60,
+  "ned": "    ",
+  "reason": "tree-sitter-go wraps a block's statements in `statement_list`, which go-ts-mode's rules predate; ned indents them, Emacs leaves them"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_line_roundtrip",
+  "index": 4,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_line_roundtrip",
+  "index": 5,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_line_roundtrip",
+  "index": 6,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_line_roundtrip",
+  "index": 46,
+  "ned": true,
+  "reason": "Emacs's c-ts-mode and lua-ts-mode skip comments by the tree (`treesit-forward-comment`), which sees the block comment around the line; ned's comment-line skips them by the syntax table, so `:` twice restores the line"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_region3",
+  "index": 2,
+  "ned": [
+   "",
+   "-- --[[",
+   "-- A long comment"
+  ],
+  "reason": "Lua long comments are invisible to the syntax table (lua-ts-mode's too); Emacs's `treesit-forward-comment` finds `--[[ … ]]` as one comment and strips its `--`, ned comments the lines"
+ },
+ {
+  "file": "sample.lua.json",
+  "kind": "comment_region3",
+  "index": 3,
+  "ned": [
+   "-- --[[",
+   "-- A long comment",
+   "-- spanning lines."
+  ],
+  "reason": "Lua long comments are invisible to the syntax table (lua-ts-mode's too); Emacs's `treesit-forward-comment` finds `--[[ … ]]` as one comment and strips its `--`, ned comments the lines"
+ },
+ {
+  "file": "sample.md.json",
+  "kind": "indent_region_orig",
+  "index": 6,
+  "ned": "  Indented continuation line.",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.md.json",
+  "kind": "indent_region_orig",
+  "index": 12,
+  "ned": "  continued",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.md.json",
+  "kind": "indent_region_orig",
+  "index": 13,
+  "ned": "    - nested item",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.md.json",
+  "kind": "indent_region_orig",
+  "index": 20,
+  "ned": "    println!(\"fenced\");",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.md.json",
+  "kind": "indent_region_orig",
+  "index": 26,
+  "ned": "    return 1",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_line",
+  "index": 4,
+  "ned": [
+   "  ",
+   "nil"
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_line",
+  "index": 5,
+  "ned": [
+   "    ",
+   "nil"
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_line",
+  "index": 7,
+  "ned": [
+   "      ",
+   "nil"
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_line",
+  "index": 14,
+  "ned": [
+   "      ",
+   "nil"
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 4,
+  "ned": "  build:",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 5,
+  "ned": "    runs-on: ubuntu-latest",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 6,
+  "ned": "    steps:",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 7,
+  "ned": "      - name: checkout",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 8,
+  "ned": "        uses: actions/checkout@v4",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 9,
+  "ned": "      - name: test",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 10,
+  "ned": "        run: |",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 11,
+  "ned": "          cargo test",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 12,
+  "ned": "          cargo clippy",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 13,
+  "ned": "    env:",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "indent_region_orig",
+  "index": 14,
+  "ned": "      RUST_LOG: debug",
+  "reason": "`M-u` leaves YAML and Markdown alone (indent-relative cannot reindent); Emacs flattens the region to column 0"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_above",
+  "index": 4,
+  "ned": [
+   "  ",
+   2
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_above",
+  "index": 5,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_above",
+  "index": 7,
+  "ned": [
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_above",
+  "index": 14,
+  "ned": [
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_below",
+  "index": 3,
+  "ned": [
+   "  ",
+   2
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_below",
+  "index": 4,
+  "ned": [
+   "    ",
+   4
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_below",
+  "index": 6,
+  "ned": [
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "open_below",
+  "index": 13,
+  "ned": [
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "ret_eol",
+  "index": 3,
+  "ned": [
+   "jobs:",
+   "  ",
+   2
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "ret_eol",
+  "index": 4,
+  "ned": [
+   "  build:",
+   "    ",
+   4
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "ret_eol",
+  "index": 6,
+  "ned": [
+   "    steps:",
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.yaml.json",
+  "kind": "ret_eol",
+  "index": 13,
+  "ned": [
+   "    env:",
+   "      ",
+   6
+  ],
+  "reason": "a YAML line after one ending in `:` goes 2 columns deeper; Emacs copies the line above"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "open_above",
+  "index": 37,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "open_above",
+  "index": 38,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "open_below",
+  "index": 36,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "open_below",
+  "index": 37,
+  "ned": [
+   "",
+   0
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_from0",
+  "index": 37,
+  "ned": "",
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_from0",
+  "index": 38,
+  "ned": "",
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_from13",
+  "index": 37,
+  "ned": "             ",
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_from13",
+  "index": 38,
+  "ned": "             ",
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_twice",
+  "index": 37,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.sh.json",
+  "kind": "tab_twice",
+  "index": 38,
+  "ned": [
+   "",
+   ""
+  ],
+  "reason": "a here-document's lines stay as written (bash-ts-mode's SMIE gives none, and its tab-to-tab-stop fallback changes the text the document feeds its command and moves its terminator)"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_bwd",
+  "index": 232,
+  "ned": 1273,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_bwd",
+  "index": 236,
+  "ned": 1308,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_bwd",
+  "index": 240,
+  "ned": 1345,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_bwd",
+  "index": 242,
+  "ned": 1374,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_bwd",
+  "index": 245,
+  "ned": 1397,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 226,
+  "ned": 1307,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 227,
+  "ned": 1307,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 230,
+  "ned": 1306,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 232,
+  "ned": 1344,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 234,
+  "ned": 1343,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 236,
+  "ned": 1373,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 238,
+  "ned": 1372,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 240,
+  "ned": 1396,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 241,
+  "ned": 1395,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 242,
+  "ned": 1415,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ },
+ {
+  "file": "sample.slang.json",
+  "kind": "sexp_mode_fwd",
+  "index": 243,
+  "ned": 1414,
+  "reason": "the pinned Slang grammar reads `Type<Argument> name;` at top level as one declaration; the recorded grammar read a type and an expression"
+ }
+]

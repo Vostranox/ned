@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B54]
+title = "compare diff and model, 200 000 lines with 200 hunks (CPU pool)"
+gate = "laptop"
+
+[[B54.limit]]
+name = "diff_200k"
+max = 500.0
+unit = "ms"
+
+[B55]
+title = "compare screen of a 200 000-line comparison (core)"
+gate = "laptop"
+
+[[B55.limit]]
+name = "screen_200k"
+max = 20.0
+unit = "us"
+
+[[B55.limit]]
+name = "scroll_200k"
+max = 250.0
+unit = "us"
+
+[[B55.limit]]
+name = "huge_hunk"
+max = 5000.0
+unit = "us"

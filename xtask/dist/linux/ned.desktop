@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[Desktop Entry]
+Type=Application
+Name=Ned
+GenericName=Text Editor
+Comment=Edit text and code
+Exec=ned %F
+Icon=ned
+Terminal=false
+# Match the app_id in crates/ned-platform/src/gui/window.rs.
+StartupWMClass=ned
+MimeType=text/plain;text/x-csrc;text/x-c++src;text/x-python;text/rust;
+Categories=Development;TextEditor;
+Keywords=editor;text;code;emacs;

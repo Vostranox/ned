@@ -1,0 +1,35 @@
+# Keys the docs keep as written (tests: crates/ned-lua/tests/doc_keys.rs). One line each:
+#   place | key | why
+# where place is `command NAME`, `option NAME`, `mode NAME`, `keymap NAME` or `guide FILE.md`.
+
+# Keys a command or prompt reads itself, not keymap bindings.
+command list.edit_overwrite | SPC | the key the command reads: SPC toggles an overwrite field, whatever key runs the command
+
+# Keys that are values or syntax, not references to a binding.
+command terminal.line_to_shell | TAB | the byte sent to the shell ("send it a TAB"), not a key of ned
+option case.inflection_forms | C-M-i | the key argument of the `ned.keymap.set` snippet it shows
+option completion.keys | TAB | the option's values are named after these keys (`tab_and_enter`, `tab_only`, `tab_and_go`)
+option completion.keys | RET | the option's values are named after these keys (`tab_and_enter`, `tab_only`, `tab_and_go`)
+option quick_terminal.key | <f12> | examples of the option's own value, a global key the system registers, not a keymap binding
+option quick_terminal.key | C-M-t | examples of the option's own value, a global key the system registers, not a keymap binding
+option quick_terminal.key | s-` | examples of the option's own value, a global key the system registers, not a keymap binding
+option completion.keys | C-RET | the key every value of the option inserts with, beside the ones the values are named after
+option terminal.char_reserved | M-o | the option's values: the chords a terminal keeps
+option terminal.char_reserved | M-r | the option's values: the chords a terminal keeps
+option terminal.char_reserved | M-s | the option's values: the chords a terminal keeps
+option terminal.char_reserved | M-t | the option's values: the chords a terminal keeps
+option terminal.program_keys | C-a | an example value: keys a program keeps, not ned's
+option terminal.program_keys | C-d | an example value: keys a program keeps, not ned's
+option terminal.program_keys | C-e | an example value: keys a program keeps, not ned's
+option terminal.program_keys | C-s | an example value: keys a program keeps, not ned's
+
+# Keys no keymap holds: the modal switch of every prompt, the shell's, tmux's.
+option terminal.line_mode | ESC | the modal state key of every prompt, and the program's own ESC in char state
+
+# The keys themselves, not their bindings: Return, Tab and Escape against Control+M, I and [.
+option keys.fallbacks | RET | a value of the option: the key another key does what it does, not a binding
+option keys.fallbacks | TAB | a value of the option: the key another key does what it does, not a binding
+option keys.fallbacks | ESC | a value of the option: the key another key does what it does, not a binding
+option keys.fallbacks | C-m | a key of the option's table, not a binding
+option keys.fallbacks | C-i | a key of the option's table, not a binding
+option keys.fallbacks | C-[ | a key of the option's table, not a binding

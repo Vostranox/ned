@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the vendored libghostty-vt tree. `crates/ned-vt-sys/build.rs`
+# builds `libghostty-vt.a` from it with Zig 0.16.0 and keys its prebuild cache by this file's content:
+# change this file together with the tree.
+
+upstream = "https://github.com/ghostty-org/ghostty"
+commit = "44f2a44df7e8c4a0c6df3f7d872ef3d7ead88e51"
+version = "1.3.2-HEAD-+44f2a44df"
+licence = "MIT"
+licence_file = "LICENSE"
+fetched = "2026-10-19"
+fetched_from = "herdr's vendored copy: https://github.com/herdrdev/herdr, commit dec3156a6f795450d1b1b634f0a0d5cefd056ee3, vendor/libghostty-vt/ (dist archive libghostty-vt-1.3.2-HEAD-+44f2a44df.tar.gz, extracted)"
+link = "static"
+left_out = [
+  "AGENTS.md, CLAUDE.md and .agents/ (instructions for agents working on Ghostty itself)",
+  ".github/ (Ghostty's CI)",
+  "the iterm2_themes package (Ghostty's colour themes, without a licence file): the build passes -Demit-themes=false",
+  "pkg/freetype/res/FiraCode-Regular.ttf (a font without its licence text): only pkg/freetype's own test reads it",
+  "Highway: docs/, g3doc/, hwy/examples/, hwy/tests/, every *_test.cc and run_tests.{sh,bat}",
+  "Wuffs: release/c/wuffs-v0.2.c and wuffs-v0.3.c (the build compiles v0.4)",
+  "zlib: doc/, examples/, test/, zlib.3 and zlib.3.pdf",
+]
+modified = true
+modification = "The patches listed below are applied. Herdr supplied 0002 and 0004–0007. Ned adds 0008–0013."
+
+[[patch]]
+file = "patches/0002-expose-modify-other-keys-mode.patch"
+summary = "GHOSTTY_TERMINAL_DATA_MODIFY_OTHER_KEYS (41): xterm modifyOtherKeys mode 2 as a terminal data query; ned-vt caches it in VtInputModes"
+
+[[patch]]
+file = "patches/0004-fix-hosted-wuffs-builds.patch"
+summary = "Wuffs: forward --libc to translate-c, and keep the weak calloc/free stubs out of hosted builds"
+
+[[patch]]
+file = "patches/0005-bounded-word-selection.patch"
+summary = "ghostty_terminal_select_word_bounded: wrap-aware word selection under a cell budget (link activation)"
+
+[[patch]]
+file = "patches/0006-clear-screen-preserving-cursor-line.patch"
+summary = "ghostty_terminal_clear_screen: a screen and history clear that keeps the cursor's visible line"
+
+[[patch]]
+file = "patches/0007-experimental-png-retention.patch"
+summary = "opt-in retention of encoded kitty-graphics PNG uploads (unused by ned: kitty image storage is off)"
+
+[[patch]]
+file = "patches/0008-expire-erased-grid-cells.patch"
+summary = "tracked grid cell references expire when a row is erased, including on a screen with no scrollback; internal position anchors keep following the grid"
+
+[[patch]]
+file = "patches/0009-reflow-tracked-pin-start-column.patch"
+summary = "clamp tracked blank cells to the last row of the reflowed text without wrapping padding"
+
+[[patch]]
+file = "patches/0010-null-key-length-and-osc-command.patch"
+summary = "honour the optional key encoder length pointer and return false for an absent OSC command"
+
+[[patch]]
+file = "patches/0011-reflow-row-map.patch"
+summary = "ghostty_terminal_resize_mapped: a resize that reports where every row's cells went and how many rows left the top, on each screen; ghostty_terminal_grid_ref_track_on: a tracked cell on a screen that is not active"
+
+[[patch]]
+file = "patches/0012-reflow-row-pins.patch"
+summary = "a reflow looks through a row's own tracked cells instead of every tracked cell for each row and cell"
+
+[[patch]]
+file = "patches/0013-visual-studio-2026.patch"
+summary = "the C++ parts build with the headers of Visual Studio 2026, which ask for a newer Clang than Zig 0.16 has"
+
+# Zig 0.16.0 exactly. The build script refuses another version and keys prebuilt libraries
+# by the sha256 of the zig binary it runs; `cargo xtask doctor` reports binaries outside this list.
+[zig]
+version = "0.16.0"
+index = "https://ziglang.org/download/index.json"
+
+[zig.tarball_sha256]
+"zig-x86_64-linux-0.16.0.tar.xz" = "70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00"
+"zig-aarch64-linux-0.16.0.tar.xz" = "ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17"
+"zig-x86_64-macos-0.16.0.tar.xz" = "0387557ed1877bc6a2e1802c8391953baddba76081876301c522f52977b52ba7"
+"zig-aarch64-macos-0.16.0.tar.xz" = "b23d70deaa879b5c2d486ed3316f7eaa53e84acf6fc9cc747de152450d401489"
+"zig-x86_64-windows-0.16.0.zip" = "68659eb5f1e4eb1437a722f1dd889c5a322c9954607f5edcf337bc3684a75a7e"
+"zig-aarch64-windows-0.16.0.zip" = "aee38316ee4111717900f45dd3130145c39289e105541d737eb8c5ed653c78ef"
+
+[zig.binary_sha256]
+"Manjaro extra/zig 0.16.0-1 (/usr/bin/zig)" = "9640c29ae441820b37f09052fc32ece316e7587b5a8c9d0df61aa558e2d4f336"
+
+# The build.zig.zon packages a `-Demit-lib-vt` build resolves, extracted by `zig build` 0.16.0 under their
+# package hashes (Zig verified each archive against the hash in build.zig.zon). The build passes
+# `--system zig-pkgs`, so Zig never fetches: no network at build time. `left_out` above names the files
+# removed from them. `linked` says whether the package's code is in the library.
+[[package]]
+name = "uucode"
+dir = "zig-pkgs/uucode-0.2.0-ZZjBPlK5VADj7fdoq7G8LIHzD5o6FSkcBXXrRWr4jnrA"
+url = "https://deps.files.ghostty.org/uucode-2826a37a4562284fdacd8fa029d49509cc9bffcd.tar.gz"
+# uucode's build.zig.zon omits licenses/. LICENSE_Bjoern_Hoehrmann and LICENSE_unicode come from
+# https://github.com/jacobsandlund/uucode/tree/2826a37a4562284fdacd8fa029d49509cc9bffcd/licenses
+licence = "MIT (Unicode data: Unicode-3.0)"
+linked = true
+
+[[package]]
+name = "highway"
+dir = "zig-pkgs/N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE"
+url = "https://deps.files.ghostty.org/highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz"
+licence = "Apache-2.0 OR BSD-3-Clause"
+linked = true
+
+[[package]]
+name = "wuffs"
+dir = "zig-pkgs/N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI"
+url = "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz"
+licence = "Apache-2.0 OR MIT"
+linked = true
+
+[[package]]
+name = "zlib"
+dir = "zig-pkgs/N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o"
+url = "https://deps.files.ghostty.org/zlib-1220fed0c74e1019b3ee29edae2051788b080cd96e90d56836eea857b0b966742efb.tar.gz"
+licence = "Zlib"
+linked = false
+
+[[package]]
+name = "translate_c"
+dir = "zig-pkgs/translate_c-0.0.0-Q_BUWhVNBwDOEcIqub4VFPJPB6D9dgwzUMHTX5KWr8Xr"
+url = "https://codeberg.org/vancluever/translate-c/archive/4e879eb8aba615de112eabd1231ea6e01920cead.tar.gz"
+licence = "MIT"
+linked = false
+
+[[package]]
+name = "aro"
+dir = "zig-pkgs/aro-0.0.0-JSD1Qk6lNgDdcDV4Vh7Sfy-34m2TluIVOdPzMmj_0BjX"
+url = "https://github.com/vancluever/arocc/archive/f97cdfc3779aec4b242299e2fc9a1c828c3547c6.tar.gz"
+licence = "MIT"
+linked = false
+
+[[package]]
+name = "pixels"
+dir = "zig-pkgs/N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc"
+url = "https://deps.files.ghostty.org/pixels-12207ff340169c7d40c570b4b6a97db614fe47e0d83b5801a932dcd44917424c8806.tar.gz"
+licence = "CC0-1.0"
+linked = false
+
+# Ghostty's own tree holds simdutf, generated with the features Ghostty uses; its licence files come from
+# simdutf's repository.
+[[package]]
+name = "simdutf"
+dir = "pkg/simdutf/vendor"
+url = "https://github.com/simdutf/simdutf/archive/refs/tags/v9.0.0.tar.gz"
+licence = "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+linked = true

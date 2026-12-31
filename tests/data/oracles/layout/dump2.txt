@@ -1,0 +1,66 @@
+PT M0 L1 col30 point=31 line=1 col=30 bol-off=30 posn=(272 . 0) start-line=1
+PT M1 next point=88 line=1 col=87 bol-off=87 posn=(272 . 20) start-line=1
+PT M2 next point=107 line=2 col=5 bol-off=5 posn=(72 . 40) start-line=1
+PT M3 next point=113 line=3 col=10 bol-off=5 posn=(112 . 60) start-line=1
+PT M4 next point=121 line=4 col=10 bol-off=7 posn=(106 . 82) start-line=1
+PT M5 next point=152 line=5 col=30 bol-off=30 posn=(272 . 102) start-line=1
+PT M6 next point=209 line=5 col=87 bol-off=87 posn=(272 . 122) start-line=1
+PT M7 L5 col6 point=128 line=5 col=6 bol-off=6 posn=(80 . 102) start-line=1
+PT M8 prev point=118 line=4 col=6 bol-off=4 posn=(76 . 80) start-line=1
+PT M9 prev point=110 line=3 col=5 bol-off=2 posn=(72 . 60) start-line=1
+PT M10 prev point=107 line=2 col=5 bol-off=5 posn=(72 . 40) start-line=1
+PT M11 L5 col5 point=127 line=5 col=5 bol-off=5 posn=(72 . 102) start-line=1
+PT M12 prev point=117 line=4 col=4 bol-off=3 posn=(62 . 80) start-line=1
+PT M13 prev point=110 line=3 col=5 bol-off=2 posn=(72 . 60) start-line=1
+PT M14 L5 col3 point=125 line=5 col=3 bol-off=3 posn=(56 . 102) start-line=1
+PT M15 prev point=116 line=4 col=2 bol-off=2 posn=(48 . 80) start-line=1
+PT M16 prev point=108 line=3 col=0 bol-off=0 posn=(0 . 60) start-line=1
+PT M17 eovl from L1 col20 point=58 line=1 col=57 bol-off=57 posn=(32 . 20) start-line=1
+PT M18 eovl again point=101 line=1 col=100 bol-off=100 posn=(376 . 20) start-line=1
+PT M19 bovl point=58 line=1 col=57 bol-off=57 posn=(32 . 20) start-line=1
+PT M20 bovl from col70 point=58 line=1 col=57 bol-off=57 posn=(32 . 20) start-line=1
+PT M21 eovl from row2 point=101 line=1 col=100 bol-off=100 posn=(376 . 20) start-line=1
+PT M22 col56 point=57 line=1 col=56 bol-off=56 posn=(480 . 0) start-line=1
+PT M23 next from col56 point=101 line=1 col=100 bol-off=100 posn=(376 . 20) start-line=1
+PT M24 col57 (row2 start) point=58 line=1 col=57 bol-off=57 posn=(32 . 20) start-line=1
+PT W1 eovl row1 point=57 line=1 col=56 bol-off=56 posn=(480 . 0) start-line=1
+PT W2 next point=110 line=1 col=109 bol-off=109 posn=(448 . 20) start-line=1
+PT W3 bovl point=58 line=1 col=57 bol-off=57 posn=(32 . 20) start-line=1
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/M-wordwrap-cursor.png
+PT S1 recenter@200 H56 point=1684 line=200 col=0 bol-off=0 posn=(40 . 560) start-line=172
+WINDOW S1 body-width=238 body-height=56 text-width=238 max-chars=233 lnum-width=3 lnum-px=40 fringes=(8 8 nil nil) margins=(nil) start=1432 end=1936 hscroll=0 truncated-partial=nil total-width=240
+PT S2 rtb1 point=1684 line=200 col=0 bol-off=0 posn=(40 . 560) start-line=172
+PT S3 rtb2 point=1684 line=200 col=0 bol-off=0 posn=(40 . 0) start-line=200
+PT S4 rtb3 point=1684 line=200 col=0 bol-off=0 posn=(40 . 1100) start-line=145
+PT S5 rtb4 point=1684 line=200 col=0 bol-off=0 posn=(40 . 560) start-line=172
+PT S6 last visible row point=1927 line=227 col=0 bol-off=0 posn=(40 . 1100) start-line=172
+PT S7 next past bottom point=1936 line=228 col=0 bol-off=0 posn=(40 . 560) start-line=200
+PT S8 at top point=1684 line=200 col=0 bol-off=0 posn=(40 . 0) start-line=200
+PT S9 prev past top point=1675 line=199 col=0 bol-off=0 posn=(40 . 560) start-line=171
+PT S10 ( half down point=1927 line=227 col=0 bol-off=0 posn=(40 . 560) start-line=199
+PT S11 ) half up point=1675 line=199 col=0 bol-off=0 posn=(40 . 560) start-line=171
+PT S12 end-of-buffer point=10894 line=1201 col=0 bol-off=0 posn=(48 . 1060) start-line=1148
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/S-eob.png
+PT S13 beginning-of-buffer point=1 line=1 col=0 bol-off=0 posn=(32 . 0) start-line=1
+PT S14 scroll-up-command point=424 line=55 col=0 bol-off=0 posn=(40 . 0) start-line=55
+PT S15 scroll-down-command point=424 line=55 col=0 bol-off=0 posn=(32 . 1080) start-line=1
+WINDOW S16-odd body-width=238 body-height=25 text-width=238 max-chars=233 lnum-width=3 lnum-px=40 fringes=(8 8 nil nil) margins=(nil) start=1576 end=1801 hscroll=0 truncated-partial=nil total-width=240
+PT S16 recenter@200 small window point=1684 line=200 col=0 bol-off=0 posn=(40 . 240) start-line=188
+WINDOW S17-odd2 body-width=238 body-height=26 text-width=238 max-chars=233 lnum-width=3 lnum-px=40 fringes=(8 8 nil nil) margins=(nil) start=1567 end=1801 hscroll=0 truncated-partial=nil total-width=240
+PT S17 recenter@200 small window +1 point=1684 line=200 col=0 bol-off=0 posn=(40 . 260) start-line=187
+S18 scroll-conservatively=101
+PT S18 comp last visible row point=1036 line=128 col=0 bol-off=0 posn=(40 . 1100) start-line=73
+PT S19 comp next past bottom point=1045 line=129 col=0 bol-off=0 posn=(40 . 1100) start-line=74
+PT S20 comp jump 15 below window point=1180 line=144 col=0 bol-off=0 posn=(40 . 1100) start-line=89
+PT H1 col70 point=71 line=1 col=70 bol-off=70 posn=(176 . 0) start-line=1
+H2 hscroll=52
+PT H3 col71 point=72 line=1 col=71 bol-off=71 posn=(184 . 0) start-line=1
+H3 hscroll=52
+PT H4 col120 point=121 line=1 col=120 bol-off=120 posn=(176 . 0) start-line=1
+H4 hscroll=102
+PT H5 col100 point=101 line=1 col=100 bol-off=100 posn=(208 . 0) start-line=1
+H5 hscroll=78
+PT H6 col5 point=6 line=1 col=5 bol-off=5 posn=(72 . 0) start-line=1
+H6 hscroll=0
+SHOT /tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/display-layout/shots/H-hscroll.png
+DONE

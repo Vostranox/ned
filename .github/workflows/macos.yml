@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+name: macos
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's tag (v0.1.0), which must name the workspace version
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "false"
+  CARGO_TERM_COLOR: always
+
+# Use the caller's workflow name so a manual run cannot cancel a release.
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    if: ${{ !inputs.tag }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain 1.99.0
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.0
+      # A short path ending in target keeps scenario sockets within the 100-byte limit.
+      - name: Runner like a developer's machine
+        run: |
+          git config --global user.name "ned CI"
+          git config --global user.email "ci@ned.invalid"
+          git config --global init.defaultBranch main
+          {
+            echo "CARGO_BUILD_JOBS=$(sysctl -n hw.ncpu)"
+            echo "CARGO_TARGET_DIR=$HOME/target"
+          } >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: macos-${{ runner.os }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}
+          restore-keys: macos-${{ runner.os }}-rust-1.99.0-
+      - name: eza
+        run: brew install eza
+      - name: Fast shard
+        run: cargo xtask ci
+      - name: C-g scenarios
+        run: cargo xtask scenarios cg
+      - name: PNG goldens on Metal
+        run: cargo xtask png render
+
+  mac-probes:
+    if: ${{ !inputs.tag }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain 1.99.0
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal
+          rustup default 1.99.0
+      - name: Build settings
+        run: echo "CARGO_BUILD_JOBS=$(sysctl -n hw.ncpu)" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: mac-probes-${{ runner.os }}-rust-1.99.0-${{ hashFiles('Cargo.lock') }}
+          restore-keys: mac-probes-${{ runner.os }}-rust-1.99.0-
+      - name: Platform tests with the GUI half
+        run: >-
+          cargo test -p ned-platform --features sys,gui --no-fail-fast --
+          --skip the_inspector_reads_a_live_childs --skip a_file_written_deep_in_a_watched_tree
+      - name: Server scenarios
+        if: ${{ !cancelled() }}
+        run: cargo xtask scenarios server
+      - name: procargs2 on live processes
+        if: ${{ !cancelled() }}
+        run: cargo test -p ned-platform --features sys,gui --test inspect_live -- --nocapture
+      - name: FSEvents smoke
+        if: ${{ !cancelled() }}
+        run: cargo test -p ned-platform --features sys,gui --test watch_smoke -- --nocapture
+
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch != 'aarch64' }}
+    timeout-minutes: 150
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Zig 0.16.0
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+          use-cache: false
+      - name: Toolchain 1.99.0
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal
+          rustup default 1.99.0
+      - name: Build settings
+        run: |
+          {
+            echo "CARGO_BUILD_JOBS=$(sysctl -n hw.ncpu)"
+            echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"
+          } >> "$GITHUB_ENV"
+      - name: cargo xtask dist --check
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -n "$TAG" ]]; then
+            cargo xtask dist --check --tag "$TAG"
+          else
+            cargo xtask dist --check
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-macos-${{ matrix.arch }}
+          path: |
+            target/archive/ned-*-${{ matrix.arch }}-macos.zip
+            target/archive/ned-*-${{ matrix.arch }}-macos.zip.sha256
+          if-no-files-found: error

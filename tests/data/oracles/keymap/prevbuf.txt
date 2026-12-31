@@ -1,0 +1,10 @@
+M-h from c.txt (the window showed a.txt *m* <dired>)	<dired>
+M-h again	*m*
+M-i	<dired>
+kill c.txt	a.txt
+bury *m*	a.txt
+quit-window in *m*	a.txt
+kill a.txt, the last buffer that is not hidden	<dired>
+live	<dired> *scratch* *Messages* *m*
+two windows: kill e.txt in the first (it showed *m*, the second *n* then *k*)	*k* *k*
+skip=#[(_window buf bury-or-kill) ((and bury-or-kill (not (adh--buffer-listable-p buf)))) (vertico-count ns-use-proxy-icon t)]

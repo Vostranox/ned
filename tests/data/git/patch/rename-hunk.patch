@@ -1,0 +1,11 @@
+diff --git new name.txt new name.txt
+index 7b88c5e..07a138d 100644
+--- new name.txt
++++ new name.txt	
+@@ -1,5 +1,5 @@
+ old 1
+ old 2
+-old 3
++new 3
+ old 4
+ old 5

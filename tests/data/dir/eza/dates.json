@@ -1,0 +1,261 @@
+{
+ "now": [
+  1796638932,
+  597932605
+ ],
+ "tz": "JST-9",
+ "entries": [
+  {
+   "name": "epoch",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    0,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "last-new-years-eve",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767193140,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "nanos",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1772568367,
+    999999999
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "next-year",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1798729200,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "this-december",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1798729140,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "this-january",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767290640,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "this-new-year",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767193200,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "y1999",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    946652399,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "y2001",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    978307200,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": "y2040",
+   "type": "-",
+   "mode": 420,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 3,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    2214097200,
+    0
+   ],
+   "link": null,
+   "is_dir": false,
+   "broken": false
+  },
+  {
+   "name": ".",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 180,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767236400,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  },
+  {
+   "name": "..",
+   "type": "d",
+   "mode": 493,
+   "uid": 1000,
+   "user": "me",
+   "gid": 1000,
+   "group": "me",
+   "size": 6,
+   "rdev": [
+    0,
+    0
+   ],
+   "mtime": [
+    1767232800,
+    0
+   ],
+   "link": null,
+   "is_dir": true,
+   "broken": false
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "TSX"
+files = ["*.tsx"]
+injection = "tsx"
+# ned cannot evaluate #is-not? local. Keep these line numbers in sync with the queries.
+skip = ["helix/ecma/highlights.scm:271", "helix/ecma/highlights.scm:283", "helix/ecma/highlights.scm:287"]
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-typescript"
+rev = "75b3874edb2dc714fb1fd77a32013d0f8699989f"
+subpath = "tsx"
+injects = ["jsdoc"]
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["$", "_"],
+    ["%&+-<=>|\u00A0", "."],
+    ["'`", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "tsx"
+
+[queries]
+highlights = "helix/tsx/highlights.scm"
+injections = "helix/tsx/injections.scm"
+locals = "helix/tsx/locals.scm"
+textobjects = "helix/tsx/textobjects.scm"
+tags = "helix/tsx/tags.scm"
+rainbows = "helix/tsx/rainbows.scm"
+folds = "ned/tsx/folds.scm"

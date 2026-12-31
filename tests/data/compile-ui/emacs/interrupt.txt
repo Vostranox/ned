@@ -1,0 +1,6 @@
+-*- mode: compilation; default-directory: "~/proj/" -*-
+Compilation started at Wed Oct 14 09:46:16
+
+kill -INT $$
+
+Compilation interrupt at Wed Oct 14 09:46:28, duration 12.3 s

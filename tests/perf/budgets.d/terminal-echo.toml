@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B19]
+title = "terminal echo under a 300 ms busy core"
+gate = "laptop; CI variant B19-headless"
+
+[[B19.limit]]
+name = "bypass_echo_p99"
+max = 20.0
+unit = "ms"

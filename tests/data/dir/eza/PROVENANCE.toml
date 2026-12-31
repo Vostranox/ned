@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `dir-eza` oracle: eza's long listings of five fixture directories with the
+# metadata of their entries, which `golden dir-eza` formats and compares byte for byte.
+
+suite = "dir-eza"
+feeds = ["golden dir-eza"]
+
+notes = [
+  "The oracle is eza: dired shows what `eza -alg --group-directories-first` prints (`-aalg` with `dir.dot_entries`), on every system.",
+  "`--no-quotes`: ned never quotes a name; `--color=never`: ned's look has its own faces.",
+  "By date (`s`, `*.date.eza`) the oracle is `eza --sort=age` without the grouping: newest first, the directories among the files.",
+  "Times are fixed: every entry but those of `dates` at its own minute of 2 January of the recording's year, so eza's current-year rule shows the time; `dates` spans other years.",
+  "The locale is en_US.UTF-8: eza groups digits there (`1,000k`), as it always does on macOS and Windows; ned writes that form everywhere.",
+  "The zone is JST-9, without daylight saving time: eza shows every date with the current UTC offset, ned with the date's own.",
+  "The published metadata and listings use the same generic user and group names.",
+  "No device files (making them needs root) and no unknown owners (chown needs root): the formatter's unit tests cover them.",
+  "No two names are equal in eza's order (case ignored, spaces skipped): eza keeps such names in the directory's order, ned in byte order.",
+]
+
+[capture]
+date = "2026-12-07"
+oracle = "eza v0.23.5 [+git] (/usr/bin/eza)"
+machine = "Linux x86_64"
+inputs = "scripts/record.py builds the cases sample, names, sizes, modes and dates"
+
+[[command]]
+run = "python3 -I scripts/record.py $S tests/data/dir/eza /usr/bin/eza"
+produces = ["*.json", "*.eza", "*.date.eza", "*.A.eza", "*.A.date.eza"]
+note = "$S is an empty scratch directory. The same script against macOS's eza (/opt/homebrew/bin/eza) writes a recording that `NED_EZA_ORACLE=DIR cargo test -p ned-dir --test golden_dir_eza` checks."

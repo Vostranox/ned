@@ -1,0 +1,32 @@
+size 12x6 fg #e4e4e4 bg #181818
+cursor 2,5 visible=true shape=Block
+row 0 |日本語x|
+  0-0 fg=#e4e4e4 bg=#181818 wide
+  1-1 fg=#e4e4e4 bg=#181818 spacer
+  2-2 fg=#e4e4e4 bg=#181818 wide
+  3-3 fg=#e4e4e4 bg=#181818 spacer
+  4-4 fg=#e4e4e4 bg=#181818 wide
+  5-5 fg=#e4e4e4 bg=#181818 spacer
+row 1 |ab😀cd|
+  2-2 fg=#e4e4e4 bg=#181818 wide
+  3-3 fg=#e4e4e4 bg=#181818 spacer
+row 2 |👍🏽👨‍👩‍👧🇫🇷|
+  cluster 0 👍🏽
+  cluster 2 👨‍👩‍👧
+  cluster 4 🇫🇷
+  0-0 fg=#e4e4e4 bg=#181818 wide,cluster
+  1-1 fg=#e4e4e4 bg=#181818 spacer
+  2-2 fg=#e4e4e4 bg=#181818 wide,cluster
+  3-3 fg=#e4e4e4 bg=#181818 spacer
+  4-4 fg=#e4e4e4 bg=#181818 wide,cluster
+  5-5 fg=#e4e4e4 bg=#181818 spacer
+row 3 |é́x❤️|
+  cluster 0 é́
+  cluster 2 ❤️
+  0-0 fg=#e4e4e4 bg=#181818 cluster
+  2-2 fg=#e4e4e4 bg=#181818 wide,cluster
+  3-3 fg=#e4e4e4 bg=#181818 spacer
+row 4 |0123456789A|
+row 5 |日|
+  0-0 fg=#e4e4e4 bg=#181818 wide
+  1-1 fg=#e4e4e4 bg=#181818 spacer

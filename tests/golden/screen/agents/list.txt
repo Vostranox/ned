@@ -1,0 +1,25 @@
+1
+
+
+
+
+
+
+
+
+
+    Needs you 1
+1    auth/codex       blocked     Edit src/auth.rs (permission)           5s
+
+    Working 1
+ 1   docs/claude      working     Bash cargo test                         5s
+
+    Done 1
+ 2   review/claude    done        Stop                                    5s
+
+    Idle 1
+ 3   outside/claude   idle        outside ned                             5s
+● auth/codex needs you: Edit src/auth.rs (permission)
+[show]  (M-x notify.act)
+ S  󰚩 agents  1:0                                                 ● ● ●  Agents
+

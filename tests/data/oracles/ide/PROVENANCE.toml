@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `ide` oracle suite.
+
+suite = "ide"
+feeds = ["golden ide-server"]
+imported = "2026-10-14"
+
+notes = [
+  "runs/r1 to r9 hold the frames captured between Claude Code and a probe server in Rust: ide.jsonl of each run, hooks.jsonl of r8 and mcp.jsonl of r9. The probe server and the frames no test reads are not kept.",
+  "The tokens, session ids and other UUIDs in runs/ are made up: a run's session id starts with the run's number (r6: 00000006), and one captured value has one replacement throughout.",
+  "Deliberately not imported: raw mock-API traffic (api.jsonl, contains Claude Code's prompts), sandbox homes, run specs and the two run scripts that matched credential patterns; re-capture with tests/data/oracles/agents/scripts/mockapi.py.",
+  "Licensing: only the short protocol frames the tests replay are kept; prompts, skill texts and settings of the proprietary program are not.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "Claude Code 2.1.296 against the mock API with scratch HOME and CLAUDE_CONFIG_DIR"
+machine = "Linux x86_64 (Wayland)"
+environment = "HOME and CLAUDE_CONFIG_DIR = scratch, ANTHROPIC_API_KEY = fake, ANTHROPIC_BASE_URL = the mock API, DISABLE_AUTOUPDATER=1, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1, DISABLE_TELEMETRY=1, CLAUDE_CODE_SSE_PORT = the probe"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "not re-run: Claude Code against the mock API, which agents do not start"
+result = "the capture reads no file of ~/.emacs.d, so the update cannot change it; the files stay"
+
+[[command]]
+run = "scripts/run_cc.sh r2 accept-edited --permission-mode=manual"
+produces = ["runs/r2/"]
+note = "openDiff and FILE_SAVED with a user edit; run_cc.sh was not imported (see notes)"
+
+[[command]]
+run = "IDE_DIFF_DELAY_MS=14000 scripts/run_cc.sh r4 reject --permission-mode=manual"
+produces = ["runs/r4/"]

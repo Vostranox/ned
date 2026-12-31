@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `regex` oracle suite.
+
+suite = "regex"
+feeds = ["golden regex (T1-T5)"]
+imported = "2026-10-14"
+
+notes = [
+  "flavor/ holds the regex-flavour vectors (Emacs and Python), scripts/stream_suite.py the streaming-matcher suite.",
+  "charfold/ (2026-10-19) holds Emacs' char-fold-table; crates/ned-search/src/regex/charfold.txt is a copy that golden regex compares with it.",
+  "ignore/ (2026-10-19) holds the file sets of the fd fork (fd 10.5.0, ~/.emacs.d/opt/fd/bin/fd) and rg 15.2.0 on the fixture tree of crates/ned-search/tests/ignore.rs, with and without -I/-u (rg: --no-ignore/-u); no Emacs run.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "GNU Emacs 32.0.50 (emacs -Q, HOME redirected to a scratch directory) and CPython 3 re"
+machine = "Linux x86_64 (Wayland)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "emacs -Q commands re-run on 2026-10-19 (flavor/emacs_spans.el, flavor/isearch_qr.el, charfold/dump-charfold.el); the Python, fd and rg captures need no Emacs"
+result = "flavor/emacs_spans.txt, flavor/isearch_qr.txt and charfold/table.txt byte for byte the files here: the capture reads no file of ~/.emacs.d"
+
+[[command]]
+run = "cd flavor && HOME=$S/home emacs -Q --batch -l emacs_spans.el"
+produces = ["flavor/emacs_spans.txt", "flavor/emacs_cases.json"]
+
+[[command]]
+run = "cd flavor && HOME=$S/home emacs -Q --batch -l isearch_qr.el"
+produces = ["flavor/isearch_qr.txt"]
+note = "Recaptured with Emacs 32.0.50 on 2026-12-20 to record the regexp flag and cover a regexp with a plain replacement."
+
+[[command]]
+run = "cd flavor && python3 -I py_cases.py"
+produces = ["flavor/py_cases.json"]
+
+[[command]]
+run = "python3 -I scripts/stream_suite.py \"$PWD\" 5"
+note = "streaming matcher cases"
+
+[[command]]
+run = "cd charfold && HOME=$S/home emacs -Q --batch --eval '(setq native-comp-jit-compilation nil)' -l dump-charfold.el"
+produces = ["charfold/table.txt"]
+note = "Emacs 32.0.50's char-fold-table built with char-fold--no-regexp bound (variant lists, not regexps); captured 2026-10-19"
+
+[[command]]
+run = "cargo test -p ned-search --test ignore -- --ignored capture_oracle"
+produces = ["ignore/expected.json"]
+note = "runs ~/.emacs.d/opt/fd/bin/fd and rg 15.2.0 in the fixture; captured 2026-10-19"

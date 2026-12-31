@@ -1,0 +1,54 @@
+{
+  "description": "The slice: a Rust buffer in the theme gruber-material-dark-intense with relative line numbers, a region extended to the edge, a box cursor, a mode line and an echo message",
+  "cols": 72,
+  "rows": 14,
+  "clear": "#181818",
+  "styles": [
+    { "fg": "#c8c8d5", "bg": "#181818" },
+    { "fg": "#f0ca54", "weight": 700 },
+    { "fg": "#95a99f" },
+    { "fg": "#87bc61" },
+    { "fg": "#987956", "italic": true },
+    { "fg": "#96a6c8" },
+    { "fg": "#52494e" },
+    { "fg": "#f0ca54" },
+    { "fg": "#c8c8d5", "bg": "#3e3b3c" },
+    { "fg": "#181818", "bg": "#f0ca54" },
+    { "fg": "#c8c8d5", "bg": "#1f1f1f" },
+    { "fg": "#c8c8d5", "bg": "#282828" },
+    { "fg": "#f0ca54", "bg": "#282828", "weight": 700 }
+  ],
+  "views": [
+    {
+      "rect": [0, 0, 72, 13],
+      "gutter": 4,
+      "rows": [
+        { "gutter": { "text": "3", "style": 6 }, "runs": [{ "text": "// The slice: text, a cursor, a region and a mode line.", "style": 4 }] },
+        { "gutter": { "text": "2", "style": 6 }, "runs": [{ "text": "use", "style": 1 }, { "text": " std::" }, { "text": "fmt", "style": 2 }, { "text": ";" }] },
+        { "gutter": { "text": "1", "style": 6 }, "runs": [] },
+        { "gutter": { "text": "4", "style": 7 }, "runs": [{ "text": "fn", "style": 1 }, { "text": " " }, { "text": "main", "style": 5 }, { "text": "() {" }] },
+        { "gutter": { "text": "1", "style": 6 }, "runs": [{ "text": "    " }, { "text": "let", "style": 1 }, { "text": " greeting = " }, { "text": "\"hello, ned\"", "style": 3 }, { "text": ";" }] },
+        { "gutter": { "text": "2", "style": 6 }, "runs": [{ "text": "    " }, { "text": "let", "style": 1 }, { "text": " " }, { "text": "count = greeting.len(); // 10 bytes", "style": 8 }], "extend": 8 },
+        { "gutter": { "text": "3", "style": 6 }, "runs": [{ "text": "    " }, { "text": "println!", "style": 5 }, { "text": "(" }, { "text": "\"{greeting}: {count}\"", "style": 3 }, { "text": ");" }] },
+        { "gutter": { "text": "4", "style": 6 }, "runs": [{ "text": "    " }, { "text": "for", "style": 1 }, { "text": " (i, word) " }, { "text": "in", "style": 1 }, { "text": " greeting." }, { "text": "split", "style": 5 }, { "text": "(" }, { "text": "' '", "style": 3 }, { "text": ")." }, { "text": "enumerate", "style": 5 }, { "text": "() {" }] },
+        { "gutter": { "text": "5", "style": 6 }, "runs": [{ "text": "        " }, { "text": "println!", "style": 5 }, { "text": "(" }, { "text": "\"{i} {word}\"", "style": 3 }, { "text": ");" }] },
+        { "gutter": { "text": "6", "style": 6 }, "runs": [{ "text": "    }" }] },
+        { "gutter": { "text": "7", "style": 6 }, "runs": [{ "text": "}" }] }
+      ],
+      "mode_line": {
+        "runs": [
+          { "text": " NORMAL ", "style": 12 },
+          { "text": "  ", "style": 10 },
+          { "text": " main.rs ", "style": 11 },
+          { "text": "  ", "style": 10 },
+          { "text": " Rust ", "style": 11 },
+          { "text": " 4:3 ", "style": 11, "col": 62 },
+          { "text": " ", "style": 10 }
+        ],
+        "extend": 10
+      },
+      "cursors": [{ "row": 3, "col": 3, "shape": "box", "style": 9 }]
+    }
+  ],
+  "echo": { "rows": [{ "runs": [{ "text": "Wrote /home/user/ned/src/main.rs" }] }] }
+}

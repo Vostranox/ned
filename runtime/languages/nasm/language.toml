@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "NASM"
+files = ["*.asm", "*.nasm"]
+injection = "nasm|asm"
+
+[grammar]
+git = "https://github.com/naclsn/tree-sitter-nasm"
+rev = "570f3d7be01fffc751237f4cfcf52d04e20532d1"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    [";", "<"],
+    ["'`", "\""],
+    [".$?@", "_"],
+    ["&*+-/<=>|", "."],
+]
+
+[comment]
+start = "; "
+start_skip = ";+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 8
+
+[mode]
+name = "nasm"
+
+[queries]
+highlights = "helix/nasm/highlights.scm"
+injections = "helix/nasm/injections.scm"
+textobjects = "helix/nasm/textobjects.scm"
+tags = "ned/nasm/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string_literal"]

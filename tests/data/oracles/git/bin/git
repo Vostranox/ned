@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Logging wrapper around /usr/bin/git used to capture the exact command
+# lines magit runs.  Each invocation appends one record to $GITLOG.
+log="${GITLOG:-${TMPDIR:-/tmp}/git-research/logs/git.log}"
+start=$(date +%s%N)
+stdin_copy=""
+if [ ! -t 0 ] && [[ " $* " == *" apply "* || " $* " == *" patch-id"* ]]; then
+  stdin_copy="${log}.stdin.${start}"
+  cat > "$stdin_copy"
+  /usr/bin/git "$@" < "$stdin_copy"
+  rc=$?
+else
+  /usr/bin/git "$@"
+  rc=$?
+fi
+end=$(date +%s%N)
+{
+  printf 'T=%s DUR_MS=%s RC=%s CWD=%s\n' "$start" "$(( (end - start) / 1000000 ))" "$rc" "$PWD"
+  printf '  ARGV:'
+  for a in "$@"; do printf ' %q' "$a"; done
+  printf '\n'
+  for v in GIT_EDITOR GIT_SEQUENCE_EDITOR MAGIT_HOOK_EDITOR GIT_INDEX_FILE GIT_COMMITTER_DATE LC_ALL INSIDE_EMACS GIT_OPTIONAL_LOCKS EMACS_SERVER_FILE; do
+    if [ -n "${!v+x}" ]; then printf '  ENV %s=%q\n' "$v" "${!v}"; fi
+  done
+  if [ -p /dev/stdin ]; then printf '  STDIN=pipe\n'; elif [ -f /dev/stdin ] && [ ! -t 0 ]; then printf '  STDIN=file\n'; elif [ -t 0 ]; then printf '  STDIN=tty\n'; fi
+  if [ -n "$stdin_copy" ]; then printf '  STDIN_FILE=%s\n' "$stdin_copy"; fi
+} >> "$log"
+exit $rc

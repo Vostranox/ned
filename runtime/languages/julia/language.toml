@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Julia"
+files = ["*.jl"]
+interpreters = ["julia"]
+injection = "julia|jl"
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-julia"
+rev = "e0f9dcd180fdcfcfa8d79a3531e11d99e79321d3"
+
+# Syntax from julia-mode.
+[syntax]
+entries = [
+    ["\n", "> b"],
+    ["#", "< 14"],
+    ["=", ". 23bn"],
+    ["_@!", "_"],
+    ["%&*+-/<>|\\^", "."],
+    ["'", "\""],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "julia"
+
+[queries]
+highlights = "ned/julia/highlights.scm"
+injections = "ned/julia/injections.scm"
+locals = "ned/julia/locals.scm"
+textobjects = "ned/julia/textobjects.scm"
+tags = "ned/julia/tags.scm"
+rainbows = "ned/julia/rainbows.scm"
+folds = "ned/julia/folds.scm"

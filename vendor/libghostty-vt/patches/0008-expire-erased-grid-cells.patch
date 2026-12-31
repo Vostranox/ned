@@ -1,0 +1,201 @@
+--- a/vendor/libghostty-vt/src/terminal/PageList.zig
++++ b/vendor/libghostty-vt/src/terminal/PageList.zig
+@@ -353,7 +353,10 @@
+ 
+ /// List of pins, known as "tracked" pins. These are pins that are kept
+ /// up to date automatically through page-modifying operations.
+-const PinSet = std.AutoArrayHashMapUnmanaged(*Pin, void);
++// Position anchors clamp to the grid. A reference to a specific cell expires
++// when its row is erased, even if another row slides into the same position.
++const PinKind = enum { position, cell };
++const PinSet = std.AutoArrayHashMapUnmanaged(*Pin, PinKind);
+ const PinPool = std.heap.memory_pool.Managed(Pin);
+ 
+ /// The pool of memory used for a pagelist. This can be shared between
+@@ -701,7 +704,7 @@
+     var set: PinSet = .{};
+     errdefer set.deinit(alloc);
+     try set.entries.setCapacity(alloc, pin_preheat);
+-    set.putAssumeCapacityNoClobber(viewport_pin, {});
++    set.putAssumeCapacityNoClobber(viewport_pin, .position);
+     return set;
+ }
+ 
+@@ -1158,7 +1161,7 @@
+         // offsetting the Y position based on the chunk start.
+         if (opts.tracked_pins) |remap| {
+             const pin_keys = self.tracked_pins.keys();
+-            for (pin_keys) |p| {
++            for (pin_keys, self.tracked_pins.values()) |p, kind| {
+                 // We're only interested in pins that were within the chunk.
+                 if (p.node != chunk.node or
+                     p.y < chunk.start or
+@@ -1168,7 +1171,7 @@
+                 new_p.node = node;
+                 new_p.y -= chunk.start;
+                 try remap.putNoClobber(p, new_p);
+-                try tracked_pins.putNoClobber(pool.alloc, new_p, {});
++                try tracked_pins.putNoClobber(pool.alloc, new_p, kind);
+             }
+         }
+     }
+@@ -5134,8 +5137,13 @@
+     // the removed row.
+     {
+         const pin_keys = self.tracked_pins.keys();
+-        for (pin_keys) |p| {
+-            if (p.node == node and p.y > pn.y) p.y -= 1;
++        for (pin_keys, self.tracked_pins.values()) |p, kind| {
++            if (p.node != node) continue;
++            if (p.y > pn.y) {
++                p.y -= 1;
++            } else if (p.y == pn.y and kind == .cell) {
++                p.garbage = true;
++            }
+         }
+     }
+ 
+@@ -5275,11 +5283,12 @@
+ 
+         // Update pins in the shifted region.
+         const pin_keys = self.tracked_pins.keys();
+-        for (pin_keys) |p| {
++        for (pin_keys, self.tracked_pins.values()) |p, kind| {
+             if (p.node == node and
+                 p.y >= pn.y and
+                 p.y <= pn.y + limit)
+             {
++                if (kind == .cell and p.y == pn.y) p.garbage = true;
+                 if (p.y == 0) {
+                     p.x = 0;
+                 } else {
+@@ -5321,8 +5330,9 @@
+         }
+ 
+         const pin_keys = self.tracked_pins.keys();
+-        for (pin_keys) |p| {
++        for (pin_keys, self.tracked_pins.values()) |p, kind| {
+             if (p.node == node and p.y >= pn.y) {
++                if (kind == .cell and p.y == pn.y) p.garbage = true;
+                 if (p.y == 0) {
+                     p.x = 0;
+                 } else {
+@@ -5488,6 +5498,9 @@
+             if (chunk.node.next == null and chunk.node.prev == null) {
+                 // Reinitializing the sole page invalidates every coordinate in it.
+                 self.invalidateNodeLayout(chunk.node);
++                for (self.tracked_pins.keys(), self.tracked_pins.values()) |p, kind| {
++                    if (kind == .cell) p.garbage = true;
++                }
+                 const page = chunk.node.page();
+                 erased += page.size.rows;
+                 page.reinit();
+@@ -5535,11 +5548,12 @@
+         // Update any tracked pins to shift their y. If it was in the erased
+         // row then we move it to the top of this page.
+         const pin_keys = self.tracked_pins.keys();
+-        for (pin_keys) |p| {
++        for (pin_keys, self.tracked_pins.values()) |p, kind| {
+             if (p.node != chunk.node) continue;
+             if (p.y >= chunk.end) {
+                 p.y -= chunk.end;
+             } else {
++                if (kind == .cell) p.garbage = true;
+                 p.y = 0;
+                 p.x = 0;
+             }
+@@ -5588,14 +5602,12 @@
+ 
+     // Update any tracked pins to move to the previous or next page.
+     const pin_keys = self.tracked_pins.keys();
+-    for (pin_keys) |p| {
++    for (pin_keys, self.tracked_pins.values()) |p, kind| {
+         if (p.node != node) continue;
++        if (kind == .cell) p.garbage = true;
+         p.node = node.prev orelse node.next orelse unreachable;
+         p.y = 0;
+         p.x = 0;
+-
+-        // This doesn't get marked garbage because the tracked pin
+-        // movement is sensical.
+     }
+ 
+     // Remove the page from the linked list
+@@ -5629,6 +5641,22 @@
+ /// pin points to is removed completely, the tracked pin will be updated
+ /// to the top-left of the screen.
+ pub fn trackPin(self: *PageList, p: Pin) Allocator.Error!*Pin {
++    return self.track(p, .position);
++}
++
++/// Track the contents of a cell across scrolling and reflow until its row is discarded.
++pub fn trackCell(self: *PageList, p: Pin) Allocator.Error!*Pin {
++    return self.track(p, .cell);
++}
++
++/// Invalidate cell references when a single-row screen scrolls in place.
++pub fn discardRowCells(self: *PageList, row: Pin) void {
++    for (self.tracked_pins.keys(), self.tracked_pins.values()) |p, kind| {
++        if (kind == .cell and p.node == row.node and p.y == row.y) p.garbage = true;
++    }
++}
++
++fn track(self: *PageList, p: Pin, kind: PinKind) Allocator.Error!*Pin {
+     if (build_options.slow_runtime_safety) assert(self.pinIsValid(p));
+ 
+     // Create our tracked pin
+@@ -5637,7 +5665,7 @@
+     tracked.* = p;
+ 
+     // Add it to the tracked list
+-    try self.tracked_pins.putNoClobber(self.pool.alloc, tracked, {});
++    try self.tracked_pins.putNoClobber(self.pool.alloc, tracked, kind);
+     errdefer _ = self.tracked_pins.remove(tracked);
+ 
+     return tracked;
+--- a/vendor/libghostty-vt/src/terminal/Screen.zig
++++ b/vendor/libghostty-vt/src/terminal/Screen.zig
+@@ -935,6 +935,7 @@
+         // so our cursor is in the correct place we just have to clear
+         // the cells.
+         if (self.pages.rows == 1) {
++            self.pages.discardRowCells(self.cursor.page_pin.*);
+             const page: *Page = self.cursor.page_pin.node.page();
+             self.clearCells(
+                 page,
+@@ -1341,11 +1342,12 @@
+     // by one. The cursor's own pin is skipped because the cursor stays
+     // at the region bottom (the new blank row).
+     const pin_keys = self.pages.tracked_pins.keys();
+-    for (pin_keys) |p| {
++    for (pin_keys, self.pages.tracked_pins.values()) |p, kind| {
+         if (p.node != pin.node or
+             p == pin or
+             p.y < pin.y - limit or
+             p.y > pin.y) continue;
++        if (kind == .cell and p.y == pin.y - limit) p.garbage = true;
+         if (p.y == 0) p.x = 0 else p.y -= 1;
+     }
+ 
+--- a/vendor/libghostty-vt/src/terminal/c/grid_ref_tracked.zig
++++ b/vendor/libghostty-vt/src/terminal/c/grid_ref_tracked.zig
+@@ -82,7 +82,7 @@
+     const t = wrapper.terminal;
+     const list = &t.screens.active.pages;
+     const p = list.pin(point.Point.fromC(pt)) orelse return .invalid_value;
+-    const tracked_pin = list.trackPin(p) catch return .out_of_memory;
++    const tracked_pin = list.trackCell(p) catch return .out_of_memory;
+ 
+     if (ref.pageList()) |old_list| old_list.untrackPin(ref.pin);
+     ref.screen_key = t.screens.active_key;
+--- a/vendor/libghostty-vt/src/terminal/c/terminal.zig
++++ b/vendor/libghostty-vt/src/terminal/c/terminal.zig
+@@ -1832,7 +1832,7 @@
+     const t: *ZigTerminal = wrapper.terminal;
+     const list = &t.screens.active.pages;
+     const p = list.pin(.fromC(pt)) orelse return .invalid_value;
+-    const tracked_pin = list.trackPin(p) catch return .out_of_memory;
++    const tracked_pin = list.trackCell(p) catch return .out_of_memory;
+ 
+     const alloc = t.gpa();
+     const ref = alloc.create(grid_ref_tracked_c.TrackedGridRef) catch {

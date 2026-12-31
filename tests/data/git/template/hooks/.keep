@@ -1,0 +1,1 @@
+# Git copies the hooks directory but ignores dotfiles. Tests install their own hooks.

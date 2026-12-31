@@ -1,0 +1,23 @@
+1  local·x·=·1   unused variable `x` [W1]
+ 1 local·y·=·z   undefined global `z` [E1]
+ 2 return·y
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ N   project/main.lua  1:0                         Lua  ⋯1   1   1  UTF-8/LF
+

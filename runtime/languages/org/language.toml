@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Org"
+files = ["*.org"]
+injection = "org"
+
+[grammar]
+git = "https://github.com/milisims/tree-sitter-org"
+rev = "698bb1a34331e68f83fc24bdd1b6f97016bb30de"
+
+[syntax]
+entries = [
+    ["'", "w p"],
+    ["<", "(>"],
+    [">", ")<"],
+    ["\\~", "_"],
+    ["\u00B7", "w"],
+]
+ignore_comments = false
+
+[comment]
+start = "# "
+start_skip = "[ \\t]*#(?: |$)"
+end_skip = "[ \\t]*\\n"
+use_syntax = false
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "org"
+parent = "text"
+
+[queries]
+highlights = "ned/org/highlights.scm"
+injections = "ned/org/injections.scm"

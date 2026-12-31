@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Emacs Lisp"
+# An internal wildcard in a dotfile pattern would compile a matcher at every startup.
+files = ["*.el", "Project.ede", ".emacs", ".gnus", ".viper", "_emacs"]
+interpreters = ["emacs"]
+injection = "elisp|emacs-lisp"
+
+[grammar]
+git = "https://github.com/Wilfred/tree-sitter-elisp"
+rev = "29b4e49275f4a947ce17c8533bc20a1f97768c70"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%&*+-./:<=>?^_{|}~\u007F", "_"],
+    ["\u00A0", " "],
+    ["\n", ">"],
+    [";", "<"],
+    ["#'`,", "'"],
+    ["@", "_ p"],
+    ["[", "(]"],
+    ["]", ")["],
+]
+
+[comment]
+start = ";"
+start_skip = ";+ *"
+add = 1
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "emacs-lisp"
+
+[queries]
+highlights = "ned/elisp/highlights.scm"
+locals = "ned/elisp/locals.scm"
+tags = "ned/elisp/tags.scm"

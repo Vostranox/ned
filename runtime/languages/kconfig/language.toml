@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Kconfig"
+files = ["*.Kconfig", "Kconfig.*", "Kconfig"]
+injection = "kconfig"
+
+[grammar]
+git = "https://github.com/tree-sitter-grammars/tree-sitter-kconfig"
+rev = "9ac99fe4c0c27a35dc6f757cef534c646e944881"
+
+[syntax]
+entries = [
+    ["\n\r", ">"],
+    ["#", "<"],
+    ["'", "\""],
+    ["-", "_"],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 8
+use_tabs = true
+tab_width = 8
+
+[mode]
+name = "kconfig"
+
+[queries]
+highlights = "helix/kconfig/highlights.scm"
+injections = "helix/kconfig/injections.scm"
+locals = "helix/kconfig/locals.scm"
+tags = "ned/kconfig/tags.scm"
+folds = "helix/kconfig/folds.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string"]

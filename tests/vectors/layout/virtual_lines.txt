@@ -1,0 +1,56 @@
+24 line 1 text
+23 line 2 text
+22 line 3 text
+21 line 4 text
+20 line 5 text
+19 line 6 text
+   ├─ First message
+   └─ Second message
+18 line 7 text
+17 line 8 text
+16 line 9 text   Eol message here (+1)
+15 line 10 text
+14 line 11 text
+13 line 12 text
+12 line 13 text
+   Diff with HEAD
+   -old line
+   +new line
+   (q)Quit  (p)Previous  (n)Next
+11 line 14 text
+10 line 15 text
+ 9 line 16 text
+ 8 line 17 text
+ 7 line 18 text
+ 6 line 19 text
+   Research Bot         2026-10-14 09:56 Initial commit
+ 5 line 20 text
+ 4 line 21 text
+ 3 line 22 text
+ 2 line 23 text
+ 1 line 24 text
+25 line 25 text_completion_suffix
+ 1 line 26 text
+ 2 line 27 text
+ 3 line 28 text
+ 4 line 29 text
+ 5 line 30 text
+ 6 line 31 text
+ 7 line 32 text
+ 8 line 33 text
+ 9 line 34 text
+10 line 35 text
+11 line 36 text
+12 line 37 text
+13 line 38 text
+14 line 39 text
+15 line 40 text
+
+
+
+
+
+
+
+
+

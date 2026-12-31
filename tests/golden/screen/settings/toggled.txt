@@ -1,0 +1,44 @@
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Settings
+
+git             keys                frame
+g  gutter on    W  key hints off    w  decorations off *
+
+Options             Config
+c  completion...    f  settings.toml      R  restore defaults
+v  display...       i  init.lua           S  save (1 unsaved *)
+K  keymap...        L  reload init.lua    o  all options...
+
+More
+l  lsp...
+e  editing...
+
+                                                   C-h help   Esc quit
+ N   scratch  1:0                                                 ⋯1  UTF-8/LF
+

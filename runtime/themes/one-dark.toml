@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# Atom One Dark (https://github.com/atom/atom/tree/master/packages/one-dark-syntax)
+# Copyright (c) 2016 GitHub Inc. MIT (docs/legal/THIRD_PARTY.d/themes.md).
+
+[theme]
+name = "one-dark"
+kind = "dark"
+format = 1
+inherits = "neutral"
+
+[palette]
+"bg" = "#282c34"
+"bg-alt" = "#21252b"
+"fg" = "#abb2bf"
+"fg-dim" = "#828997"
+"accent" = "#61afef"
+"selection" = "#3e4451"
+"cursor" = "#528bff"
+"red" = "#e06c75"
+"orange" = "#d19a66"
+"yellow" = "#e5c07b"
+"green" = "#98c379"
+"cyan" = "#56b6c2"
+"blue" = "#61afef"
+"magenta" = "#c678dd"
+"comment" = "#5c6370"
+"parameter" = "#e06c75"
+"property" = "#e06c75"
+"operator" = "#56b6c2"
+"ansi-black" = "#3f4451"
+"ansi-white" = "#d7dae0"
+"ansi-bright-black" = "#4f5666"
+"ansi-bright-red" = "#be5046"
+"ansi-bright-yellow" = "#d19a66"
+"ansi-bright-white" = "#ffffff"

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "PowerShell"
+files = ["*.ps1", "*.psd1", "*.psm1"]
+interpreters = ["pwsh|powershell"]
+injection = "pwsh|powershell"
+
+[grammar]
+git = "https://github.com/airbus-cert/tree-sitter-powershell"
+rev = "c9316be0faca5d5b9fd3b57350de650755f42dc0"
+
+# Syntax from powershell-mode (ELPA).
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["$:-^\\", "_"],
+    ["{", "(}"],
+    ["}", "){"],
+    ["[", "(]"],
+    ["]", ")["],
+    ["(", "()"],
+    [")", ")("],
+    ["`", "\\"],
+    ["_", "w"],
+    ["=|+*/", "."],
+    ["'", "\""],
+]
+
+[comment]
+start = "# "
+start_skip = "#+\\s*"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "powershell"
+
+[queries]
+highlights = "helix/powershell/highlights.scm"
+injections = "helix/powershell/injections.scm"
+rainbows = "helix/powershell/rainbows.scm"
+folds = "ned/powershell/folds.scm"

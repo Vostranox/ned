@@ -1,0 +1,8 @@
+diff --git last.txt last.txt
+index 20cbb4d..7bcfef5 100644
+--- last.txt
++++ last.txt
+@@ -1 +1 @@
+-no newline
+\ No newline at end of file
++no newline

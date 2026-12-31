@@ -1,0 +1,215 @@
+{
+  "description": "Wrapped and truncated lines: continuation rows with Emacs' curly arrows in both fringes, relative line numbers on first rows only, a truncated line with a right arrow, a wide character that does not fit the row's last cell and starts the next row, word wrap without indicators, and the cursor at the end of a full row drawn in the right fringe (L-C2)",
+  "fonts": "render.conf",
+  "cols": 52,
+  "rows": 11,
+  "clear": "#181818",
+  "styles": [
+    {
+      "fg": "#c8c8d5",
+      "bg": "#181818"
+    },
+    {
+      "fg": "#f0ca54",
+      "weight": 700
+    },
+    {
+      "fg": "#52494e"
+    },
+    {
+      "fg": "#f0ca54"
+    },
+    {
+      "fg": "#96a6c8"
+    },
+    {
+      "fg": "#87bc61"
+    },
+    {
+      "fg": "#c8c8d5"
+    },
+    {
+      "fg": "#181818",
+      "bg": "#f0ca54"
+    },
+    {
+      "fg": "#c8c8d5",
+      "bg": "#1f1f1f"
+    },
+    {
+      "fg": "#987956",
+      "italic": true
+    }
+  ],
+  "views": [
+    {
+      "rect": [
+        0,
+        0,
+        52,
+        10
+      ],
+      "gutter": 4,
+      "rows": [
+        {
+          "gutter": {
+            "text": "2",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "fn",
+              "style": 1
+            },
+            {
+              "text": " wrap_me(alpha: u32, beta: u32, gamma: u32, "
+            }
+          ],
+          "right": {
+            "bitmap": "right-curly-arrow",
+            "style": 6
+          }
+        },
+        {
+          "left": {
+            "bitmap": "left-curly-arrow",
+            "style": 6
+          },
+          "runs": [
+            {
+              "text": "delta: u32) -> u32 {"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "1",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "    let",
+              "style": 1
+            },
+            {
+              "text": " total = alpha + beta;  "
+            },
+            {
+              "text": "// ends the row",
+              "style": 9
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "3",
+            "style": 3
+          },
+          "runs": [
+            {
+              "text": "    let",
+              "style": 1
+            },
+            {
+              "text": " name = some_function_with_a_very_long_"
+            }
+          ],
+          "right": {
+            "bitmap": "right-arrow",
+            "style": 6
+          }
+        },
+        {
+          "gutter": {
+            "text": "1",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "    // wide characters move: ",
+              "style": 9
+            },
+            {
+              "text": "日本語のテキスト"
+            }
+          ],
+          "right": {
+            "bitmap": "right-curly-arrow",
+            "style": 6
+          }
+        },
+        {
+          "left": {
+            "bitmap": "left-curly-arrow",
+            "style": 6
+          },
+          "runs": [
+            {
+              "text": "漢字 starts the next row, as Emacs wraps it"
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "2",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "    // word wrap breaks at spaces and shows",
+              "style": 9
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "    // no indicator in visual-line-mode",
+              "style": 9
+            }
+          ]
+        },
+        {
+          "gutter": {
+            "text": "3",
+            "style": 2
+          },
+          "runs": [
+            {
+              "text": "}"
+            }
+          ]
+        }
+      ],
+      "mode_line": {
+        "runs": [
+          {
+            "text": " wraps.rs  Rust  L4",
+            "style": 8
+          }
+        ],
+        "extend": 8
+      },
+      "cursors": [
+        {
+          "row": 2,
+          "col": 46,
+          "shape": "box",
+          "style": 7
+        }
+      ]
+    }
+  ],
+  "echo": {
+    "rows": [
+      {
+        "runs": [
+          {
+            "text": "Continued rows show curly arrows, truncated rows an arrow",
+            "style": 5
+          }
+        ]
+      }
+    ]
+  }
+}

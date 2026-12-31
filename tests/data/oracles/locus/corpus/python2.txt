@@ -1,0 +1,5 @@
+<string>:1: DeprecationWarning: old api
+  File "<string>", line 1
+    x = 1 +
+           ^
+SyntaxError: invalid syntax

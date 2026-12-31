@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B45]
+title = "in-buffer auto popup: the first rows after the delay; typing with completion.auto on"
+gate = "laptop + A/B"
+
+[[B45.limit]]
+name = "first_rows_after_delay"
+max = 30.0
+unit = "ms"
+
+[[B45.limit]]
+name = "first_rows_one_buffer"
+max = 30.0
+unit = "ms"
+
+[[B45.limit]]
+name = "key_p99_delta"
+max = 0.2
+unit = "ms"
+
+[[B45.limit]]
+name = "trigger_core_per_key"
+max = 50.0
+unit = "us"
+provisional = true
+
+[[B45.limit]]
+name = "ghost_first_show"
+max = 30.0
+unit = "ms"
+provisional = true

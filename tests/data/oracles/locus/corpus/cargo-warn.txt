@@ -1,0 +1,17 @@
+   Compiling sample v0.1.0 (/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/rs)
+warning: unused variable: `unused`
+ --> src/main.rs:3:9
+  |
+3 |     let unused = 5;
+  |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_unused`
+  |
+  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `tabbed`
+ --> src/main.rs:4:6
+  |
+4 |     let tabbed = 1;
+  |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_tabbed`
+
+warning: `sample` (bin "sample") generated 2 warnings (run `cargo fix --bin "sample" -p sample` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.14s

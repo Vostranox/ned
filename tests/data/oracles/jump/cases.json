@@ -1,0 +1,4947 @@
+{
+  "suite": "jump",
+  "config_revision": "c8f3f09",
+  "file": "lisp/adh-jump.el",
+  "file_sha256": "b6e509ffba66bcab75733e9d5993fcff426f2163165c5903a56b57e3bd5d5f4a",
+  "emacs": "32.0.50",
+  "history_length": 100,
+  "texts": [
+    {
+      "buffer": "a.el",
+      "text": "(defun alpha (x)\n  (let ((y (* x 2)))\n    (list x y)))\n\n(defun beta ()\n  \"Needle in beta.\"\n  (alpha 1))\n\n;; end of a.el\n"
+    },
+    {
+      "buffer": "b.txt",
+      "text": "First paragraph, line one.\nFirst paragraph, line two.\n\nSecond paragraph has the needle.\nSecond paragraph, last line.\n\nThird paragraph.\n"
+    },
+    {
+      "buffer": "c.txt",
+      "text": "Line one of c.\nLine two of c.\nLine three of c.\n"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "case": "setup",
+      "do": "show a.el in w1 (not recorded: no key)",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": []
+    },
+    {
+      "n": 2,
+      "case": "record",
+      "do": "goto-line",
+      "prefix": 5,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 56,
+      "line": 5,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "goto-line with a numeric prefix reads no line number"
+    },
+    {
+      "n": 3,
+      "case": "record",
+      "do": "forward-sexp",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 103,
+      "line": 7,
+      "col": 12,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "case": "record",
+      "do": "forward-char",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 104,
+      "line": 8,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "not a listed command: nothing recorded"
+    },
+    {
+      "n": 5,
+      "case": "record",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 104,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "case": "record",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers b.txt"
+    },
+    {
+      "n": 7,
+      "case": "record",
+      "do": "forward-paragraph",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "case": "back_forward",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "case": "back_forward",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 104,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ],
+      "note": "crosses into a.el"
+    },
+    {
+      "n": 10,
+      "case": "back_forward",
+      "do": "adh-jump-forward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "case": "back_forward",
+      "do": "adh-jump-forward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "case": "back_forward",
+      "do": "adh-jump-forward",
+      "prefix": null,
+      "error": "No later jump",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the forward list is empty"
+    },
+    {
+      "n": 13,
+      "case": "counts",
+      "do": "adh-jump-backward",
+      "prefix": 3,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 104,
+      "line": 8,
+      "col": 0,
+      "mark": 104,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ],
+      "note": "three steps; each pushes the position it leaves"
+    },
+    {
+      "n": 14,
+      "case": "counts",
+      "do": "adh-jump-backward",
+      "prefix": -1,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 104,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ],
+      "note": "a negative count steps forward"
+    },
+    {
+      "n": 15,
+      "case": "counts",
+      "do": "adh-jump-backward",
+      "prefix": 0,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 104,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ],
+      "note": "a zero count does nothing"
+    },
+    {
+      "n": 16,
+      "case": "new_jump_truncates",
+      "do": "end-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "a new jump clears the forward list"
+    },
+    {
+      "n": 17,
+      "case": "new_jump_truncates",
+      "do": "adh-jump-forward",
+      "prefix": null,
+      "error": "No later jump",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "case": "duplicates",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 19,
+      "case": "duplicates",
+      "do": "goto-char",
+      "prefix": 121,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "goto-char is not a listed command"
+    },
+    {
+      "n": 20,
+      "case": "duplicates",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the origin equals the newest entry: merged, not added"
+    },
+    {
+      "n": 21,
+      "case": "duplicates",
+      "do": "goto-char",
+      "prefix": 121,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "goto-char is not a listed command"
+    },
+    {
+      "n": 22,
+      "case": "duplicates",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            }
+          ]
+        }
+      ],
+      "note": "the newest entry is where point is: dropped, the next one visited"
+    },
+    {
+      "n": 23,
+      "case": "not_recorded",
+      "do": "forward-line",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 17,
+      "line": 2,
+      "col": 0,
+      "mark": 120,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 24,
+      "case": "not_recorded",
+      "do": "oracle-lisp-caller",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 17,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            }
+          ]
+        }
+      ],
+      "note": "a listed command called as a function"
+    },
+    {
+      "n": 25,
+      "case": "not_recorded",
+      "do": "end-of-buffer in the minibuffer window",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 120,
+      "line": 10,
+      "col": 0,
+      "mark": 17,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            }
+          ]
+        }
+      ],
+      "note": "commands run in the minibuffer are not recorded"
+    },
+    {
+      "n": 26,
+      "case": "not_recorded",
+      "do": "goto-char",
+      "prefix": 31,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 30,
+      "line": 2,
+      "col": 13,
+      "mark": 17,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 120
+            }
+          ]
+        }
+      ],
+      "note": "goto-char is not a listed command"
+    },
+    {
+      "n": 27,
+      "case": "not_recorded",
+      "do": "oracle-wrapper",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "an unlisted command moves a line, then runs a listed one: the origin is where the listed one started"
+    },
+    {
+      "n": 28,
+      "case": "nested",
+      "do": "consult-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 135,
+      "line": 8,
+      "col": 0,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "two listed commands run inside a listed one: one entry"
+    },
+    {
+      "n": 29,
+      "case": "picker",
+      "do": "consult-line",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 20,
+      "line": 2,
+      "col": 3,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "previews moved point and ran a listed command: only the answer counts"
+    },
+    {
+      "n": 30,
+      "case": "picker",
+      "do": "consult-line",
+      "prefix": null,
+      "error": "Quit",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 20,
+      "line": 2,
+      "col": 3,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "quit after previews: nothing recorded"
+    },
+    {
+      "n": 31,
+      "case": "pivot",
+      "do": "adh--minibuffer-pivot-call: b.txt at offset 10, by plain calls",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 10,
+      "line": 1,
+      "col": 10,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "a pivot's deferred call is a navigation of its own"
+    },
+    {
+      "n": 32,
+      "case": "modified",
+      "do": "consult-outline",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the buffer changed and stayed: not a navigation"
+    },
+    {
+      "n": 33,
+      "case": "modified",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 20,
+      "line": 2,
+      "col": 3,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers a.el"
+    },
+    {
+      "n": 34,
+      "case": "modified",
+      "do": "consult-project-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the buffer it left changed: recorded"
+    },
+    {
+      "n": 35,
+      "case": "errors",
+      "do": "consult-imenu",
+      "prefix": null,
+      "error": "Stand-in failure after moving",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 135,
+      "line": 8,
+      "col": 0,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "not structural: point stays where the failure left it, nothing recorded"
+    },
+    {
+      "n": 36,
+      "case": "errors",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 20,
+      "line": 2,
+      "col": 3,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers a.el"
+    },
+    {
+      "n": 37,
+      "case": "errors",
+      "do": "goto-char",
+      "prefix": 8,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "goto-char is not a listed command"
+    },
+    {
+      "n": 38,
+      "case": "errors",
+      "do": "backward-up-list",
+      "prefix": 2,
+      "error": "At top level",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "structural: the second step fails, point goes back to the origin"
+    },
+    {
+      "n": 39,
+      "case": "errors",
+      "do": "oracle-lisp-up",
+      "prefix": null,
+      "error": "At top level",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the same call as a function: point stays where the failure left it"
+    },
+    {
+      "n": 40,
+      "case": "errors",
+      "do": "goto-char",
+      "prefix": 8,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "goto-char is not a listed command"
+    },
+    {
+      "n": 41,
+      "case": "errors",
+      "do": "adh-match-jump",
+      "prefix": null,
+      "error": "Quit",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "structural, quit after moving: the origin comes back"
+    },
+    {
+      "n": 42,
+      "case": "isearch",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 135,
+      "line": 8,
+      "col": 0,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers b.txt"
+    },
+    {
+      "n": 43,
+      "case": "isearch",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 135,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 44,
+      "case": "isearch",
+      "do": "isearch needle, RET",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 86,
+      "line": 4,
+      "col": 31,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 45,
+      "case": "isearch",
+      "do": "isearch paragraph, C-g",
+      "prefix": null,
+      "error": "Quit",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 86,
+      "line": 4,
+      "col": 31,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "a cancelled search is not recorded"
+    },
+    {
+      "n": 46,
+      "case": "isearch",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 86,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 47,
+      "case": "isearch",
+      "do": "isearch First, M-e to Third, RET",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 123,
+      "line": 7,
+      "col": 5,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the suspension keeps the search's origin: one entry, from where the search began"
+    },
+    {
+      "n": 48,
+      "case": "killed_buffer",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "c.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers c.txt"
+    },
+    {
+      "n": 49,
+      "case": "killed_buffer",
+      "do": "goto-line",
+      "prefix": 3,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "c.txt",
+      "offset": 30,
+      "line": 3,
+      "col": 0,
+      "mark": null,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "c.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 50,
+      "case": "killed_buffer",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "c.txt",
+              "offset": 30
+            },
+            {
+              "buffer": "c.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers a.el"
+    },
+    {
+      "n": 51,
+      "case": "killed_buffer",
+      "do": "kill-buffer c.txt",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": null,
+              "offset": null
+            },
+            {
+              "buffer": null,
+              "offset": null
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "its entries stay, pointing nowhere"
+    },
+    {
+      "n": 52,
+      "case": "killed_buffer",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 123,
+      "line": 7,
+      "col": 5,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 7
+            }
+          ]
+        }
+      ],
+      "note": "entries in the killed buffer are dropped on the way"
+    },
+    {
+      "n": 53,
+      "case": "killed_buffer",
+      "do": "adh-jump-forward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 54,
+      "case": "deleted_text",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 123,
+      "line": 7,
+      "col": 5,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers b.txt"
+    },
+    {
+      "n": 55,
+      "case": "deleted_text",
+      "do": "goto-line",
+      "prefix": 4,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 55,
+      "line": 4,
+      "col": 0,
+      "mark": 0,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 56,
+      "case": "deleted_text",
+      "do": "end-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 135,
+      "line": 8,
+      "col": 0,
+      "mark": 55,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 55
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 123
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 86
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 135
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 57,
+      "case": "deleted_text",
+      "do": "delete lines 3-5 of b.txt",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 60
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 60
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "text": "First paragraph, line one.\nFirst paragraph, line two.\n\nThird paragraph.\n",
+      "note": "the entry inside the deleted text moves to where the text was"
+    },
+    {
+      "n": 58,
+      "case": "deleted_text",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 60
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 60
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 0
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 20
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 104
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 59,
+      "case": "limit",
+      "do": "adh-jump-clear",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [],
+      "note": "this window's history only"
+    },
+    {
+      "n": 60,
+      "case": "limit",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers a.el"
+    },
+    {
+      "n": 61,
+      "case": "limit",
+      "do": "setq adh-jump-history-length 3",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 7,
+      "line": 1,
+      "col": 7,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 62,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 2,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 17,
+      "line": 2,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 63,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 3,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 38,
+      "line": 3,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 17
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            },
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 64,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 4,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 55,
+      "line": 4,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 17
+            },
+            {
+              "buffer": "a.el",
+              "offset": 7
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 65,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 5,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 56,
+      "line": 5,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 55
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            },
+            {
+              "buffer": "a.el",
+              "offset": 17
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 66,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 6,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 71,
+      "line": 6,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 55
+            },
+            {
+              "buffer": "a.el",
+              "offset": 38
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 67,
+      "case": "limit",
+      "do": "adh-jump-backward",
+      "prefix": 4,
+      "error": "No earlier jump",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 38,
+      "line": 3,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 55
+            },
+            {
+              "buffer": "a.el",
+              "offset": 56
+            },
+            {
+              "buffer": "a.el",
+              "offset": 71
+            }
+          ]
+        }
+      ],
+      "note": "the fourth step finds no earlier jump; the first three stay done"
+    },
+    {
+      "n": 68,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 9,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 105,
+      "line": 9,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 38
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "a new jump clears the forward list"
+    },
+    {
+      "n": 69,
+      "case": "limit",
+      "do": "setq adh-jump-history-length 0",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 105,
+      "line": 9,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 38
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 70,
+      "case": "limit",
+      "do": "goto-line",
+      "prefix": 1,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": []
+        }
+      ],
+      "note": "zero discards every position"
+    },
+    {
+      "n": 71,
+      "case": "limit",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": "No earlier jump",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 72,
+      "case": "limit",
+      "do": "setq adh-jump-history-length 100",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 73,
+      "case": "narrowed",
+      "do": "goto-line",
+      "prefix": 2,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 17,
+      "line": 2,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 74,
+      "case": "narrowed",
+      "do": "narrow a.el to lines 5-7",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 56,
+      "line": 5,
+      "col": 0,
+      "mark": 38,
+      "narrowed": true,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "point was outside: narrowing moves it to the start of the region"
+    },
+    {
+      "n": 75,
+      "case": "narrowed",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            }
+          ]
+        }
+      ],
+      "note": "the entry lies outside the accessible part: widened"
+    },
+    {
+      "n": 76,
+      "case": "dedicated",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers b.txt"
+    },
+    {
+      "n": 77,
+      "case": "dedicated",
+      "do": "dedicate w1 to b.txt",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 78,
+      "case": "dedicated",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": "Cannot switch buffers in a dedicated window",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "crossing buffers fails in a strongly dedicated window; the entry stays"
+    },
+    {
+      "n": 79,
+      "case": "dedicated",
+      "do": "undedicate w1",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 80,
+      "case": "dedicated",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [],
+          "forward": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 81,
+      "case": "windows",
+      "do": "switch-to-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 54,
+      "line": 3,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "read-buffer answers b.txt"
+    },
+    {
+      "n": 82,
+      "case": "windows",
+      "do": "end-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 83,
+      "case": "windows",
+      "do": "split-window-below",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1",
+        "w2"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the new window starts with an empty history"
+    },
+    {
+      "n": 84,
+      "case": "windows",
+      "do": "select the new window",
+      "prefix": null,
+      "error": null,
+      "window": "w2",
+      "windows": [
+        "w2",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 85,
+      "case": "windows",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": "No earlier jump",
+      "window": "w2",
+      "windows": [
+        "w2",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 86,
+      "case": "windows",
+      "do": "select w1",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1",
+        "w2"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 87,
+      "case": "windows",
+      "do": "xref-find-definitions-other-window",
+      "prefix": null,
+      "error": null,
+      "window": "w2",
+      "windows": [
+        "w2",
+        "w1"
+      ],
+      "buffer": "a.el",
+      "offset": 56,
+      "line": 5,
+      "col": 0,
+      "mark": 38,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        },
+        {
+          "window": "w2",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "recorded in the window it lands in"
+    },
+    {
+      "n": 88,
+      "case": "windows",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": null,
+      "window": "w2",
+      "windows": [
+        "w2",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        },
+        {
+          "window": "w2",
+          "live": true,
+          "back": [],
+          "forward": [
+            {
+              "buffer": "a.el",
+              "offset": 56
+            }
+          ]
+        }
+      ],
+      "note": "the other window shows the origin's buffer at the origin"
+    },
+    {
+      "n": 89,
+      "case": "windows",
+      "do": "delete-window",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the history goes with the window"
+    },
+    {
+      "n": 90,
+      "case": "windows",
+      "do": "split-window-below",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1",
+        "w3"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 91,
+      "case": "windows",
+      "do": "select the new window",
+      "prefix": null,
+      "error": null,
+      "window": "w3",
+      "windows": [
+        "w3",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 54,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 92,
+      "case": "windows",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w3",
+      "windows": [
+        "w3",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        },
+        {
+          "window": "w3",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 93,
+      "case": "windows",
+      "do": "save the window configuration, delete the selected window",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 94,
+      "case": "windows",
+      "do": "set-window-configuration (as tab-bar-history-back does)",
+      "prefix": null,
+      "error": null,
+      "window": "w3",
+      "windows": [
+        "w3",
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ],
+      "note": "the same window object is live again, with an empty history"
+    },
+    {
+      "n": 95,
+      "case": "windows",
+      "do": "select w1",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1",
+        "w3"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 96,
+      "case": "windows",
+      "do": "delete-other-windows",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 54
+            },
+            {
+              "buffer": "a.el",
+              "offset": 0
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 97,
+      "case": "windows",
+      "do": "tab-bar-new-tab",
+      "prefix": null,
+      "error": null,
+      "window": "w4",
+      "windows": [
+        "w4"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [],
+      "note": "w1 is no longer live: its history is pruned"
+    },
+    {
+      "n": 98,
+      "case": "windows",
+      "do": "tab-bar-switch-to-prev-tab",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [],
+      "note": "w1 is back, with an empty history"
+    },
+    {
+      "n": 99,
+      "case": "windows",
+      "do": "adh-jump-backward",
+      "prefix": null,
+      "error": "No earlier jump",
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 72,
+      "line": 5,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": []
+    },
+    {
+      "n": 100,
+      "case": "windows",
+      "do": "beginning-of-buffer",
+      "prefix": null,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [
+        {
+          "window": "w1",
+          "live": true,
+          "back": [
+            {
+              "buffer": "b.txt",
+              "offset": 72
+            }
+          ],
+          "forward": []
+        }
+      ]
+    },
+    {
+      "n": 101,
+      "case": "windows",
+      "do": "adh-jump-clear",
+      "prefix": 4,
+      "error": null,
+      "window": "w1",
+      "windows": [
+        "w1"
+      ],
+      "buffer": "b.txt",
+      "offset": 0,
+      "line": 1,
+      "col": 0,
+      "mark": 72,
+      "narrowed": false,
+      "histories": [],
+      "note": "a prefix clears every window"
+    }
+  ]
+}

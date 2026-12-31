@@ -1,0 +1,552 @@
+legacy	a	a
+legacy	A	A
+legacy	1	1
+legacy	!	!
+legacy	SPC	␠
+legacy	RET	\r
+legacy	TAB	\t
+legacy	<backtab>	ESC[Z
+legacy	<backspace>	DEL
+legacy	ESC	ESC
+legacy	<delete>	ESC[3~
+legacy	<up>	ESC[A
+legacy	<home>	ESC[H
+legacy	<prior>	ESC[5~
+legacy	<f1>	ESCOP
+legacy	<f5>	ESC[15~
+legacy	<f12>	ESC[24~
+legacy	<kp-1>	1
+legacy	<kp-enter>	\r
+legacy	C-a	^A
+legacy	C-e	^E
+legacy	C-d	^D
+legacy	C-b	^B
+legacy	C-o	^O
+legacy	C-r	^R
+legacy	C-s	^S
+legacy	C-g	^G
+legacy	C-t	^T
+legacy	C-c	^C
+legacy	C-z	^Z
+legacy	C-\	^\
+legacy	C-[	ESC
+legacy	C-m	\r
+legacy	C-i	\t
+legacy	C-SPC	^@
+legacy	C-/	^_
+legacy	C-RET	\r
+legacy	C-<backspace>	^H
+legacy	C-TAB	\t
+legacy	C-S-a	^A
+legacy	C-S-u	^U
+legacy	C-;	;
+legacy	C-1	1
+legacy	C-.	.
+legacy	C-<up>	ESC[1;5A
+legacy	S-<up>	ESC[1;2A
+legacy	M-<up>	ESC[1;3A
+legacy	S-RET	\r
+legacy	M-RET	ESC\r
+legacy	M-<backspace>	ESCDEL
+legacy	M-a	ESCa
+legacy	M-r	ESCr
+legacy	M-s	ESCs
+legacy	M-o	ESCo
+legacy	M-t	ESCt
+legacy	M-n	ESCn
+legacy	M-x	ESCx
+legacy	M-SPC	ESC␠
+legacy	C-M-a	ESC^A
+legacy	C-M-/	ESC^_
+legacy	M-A	ESCA
+legacy	s-c	(none)
+legacy	a release	(none)
+legacy	a repeat	a
+legacy	C-a release	(none)
+legacy	C-a repeat	^A
+legacy	ESC release	(none)
+legacy	ESC repeat	ESC
+legacy	<up> release	(none)
+legacy	<up> repeat	ESC[A
+legacy	RET release	(none)
+legacy	RET repeat	\r
+decckm+deckpam	a	a
+decckm+deckpam	A	A
+decckm+deckpam	1	1
+decckm+deckpam	!	!
+decckm+deckpam	SPC	␠
+decckm+deckpam	RET	\r
+decckm+deckpam	TAB	\t
+decckm+deckpam	<backtab>	ESC[Z
+decckm+deckpam	<backspace>	DEL
+decckm+deckpam	ESC	ESC
+decckm+deckpam	<delete>	ESC[3~
+decckm+deckpam	<up>	ESCOA
+decckm+deckpam	<home>	ESCOH
+decckm+deckpam	<prior>	ESC[5~
+decckm+deckpam	<f1>	ESCOP
+decckm+deckpam	<f5>	ESC[15~
+decckm+deckpam	<f12>	ESC[24~
+decckm+deckpam	<kp-1>	1
+decckm+deckpam	<kp-enter>	\r
+decckm+deckpam	C-a	^A
+decckm+deckpam	C-e	^E
+decckm+deckpam	C-d	^D
+decckm+deckpam	C-b	^B
+decckm+deckpam	C-o	^O
+decckm+deckpam	C-r	^R
+decckm+deckpam	C-s	^S
+decckm+deckpam	C-g	^G
+decckm+deckpam	C-t	^T
+decckm+deckpam	C-c	^C
+decckm+deckpam	C-z	^Z
+decckm+deckpam	C-\	^\
+decckm+deckpam	C-[	ESC
+decckm+deckpam	C-m	\r
+decckm+deckpam	C-i	\t
+decckm+deckpam	C-SPC	^@
+decckm+deckpam	C-/	^_
+decckm+deckpam	C-RET	\r
+decckm+deckpam	C-<backspace>	^H
+decckm+deckpam	C-TAB	\t
+decckm+deckpam	C-S-a	^A
+decckm+deckpam	C-S-u	^U
+decckm+deckpam	C-;	;
+decckm+deckpam	C-1	1
+decckm+deckpam	C-.	.
+decckm+deckpam	C-<up>	ESC[1;5A
+decckm+deckpam	S-<up>	ESC[1;2A
+decckm+deckpam	M-<up>	ESC[1;3A
+decckm+deckpam	S-RET	\r
+decckm+deckpam	M-RET	ESC\r
+decckm+deckpam	M-<backspace>	ESCDEL
+decckm+deckpam	M-a	ESCa
+decckm+deckpam	M-r	ESCr
+decckm+deckpam	M-s	ESCs
+decckm+deckpam	M-o	ESCo
+decckm+deckpam	M-t	ESCt
+decckm+deckpam	M-n	ESCn
+decckm+deckpam	M-x	ESCx
+decckm+deckpam	M-SPC	ESC␠
+decckm+deckpam	C-M-a	ESC^A
+decckm+deckpam	C-M-/	ESC^_
+decckm+deckpam	M-A	ESCA
+decckm+deckpam	s-c	(none)
+decckm+deckpam	a release	(none)
+decckm+deckpam	a repeat	a
+decckm+deckpam	C-a release	(none)
+decckm+deckpam	C-a repeat	^A
+decckm+deckpam	ESC release	(none)
+decckm+deckpam	ESC repeat	ESC
+decckm+deckpam	<up> release	(none)
+decckm+deckpam	<up> repeat	ESCOA
+decckm+deckpam	RET release	(none)
+decckm+deckpam	RET repeat	\r
+kitty=1	a	a
+kitty=1	A	A
+kitty=1	1	1
+kitty=1	!	!
+kitty=1	SPC	␠
+kitty=1	RET	\r
+kitty=1	TAB	\t
+kitty=1	<backtab>	ESC[9;2u
+kitty=1	<backspace>	DEL
+kitty=1	ESC	ESC[27u
+kitty=1	<delete>	ESC[3~
+kitty=1	<up>	ESC[A
+kitty=1	<home>	ESC[H
+kitty=1	<prior>	ESC[5~
+kitty=1	<f1>	ESC[P
+kitty=1	<f5>	ESC[15~
+kitty=1	<f12>	ESC[24~
+kitty=1	<kp-1>	1
+kitty=1	<kp-enter>	ESC[57414u
+kitty=1	C-a	ESC[97;5u
+kitty=1	C-e	ESC[101;5u
+kitty=1	C-d	ESC[100;5u
+kitty=1	C-b	ESC[98;5u
+kitty=1	C-o	ESC[111;5u
+kitty=1	C-r	ESC[114;5u
+kitty=1	C-s	ESC[115;5u
+kitty=1	C-g	ESC[103;5u
+kitty=1	C-t	ESC[116;5u
+kitty=1	C-c	ESC[99;5u
+kitty=1	C-z	ESC[122;5u
+kitty=1	C-\	ESC[92;5u
+kitty=1	C-[	ESC[91;5u
+kitty=1	C-m	ESC[109;5u
+kitty=1	C-i	ESC[105;5u
+kitty=1	C-SPC	ESC[32;5u
+kitty=1	C-/	ESC[47;5u
+kitty=1	C-RET	ESC[13;5u
+kitty=1	C-<backspace>	ESC[127;5u
+kitty=1	C-TAB	ESC[9;5u
+kitty=1	C-S-a	ESC[97;6u
+kitty=1	C-S-u	ESC[117;6u
+kitty=1	C-;	ESC[59;5u
+kitty=1	C-1	ESC[49;5u
+kitty=1	C-.	ESC[46;5u
+kitty=1	C-<up>	ESC[1;5A
+kitty=1	S-<up>	ESC[1;2A
+kitty=1	M-<up>	ESC[1;3A
+kitty=1	S-RET	ESC[13;2u
+kitty=1	M-RET	ESC[13;3u
+kitty=1	M-<backspace>	ESC[127;3u
+kitty=1	M-a	ESC[97;3u
+kitty=1	M-r	ESC[114;3u
+kitty=1	M-s	ESC[115;3u
+kitty=1	M-o	ESC[111;3u
+kitty=1	M-t	ESC[116;3u
+kitty=1	M-n	ESC[110;3u
+kitty=1	M-x	ESC[120;3u
+kitty=1	M-SPC	ESC[32;3u
+kitty=1	C-M-a	ESC[97;7u
+kitty=1	C-M-/	ESC[47;7u
+kitty=1	M-A	ESC[97;4u
+kitty=1	s-c	ESC[99;9u
+kitty=1	a release	(none)
+kitty=1	a repeat	a
+kitty=1	C-a release	(none)
+kitty=1	C-a repeat	ESC[97;5u
+kitty=1	ESC release	(none)
+kitty=1	ESC repeat	ESC[27u
+kitty=1	<up> release	(none)
+kitty=1	<up> repeat	ESC[A
+kitty=1	RET release	(none)
+kitty=1	RET repeat	\r
+kitty=5	a	a
+kitty=5	A	A
+kitty=5	1	1
+kitty=5	!	!
+kitty=5	SPC	␠
+kitty=5	RET	\r
+kitty=5	TAB	\t
+kitty=5	<backtab>	ESC[9;2u
+kitty=5	<backspace>	DEL
+kitty=5	ESC	ESC[27u
+kitty=5	<delete>	ESC[3~
+kitty=5	<up>	ESC[A
+kitty=5	<home>	ESC[H
+kitty=5	<prior>	ESC[5~
+kitty=5	<f1>	ESC[P
+kitty=5	<f5>	ESC[15~
+kitty=5	<f12>	ESC[24~
+kitty=5	<kp-1>	1
+kitty=5	<kp-enter>	ESC[57414u
+kitty=5	C-a	ESC[97;5u
+kitty=5	C-e	ESC[101;5u
+kitty=5	C-d	ESC[100;5u
+kitty=5	C-b	ESC[98;5u
+kitty=5	C-o	ESC[111;5u
+kitty=5	C-r	ESC[114;5u
+kitty=5	C-s	ESC[115;5u
+kitty=5	C-g	ESC[103;5u
+kitty=5	C-t	ESC[116;5u
+kitty=5	C-c	ESC[99;5u
+kitty=5	C-z	ESC[122;5u
+kitty=5	C-\	ESC[92;5u
+kitty=5	C-[	ESC[91;5u
+kitty=5	C-m	ESC[109;5u
+kitty=5	C-i	ESC[105;5u
+kitty=5	C-SPC	ESC[32;5u
+kitty=5	C-/	ESC[47;5u
+kitty=5	C-RET	ESC[13;5u
+kitty=5	C-<backspace>	ESC[127;5u
+kitty=5	C-TAB	ESC[9;5u
+kitty=5	C-S-a	ESC[97:65;6u
+kitty=5	C-S-u	ESC[117:85;6u
+kitty=5	C-;	ESC[59;5u
+kitty=5	C-1	ESC[49;5u
+kitty=5	C-.	ESC[46;5u
+kitty=5	C-<up>	ESC[1;5A
+kitty=5	S-<up>	ESC[1;2A
+kitty=5	M-<up>	ESC[1;3A
+kitty=5	S-RET	ESC[13;2u
+kitty=5	M-RET	ESC[13;3u
+kitty=5	M-<backspace>	ESC[127;3u
+kitty=5	M-a	ESC[97;3u
+kitty=5	M-r	ESC[114;3u
+kitty=5	M-s	ESC[115;3u
+kitty=5	M-o	ESC[111;3u
+kitty=5	M-t	ESC[116;3u
+kitty=5	M-n	ESC[110;3u
+kitty=5	M-x	ESC[120;3u
+kitty=5	M-SPC	ESC[32;3u
+kitty=5	C-M-a	ESC[97;7u
+kitty=5	C-M-/	ESC[47;7u
+kitty=5	M-A	ESC[97:65;4u
+kitty=5	s-c	ESC[99;9u
+kitty=5	a release	(none)
+kitty=5	a repeat	a
+kitty=5	C-a release	(none)
+kitty=5	C-a repeat	ESC[97;5u
+kitty=5	ESC release	(none)
+kitty=5	ESC repeat	ESC[27u
+kitty=5	<up> release	(none)
+kitty=5	<up> repeat	ESC[A
+kitty=5	RET release	(none)
+kitty=5	RET repeat	\r
+kitty=3	a	a
+kitty=3	A	A
+kitty=3	1	1
+kitty=3	!	!
+kitty=3	SPC	␠
+kitty=3	RET	\r
+kitty=3	TAB	\t
+kitty=3	<backtab>	ESC[9;2u
+kitty=3	<backspace>	DEL
+kitty=3	ESC	ESC[27u
+kitty=3	<delete>	ESC[3~
+kitty=3	<up>	ESC[1;1:1A
+kitty=3	<home>	ESC[1;1:1H
+kitty=3	<prior>	ESC[5~
+kitty=3	<f1>	ESC[1;1:1P
+kitty=3	<f5>	ESC[15~
+kitty=3	<f12>	ESC[24~
+kitty=3	<kp-1>	1
+kitty=3	<kp-enter>	ESC[57414u
+kitty=3	C-a	ESC[97;5u
+kitty=3	C-e	ESC[101;5u
+kitty=3	C-d	ESC[100;5u
+kitty=3	C-b	ESC[98;5u
+kitty=3	C-o	ESC[111;5u
+kitty=3	C-r	ESC[114;5u
+kitty=3	C-s	ESC[115;5u
+kitty=3	C-g	ESC[103;5u
+kitty=3	C-t	ESC[116;5u
+kitty=3	C-c	ESC[99;5u
+kitty=3	C-z	ESC[122;5u
+kitty=3	C-\	ESC[92;5u
+kitty=3	C-[	ESC[91;5u
+kitty=3	C-m	ESC[109;5u
+kitty=3	C-i	ESC[105;5u
+kitty=3	C-SPC	ESC[32;5u
+kitty=3	C-/	ESC[47;5u
+kitty=3	C-RET	ESC[13;5u
+kitty=3	C-<backspace>	ESC[127;5u
+kitty=3	C-TAB	ESC[9;5u
+kitty=3	C-S-a	ESC[97;6u
+kitty=3	C-S-u	ESC[117;6u
+kitty=3	C-;	ESC[59;5u
+kitty=3	C-1	ESC[49;5u
+kitty=3	C-.	ESC[46;5u
+kitty=3	C-<up>	ESC[1;5:1A
+kitty=3	S-<up>	ESC[1;2:1A
+kitty=3	M-<up>	ESC[1;3:1A
+kitty=3	S-RET	ESC[13;2u
+kitty=3	M-RET	ESC[13;3u
+kitty=3	M-<backspace>	ESC[127;3u
+kitty=3	M-a	ESC[97;3u
+kitty=3	M-r	ESC[114;3u
+kitty=3	M-s	ESC[115;3u
+kitty=3	M-o	ESC[111;3u
+kitty=3	M-t	ESC[116;3u
+kitty=3	M-n	ESC[110;3u
+kitty=3	M-x	ESC[120;3u
+kitty=3	M-SPC	ESC[32;3u
+kitty=3	C-M-a	ESC[97;7u
+kitty=3	C-M-/	ESC[47;7u
+kitty=3	M-A	ESC[97;4u
+kitty=3	s-c	ESC[99;9u
+kitty=3	a release	ESC[97;1:3u
+kitty=3	a repeat	a
+kitty=3	C-a release	ESC[97;5:3u
+kitty=3	C-a repeat	ESC[97;5:2u
+kitty=3	ESC release	ESC[27;1:3u
+kitty=3	ESC repeat	ESC[27;1:2u
+kitty=3	<up> release	ESC[1;1:3A
+kitty=3	<up> repeat	ESC[1;1:2A
+kitty=3	RET release	(none)
+kitty=3	RET repeat	\r
+kitty=31	a	ESC[97;;97u
+kitty=31	A	ESC[97:65;2;65u
+kitty=31	1	ESC[49;;49u
+kitty=31	!	ESC[49:33;2;33u
+kitty=31	SPC	ESC[32;;32u
+kitty=31	RET	ESC[13u
+kitty=31	TAB	ESC[9u
+kitty=31	<backtab>	ESC[9;2u
+kitty=31	<backspace>	ESC[127u
+kitty=31	ESC	ESC[27u
+kitty=31	<delete>	ESC[3~
+kitty=31	<up>	ESC[1;1:1A
+kitty=31	<home>	ESC[1;1:1H
+kitty=31	<prior>	ESC[5~
+kitty=31	<f1>	ESC[1;1:1P
+kitty=31	<f5>	ESC[15~
+kitty=31	<f12>	ESC[24~
+kitty=31	<kp-1>	ESC[57400;;49u
+kitty=31	<kp-enter>	ESC[57414u
+kitty=31	C-a	ESC[97;5u
+kitty=31	C-e	ESC[101;5u
+kitty=31	C-d	ESC[100;5u
+kitty=31	C-b	ESC[98;5u
+kitty=31	C-o	ESC[111;5u
+kitty=31	C-r	ESC[114;5u
+kitty=31	C-s	ESC[115;5u
+kitty=31	C-g	ESC[103;5u
+kitty=31	C-t	ESC[116;5u
+kitty=31	C-c	ESC[99;5u
+kitty=31	C-z	ESC[122;5u
+kitty=31	C-\	ESC[92;5u
+kitty=31	C-[	ESC[91;5u
+kitty=31	C-m	ESC[109;5u
+kitty=31	C-i	ESC[105;5u
+kitty=31	C-SPC	ESC[32;5u
+kitty=31	C-/	ESC[47;5u
+kitty=31	C-RET	ESC[13;5u
+kitty=31	C-<backspace>	ESC[127;5u
+kitty=31	C-TAB	ESC[9;5u
+kitty=31	C-S-a	ESC[97:65;6u
+kitty=31	C-S-u	ESC[117:85;6u
+kitty=31	C-;	ESC[59;5u
+kitty=31	C-1	ESC[49;5u
+kitty=31	C-.	ESC[46;5u
+kitty=31	C-<up>	ESC[1;5:1A
+kitty=31	S-<up>	ESC[1;2:1A
+kitty=31	M-<up>	ESC[1;3:1A
+kitty=31	S-RET	ESC[13;2u
+kitty=31	M-RET	ESC[13;3u
+kitty=31	M-<backspace>	ESC[127;3u
+kitty=31	M-a	ESC[97;3u
+kitty=31	M-r	ESC[114;3u
+kitty=31	M-s	ESC[115;3u
+kitty=31	M-o	ESC[111;3u
+kitty=31	M-t	ESC[116;3u
+kitty=31	M-n	ESC[110;3u
+kitty=31	M-x	ESC[120;3u
+kitty=31	M-SPC	ESC[32;3u
+kitty=31	C-M-a	ESC[97;7u
+kitty=31	C-M-/	ESC[47;7u
+kitty=31	M-A	ESC[97:65;4u
+kitty=31	s-c	ESC[99;9u
+kitty=31	a release	ESC[97;1:3u
+kitty=31	a repeat	ESC[97;1:2;97u
+kitty=31	C-a release	ESC[97;5:3u
+kitty=31	C-a repeat	ESC[97;5:2u
+kitty=31	ESC release	ESC[27;1:3u
+kitty=31	ESC repeat	ESC[27;1:2u
+kitty=31	<up> release	ESC[1;1:3A
+kitty=31	<up> repeat	ESC[1;1:2A
+kitty=31	RET release	ESC[13;1:3u
+kitty=31	RET repeat	ESC[13;1:2u
+mok2	a	a
+mok2	A	A
+mok2	1	1
+mok2	!	!
+mok2	SPC	␠
+mok2	RET	\r
+mok2	TAB	\t
+mok2	<backtab>	ESC[27;2;9~
+mok2	<backspace>	DEL
+mok2	ESC	ESC
+mok2	<delete>	ESC[3~
+mok2	<up>	ESC[A
+mok2	<home>	ESC[H
+mok2	<prior>	ESC[5~
+mok2	<f1>	ESCOP
+mok2	<f5>	ESC[15~
+mok2	<f12>	ESC[24~
+mok2	<kp-1>	1
+mok2	<kp-enter>	\r
+mok2	C-a	ESC[27;5;97~
+mok2	C-e	ESC[27;5;101~
+mok2	C-d	ESC[27;5;100~
+mok2	C-b	ESC[27;5;98~
+mok2	C-o	ESC[27;5;111~
+mok2	C-r	ESC[27;5;114~
+mok2	C-s	ESC[27;5;115~
+mok2	C-g	ESC[27;5;103~
+mok2	C-t	ESC[27;5;116~
+mok2	C-c	ESC[27;5;99~
+mok2	C-z	ESC[27;5;122~
+mok2	C-\	ESC[27;5;92~
+mok2	C-[	ESC[27;5;91~
+mok2	C-m	ESC[27;5;109~
+mok2	C-i	ESC[27;5;105~
+mok2	C-SPC	ESC[27;5;32~
+mok2	C-/	ESC[27;5;47~
+mok2	C-RET	ESC[27;5;13~
+mok2	C-<backspace>	^H
+mok2	C-TAB	ESC[27;5;9~
+mok2	C-S-a	ESC[27;6;65~
+mok2	C-S-u	ESC[27;6;85~
+mok2	C-;	ESC[27;5;59~
+mok2	C-1	ESC[27;5;49~
+mok2	C-.	ESC[27;5;46~
+mok2	C-<up>	ESC[1;5A
+mok2	S-<up>	ESC[1;2A
+mok2	M-<up>	ESC[1;3A
+mok2	S-RET	ESC[27;2;13~
+mok2	M-RET	ESC[27;3;13~
+mok2	M-<backspace>	ESC[27;3;127~
+mok2	M-a	ESC[27;3;97~
+mok2	M-r	ESC[27;3;114~
+mok2	M-s	ESC[27;3;115~
+mok2	M-o	ESC[27;3;111~
+mok2	M-t	ESC[27;3;116~
+mok2	M-n	ESC[27;3;110~
+mok2	M-x	ESC[27;3;120~
+mok2	M-SPC	ESC[27;3;32~
+mok2	C-M-a	ESC[27;7;97~
+mok2	C-M-/	ESC[27;7;47~
+mok2	M-A	ESC[27;4;65~
+mok2	s-c	ESC[27;9;99~
+mok2	a release	(none)
+mok2	a repeat	a
+mok2	C-a release	(none)
+mok2	C-a repeat	ESC[27;5;97~
+mok2	ESC release	(none)
+mok2	ESC repeat	ESC
+mok2	<up> release	(none)
+mok2	<up> repeat	ESC[A
+mok2	RET release	(none)
+mok2	RET repeat	\r
+legacy-chord	C-`	^@
+legacy-chord	C--	-
+legacy-chord	C-=	=
+legacy-chord	C-;	;
+legacy-chord	C-'	'
+legacy-chord	C-,	,
+legacy-chord	C-.	.
+legacy-chord	C-!	!
+legacy-chord	C-@	^@
+legacy-chord	C-#	#
+legacy-chord	C-$	$
+legacy-chord	C-%	%
+legacy-chord	C-&	&
+legacy-chord	C-*	*
+legacy-chord	C-(	(
+legacy-chord	C-)	)
+legacy-chord	C-+	+
+legacy-chord	C-{	ESC
+legacy-chord	C-}	^]
+legacy-chord	C-|	^\
+legacy-chord	C-:	:
+legacy-chord	C-"	"
+legacy-chord	C-<	<
+legacy-chord	C->	>
+legacy-chord	C-M-`	ESC^@
+legacy-chord	C-M--	ESC-
+legacy-chord	C-M-=	ESC=
+legacy-chord	C-M-;	ESC;
+legacy-chord	C-M-'	ESC'
+legacy-chord	C-M-,	ESC,
+legacy-chord	C-M-.	ESC.
+legacy-chord	C-M-!	ESC!
+legacy-chord	C-M-@	ESC^@
+legacy-chord	C-M-#	ESC#
+legacy-chord	C-M-$	ESC$
+legacy-chord	C-M-%	ESC%
+legacy-chord	C-M-&	ESC&
+legacy-chord	C-M-*	ESC*
+legacy-chord	C-M-(	ESC(
+legacy-chord	C-M-)	ESC)
+legacy-chord	C-M-+	ESC+
+legacy-chord	C-M-{	ESCESC
+legacy-chord	C-M-}	ESC^]
+legacy-chord	C-M-|	ESC^\
+legacy-chord	C-M-:	ESC:
+legacy-chord	C-M-"	ESC"
+legacy-chord	C-M-<	ESC<
+legacy-chord	C-M->	ESC>

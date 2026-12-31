@@ -1,0 +1,23 @@
+1
+
+
+
+
+
+
+
+
+1  <next> runs the command view.page_down (found in global, base class). It
+   is set in keys/global.lua:13.
+ 1
+ 2 To bind it to another command, copy this line into init.lua:
+ 3   ned.keys.set("global", "<next>", "view.page_down")
+ 4
+ 5 view.page_down is a command of ned-edit.
+ 6
+ 7 It is bound to <next> (global, base), M-m DEL (global, scheme), SPC DEL
+   (normal, scheme).
+ 8 In other keymaps it is bound to DEL in leader and leader:terminal-input
+   (scheme), SPC DEL in normal:terminal-copy and special (scheme), M-m DEL in
+ S   Help  1:0                                                        Help  ⋯1
+

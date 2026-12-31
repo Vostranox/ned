@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Git Ignore"
+files = [
+    ".gitignore", ".gitignore_global", ".ignore", ".git/info/exclude", ".config/git/ignore",
+    ".dockerignore", ".npmignore", ".rgignore",
+]
+injection = "git-?ignore"
+
+[grammar]
+name = "gitignore"
+git = "https://github.com/shunsambongi/tree-sitter-gitignore"
+rev = "f4685bf11ac466dd278449bcfe5fd014e94aa504"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["\"*?!/", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 4
+
+[mode]
+name = "gitignore"
+parent = "text"
+
+[queries]
+highlights = "helix/git-ignore/highlights.scm"
+injections = "helix/git-ignore/injections.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = []

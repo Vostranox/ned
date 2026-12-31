@@ -1,0 +1,12 @@
+drwxr-xr-x  - me me  1 Jan 12:00 .
+drwxr-xr-x  - me me  1 Jan 11:00 ..
+drwxr-xr-x  - me me  2 Jan 12:00 .hidden
+lrwxrwxrwx  - me me  2 Jan 12:06 link-to-sub2 -> sub2
+drwxr-xr-x  - me me  2 Jan 12:08 sub2
+drwxr-xr-x  - me me  2 Jan 12:07 sub10
+.rw-r--r--  0 me me  2 Jan 12:01 a.o
+lrwxrwxrwx  - me me  2 Jan 12:02 broken-link -> missing
+.rw-r--r--  0 me me  2 Jan 12:04 file2.txt
+.rwxr-xr-x  0 me me  2 Jan 12:03 file10.txt
+lrwxrwxrwx  - me me  2 Jan 12:05 link-to-file2 -> file2.txt
+.rw-r--r-- 12 me me  2 Jan 12:09 with space.md

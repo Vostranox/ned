@@ -1,0 +1,117 @@
+{
+ "isIncomplete": false,
+ "items": [
+  {
+   "detail": "[3 overloads]",
+   "documentation": {
+    "kind": "markdown",
+    "value": "@brief  Assigns a given value to a %vector.  \n  @param  \\__n  Number of elements to be assigned.  \n  @param  \\__val  Value to be assigned.\n\n  This function fills a %vector with @a \\__n copies of the given\n  value.  Note that the assignment completely changes the\n  %vector and that the resulting %vector's size is the same as\n  the number of elements assigned."
+   },
+   "filterText": "assign",
+   "insertText": "assign($0)",
+   "insertTextFormat": 2,
+   "kind": 2,
+   "label": " assign",
+   "labelDetails": {
+    "detail": "(…)"
+   },
+   "sortText": "40902d60assign",
+   "textEdit": {
+    "newText": "assign($0)",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  },
+  {
+   "detail": "reference",
+   "filterText": "emplace_back",
+   "insertText": "emplace_back(${1:Args &&args...})",
+   "insertTextFormat": 2,
+   "kind": 2,
+   "label": " emplace_back",
+   "labelDetails": {
+    "detail": "(Args &&args...)"
+   },
+   "sortText": "40902d60emplace_back",
+   "textEdit": {
+    "newText": "emplace_back(${1:Args &&args...})",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  },
+  {
+   "detail": "[2 overloads]",
+   "documentation": {
+    "kind": "markdown",
+    "value": "[23.2.4.3] modifiers\n\n @brief  Add data to the end of the %vector.  \n @param  \\_\\_x  Data to be added.\n\n This is a typical stack operation.  The function creates an\n element at the end of the %vector and assigns the given data\n to it.  Due to the nature of a %vector this operation can be\n done in constant time if the %vector has preallocated space\n available."
+   },
+   "filterText": "push_back",
+   "insertText": "push_back($0)",
+   "insertTextFormat": 2,
+   "kind": 2,
+   "label": " push_back",
+   "labelDetails": {
+    "detail": "(…)"
+   },
+   "sortText": "40902d60push_back",
+   "textEdit": {
+    "newText": "push_back($0)",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  },
+  {
+   "detail": "size_type",
+   "documentation": {
+    "kind": "markdown",
+    "value": "[23.2.4.2] capacity\n  Returns the number of elements in the %vector."
+   },
+   "filterText": "size",
+   "insertText": "size()",
+   "insertTextFormat": 2,
+   "kind": 2,
+   "label": " size",
+   "labelDetails": {
+    "detail": "() const"
+   },
+   "sortText": "40902d60size",
+   "textEdit": {
+    "newText": "size()",
+    "range": {
+     "end": {
+      "character": 6,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   }
+  }
+ ]
+}

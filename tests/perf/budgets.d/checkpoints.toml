@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B23]
+title = "turn checkpoint (3 037 files)"
+gate = "laptop"
+
+[[B23.limit]]
+name = "checkpoint"
+max = 300.0
+unit = "ms"

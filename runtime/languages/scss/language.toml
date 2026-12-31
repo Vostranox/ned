@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "SCSS"
+files = ["*.scss"]
+injection = "scss"
+
+[grammar]
+git = "https://github.com/serenadeai/tree-sitter-scss"
+rev = "c478c6868648eff49eb04a4df90d703dc45b312a"
+
+[syntax]
+entries = [
+    ["\n", "> b"],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+    ["'", "\""],
+    ["$.#@-", "_"],
+    ["%&+<=>", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "scss"
+
+[queries]
+highlights = "helix/scss/highlights.scm"
+injections = "helix/scss/injections.scm"
+tags = "ned/scss/tags.scm"
+rainbows = "helix/scss/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment", "single_line_comment"]
+string_nodes = ["string_value"]

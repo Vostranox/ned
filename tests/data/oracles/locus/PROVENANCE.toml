@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+#
+# Provenance of the `locus` oracle suite.
+
+suite = "locus"
+feeds = ["golden locus", "golden columns"]
+imported = "2026-10-14"
+
+notes = [
+  "The 113 MB samples/ corpus was not copied: it is performance input only.",
+  "docs.json (the 207 documents emacs-msgs.jsonl describes) was written by dump-docs.el and imported on 2026-10-19.",
+  "elisp/dump-rules.el and elisp/parse-rustmode.el dumped Emacs' rules and rust-mode's messages; their output is not kept.",
+]
+
+[capture]
+date = "2026-10-14"
+oracle = "GNU Emacs 32.0.50 (compilation--parse-region over every message), HOME redirected to a scratch directory"
+machine = "Linux x86_64 (Wayland)"
+inputs = "the 184 regexp and 5 grep test strings of test/lisp/progmodes/compile-tests.el plus the 18 real logs in corpus/ (gcc 16.2.1, clang 22.1.8, make, cargo/rustc 1.99, go 1.27, zig 0.16.0, python 3, javac/java, perl 5.42, lua/luajit, bash, cmake, grep/rg)"
+
+[emacs]
+version = "32.0.50"
+binary = "/home/me/bin/emacs -> /home/me/opt/emacs/bin/emacs-32.0.50"
+config = "~/.emacs.d"
+config_revision = "ee91d77"
+pin = "git -C ~/.emacs.d archive ee91d77 | tar -x -C $S/emacsd && cp -r --reflink=auto ~/.emacs.d/elpa ~/.emacs.d/etc $S/emacsd/"
+
+[repin]
+date = "2026-10-19"
+from = "be09a38"
+method = "emacs -Q commands re-run on 2026-10-19 (dump-docs.el, parse-docs.el on docs.json); the compiler captures of columns/ need no Emacs"
+result = "docs.json and emacs-msgs.jsonl matched byte for byte before the paths were anonymized: the capture reads no file of ~/.emacs.d"
+
+[[command]]
+run = "CORPUS=corpus HOME=$S/home emacs -Q --batch --eval '(setq native-comp-jit-compilation nil)' -l elisp/dump-docs.el > docs.json"
+produces = ["docs.json"]
+note = "the 184 regexp and 5 grep strings of compile-tests.el and the 18 logs of corpus/"
+
+[[command]]
+run = "DOCS=docs.json HOME=$S/home emacs -Q --batch --eval '(setq native-comp-jit-compilation nil)' -l elisp/parse-docs.el > emacs-msgs.jsonl"
+produces = ["emacs-msgs.jsonl"]
+note = "every compilation-message: rule, file, line, col, end line, end col, type, span"
+
+[[command]]
+run = "cd tests/data/compile/columns && gcc -fsyntax-only -Wall columns.c 2> gcc.txt; clang -fsyntax-only -Wall columns.c 2> clang.txt; rustc --edition 2024 --crate-type lib --emit=metadata -o $S/columns.rmeta columns.rs 2> rustc.txt; GOCACHE=$S/gocache GOPATH=$S/gopath go build -o /dev/null columns.go 2> go.txt; zig build-obj columns.zig --cache-dir $S/zigcache -femit-bin=$S/columns.o 2> zig.txt"
+produces = ["columns/gcc.txt", "columns/clang.txt", "columns/rustc.txt", "columns/go.txt", "columns/zig.txt"]
+note = "2026-10-19: gcc 16.2.1, clang 22.1.8, rustc 1.99.0, go 1.27.0, zig 0.16.0 on the tab-indented, non-ASCII fixture sources; outputs moved here (golden columns)"

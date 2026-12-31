@@ -1,0 +1,30 @@
+› the RICH one
+  ━━━━━━  ━━━━━━
+   a       1
+  ──────  ──────
+   b       2
+
+  src
+  ├── main.rs
+  └── lib.rs
+
+  Worked for me.
+
+  Worked for <1s • 13:59
+
+
+› A SLOW one
+
+
+• Use ls to list files.
+
+  That is the older reply.
+  └ Tip: Use /theme to choose a syntax highlighting theme.
+
+  Worked for 6s • 13:59
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-5.1-codex default · /work/proj · FIRST: how do I list files?
+  ← for agents · ? for shortcuts                                           ⚠ 1 warning · f2 to view

@@ -1,0 +1,4 @@
+# Default greeting for the console.
+config GREETING
+	string "Greeting to print"
+	default "Hello"

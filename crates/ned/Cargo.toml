@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[package]
+name = "ned"
+description = "The ned client and ned-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+autobins = false
+default-run = "ned-editor"
+
+[lints]
+workspace = true
+
+[features]
+default = ["lua54", "ghostty", "pcre2", "offscreen"]
+lua54 = ["ned-app/lua54"]
+luajit = ["ned-app/luajit"]
+ghostty = ["ned-app/ghostty"]
+pcre2 = ["ned-app/pcre2"]
+offscreen = ["ned-app/offscreen"]
+probes = ["ned-app/test-hooks", "ned-ui/test-hooks", "ned-platform/test-hooks"]
+test-hooks = ["probes"]
+
+[dependencies]
+ned-app = { path = "../ned-app", default-features = false }
+ned-api-proto = { path = "../ned-api-proto", default-features = false }
+ned-ui = { path = "../ned-ui", default-features = false }
+ned-base = { path = "../ned-base", default-features = false }
+ned-cli = { path = "../ned-cli", default-features = false }
+ned-core = { path = "../ned-core", default-features = false }
+ned-display = { path = "../ned-display", default-features = false }
+ned-platform = { path = "../ned-platform", default-features = false, features = ["gui"] }
+ned-proc = { path = "../ned-proc", default-features = false }
+ned-render = { path = "../ned-render", default-features = false }
+ned-store = { path = "../ned-store", default-features = false }
+# -p ned needs direct dependencies for --features ned-lua/lua54,ned-search/pcre2.
+ned-lua = { path = "../ned-lua", default-features = false }
+ned-search = { path = "../ned-search", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[build-dependencies]
+cc = { workspace = true }
+
+[dev-dependencies]
+ned-api = { path = "../ned-api", default-features = false }
+ned-rpc = { path = "../ned-rpc", default-features = false }
+futures-util = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }
+
+[[bin]]
+name = "ned"
+path = "src/bin/ned.rs"
+
+[[bin]]
+name = "ned-editor"
+path = "src/main.rs"
+
+[[test]]
+name = "window_smoke"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "window_smoke_ui"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "window_smoke_term"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "window_smoke_main"
+harness = false
+required-features = ["test-hooks"]
+
+[[test]]
+name = "window_smoke_daily"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "window_smoke_server"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "syscall_audit"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "bench_gui"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "bench_fontify_gui"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "bench_gui_desktop"
+required-features = ["probes"]

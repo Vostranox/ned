@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "GraphQL"
+files = ["*.graphql", "*.graphqls", "*.gql"]
+injection = "graphql|gql"
+
+[grammar]
+git = "https://github.com/bkegley/tree-sitter-graphql"
+rev = "5e66e961eee421786bdda8495ed1db045e06b5fe"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#", "<"],
+    ["!$&:=@|", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "#+[ \\t]*"
+
+[indent]
+engine = "brace"
+offset = 2
+
+[mode]
+name = "graphql"
+
+[queries]
+highlights = "helix/graphql/highlights.scm"
+injections = "helix/graphql/injections.scm"
+textobjects = "helix/graphql/textobjects.scm"
+tags = "ned/graphql/tags.scm"
+rainbows = "helix/graphql/rainbows.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = ["string_value"]

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Common Lisp"
+files = ["*.l", "*.lisp", "*.lsp", "*.asd", "*.ros"]
+interpreters = ["clisp|sbcl|ccl|ecl|lisp"]
+injection = "common-?lisp|cl"
+
+[grammar]
+git = "https://github.com/tree-sitter-grammars/tree-sitter-commonlisp"
+rev = "32323509b3d9fe96607d151c2da2c9009eb13a2f"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%&*+-./:<=>?^_{|}~\u007F", "_"],
+    ["\u00A0", " "],
+    ["\n", ">"],
+    [";", "<"],
+    ["@", "_ p"],
+    ["[]", "_"],
+    ["'`,", "'"],
+    ["#", "' 14"],
+    ["|", "\" 23bn"],
+]
+
+[comment]
+start = ";"
+start_skip = "(?:;+|#\\|) *"
+end_skip = "[ \\t]*(?:\\n|\\|#)"
+add = 1
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "lisp"
+
+[queries]
+highlights = "ned/common-lisp/highlights.scm"
+injections = "ned/common-lisp/injections.scm"
+textobjects = "ned/common-lisp/textobjects.scm"
+tags = "ned/common-lisp/tags.scm"
+rainbows = "ned/common-lisp/rainbows.scm"
+folds = "ned/common-lisp/folds.scm"

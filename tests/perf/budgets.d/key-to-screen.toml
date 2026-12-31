@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B1]
+title = "key→present, typing xdisp.c with a Lua hook + segment; also with a picker search, a project grep and a reparse running"
+gate = "laptop"
+
+[[B1.limit]]
+name = "key_to_present_p50"
+max = 2.0
+unit = "ms"
+
+[[B1.limit]]
+name = "key_to_present_p99"
+max = 16.7
+unit = "ms"
+
+[[B1.limit]]
+name = "key_to_scanout_p50"
+max = 3.0
+unit = "ms"
+provisional = true
+
+[[B1.limit]]
+name = "key_to_scanout_p99"
+max = 16.7
+unit = "ms"
+provisional = true
+
+[[B1.limit]]
+name = "key_to_present_loaded_p50"
+max = 2.0
+unit = "ms"
+
+[[B1.limit]]
+name = "key_to_present_loaded_p99"
+max = 16.7
+unit = "ms"
+
+[B8]
+title = "first frame (deadline 400 ms); CI variant B8-core: time to the first snapshot"
+gate = "laptop; CI variant B8-core"
+
+[[B8.limit]]
+name = "first_frame"
+max = 200.0
+unit = "ms"
+
+[[B8.limit]]
+name = "first_snapshot"
+max = 200.0
+unit = "ms"
+provisional = true

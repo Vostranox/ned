@@ -1,0 +1,54 @@
+Head:     main Add helper
+Merge:    origin/main Upstream change
+Tag:      v1.0 (2)
+
+Untracked files (2)
+new.txt
+tmpdir/
+
+Unstaged changes (2)
+modified   a.txt
+@@ -1,6 +1,6 @@
+ line 1
+ line 2
+-line 3
++line 3 changed
+ line 4
+ line 5
+ line 6
+@@ -27,7 +27,7 @@ line 26
+ line 27
+ line 28
+ line 29
+-line 30
++line 30 changed
+ line 31
+ line 32
+ line 33
+modified   b.py
+@@ -3,4 +3,4 @@ def f():
+ 
+ 
+ def g():
+-    return 2
++    return 20
+
+Staged changes (1)
+modified   b.py
+@@ -1,5 +1,5 @@
+ def f():
+-    return 1
++    return 10
+ 
+ 
+ def g():
+
+Stashes (1)
+stash@{0} On main: WIP stash
+
+Unmerged into origin/main (1)
+fb3571c main Add helper
+
+Unpulled from origin/main (1)
+c368252 origin/main Upstream change
+

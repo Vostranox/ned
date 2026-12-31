@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "GLSL"
+files = [
+    "*.glsl", "*.vert", "*.frag", "*.geom", "*.tesc", "*.tese", "*.comp", "*.mesh", "*.task", "*.rgen",
+    "*.rint", "*.rchit", "*.rahit", "*.rcall", "*.rmiss",
+]
+injection = "glsl"
+formatter = "clang-format"
+
+[grammar]
+name = "glsl"
+
+[queries]
+highlights = "helix/glsl/highlights.scm"
+injections = "helix/glsl/injections.scm"
+locals = "helix/glsl/locals.scm"
+textobjects = "helix/glsl/textobjects.scm"
+tags = "helix/glsl/tags.scm"
+folds = "ned/glsl/folds.scm"
+rainbows = "helix/glsl/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 25.1
+syntactic = true
+comment_nodes = ["comment"]
+string_nodes = ["string_literal", "char_literal", "system_lib_string"]

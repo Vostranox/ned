@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "JavaScript"
+files = ["*.js", "*.jsm", "*.jsx", "*.mjs", "*.cjs", "*.har"]
+interpreters = ["node|nodejs|rhino|gjs|deno|bun"]
+injection = "js|javascript"
+# ned cannot evaluate #is-not? local. Keep these line numbers in sync with the queries.
+skip = ["helix/ecma/highlights.scm:271", "helix/ecma/highlights.scm:283", "helix/ecma/highlights.scm:287"]
+
+[grammar]
+git = "https://github.com/tree-sitter/tree-sitter-javascript"
+rev = "58404d8cf191d69f2674a8fd507bd5776f46cb11"
+injects = ["jsdoc"]
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["$", "_"],
+    ["%&+-<=>|", "."],
+    ["'`", "\""],
+    ["*", ". 23"],
+    ["/", ". 124b"],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+
+[mode]
+name = "js"
+
+[queries]
+highlights = "helix/javascript/highlights.scm"
+injections = "helix/javascript/injections.scm"
+locals = "helix/javascript/locals.scm"
+textobjects = "helix/javascript/textobjects.scm"
+tags = "helix/javascript/tags.scm"
+rainbows = "helix/javascript/rainbows.scm"
+folds = "ned/javascript/folds.scm"

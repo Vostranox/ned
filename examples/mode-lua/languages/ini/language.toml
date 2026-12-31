@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "INI"
+files = ["*.ini"]
+
+[grammar]
+git = "https://github.com/justinmk/tree-sitter-ini"
+rev = "e4018b5176132b4f3c5d6e61cea383f42288d0f5"
+
+[syntax]
+entries = [
+    [";#", "<"],
+    ["\n", ">"],
+    ["\"", "\""],
+    ["[", "(]"],
+    ["]", ")["],
+]
+
+[comment]
+start = "; "
+start_skip = "[;#]+[ \\t]*"
+
+[indent]
+engine = "relative"
+
+[mode]
+name = "ini"
+parent = "text"

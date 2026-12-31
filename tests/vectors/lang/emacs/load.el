@@ -1,0 +1,10 @@
+;;; Load the sandboxed copy of the user's config in batch mode (read-only w.r.t. ~/.emacs.d).
+(setq native-comp-jit-compilation nil)
+(setq user-emacs-directory (file-name-as-directory (getenv "ADH_COPY")))
+(setq package-user-dir (expand-file-name "elpa" user-emacs-directory))
+(load-file (expand-file-name "early-init.el" user-emacs-directory))
+(setq gc-cons-threshold (* 64 1024 1024))
+(load-file (expand-file-name "init.el" user-emacs-directory))
+(run-hooks 'after-init-hook)
+(setq treesit-auto-install-grammar 'never)
+(message "=== CONFIG LOADED; init errors: %S" (bound-and-true-p adh--init-errors-p))

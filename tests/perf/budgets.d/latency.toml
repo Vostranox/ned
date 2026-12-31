@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# The benchmark needs an unlocked desktop with the display on.
+
+[B56]
+title = "key→present and key→screen on Windows and macOS: Down/Up in a 2 000-line Rust file, keys posted to ned's window, DXGI or Metal presentation timestamps, the screen in refreshes; the key's way (path_*); PageDown/PageUp glides, the gaps between frames shown"
+gate = "Windows or macOS desktop, by hand"
+os = ["windows", "macos"]
+
+[[B56.limit]]
+name = "key_to_present_p50"
+max = 3.5
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "key_to_present_p95"
+max = 4.5
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "key_to_scanout_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "key_to_scanout_p95"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "present_to_scanout_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "key_to_scanout_refreshes_p50"
+max = 2.6
+unit = "refreshes"
+os = ["windows"]
+
+[[B56.limit]]
+name = "key_to_scanout_refreshes_p95"
+max = 4.0
+unit = "refreshes"
+os = ["windows"]
+
+[[B56.limit]]
+name = "present_to_scanout_refreshes_p50"
+max = 1.8
+unit = "refreshes"
+os = ["windows"]
+
+[[B56.limit]]
+name = "glide_gap_refreshes_p50"
+max = 1.2
+unit = "refreshes"
+os = ["windows"]
+
+[[B56.limit]]
+name = "glide_gap_refreshes_p95"
+unit = "refreshes"
+os = ["windows"]
+
+[[B56.limit]]
+name = "glide_repeats_pct"
+max = 8.0
+unit = "%"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_to_core_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_command_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_build_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_publish_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_to_ui_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_ui_wait_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_prepare_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_acquire_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_submit_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_present_p50"
+unit = "ms"
+os = ["windows"]
+
+[[B56.limit]]
+name = "path_acquire_max"
+unit = "ms"
+os = ["windows"]
+
+# On macOS the compositor dominates time to screen. Limit only time to present.
+[[B56.limit]]
+name = "key_to_present_p50"
+max = 5.0
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "key_to_present_p95"
+max = 6.0
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "key_to_scanout_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "key_to_scanout_p95"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "present_to_scanout_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "key_to_scanout_refreshes_p50"
+unit = "refreshes"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "key_to_scanout_refreshes_p95"
+unit = "refreshes"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "present_to_scanout_refreshes_p50"
+unit = "refreshes"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "glide_gap_refreshes_p50"
+unit = "refreshes"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "glide_gap_refreshes_p95"
+unit = "refreshes"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "glide_repeats_pct"
+unit = "%"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_to_core_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_command_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_build_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_publish_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_to_ui_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_ui_wait_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_prepare_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_acquire_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_submit_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_present_p50"
+unit = "ms"
+os = ["macos"]
+provisional = true
+
+[[B56.limit]]
+name = "path_acquire_max"
+unit = "ms"
+os = ["macos"]
+provisional = true

@@ -1,0 +1,20 @@
+--- FAIL: TestAdd (0.00s)
+    main_test.go:7: Add(2,2) = 4; want 5
+--- FAIL: TestPanic (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+
+goroutine 7 [running]:
+testing.tRunner.func1.2({0x6b6aa0, 0x6ee0e0})
+	/usr/lib/go/src/testing/testing.go:2123 +0x232
+testing.tRunner.func1()
+	/usr/lib/go/src/testing/testing.go:2126 +0x329
+panic({0x6b6aa0?, 0x6ee0e0?})
+	/usr/lib/go/src/runtime/panic.go:859 +0x125
+example.com/sample.TestPanic(0x1f4aa70e488?)
+	/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/go/main_test.go:13 +0x28
+testing.tRunner(0x1f4aa70e488, 0x6d4490)
+	/usr/lib/go/src/testing/testing.go:2193 +0xea
+created by testing.(*T).Run in goroutine 1
+	/usr/lib/go/src/testing/testing.go:2258 +0x4d4
+FAIL	example.com/sample	0.007s
+FAIL

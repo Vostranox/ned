@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+# It's a comment with an apostrophe.
+title = "a \"quoted\" # not a comment"
+path = 'C:\no\escapes'
+multi = """
+a multi-line string with "quotes" and an apostrophe's
+"""
+literal = '''
+it's literal
+'''
+url = "http://example.com/#anchor" # a comment after it

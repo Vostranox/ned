@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Fennel"
+files = ["*.fnl", "*.fnlm"]
+interpreters = ["fennel"]
+injection = "fennel|fnl"
+
+[grammar]
+git = "https://github.com/alexmozaidze/tree-sitter-fennel"
+rev = "3f0f6b24d599e92460b969aabc4f4c5a914d15a0"
+
+[syntax]
+entries = [
+    ["\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F!$%&*+-./:<=>?^_{|}~\u007F", "_"],
+    ["\u00A0", " "],
+    ["\n", ">"],
+    [";", "<"],
+    ["#'`,", "'"],
+    ["@", "_ p"],
+    ["[", "(]"],
+    ["]", ")["],
+    ["{", "(}"],
+    ["}", "){"],
+]
+
+[comment]
+start = ";"
+start_skip = ";+ *"
+add = 1
+
+[indent]
+engine = "lisp"
+offset = 2
+
+[mode]
+name = "fennel"
+
+[queries]
+highlights = "ned/fennel/highlights.scm"
+locals = "ned/fennel/locals.scm"
+rainbows = "ned/fennel/rainbows.scm"
+folds = "ned/fennel/folds.scm"

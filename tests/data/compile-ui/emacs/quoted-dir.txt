@@ -1,0 +1,6 @@
+-*- mode: compilation; default-directory: "~/q\"x\\y/" -*-
+Compilation started at Tue Dec  1 23:59:58
+
+exit 101
+
+Compilation exited abnormally with code 101 at Tue Dec  1 23:59:59, duration 1.01 s

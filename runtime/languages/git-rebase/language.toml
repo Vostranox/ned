@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Git Rebase"
+files = ["git-rebase-todo"]
+injection = "git-?rebase"
+
+[grammar]
+git = "https://github.com/the-mikedavis/tree-sitter-git-rebase"
+rev = "32686d6b72980b36f876ae2d07719c9c3ed154e2"
+
+[syntax]
+entries = [
+    ["\n", ">"],
+    ["#;", "<"],
+    ["\"", "."],
+]
+
+[comment]
+start = "# "
+start_skip = "[;#]+[ \\t]*"
+
+[indent]
+engine = "relative"
+offset = 2
+
+[mode]
+name = "gitrebase"
+parent = "text"
+
+[queries]
+highlights = "helix/git-rebase/highlights.scm"
+injections = "helix/git-rebase/injections.scm"
+tags = "ned/git-rebase/tags.scm"
+
+[fontify]
+comment_nodes = ["comment"]
+string_nodes = []

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-methods = [
+  { path = "tokio::process::Command::spawn", reason = "spawn through ned-platform::proc, which runs every fork and exec on ned-spawn" },
+  { path = "portable_pty::ChildKiller::kill", reason = "PTY jobs are escalated with an async killpg in ned-platform::proc" },
+  { path = "smithay_clipboard::Clipboard::load", reason = "clipboard reads run only on the ned-clip thread (50 ms timeout)" },
+  { path = "smithay_clipboard::Clipboard::load_primary", reason = "clipboard reads run only on the ned-clip thread (50 ms timeout)" },
+  { path = "mlua::Lua::new", reason = "the Lua VM is created only by ned-lua" },
+  { path = "mlua::Function::call_async", reason = "Lua tasks start through LuaFn (create_thread + into_async) so cancellation is cooperative" },
+  { path = "tokio::task::spawn_local", reason = "local tasks are spawned only by ned-core::runtime, which tracks them" },
+]

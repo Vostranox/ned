@@ -1,0 +1,31 @@
+   Compiling sample v0.1.0 (/tmp/claude-1000/-home-me-repos-sample-app/c0000000-0000-4000-8000-000000000001/scratchpad/compile-regex/samples/rs)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/lib.rs (target/debug/deps/sample-98664123fb25a571)
+
+running 2 tests
+test tests::it_panics ... FAILED
+test tests::it_works ... FAILED
+
+failures:
+
+---- tests::it_panics stdout ----
+
+thread 'tests::it_panics' (1886198) panicked at src/lib.rs:12:18:
+index out of bounds: the len is 0 but the index is 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tests::it_works stdout ----
+
+thread 'tests::it_works' (1886199) panicked at src/lib.rs:7:9:
+assertion `left == right` failed
+  left: 4
+ right: 5
+
+
+failures:
+    tests::it_panics
+    tests::it_works
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

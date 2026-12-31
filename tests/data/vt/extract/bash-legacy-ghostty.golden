@@ -1,0 +1,3 @@
+size 80x12 fg #e4e4e4 bg #181818
+cursor 25,0 visible=true shape=Block
+row 0 |bash-5.3$ echo A;5u;5uB1C|

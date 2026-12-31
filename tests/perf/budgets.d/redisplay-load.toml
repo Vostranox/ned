@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B3]
+title = "redisplay per changed view"
+gate = "A/B + laptop"
+
+[[B3.limit]]
+name = "viewport_cold"
+max = 0.3
+unit = "ms"
+
+[[B3.limit]]
+name = "viewport_warm"
+max = 0.15
+unit = "ms"
+
+[B38]
+title = "text load, 100 MB"
+gate = "A/B"
+
+[[B38.limit]]
+name = "load_100mb"
+max = 70.0
+unit = "ms"

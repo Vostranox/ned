@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Odin"
+files = ["*.odin"]
+injection = "odin"
+
+[grammar]
+git = "https://github.com/tree-sitter-grammars/tree-sitter-odin"
+rev = "6c6b07e354a52f8f2a9bc776cbc262a74e74fd26"
+
+[syntax]
+entries = [
+    ["\n\r", "> b"],
+    ["/", ". 124b"],
+    ["*", ". 23n"],
+    ["'`", "\""],
+    ["%&+<=>|-", "."],
+]
+
+[comment]
+start = "// "
+start_skip = "(?://+|/\\*+)[ \\t]*"
+end_skip = "[ \\t]*(?:\\n|\\*+/)"
+
+[indent]
+engine = "brace"
+offset = 4
+use_tabs = true
+tab_width = 4
+
+[mode]
+name = "odin"
+
+[queries]
+highlights = "helix/odin/highlights.scm"
+injections = "helix/odin/injections.scm"
+textobjects = "helix/odin/textobjects.scm"
+tags = "ned/odin/tags.scm"
+
+[fontify]
+comment_nodes = ["comment", "block_comment"]
+string_nodes = ["string", "character"]

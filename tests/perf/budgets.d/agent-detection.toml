@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B27]
+title = "detector evaluation, unchanged / changed screen"
+gate = "A/B"
+
+[[B27.limit]]
+name = "detector_unchanged"
+max = 20.0
+unit = "us"
+
+[[B27.limit]]
+name = "detector_changed"
+max = 1.0
+unit = "ms"

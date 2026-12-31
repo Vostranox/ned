@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+display_name = "Go"
+files = ["*.go"]
+injection = "go|golang"
+errors = "override"
+# Helix's doc comment patterns take cubic time on long runs of comments.
+skip = ["ned/go/highlights.scm:238", "ned/go/injections.scm:15"]
+
+[grammar]
+name = "go"
+
+[queries]
+highlights = "ned/go/highlights.scm"
+injections = "ned/go/injections.scm"
+locals = "ned/go/locals.scm"
+textobjects = "ned/go/textobjects.scm"
+tags = "ned/go/tags.scm"
+folds = "ned/go/folds.scm"
+rainbows = "ned/go/rainbows.scm"
+
+[fontify]
+tree_bytes_per_byte = 40.6
+comment_nodes = ["comment"]
+string_nodes = ["interpreted_string_literal", "raw_string_literal", "rune_literal"]

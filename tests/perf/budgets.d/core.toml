@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Vostranox
+
+[B2]
+title = "core batch per input event, on the production runtime topology; also while an agent's command.run awaits"
+gate = "A/B + CI variant + laptop"
+
+[[B2.limit]]
+name = "core_batch_p50"
+max = 1.0
+unit = "ms"
+
+[[B2.limit]]
+name = "core_batch_p99"
+max = 4.0
+unit = "ms"
+
+[[B2.limit]]
+name = "slice_core_per_key"
+max = 0.5
+unit = "ms"
+
+[[B2.limit]]
+name = "preedit_p99"
+max = 4.0
+unit = "ms"
+
+[B4]
+title = "publish"
+gate = "A/B"
+
+[[B4.limit]]
+name = "publish"
+max = 5.0
+unit = "us"
+
+[B14]
+title = "idle: frames and core/UI wakeups in 10 s"
+gate = "CI + laptop"
+
+[[B14.limit]]
+name = "idle_frames"
+max = 0.0
+unit = "frames"
+
+[[B14.limit]]
+name = "idle_wakeups"
+max = 0.0
+unit = "wakeups"
+
+[B15]
+title = "gate overhead per async command"
+gate = "A/B"
+
+[[B15.limit]]
+name = "gate_overhead"
+max = 50.0
+unit = "us"
+
+[B16]
+title = "background publishing"
+gate = "CI"
+
+[[B16.limit]]
+name = "snapshots_per_frame"
+max = 1.0
+unit = "snapshots"
+
+[B29]
+title = "one Apply closure, applier call or update closure; one core batch (stall oracle: 4 ms / 16 ms of thread CPU time)"
+gate = "scenarios + A/B"
+
+[[B29.limit]]
+name = "apply_max"
+max = 2.0
+unit = "ms"
+
+[[B29.limit]]
+name = "core_batch_max"
+max = 16.0
+unit = "ms"
