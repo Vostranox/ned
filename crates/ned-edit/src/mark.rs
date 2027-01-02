@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Mark and region commands. Extending a selection moves the mark and leaves point in place.
 //! Only the primary cursor contributes to the mark rings. Extending a selection skips the push.
@@ -17,7 +17,7 @@ use ned_core::registry::{RegisterError, Registrar};
 use ned_core::select::ops;
 use ned_core::select::shape::RegionShape;
 use ned_core::value::Value;
-use ned_text::{RegionState, Selection, Text};
+use ned_text::{RegionState, Selection, SelectionSet, Text};
 
 use crate::motion::{TextSyntax, paragraph_targets, per_selection, start_of_line};
 
@@ -42,13 +42,17 @@ fn pop(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     ops::pop_to_mark(cx, inv.view)
 }
 
+pub(crate) fn active_range(sels: &SelectionSet) -> Option<Range<Pos>> {
+    if !sels.region.is_active() {
+        return None;
+    }
+    ops::nonempty_region(sels).map(|(_, range)| range)
+}
+
 pub(crate) fn has_active_region(ed: &Editor, view: ViewId) -> bool {
-    ed.views.get(view).is_some_and(|v| {
-        v.sels
-            .as_slice()
-            .iter()
-            .any(|s| ops::active_region(&v.sels, s).is_some())
-    })
+    ed.views
+        .get(view)
+        .is_some_and(|v| active_range(&v.sels).is_some())
 }
 
 fn extending(ed: &Editor, inv: &Invocation) -> bool {

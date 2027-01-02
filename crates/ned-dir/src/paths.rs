@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -128,20 +128,21 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.copy_name",
-                "In a directory listing (`dir.open`): copy the names of the marked files, or the name of the file at \
-                 point, to the kill ring.",
+                "Copy the names of the marked entries or the entry at point to the kill ring. With no \
+                 marks or entry, copy the listed directory's name.",
                 copy_name,
             ),
             (
                 "dir.copy_dir",
-                "In a directory listing (`dir.open`): copy the directory of the file at point, or the listed one, to the \
-                 kill ring.",
+                "Copy the directory of the entry at point or the listed directory to the kill ring. \
+                 A prefix resolves symbolic links when possible.",
                 copy_dir,
             ),
             (
                 "dir.copy_full",
-                "In a directory listing (`dir.open`): copy the full paths of the marked files, or that of the file at \
-                 point, to the kill ring.",
+                "Copy the full paths of the marked entries or the entry at point to the kill ring. With \
+                 no marks or entry, copy the listed directory's path. A prefix resolves symbolic links \
+                 when possible.",
                 copy_full,
             ),
         ],

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A tool owns one section item. Diff offsets are relative to its body so a changing heading
 //! or a streamed message above it cannot move a visit to the wrong file.
@@ -15,24 +15,81 @@ use ned_base::{ColumnUnit, FileLocation, ItemKey, Prio};
 use ned_core::command::dispatch::run_nested;
 use ned_core::command::{ArgValue, Args};
 use ned_core::files::{location, visit};
+use ned_core::kill::{KillEntry, kill_new};
 use ned_core::list::{FileRef, Item as Row, ItemKind, LocPos, Target, target};
 use ned_core::redisplay::modeline::RunningActivity;
 use ned_core::section::visibility;
+use ned_core::select::{ops::push_mark, run_each};
 use ned_core::view::pointer;
 use ned_core::{
     AsyncCx, CmdError, CmdResult, CommandDef, Cx, Editor, Handler, Invocation, RegisterError, Registrar,
 };
-use ned_text::Text;
+use ned_text::{RegionState, Text};
 use rustc_hash::FxHashMap;
 
-use super::{buffer, permission, prompt};
+use super::{buffer, markdown, permission, prompt};
 
 pub(super) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::anywhere(
         "agents.visit",
-        "In an ACP conversation, open the file or edit at point in another window. Toggle other tool sections and thoughts.",
+        "In an ACP conversation, open the file or edit at point in another window, follow a link, or activate a code block's copy icon. Toggle other tool sections and thoughts.",
         Handler::Async(|core, inv, _| Box::pin(command(core, inv))),
     ))?;
+    reg.command(CommandDef::anywhere(
+        "agents.copy_code",
+        "Copy the code block at point in an ACP conversation, preserving indentation and line breaks.",
+        Handler::Sync(copy_code),
+    ))?;
+    reg.command(CommandDef::anywhere(
+        "agents.select_code",
+        "Select the contents of the code block at point in an ACP conversation, excluding the heading.",
+        Handler::Sync(select_code),
+    ))?;
+    Ok(())
+}
+
+fn copy_code(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
+    let ed = cx.editor();
+    if ned_core::view::flushed_buffer_of(ed, inv.view)? != inv.buffer {
+        return Err(CmdError::Cancelled);
+    }
+    // A mouse press leaves point in place, often in the draft under the answer.
+    let snippet = match args.get(0) {
+        Some(ArgValue::Text(key)) => markdown::code_button(ed, inv.buffer, key)
+            .ok_or_else(|| CmdError::user("The code block has changed"))?,
+        None => markdown::code_at(ed, inv.buffer, ed.views[inv.view].sels.primary().head)
+            .ok_or_else(|| CmdError::user("No code block at point"))?,
+        _ => return Err(CmdError::user("Invalid code block")),
+    };
+    if snippet.code.is_empty() {
+        return Err(CmdError::user("The code block is empty"));
+    }
+    kill_new(cx, KillEntry::text(snippet.code));
+    cx.editor().message("Copied code block");
+    Ok(())
+}
+
+fn select_code(cx: &mut Cx<'_>, inv: &Invocation, _: &Args) -> CmdResult {
+    let ed = cx.editor();
+    if ned_core::view::flushed_buffer_of(ed, inv.view)? != inv.buffer {
+        return Err(CmdError::Cancelled);
+    }
+    let old = ed.views[inv.view].sels.primary().mark;
+    run_each(cx, inv, |s| {
+        let head = s.selection().head;
+        let snippet = markdown::code_at(s.cx().editor(), inv.buffer, head)
+            .ok_or_else(|| CmdError::user("No code block at point"))?;
+        s.set_mark(Some(snippet.range.end));
+        s.set_head(snippet.range.start);
+        Ok(())
+    })?;
+    let ed = cx.editor();
+    let sels = &mut ed.views[inv.view].sels;
+    sels.set_rect(false);
+    sels.set_region(RegionState::Active);
+    if let Some(mark) = sels.primary().mark {
+        push_mark(ed, inv.buffer, old, mark);
+    }
     Ok(())
 }
 
@@ -248,6 +305,7 @@ fn tool_target(row: &Row) -> Option<File> {
 enum Action {
     File(File),
     Link(String),
+    CopyCode,
     Tool {
         point: ToolPoint,
         word: Option<String>,
@@ -306,12 +364,16 @@ fn at_point(ed: &mut Editor, inv: &Invocation) -> Result<Action, CmdError> {
     if let Some(file) = permission::file_at(ed, b, point) {
         return Ok(Action::File(file));
     }
-    if let Some(button) = pointer::button_at(ed, inv.view, point)
-        && &*button.command == "markdown.open_link"
-        && let Some(args) = button.args
-        && let Ok([url]) = serde_json::from_str::<[String; 1]>(&args)
-    {
-        return Ok(Action::Link(url));
+    if let Some(button) = pointer::button_at(ed, inv.view, point) {
+        if &*button.command == "agents.copy_code" {
+            return Ok(Action::CopyCode);
+        }
+        if &*button.command == "markdown.open_link"
+            && let Some(args) = button.args
+            && let Ok([url]) = serde_json::from_str::<[String; 1]>(&args)
+        {
+            return Ok(Action::Link(url));
+        }
     }
     let buf = ed.buffers.get(b).ok_or(CmdError::Cancelled)?;
     let section = buf.items.at(point).and_then(|key| {
@@ -383,6 +445,7 @@ fn link_at(line: &str, col: usize) -> Option<String> {
 async fn command(core: AsyncCx, inv: Invocation) -> CmdResult {
     match core.update(|cx| at_point(cx.editor(), &inv))?? {
         Action::File(file) => open(&core, &inv, file).await,
+        Action::CopyCode => core.update(|cx| copy_code(cx, &inv, &Args::default()))?,
         Action::Link(url) => {
             let command = core
                 .read(|r| r.editor().reg.commands.id("markdown.open_link"))?
@@ -561,7 +624,7 @@ fn nearest_line(contents: &str, snippet: &str, hint: u32) -> Option<u32> {
 fn a_slow_miss_cannot_fold_the_conversation_that_replaced_the_source() {
     use crate::first_prompt::tests::{hold_io, invocation, terminals};
     use ned_core::view::ops;
-    use ned_text::{RegionState, Selection, SelectionSet};
+    use ned_text::{Selection, SelectionSet};
 
     let mut h = terminals();
     let cwd = h.fixture().dir().to_owned();

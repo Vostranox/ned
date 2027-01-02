@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Show the command before running a trusted task. File changes invalidate an open picker's selection.
 
@@ -200,18 +200,18 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     install_options(reg)?;
     reg.command(CommandDef::anywhere(
         "project.run_task",
-        "Pick a task of the project (.ned/project.toml, once trusted) and run it as a compilation; \\<picker:tasks>\\[project.run_task_alternate] in \
-         the picker, project.run_task_edit, or the `inline` layout, which shows no commands, opens the \
-         compile prompt with its command instead.",
+        "Run a task from the trusted project's `.ned/project.toml` as a compilation.\n\n\
+         Use `\\<picker:tasks>\\[project.run_task_alternate]` to edit the command first. \
+         `project.run_task_edit` swaps this key with `\\<prompt>\\[prompt.submit]`. If the picker hides \
+         the commands, both keys open the compile prompt so you can review the command.",
         Handler::Async(run_task),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::States(&["picker:tasks"]),
         "project.run_task_alternate",
-        "In the task picker of `project.run_task` (`\\<picker:tasks>\\[project.run_task_alternate]`): run the highlighted task the other way from \
-         `\\[prompt.submit]`. By default `\\[prompt.submit]` runs a task at once and `\\[project.run_task_alternate]` opens its command in the compile prompt to \
-         edit first; `project.run_task_edit = true` swaps them. Where the picker hides the tasks' commands, both open \
-         the compile prompt, which shows them.",
+        "Edit the selected task's command before running it in `project.run_task`.\n\n\
+         With `project.run_task_edit` enabled, this key runs the task immediately instead. \
+         If the picker hides the commands, both keys open the compile prompt.",
         Handler::Async(run_alternate),
     ))?;
     let candidates = reg.keymap(CANDIDATES_MAP);
@@ -219,8 +219,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         reg,
         TASKS_MAP,
         Some(Arc::from(
-            "The task picker of `project.run_task`, over the candidates' keys: `\\<picker:tasks>\\[project.run_task_alternate]` runs the highlighted \
-             task the other way from `\\[prompt.submit]` (`project.run_task_alternate`).",
+            "Keys for choosing a task in `project.run_task`. \
+             `\\<picker:tasks>\\[project.run_task_alternate]` edits the command first by default.",
         )),
         Some(&[candidates]),
     )?;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::fmt;
 use std::rc::Rc;
@@ -69,6 +69,8 @@ bitflags::bitflags! {
         const ANONYMOUS = 1 << 20;
         /// Reads or changes the rows of the current list.
         const LIST_ROWS = 1 << 21;
+        /// Targets the buffer's directory, independent of the section being redrawn.
+        const BUFFER_DIRECTORY = 1 << 22;
     }
 }
 
@@ -325,8 +327,21 @@ impl CommandDef {
         self
     }
 
-    pub(crate) fn is_yank(&self) -> bool {
+    pub fn is_yank(&self) -> bool {
         self.flags.contains(CmdFlags::YANK) || self.delsel == Some(DelSel::Yank)
+    }
+
+    pub(crate) fn needs_same_buffer(&self) -> bool {
+        self.kind == CommandKind::PerSelection
+            || self.delsel.is_some()
+            || self.flags.intersects(
+                CmdFlags::REQUIRES_WRITABLE
+                    | CmdFlags::BUFFER_DIRECTORY
+                    | CmdFlags::ACTS_ON_TEXT
+                    | CmdFlags::KILL
+                    | CmdFlags::YANK
+                    | CmdFlags::UNDO,
+            )
     }
 
     #[must_use]

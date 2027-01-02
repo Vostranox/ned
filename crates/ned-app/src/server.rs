@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Server process lifecycle. Restart and windowless client exit must secure recovery copies
 //! before closing documents. `-Q` keeps no state and refuses restart with unsaved changes.
@@ -1329,9 +1329,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "server.restart",
-            "Restart the editor with the current windows, session and unsaved text. Save or close edited untitled \
-             documents first. During a session restore it waits for the restore to end. The key in its notice \
-             takes back this request only.",
+            "Restart ned and restore the current session, windows and unsaved file edits.\n\n\
+             Save or close edited untitled documents and hex views first. With `-Q`, save all edits first.\n\
+             If a session is still loading, ned waits for it to finish. The key in the notice cancels only this restart request.",
             Handler::Async(restart),
         )
         .with_flags(CmdFlags::NO_REPEAT),
@@ -1339,10 +1339,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "server.link_cli",
-            "Put `ned` on your PATH, from any buffer (`\\[server.link_cli]`): a link to the ned beside this \
-             ned-editor (ned.app's, a source build's) in ~/.local/bin or another folder you choose; no admin \
-             rights, never over another ned. `\\[server.unlink_cli]` undoes a link in ~/.local/bin or \
-             your PATH's folders. Not needed on Windows (`ned --register`).",
+            "Link this editor's `ned` launcher into `~/.local/bin` or another directory you choose.\n\n\
+             Choose a directory on your PATH. No admin rights are needed. An existing launcher \
+             is never overwritten. Use `\\[server.unlink_cli]` to remove a link in `~/.local/bin` \
+             or on your PATH. On Windows, run `ned --register` instead.",
             Handler::Async(link_cli),
         )
         .only_on("Linux and macOS", cli_link::NOT_NEEDED.is_none())

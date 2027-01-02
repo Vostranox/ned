@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Jump labels for visible lines and matches. Assign shorter labels to earlier targets,
 //! starting in the invoking window.
@@ -690,7 +690,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let label = reg.face(
         LABEL_FACE,
         FaceSpec {
-            fg: palette("bg0"),
+            fg: palette("bg"),
             bg: palette("yellow"),
             weight: Some(Weight(700)),
             ..FaceSpec::default()
@@ -702,19 +702,19 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.face(
         SECOND_FACE,
         FaceSpec {
-            fg: palette("brown"),
+            fg: palette("orange"),
             weight: Some(Weight(400)),
             ..FaceSpec::default()
         },
     );
-    reg.face(BACKDROP_FACE, palette_face(Some("quartz0"), None));
+    reg.face(BACKDROP_FACE, palette_face(Some("fg-dim"), None));
     reg.face(
         MATCH_FACE,
         FaceSpec {
-            fg: palette("fg0"),
+            fg: palette("fg"),
             underline: Some(Underline {
                 kind: UnderlineKind::Line,
-                color: palette("quartz0"),
+                color: palette("fg-dim"),
             }),
             ..FaceSpec::default()
         },

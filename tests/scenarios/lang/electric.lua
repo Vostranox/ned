@@ -1,13 +1,17 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Electric indentation waits for the current parse before displaying the edit.
 
 local t = ned.test
 t.area_keys()
 t.config [[
+  ned.keymap.set("global", "<f6>", "undo.buffer")
+  ned.keymap.set("global", "<f7>", "edit.indent_selection")
+  ned.keymap.set("global", "<f8>", "edit.outdent_lines")
   ned.keymap.set("global", "<f9>", "edit.open_line_below")
   ned.keymap.set("global", "<f10>", "edit.open_line_above")
+  ned.keymap.set("global", "<f11>", "edit.indent_for_tab")
   ned.keymap.set("global", "<f12>", "edit.indent_region")
 ]]
 
@@ -91,6 +95,183 @@ at(8)
 t.keys "RET"
 t.settle()
 t.expect_text("app.py", "def f():\n    \n")
+
+t.open(t.file("pair-split.py", "    f()\n"))
+t.settle()
+t.lua [[
+  ned.opt.editing.auto_pairs = true
+  ned.view.current():set_selections({2,6})
+]]
+t.keys "RET"
+t.settle()
+t.expect_text("pair-split.py", "\nf(\n    \n)\n", "the pair uses the opener's final indentation")
+t.eq(head(), 1)
+t.eq(t.lua "return ned.view.current():selections()[2].head", 8)
+t.keys "<f6>"
+t.expect_text("pair-split.py", "    f()\n", "one undo restores both cursors' changes")
+t.lua "ned.opt.editing.auto_pairs = false"
+
+t.open(t.file("cycle.py", "def f():\nwork()\n"))
+t.settle()
+t.lua "ned.view.current():set_selections({ 9, 13 })"
+t.keys "<f11>"
+t.settle()
+t.expect_text("cycle.py", "def f():\n    work()\n")
+t.eq(head(), 13, "the first cursor follows the indentation")
+t.keys "<f11>"
+t.settle()
+t.expect_text("cycle.py", "def f():\nwork()\n", "two cursors cycle the same line only once")
+t.eq(t.lua "return ned.view.current():selections()[2].head", 13, "the second cursor stays after work")
+
+t.open(t.file("shift.py", "    value\n"))
+t.settle()
+t.lua [[
+  ned.view.current():set_selections({ { head = 0, mark = 1 }, { head = 4, mark = 9 } }, { region = "active" })
+]]
+t.keys "<f7>"
+t.expect_text("shift.py", "        value\n", "a selection within the replaced indentation cannot insert a second tab")
+t.keys "<f6>"
+t.expect_text("shift.py", "    value\n", "one undo restores the shared line")
+t.eq(t.lua "return ned.view.current():selections()[1].mark", 1, "undo restores the selection inside the spaces")
+t.keys "<f7>"
+t.lua "ned.view.current():set_selections({ 2, 10 })"
+t.keys "<f8>"
+t.expect_text("shift.py", "    value\n", "two cursors remove only one level")
+t.eq(head(), 4, "the cursor inside the indentation follows it")
+t.eq(t.lua "return ned.view.current():selections()[2].head", 6, "the cursor inside value stays there")
+
+-- A cursor moving out of indentation must carry its empty active mark,
+-- even on a shared line or when Tab leaves the existing spacing alone.
+for i, case in ipairs {
+  { "<f7>", "        foo\n bar\n", 1, 13, 16, "        x       foo\n    x\n" },
+  { "<f8>", "        foo\n bar\n", 1, 13, 16, "    xfoo\nx\n" },
+  { "<f8>", "        foo\n", 1, 9, 11, "    xfx\n" },
+  { "<f7>", "    work()\n", 2, 6, 7, "        x        woxk()\n" },
+  { "<f11>", "def f():\nwork()\n", 9, 11, 12, "def f():\n    xwoxrk()\n" },
+  { "<f11>", "if ok:\n    foo\n    bar\n", 8, 19, 22, "if ok:\n    xfoo\n    x\n" },
+} do
+  local name = "empty-mark-" .. i .. ".py"
+  t.open(t.file(name, case[2]))
+  t.settle()
+  t.lua(([[
+    ned.view.current():set_selections({{head=%d,mark=%d},{head=%d,mark=%d}}, {region="active"})
+  ]]):format(case[3], case[3], case[4], case[5]))
+  t.keys(case[1])
+  t.settle()
+  t.eq(t.lua "return ned.view.current():selections()[1].mark", head(), "the first region stays empty")
+  t.keys "x"
+  t.expect_text(name, case[6])
+end
+
+-- Bare cursors use the new columns of earlier lines, just like selected blocks.
+for _, case in ipairs {
+  { "nested.rs", "fn f() {\nif x {\nfoo();\nbar();\n}\n}\n",
+    "fn f() {\n    if x {\n        foo();\n        bar();\n    }\n}\n" },
+  { "nested.c", "int f() {\nif (x) {\nfoo();\nbar();\n}\n}\n",
+    "int f() {\n    if (x) {\n        foo();\n        bar();\n    }\n}\n" },
+  { "nested.lua", "function f()\nif x then\nfoo()\nbar()\nend\nend\n",
+    "function f()\n    if x then\n        foo()\n        bar()\n    end\nend\n" },
+  { "nested.el", "(defun test ()\n(when t\n(foo)\n(bar)))\n",
+    "(defun test ()\n  (when t\n    (foo)\n    (bar)))\n" },
+} do
+  t.open(t.file(case[1], case[2]))
+  t.settle()
+  local points = {}
+  for pos in case[2]:gmatch("\n()[^\n]") do points[#points+1] = pos - 1 end
+  t.lua("ned.view.current():set_selections({" .. table.concat(points, ",") .. "})")
+  t.keys "<f11>"
+  t.settle()
+  t.expect_text(case[1], case[3], "indent nested lines from top to bottom")
+  t.keys "<f6>"
+  t.expect_text(case[1], case[2], "one undo restores all lines")
+end
+
+local branches = "if ready:\na()\nb()\nelse:\nc()\nkeep()\nd()\n"
+t.open(t.file("branches.py", branches))
+t.settle()
+for _, case in ipairs { {"<f11>", "active"}, {"<f12>", "active"}, {"<f12>", "inactive"} } do
+  t.lua(([[
+    ned.view.current():set_selections({
+      { head = 10, mark = 13 }, { head = 14, mark = 17 }, { head = 18, mark = 23 },
+      { head = 24, mark = 27 }, { head = 35, mark = 38 },
+    }, { region = %q })
+  ]]):format(case[2]))
+  t.keys(case[1])
+  t.settle()
+  t.expect_text("branches.py", "if ready:\n    a()\n    b()\nelse:\n    c()\nkeep()\nd()\n",
+                "adjacent selections share indentation, keeping the dedent and the gap")
+  t.keys "<f6>"
+  t.expect_text("branches.py", branches, "one undo for both selected runs")
+end
+t.lua [[ ned.view.current():set_selections({ { head = 10, mark = 17 } }, { region = "inactive" }) ]]
+t.keys "<f11>"
+t.settle()
+t.expect_text("branches.py", "if ready:\n    a()\nb()\nelse:\nc()\nkeep()\nd()\n",
+              "Tab ignores an inactive mark and indents only the cursor line")
+
+t.open(t.file("shared.py", "if ready:\na()\nb()\n"))
+t.settle()
+t.lua [[
+  ned.buffer.current():set_span(13, 14, {read_only=true})
+  ned.view.current():set_selections({ {head=10, mark=11}, {head=11, mark=17} }, {region="active"})
+]]
+t.keys "<f12>"
+t.settle()
+t.expect_text("shared.py", "if ready:\n    a()\nb()\n",
+              "a protected line cannot prevent the other selection from indenting its own line")
+
+local partial = "abc \nxyz\nw "
+t.open(t.file("partial.py", partial))
+t.settle()
+t.lua [[
+  ned.buffer.current():set_span(5, 7, {read_only=true})
+  ned.view.current():set_selections({ 6, 11 })
+]]
+t.keys "RET"
+t.settle()
+t.expect_text("partial.py", "abc \nxyz\nw\n", "only the cursor that inserted a break trims its old line")
+t.eq(head(), 6, "the cursor in protected text stays in place")
+t.keys "<f6>"
+t.expect_text("partial.py", partial, "one undo removes the successful break and restores its trailing space")
+
+t.open(t.file("blocked.c", "int f(void)\n{\n    }\nint g(void)\n{\n    \n"))
+t.settle()
+t.lua [[
+  ned.buffer.current():set_span(18, 20, {read_only=true})
+  ned.view.current():set_selections({ 19, 38 })
+]]
+t.type "}"
+t.settle()
+t.expect_text("blocked.c", "int f(void)\n{\n    }\nint g(void)\n{\n}\n",
+              "only a newly inserted brace triggers indentation")
+t.eq(head(), 19, "the cursor after the protected brace stays in place")
+
+local both = "int f(void)\n{\n    \nint g(void)\n{\n    \n"
+t.open(t.file("protected.c", both))
+t.settle()
+t.lua [[
+  ned.buffer.current():set_span(34, 35, {read_only=true})
+  ned.view.current():set_selections({ 18, 37 })
+]]
+t.type "}"
+t.settle()
+t.expect_text("protected.c", "int f(void)\n{\n}\nint g(void)\n{\n    }\n",
+              "protected indentation on a later line leaves the earlier line editable")
+t.keys "<f6>"
+t.expect_text("protected.c", "int f(void)\n{\n    }\nint g(void)\n{\n    }\n",
+              "the first undo restores indentation and keeps both braces")
+t.keys "<f6>"
+t.expect_text("protected.c", both, "the next undo removes both braces")
+
+t.open(t.file("lines.txt", "abc\r\ndef\r\n"))
+t.settle()
+t.lua "ned.view.current():set_selections({ 1, 2, 6, 7 })"
+t.keys "<f10>"
+t.settle()
+t.expect_text("lines.txt", "\r\n\r\nabc\r\n\r\n\r\ndef\r\n", "each cursor opens a line above")
+for i, pos in ipairs { 0, 2, 9, 11 } do
+  t.eq(t.lua(("return ned.view.current():selections()[%d].head"):format(i)), pos)
+end
 
 local header = 0
 local function newline(ext, before, following, expected)
@@ -197,3 +378,31 @@ t.open(t.file("headings.org", headings))
 t.keys "TAB C-n C-n TAB"
 t.settle()
 t.expect_text("headings.org", headings)
+
+-- A mark one byte into the next line selects its tab. Ending at the
+-- beginning of that line must still exclude it, in either direction.
+t.lua "ned.opt.editing.tab_width = 4"
+local tabbed = "\tfoo\n\t  bar\n\tbaz\n"
+for i, case in ipairs {
+  { 0, 6, "bar" }, { 6, 0, "bar" },
+  { 0, 5, "\t  bar" }, { 5, 0, "\t  bar" },
+} do
+  local name = "tab-end-" .. i .. ".txt"
+  t.open(t.file(name, tabbed))
+  t.lua(([[
+    ned.view.current():set_selections({{head=%d,mark=%d},{head=13,mark=16}}, {region="active"})
+  ]]):format(case[1], case[2]))
+  t.keys "<f8> <f8>"
+  t.expect_text(name, "foo\n" .. case[3] .. "\nbaz\n", "repeat outdent on the same lines")
+end
+
+-- The other cursor shifts this line first. Its replacement must not turn
+-- the selected whitespace into a bare cursor that inserts a second Tab.
+t.open(t.file("repeat-shift.txt", "    work()\n"))
+t.lua [[
+  ned.view.current():set_selections({{head=0,mark=1},{head=6,mark=7}}, {region="active"})
+]]
+t.keys "<f7> <f7>"
+t.expect_text("repeat-shift.txt", "            work()\n", "each Tab shifts the shared line once")
+t.keys "<f6>"
+t.expect_text("repeat-shift.txt", "        work()\n", "undo only the second shift")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Frames showing the same space share its buffers but keep separate windows.
 //! The last frame to leave a space supplies its layout for the next switch.
@@ -35,10 +35,10 @@ use crate::view::tab::Tab;
 use crate::view::{ops, side};
 
 crate::declare_options! {
-    /// Which buffers the buffer listings show in a space: `shared`, every buffer in every space, the space's
-    /// own first; `own`, only the buffers of the frame's space, in `buffer.switch` (`\[buffer.switch]`),
-    /// `terminal.switch` and `buffer.list` (`\[buffer.list]`). A space's buffers are those made or shown in it and
-    /// those `space.add_buffer` added. `init.lua`: `ned.opt.space.buffers = "own"`.
+    /// Choose which buffers appear in `\[buffer.switch]`, `\[buffer.list]` and `terminal.switch`.
+    /// `shared` lists all buffers, with the current space's buffers first. `own` lists only buffers
+    /// created or shown in the current space or added with `space.add_buffer`.
+    /// In `init.lua`, set `ned.opt.space.buffers = "own"` to restrict the lists.
     pub BUFFERS: Sharing = "space.buffers", default Sharing::Shared, scopes GLOBAL, example Sharing::Own;
 }
 

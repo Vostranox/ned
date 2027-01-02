@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Describe current settings and bindings in the window that requested help.
 
@@ -613,11 +613,8 @@ fn option_page(ed: &Editor, keys: &mut describe::KeyNames<'_>, id: OptionId, vie
         IntUnit::Plain => "",
         IntUnit::Bytes => ", a size in bytes",
     };
-    w.line(&format!(
-        "{} is an option: {}{unit}.",
-        def.name,
-        def.ty.describe()
-    ));
+    let ty = def.selectable_type();
+    w.line(&format!("{} is an option: {}{unit}.", def.name, ty.describe()));
     w.blank();
     let from = provenance_text(provenance.as_ref().map(|p| &p.source));
     w.line(&format!(
@@ -630,7 +627,7 @@ fn option_page(ed: &Editor, keys: &mut describe::KeyNames<'_>, id: OptionId, vie
     if !flags.is_empty() {
         w.line(&format!("Flags: {}", flags.join(", ").to_ascii_lowercase()));
     }
-    for line in example::values(&def.ty, &default) {
+    for line in example::values(&ty, &default) {
         w.line(&line);
     }
     // Put the documentation before the settings example so the picker preview shows it without scrolling.
@@ -1822,22 +1819,22 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let commands = [
         (
             "help.describe_key",
-            "Describe the command the next key sequence runs here.",
+            "Press a key sequence to see what it runs here and where it was bound.",
             Handler::Async(describe_key),
         ),
         (
             "help.describe_key_briefly",
-            "Say in the echo area what the next key sequence runs here.",
+            "Show the next key sequence's command in the echo area.",
             Handler::Async(describe_key_briefly),
         ),
         (
             "help.describe_function",
-            "Describe a command or a function of the Lua API (`ned.keymap.set`).",
+            "Look up a command or Lua function such as `ned.keymap.set`.",
             Handler::Async(describe_function),
         ),
         (
             "help.describe_option",
-            "Describe an option: its type, value, provenance and doc.",
+            "Show what an option does, its type, its current value and where it was set.",
             Handler::Async(describe_option),
         ),
         (
@@ -1847,22 +1844,22 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             DESCRIBE_MINOR_MODE,
-            "Describe a minor mode, or a lighter shown among the minor modes: its doc and keys.",
+            "Show what a minor mode does and which keys it binds. You can also enter its modeline label.",
             Handler::Async(describe_minor_mode),
         ),
         (
             "help.describe_bindings",
-            "List the key bindings active here, by layer and owner class.",
+            "List the keys that work here, grouped by where they are bound.",
             Handler::Async(describe_bindings),
         ),
         (
             "help.where_is",
-            "Say which keys run a command here.",
+            "Find the keys that run a command here.",
             Handler::Async(where_is),
         ),
         (
             "help.describe_face",
-            "Describe a face as it looks now.",
+            "Show the current colours and text style of a face.",
             Handler::Async(describe_face),
         ),
     ];
@@ -1884,12 +1881,12 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     ))?;
     reg.command(CommandDef::anywhere(
         "keys.unbound",
-        "List the commands no key runs here: what only \\[command.execute] reaches, for ned.keys.set to bind.",
+        "List commands available through `\\[command.execute]` that have no shortcut here.",
         Handler::Async(show_unbound),
     ))?;
     reg.command(CommandDef::anywhere(
         "keys.reference",
-        "Show the active scheme's key sheet: every map's keys, what they run and the file and line that set each.",
+        "List every binding in the current key scheme, including its source file and line number.",
         Handler::Async(show_reference),
     ))?;
     reg.command(CommandDef::anywhere(
@@ -1899,7 +1896,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     ))?;
     reg.command(CommandDef::anywhere(
         "startup.report",
-        "Show the load units' times and errors of this start.",
+        "Show startup errors and how long each part of startup took.",
         Handler::Sync(startup_report),
     ))?;
     Ok(())

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- A minor mode is an extra you switch on and off, in any file and beside other minor modes.
--- This one is for writing: no line numbers, and long lines wrap between words.
+-- A buffer can have several minor modes. Turn each one on or off independently.
+-- Writing mode hides line numbers and wraps long lines between words.
 
 ned.mode.define_minor("writing", {
   lighter = " Writing",
@@ -13,6 +13,7 @@ ned.mode.define_minor("writing", {
     ned.option.set("ui.word_wrap", true, { buffer = buf })
   end,
   disable = function(buf)
+    -- Clear both buffer overrides so the inherited settings apply again.
     ned.option.reset("ui.line_numbers", { buffer = buf })
     ned.option.reset("ui.word_wrap", { buffer = buf })
   end,
@@ -37,5 +38,5 @@ ned.command.define("writing.count", {
   end,
 })
 
--- Always on in Markdown files
+-- Start with writing mode enabled in Markdown files.
 ned.mode.globalize("writing", { predicate = { "markdown" } })

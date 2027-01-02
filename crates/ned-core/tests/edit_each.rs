@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -325,6 +325,27 @@ fn an_edit_reaching_a_selection_visited_before_fails() {
         echo.as_deref(),
         Some("1 of 2 cursors failed: its edit overlaps another cursor's")
     );
+}
+
+#[test]
+fn a_skipped_cursor_and_a_rolled_back_edit_leave_the_last_successful_edit_in_place() {
+    let t = TestCore::new();
+    let noop = command(&t, "test.each", CmdFlags::empty(), None);
+    let sels = [0, 1, 2, 4].map(Selection::at);
+    let (b, view) = setup(&t, "abcdefgh", &sels, RegionState::Inactive);
+    let (result, echo) = run(&t, noop, view, |s| {
+        assert_eq!(s.last_edit_index(), (s.index() != 3).then_some(3));
+        if s.index() < 2 {
+            return Ok(());
+        }
+        let head = s.selection().head;
+        s.delete(head..head + 3)
+            .map(drop)
+            .map_err(|e| CmdError::user(e.to_string()))
+    });
+    assert!(result.is_ok());
+    assert!(echo.is_some_and(|message| message.contains("1 of 4 cursors failed")));
+    assert_eq!(t.text(b), "abcdh");
 }
 
 struct InsertScript;

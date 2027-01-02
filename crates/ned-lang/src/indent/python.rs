@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The indentation rules are derived from GNU Emacs's `python.el` (GPL-3.0-or-later).
 
 use ned_base::Pos;
 
-use super::IndentSpec;
+use super::{IndentSpec, Request};
 use crate::syntax::python::{BLOCK_ENDER, BLOCK_START, BLOCK_START_OR_ENDER, COMMENT_LIMIT, Python};
 use crate::syntax::{Class, PpssCache, Syntax};
 
@@ -268,17 +268,27 @@ impl<'s, 'a> PythonIndent<'s, 'a> {
 
 /// Each line sees the indentation changes on earlier lines.
 pub fn indent_region(syntax: &Syntax<'_>, spec: &IndentSpec, first: u32, last: u32) -> Vec<(u32, String)> {
+    indent_lines(syntax, spec, (first..=last).map(|line| (line, Request::Line)))
+}
+
+/// Plan selected lines and individual Tab presses in ascending line order.
+/// Only Tab indents blank lines and cycles through previous levels.
+pub fn indent_lines(
+    syntax: &Syntax<'_>,
+    spec: &IndentSpec,
+    lines: impl IntoIterator<Item = (u32, Request)>,
+) -> Vec<(u32, String)> {
     let mut text = syntax.text().clone();
     let mut overrides = syntax.overrides().clone();
     let cache = PpssCache::new();
     let mut out = Vec::new();
-    for line in first..=last {
+    for (line, request) in lines {
         let current = Syntax::new(&text, syntax.def(), &overrides, &cache);
         let indent = PythonIndent::new(&current, spec);
-        if indent.region_skips(line) {
+        if matches!(request, Request::Line) && indent.region_skips(line) {
             continue;
         }
-        let column = indent.indent_column(line, false);
+        let column = indent.indent_column(line, matches!(request, Request::Tab { repeated: true }));
         let range = text.line_range(line);
         let indentation = current
             .chars()

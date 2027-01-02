@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Incremental search pushes a frame per edit or repeat. Deleting restores the previous frame
 //! and restarts any cancelled search. Work beyond the key's budget continues on the CPU pool.
@@ -43,7 +43,7 @@ use ned_core::redisplay::modeline::{LighterDef, Placement, SegmentCx, define_lig
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::task::TaskScope;
 use ned_core::select::each::MANY_SELECTIONS;
-use ned_core::select::{active_region, confirm_many, ops};
+use ned_core::select::{confirm_many, ops};
 use ned_core::value::{Callback, Handle, Value};
 use ned_core::view::jumps;
 use ned_display::Key;
@@ -89,8 +89,9 @@ use self::list::*;
 ned_core::declare_options! {
     /// Wrap as you type and select the accepted match from start to end. Next and previous wrap immediately.
     pub SELECT_MATCH: bool = "search.select_match", default false, scopes GLOBAL;
-    /// Replace throughout the buffer, even with a selection. Turn off to respect the active region
-    /// or start at point. Replacing from a search limited to a region always stays in that region.
+    /// Replace throughout the buffer, even with a selection. When off, direct replacements use the
+    /// primary selection or, if it is empty, the first nonempty selection in buffer order. With no
+    /// selection, they start at point. Replacing from a region search always stays within that region.
     pub REPLACE_WHOLE_BUFFER: bool = "search.replace_whole_buffer", default false, scopes GLOBAL;
     /// Whether a space typed in a literal search matches any run of characters on its line, lazily;
     /// query-replace started from a search inherits it.
@@ -295,6 +296,9 @@ struct Undecided {
 struct OtherCursor {
     point: Pos,
     mark: Option<Pos>,
+    /// The last backward search started here. Extending a partial hit
+    /// can use the remaining text up to this point, never past it.
+    backward_limit: Pos,
     matched: Option<Range<Pos>>,
     retry_origin: Option<Pos>,
 }
@@ -304,14 +308,19 @@ impl OtherCursor {
     /// next key needs to search again, starting at its other end.
     fn retry_match(&mut self, forward: bool) {
         if let Some(m) = self.matched.take() {
-            self.retry_origin = Some(if forward { m.start } else { m.end });
+            self.retry_origin = Some(if forward { m.start } else { self.backward_limit });
         }
     }
 
     fn map(&mut self, changes: &ChangeSet) {
         self.point = changes.map(self.point, Assoc::Before);
         self.mark = self.mark.map(|m| changes.map(m, Assoc::Before));
-        self.matched = self.matched.as_ref().map(|m| map_match(m, changes));
+        self.backward_limit = changes.map(self.backward_limit, Assoc::Before);
+        self.matched = self
+            .matched
+            .as_ref()
+            .filter(|m| untouched(m, changes))
+            .map(|m| map_match(m, changes));
         self.retry_origin = self.retry_origin.map(|p| changes.map(p, Assoc::Before));
     }
 
@@ -319,9 +328,19 @@ impl OtherCursor {
         let inside = |p: Pos| inside(text, p);
         self.point = inside(self.point);
         self.mark = self.mark.map(inside);
-        self.matched = self.matched.as_ref().map(|m| inside(m.start)..inside(m.end));
+        self.backward_limit = inside(self.backward_limit);
+        self.matched = None;
         self.retry_origin = self.retry_origin.map(inside);
     }
+}
+
+/// An edit inside a saved match invalidates it. In particular, accepting
+/// the search must never select new text that has not been searched.
+/// Inserts at either edge stay outside the mapped match.
+fn untouched(m: &Range<Pos>, changes: &ChangeSet) -> bool {
+    let edits = changes.edits();
+    let next = edits.partition_point(|e| e.at.end <= m.start);
+    edits.get(next).is_none_or(|e| e.at.start >= m.end)
 }
 
 /// Maps the match through `changes`, excluding text inserted at either edge.
@@ -393,14 +412,15 @@ impl Frame {
     fn map(&mut self, changes: &ChangeSet) {
         match self.other_end {
             Some(other) => {
-                let m = map_match(&(other.min(self.point)..other.max(self.point)), changes);
+                let old = other.min(self.point)..other.max(self.point);
+                let m = map_match(&old, changes);
                 let (point, other) = if other <= self.point {
                     (m.end, m.start)
                 } else {
                     (m.start, m.end)
                 };
                 self.point = point;
-                self.other_end = Some(other);
+                self.other_end = untouched(&old, changes).then_some(other);
             }
             None => self.point = changes.map(self.point, Assoc::Before),
         }
@@ -413,14 +433,20 @@ impl Frame {
             }
         }
         for cursor in &mut self.others.cursors {
+            let matched = cursor.matched.is_some();
             cursor.map(changes);
+            if matched && cursor.matched.is_none() {
+                self.others.hits = self.others.hits.saturating_sub(1);
+            }
         }
     }
 
     fn clamp(&mut self, text: &Text) {
         let inside = |p: Pos| inside(text, p);
         self.point = inside(self.point);
-        self.other_end = self.other_end.map(inside);
+        // The change log expired. Keep positions, but no saved spans are safe.
+        self.other_end = None;
+        self.others.hits = 0;
         self.origin = inside(self.origin);
         self.toggle_origin = self.toggle_origin.map(inside);
         self.barrier = inside(self.barrier);
@@ -926,7 +952,7 @@ fn start_in(
     let region = match block {
         Some(block) => single_row(source.text(), block),
         None if matches!(scoped, SearchStart::Repeat(_)) => None,
-        None => active_region(sels, sels.primary()),
+        None => crate::mark::active_range(sels),
     };
     let disjoint = block.is_some() && region.is_none();
     if disjoint && (!matches!(scoped, SearchStart::Buffer) || replay) {
@@ -1780,7 +1806,10 @@ fn end(cx: &mut Cx<'_>, how: End) -> Option<Ended> {
     let s = searches.session.take()?;
     let top = &s.current;
     let at_match = !matches!(how, End::Cancel | End::Abandon);
-    if at_match && !top.query.text.is_empty() {
+    // The query can be seeded directly from a selection. Keep decrypted text
+    // out of both the repeat command and the persistent search history.
+    let retain = at_match && ed.buffers.get(s.buffer).is_some_and(|b| !b.is_decrypted());
+    if retain && !top.query.text.is_empty() {
         let forward = if how == End::Repeat {
             searches
                 .accepted
@@ -1791,7 +1820,7 @@ fn end(cx: &mut Cx<'_>, how: End) -> Option<Ended> {
         };
         searches.accepted = Some(Rc::new(AcceptedSearch::at_end(&s, forward)));
     }
-    if at_match && how != End::Repeat {
+    if retain && how != End::Repeat {
         remember(cx, &top.query.text, top.query.regexp);
     }
     let ed = cx.editor();
@@ -1831,14 +1860,17 @@ fn end(cx: &mut Cx<'_>, how: End) -> Option<Ended> {
         // A new search replaces this one and inherits its origin.
         End::Abandon => {}
     }
+    let primary = top.matched();
     if s.select_match
         && matches!(how, End::Done | End::Repeat)
-        && let Some(m) = top.matched()
+        && top.found == Found::Yes
+        && (primary.is_some() || top.others.cursors.iter().any(|c| c.matched.is_some()))
         && let Some(v) = ed.views.get_mut(s.view).filter(|v| v.buffer == s.buffer)
     {
         let mut snapshot = v.sels.snapshot();
         let selection = |range: &Range<Pos>| crate::cursors::region_selection(range, true);
-        snapshot.sels = std::iter::once(selection(&m))
+        let head = primary.as_ref().map_or(Selection::at(top.point), selection);
+        snapshot.sels = std::iter::once(head)
             .chain(
                 top.others
                     .cursors
@@ -1907,9 +1939,9 @@ fn clear_prompt(ed: &mut Editor, frame: FrameId) {
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     install_options(reg)?;
-    reg.face(CURRENT_FACE, palette_face(Some("bg0"), Some("fg0")));
-    reg.face(LAZY_FACE, palette_face(Some("fg0"), Some("quartz0")));
-    reg.face(SCOPE_FACE, palette_face(None, Some("bg1")));
+    reg.face(CURRENT_FACE, palette_face(Some("bg"), Some("fg")));
+    reg.face(LAZY_FACE, palette_face(Some("fg"), Some("fg-dim")));
+    reg.face(SCOPE_FACE, palette_face(None, Some("bg-alt")));
     let failing_tag = FaceSpec {
         inherit: smallvec::smallvec![
             ensure_face(reg.editor(), FAILING_FACE),

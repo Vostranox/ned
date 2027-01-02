@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc
 
 local t = ned.test
@@ -27,8 +27,14 @@ r.run "git.tag_prune"
 r.answer("Prune tags using remote", "")
 r.shows "Delete the 1 tags on origin"
 t.keys "y"
-r.echoes "Queued git push"
+
+-- The command's progress indicator can replace the queue notice in the echo area.
+r.eventually(function()
+  return (t.buffer("Messages") or ""):find("Queued git push", 1, true)
+end, "the push queues behind the linked worktree's fetch")
+
 assert(os.remove(r.top .. "/waiting"))
 r.idle()
+t.expect_messages("refs/tags/received now exists locally")
 local tag = "refs/tags/received"
 t.eq(r.git("rev-parse", tag), r.git("-C", "../origin.git", "rev-parse", tag), "the fetched tag stays")

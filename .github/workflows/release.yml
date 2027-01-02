@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 name: release
 
@@ -116,11 +116,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libfontconfig-dev libwayland-dev \
             libxkbcommon-dev libdbus-1-dev zstd desktop-file-utils
-      - name: Zig 0.16.0
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-          use-cache: false
       - name: Toolchain 1.99.0
         run: |
           rustup toolchain install 1.99.0 --profile minimal --component clippy,rustfmt
@@ -226,58 +221,16 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
           PRIVATE: ${{ github.event.repository.private }}
-          # Quote the path for Exec, then escape it for the desktop file and finally for sed's replacement.
           NOTES: |
-            On Linux, unpack the archive and run `sha256sum -c SHA256SUMS` in its directory.
-            From there, install ned, its launcher and Open With support using GNU cp, GNU sed and
-            `desktop-file-utils`. This replaces existing ned links in `~/.local/bin` and leaves
-            their targets alone.
+            Download the archive for your system and extract it. Choose `x86_64` for Intel or AMD and `aarch64` for ARM64, including Apple silicon.
 
-            ```sh
-            (
-              set -e
-              prefix="$HOME/.local"
-              data="$prefix/share"
-              case "${XDG_DATA_HOME-}" in /*) data="$XDG_DATA_HOME" ;; esac
-              mkdir -p "$prefix/bin" "$prefix/share/ned" "$data/icons" "$data/applications"
-              cp -R --remove-destination bin/. "$prefix/bin/"
-              cp -R --remove-destination share/ned/. "$prefix/share/ned/"
-              cp -R --remove-destination share/icons/. "$data/icons/"
-              cp --remove-destination share/applications/ned.desktop "$data/applications/"
-              case "$prefix" in
-                *[%=]*) ;;
-                *)
-                  exe=$(printf '%s' "$prefix/bin/ned" |
-                    sed -z 's/[\\"`$]/\\&/g; s/\\/\\\\/g; s/\n/\\n/g; s/[\\&|]/\\&/g')
-                  sed -i "s|^Exec=ned |Exec=\"$exe\" |" "$data/applications/ned.desktop"
-                  ;;
-              esac
-              update-desktop-database "$data/applications"
-            )
-            ```
+            | System | Start ned |
+            | --- | --- |
+            | Linux | Run `./bin/ned` from the extracted folder. |
+            | Windows | Open `ned-editor.exe`. |
+            | macOS 13+ | Drag `ned.app` to Applications and open it. |
 
-            If your home directory contains `%` or `=`, the launcher uses the desktop session’s
-            `PATH`. Put `$HOME/.local/bin` before any other copy of ned in that session’s `PATH`
-            and log in again.
-
-            `ned` starts the `ned-editor` beside it. Built on Ubuntu 24.04, it needs
-            glibc 2.39 or newer, fontconfig and a Vulkan driver, under Wayland or X11. The grammars ned
-            does not build in (regular expressions, HLSL, Slang, comment tags) are compiled on first use
-            from `share/ned/grammars/`, which needs a C compiler (`cc`). `THIRD_PARTY-LICENSES.md` holds
-            the licences of the code ned is built with.
-
-            Windows: a portable zip, nothing to install. Compare `Get-FileHash` of the download with its
-            `.sha256` file, unpack it anywhere and start `ned-editor.exe`; `SHA256SUMS` inside lists every
-            file's checksum. `.\ned --register` in that folder adds ned to "Open with", the Start menu and
-            your Path, without admin rights (`ned --unregister` undoes it). ned is not signed yet, so
-            SmartScreen may stop the first start: choose More info, then Run anyway.
-
-            macOS: the zip holds `ned.app`, for macOS 13 and later. It is signed ad hoc but not
-            notarized, so Gatekeeper stops the first start. Drag `ned.app` to Applications, right-click
-            it and choose Open, then Open again (on macOS 15 and later: Open Anyway in System Settings,
-            Privacy & Security), or clear the quarantine with
-            `xattr -dr com.apple.quarantine /Applications/ned.app`. Run the command `server.link_cli` in ned
-            to put `ned` on your `PATH`.
+            [First launch, checksums and optional setup](${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.version.outputs.tag }}/.github/INSTALL.md)
         run: |
           set -o pipefail
           ls -l assets

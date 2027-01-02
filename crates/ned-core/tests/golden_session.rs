@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Session format, recovery and interrupted restores across editor restarts.
 
@@ -1684,6 +1684,9 @@ fn a_failed_first_stat_does_not_replace_a_file_read_from_disk_with_recovery_text
         error: io::ErrorKind,
     }
     impl Vfs for LateFile {
+        fn lstat(&self, p: &Path) -> BoxFuture<'_, io::Result<Stat>> {
+            self.vfs.lstat(p)
+        }
         fn stat(&self, p: &Path) -> BoxFuture<'_, io::Result<Stat>> {
             if p == self.file && self.first.swap(false, Ordering::SeqCst) {
                 let error = self.error;

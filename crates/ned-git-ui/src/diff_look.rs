@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Decorate visible Git diffs without changing the patch text. As in Zed, highlight each side
 //! using the whole file when possible because a hunk can start inside a string or block comment.
@@ -226,16 +226,16 @@ impl LookFaces {
             removed_line: reg.face("git-diff-removed-line", bg(palette("bg-red"))),
             refine_added: reg.face("git-diff-refine-added", bg(strong_green)),
             refine_removed: reg.face("git-diff-refine-removed", bg(strong_red)),
-            line_number: reg.face("git-diff-line-number", fg("quartz0")),
-            hunk_rule: reg.face("git-diff-hunk-rule", fg("bg4")),
+            line_number: reg.face("git-diff-line-number", fg("fg-dim")),
+            hunk_rule: reg.face("git-diff-hunk-rule", fg("bg-emphasis")),
             function: reg.face(
                 "git-diff-function",
                 FaceSpec {
                     weight: Some(Weight(700)),
-                    ..fg("quartz1")
+                    ..fg("cyan")
                 },
             ),
-            hunk_context: reg.face("git-diff-hunk-context", fg("quartz1")),
+            hunk_context: reg.face("git-diff-hunk-context", fg("cyan")),
             stat_added: shared(reg, "git-diffstat-added", fg("green")),
             stat_removed: shared(reg, "git-diffstat-removed", fg("red")),
             // The merge-conflicts mode defines them (ned-edit), whichever unit installs first.

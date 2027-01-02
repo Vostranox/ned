@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-use super::layout::{DESKTOP, Inputs};
+use super::layout::{DESKTOP, INSTALLER, Inputs};
 use crate::repo::Repo;
 use crate::testdir::TestDir;
 
@@ -34,8 +34,10 @@ pub fn fake_inputs(dir: &TestDir) -> Inputs {
     );
     dir.write(&root.join("docs/legal/LICENSES/MIT.txt"), "MIT\n");
     let repo = Repo::locate().unwrap();
-    let entry = std::fs::read_to_string(repo.path(DESKTOP)).unwrap();
-    dir.write(&root.join(DESKTOP), &entry);
+    for path in [DESKTOP, INSTALLER] {
+        let entry = std::fs::read_to_string(repo.path(path)).unwrap();
+        dir.write(&root.join(path), &entry);
+    }
     for name in ["keys", "modal", "moving", "my-scheme"] {
         let path = format!("examples/keys/{name}.lua");
         let source = std::fs::read_to_string(repo.path(&path)).unwrap();

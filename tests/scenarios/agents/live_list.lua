@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: term
 -- Previewing a live terminal leaves its size and the source selection intact.
 
@@ -101,6 +101,14 @@ t.keys "y"
 t.settle()
 t.eq(t.lua(([[ return ned.buffer.get(%q) ~= nil and ned.buffer.get(%q) == nil and ned.buffer.get(%q) ~= nil ]])
   :format(first, second, keep)), true, "close finished only affected the filtered entries")
+t.keys "1 k"
+t.settle()
+t.ok(t.screen():find("Kill terminal " .. first .. "?", 1, true), t.screen())
+restart_first()
+t.keys "y"
+t.settle()
+t.expect_echo "That Live entry has closed or restarted"
+t.ok(t.buffer(first) ~= nil, "the answer for the exited terminal cannot close its replacement")
 t.keys "1 m"
 t.settle()
 restart_first()

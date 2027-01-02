@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-//! Identify the agent in a terminal's foreground job. For generic runtimes use the script
-//! path, ignoring evaluated code and module names.
+//! Identify the agent in a terminal's foreground job. Use script paths for generic runtimes.
+//! The two Hermes installer launchers have distinct Python signatures.
 
 use std::ffi::OsString;
 
@@ -98,6 +98,9 @@ pub fn identify(argv: &[OsString], known: &dyn Fn(&str) -> Option<String>) -> Op
     let words: Vec<String> = argv.iter().map(|w| w.to_string_lossy().into_owned()).collect();
     let first = words.first()?;
     let name = lookup_name(first);
+    if python(&name) && hermes_launcher(&words[1..]) {
+        return Some("hermes".to_owned());
+    }
     if generic(&name) {
         return script(&name, &words).and_then(|token| from_token(&token, known));
     }
@@ -169,6 +172,66 @@ fn python(name: &str) -> bool {
                 .split('.')
                 .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
     })
+}
+
+/// Match the installer setup and interactive entry point from herdr #4910 and #5068.
+/// The repair routine can change independently of the interactive launcher.
+fn hermes_launcher(args: &[String]) -> bool {
+    let [isolation, flag, source, rest @ ..] = args else {
+        return false;
+    };
+    if isolation != "-I"
+        || flag != "-c"
+        || matches!(
+            rest.first().map(String::as_str),
+            Some("--run-module" | "--print-runtime-command")
+        )
+    {
+        return false;
+    }
+    let mut lines = source.lines();
+    if lines.next() != Some("import os, re, sys")
+        || lines.next_back() != Some("sys.exit(main())")
+        || lines.next_back() != Some(r"sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])")
+        || lines.next_back() != Some("from hermes_cli.main import main")
+    {
+        return false;
+    }
+    let mut setup = lines.peekable();
+    let repair = setup
+        .next_if(|line| {
+            line.strip_prefix("import contextlib, hashlib, io, pathlib, shutil, subprocess")
+                .is_some_and(|tail| tail.is_empty() || tail.starts_with(", "))
+        })
+        .is_some();
+    if setup.next() != Some("os.environ.pop('PYTHONHOME', None)")
+        || setup.next() != Some("os.environ.pop('PYTHONPATH', None)")
+    {
+        return false;
+    }
+    let Some(root) = setup
+        .next()
+        .and_then(|line| line.strip_prefix("sys.path.insert(0, '")?.strip_suffix("')"))
+    else {
+        return false;
+    };
+    if !root.starts_with('/') || root.contains(['\'', '\\', '\r']) {
+        return false;
+    }
+    let (start, bootstrap) = if repair {
+        ("def _hermes_closure_repair():", "    import hermes_bootstrap")
+    } else {
+        (
+            "if sys.argv[1:2] == ['--print-runtime-command']: sys.dont_write_bytecode = True",
+            "import hermes_bootstrap",
+        )
+    };
+    let print = format!("    print_runtime_command(Path('{root}'), sys.argv[2:])");
+    setup.next() == Some(start)
+        && setup.any(|line| line == "if sys.argv[1:2] == ['--print-runtime-command']:")
+        && setup.any(|line| line == print)
+        && setup.any(|line| line == bootstrap)
+        && setup.any(|line| line == "if sys.argv[1:2] == ['--run-module']:")
 }
 
 fn script(name: &str, argv: &[String]) -> Option<String> {
@@ -275,6 +338,63 @@ mod tests {
         assert_eq!(of(&["sh", "--", "claude"]).as_deref(), Some("claude"));
         assert_eq!(of(&["node", "-e", "1"]), None);
         assert_eq!(of(&[]), None);
+    }
+
+    #[test]
+    fn only_the_interactive_hermes_installers_identify_python_code() {
+        let python = "/tools/python3.14";
+        for repair in [false, true] {
+            let (imports, setup, bootstrap) = if repair {
+                (
+                    "import contextlib, hashlib, io, pathlib, shutil, subprocess, warnings\n",
+                    "def _hermes_closure_repair():\n    pass",
+                    "if True:\n    import hermes_bootstrap",
+                )
+            } else {
+                (
+                    "",
+                    "if sys.argv[1:2] == ['--print-runtime-command']: sys.dont_write_bytecode = True",
+                    "import hermes_bootstrap",
+                )
+            };
+            let source = format!(
+                r"import os, re, sys
+{imports}os.environ.pop('PYTHONHOME', None)
+os.environ.pop('PYTHONPATH', None)
+sys.path.insert(0, '/opt/my install')
+{setup}
+if sys.argv[1:2] == ['--print-runtime-command']:
+    print_runtime_command(Path('/opt/my install'), sys.argv[2:])
+{bootstrap}
+if sys.argv[1:2] == ['--run-module']:
+    pass
+from hermes_cli.main import main
+sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])
+sys.exit(main())
+"
+            );
+            assert_eq!(
+                of(&[python, "-I", "-c", &source, "--resume", "a"]).as_deref(),
+                Some("hermes")
+            );
+            for helper in ["--run-module", "--print-runtime-command"] {
+                assert_eq!(of(&[python, "-I", "-c", &source, helper]), None);
+            }
+            for other in [
+                source.replace("hermes_bootstrap", "another_tool"),
+                source.replace("sys.exit(main())", "sys.exit(0)"),
+                source.replacen("/opt/my install", "/other", 1),
+                format!("# example\n{source}"),
+            ] {
+                assert_eq!(of(&[python, "-I", "-c", &other]), None);
+            }
+            assert_eq!(of(&[python, "-c", &source]), None);
+            assert_eq!(of(&["sh", "-I", "-c", &source]), None);
+        }
+        assert_eq!(
+            of(&[python, "-I", "-c", "from hermes_cli.main import main\nmain()"]),
+            None
+        );
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Preview undo states without adding history entries. An edit or undo outside
 //! the popup resets the state that Quit restores.
@@ -95,6 +95,8 @@ struct Seen {
     made: usize,
     nodes: usize,
     current: NodeIx,
+    // An outside undo and redo can return to the same node between popup commands.
+    version: ned_base::Version,
 }
 
 impl Seen {
@@ -103,6 +105,7 @@ impl Seen {
             made: tree.len(),
             nodes: tree.node_count(),
             current: tree.current(),
+            version: tree.last_version(),
         }
     }
 }
@@ -1475,7 +1478,7 @@ fn register_faces(reg: &mut Registrar<'_>) {
         DIFF_HIGHLIGHT_FACE,
         FaceSpec {
             inherit: smallvec::smallvec![highlight],
-            ..palette_face(Some("niagara2"), None)
+            ..palette_face(Some("accent"), None)
         },
     );
     let saved = reg.face(SAVED_FACE, palette_face(Some("green"), None));

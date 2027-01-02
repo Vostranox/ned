@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A shell-launched session lasts while the agent occupies the shell. A dedicated terminal
 //! keeps its result until the buffer closes or the program restarts.
@@ -44,7 +44,7 @@ use crate::arbiter::{self, View, Views};
 use crate::claude::hooks;
 use crate::composer::AgentChoice;
 use crate::git::Place;
-use crate::session::{AgentSession, AgentState, StateSource, Surface, WaitFor};
+use crate::session::{AgentSession, AgentState, ResumeSpec, StateSource, Surface, WaitFor};
 use crate::{context, detect, first_prompt, list, list_buffer, notify, resume};
 
 /// Delay before passive viewing acknowledges a wait or error.
@@ -64,7 +64,7 @@ pub const EXITED: &str = "agent.exited";
 const KILL_GRACE: Duration = Duration::from_millis(1500);
 
 ned_core::declare_options! {
-    /// The default agent to start, by its label (`claude`, `codex`, …).
+    /// The agent to start by default. Use its key (for example, `codex`), even if you set a different display label.
     pub DEFAULT_KIND: Arc<str> = "agents.default", default Arc::from("claude"), scopes GLOBAL | PROJECT;
     /// The terminal command to run when starting the default agent without a prefix.
     /// Use a prefix to choose its ACP conversation instead.
@@ -82,7 +82,7 @@ ned_core::declare_options! {
     pub EXECUTABLES: BTreeMap<Arc<str>, Arc<str>> = "agents.executables", default BTreeMap::new(),
         scopes GLOBAL,
         example BTreeMap::from([(Arc::from("claude"), Arc::from("~/.claude/local/claude"))]);
-    /// Where a new agent's terminal shows: `window` (the selected window), `popup` or `tab`.
+    /// Show a new agent's terminal or ACP conversation in `window` (the selected window), `popup` or `tab`.
     pub PLACEMENT: Arc<str> = "agents.placement", default Arc::from("window"), scopes GLOBAL | PROJECT,
         type ned_core::option::OptType::Enum(Arc::from([Arc::from("window"), Arc::from("popup"), Arc::from("tab")]));
     /// Ask which agent to start, including when sending context starts one.
@@ -184,7 +184,7 @@ pub(crate) fn name_of(ed: &Editor, id: SessionId) -> Option<String> {
     session_ref(ed, id).map(|s| s.name(ed))
 }
 
-/// The checkpoint namespace is chosen once, before any asynchronous write.
+/// The checkpoint namespace is chosen once per conversation, before any asynchronous write.
 pub(crate) fn checkpoint_key(ed: &Editor, id: SessionId) -> Option<Arc<str>> {
     let entry = hub(ed)?.sessions.get(id)?;
     Some(Arc::clone(entry.checkpoint_key.get_or_init(|| {
@@ -348,7 +348,13 @@ pub(crate) fn start_with_names(
         },
     )?;
     let project = spec.project.or_else(|| project_of(cx.editor(), &spec.cwd));
-    Ok(launched(cx, b, kind, project, spec.cwd))
+    // Keep the original command for resume detection even with an executable override.
+    let command = ResumeSpec {
+        argv: spec.argv,
+        cwd: spec.cwd,
+    };
+    resume::remember_command(cx.editor(), b, &kind, &command);
+    Ok(launched(cx, b, kind, project, command.cwd))
 }
 
 pub(crate) fn command(ed: &Editor, spec: &AgentSpec) -> Result<(Arc<str>, Vec<OsString>), CmdError> {
@@ -382,6 +388,7 @@ pub(crate) fn launched(
         entry.own_terminal = true;
     }
     first_prompt::open(cx, id);
+    resume::link_command(cx, id, b);
     id
 }
 
@@ -737,6 +744,7 @@ pub fn link_native(cx: &mut Cx<'_>, id: SessionId, native_id: &str) {
 
 /// Changing the native session invalidates the previous session's last reply.
 fn set_native(cx: &mut Cx<'_>, id: SessionId, native_id: &str) {
+    let now = cx.services().clock.now();
     let Some(entry) = entry_mut(cx.editor(), id) else {
         return;
     };
@@ -748,12 +756,54 @@ fn set_native(cx: &mut Cx<'_>, id: SessionId, native_id: &str) {
     if !matches!(s.surface, Surface::Acp(_)) {
         s.resume = resume::spec(&s.kind, native_id, entry.cwd.as_deref().or(s.project.as_deref()));
     }
+    // An idle prompt in a different conversation cannot finish the previous turn.
+    // Keep turn and request numbers monotonic for clients of this terminal.
+    let previous = s.state;
+    let switched = replaced
+        && matches!(s.surface, Surface::Terminal(_))
+        && entry.views.get(StateSource::Process).is_none();
+    if switched {
+        // Invalidate outstanding reviews even if the new conversation has no prompt yet.
+        entry.prompt += 1;
+        if let Some(cancel) = entry.awaiting_checkpoint.take() {
+            cancel.cancel();
+        }
+        entry.checkpoint_key.take();
+        entry.checkpoint_roots.clear();
+        s.checkpoints.clear();
+        entry.views = Views::default();
+        entry.awaiting_screen = false;
+        s.state = AgentState::Unknown;
+        s.source = None;
+        s.wait_for = None;
+        s.request_id = None;
+        s.reason = None;
+        s.since = now;
+        s.seen = true;
+    }
     let session = s.clone();
+    if switched && let Surface::Terminal(b) = session.surface {
+        if let Some(timer) = entry.seen_timer.take() {
+            cx.editor().timers.cancel(timer);
+        }
+        resume::restore_review(cx, id, native_id);
+        clear_cancel_activity(cx.editor(), id);
+        context::forget(cx.editor(), id);
+        list::forget(cx.editor(), id);
+        detect::session_changed(cx, b);
+    }
     if replaced {
         hooks::forget_reply(cx.editor(), id);
     }
+    if matches!(session.surface, Surface::Terminal(_)) {
+        ned_core::session::record::changed(cx);
+    }
     emit(cx, SESSION_CHANGED, &session, None);
-    list_buffer::changed(cx);
+    if switched && previous != session.state {
+        announce(cx, &session, previous);
+    } else {
+        list_buffer::changed(cx);
+    }
 }
 
 pub(crate) fn cwd(ed: &Editor, id: SessionId) -> Option<&Path> {
@@ -927,8 +977,21 @@ pub(crate) fn checkpoint_roots(ed: &Editor, id: SessionId, picking: bool) -> Opt
     Some(others.chain(project).cloned().collect())
 }
 
+/// A capture or history lookup can finish after its terminal switched conversations.
+fn checkpoint_entry<'a>(ed: &'a mut Editor, id: SessionId, at: &CheckpointRef) -> Option<&'a mut Entry> {
+    let entry = entry_mut(ed, id)?;
+    if matches!(entry.session.surface, Surface::Terminal(_))
+        && let Some(native) = &entry.session.native_id
+        && native != &at.session
+        && entry.checkpoint_key.get() != Some(&at.session)
+    {
+        return None;
+    }
+    Some(entry)
+}
+
 pub(crate) fn remember_worktree(ed: &mut Editor, id: SessionId, at: &CheckpointRef, root: &Path) {
-    if let Some(entry) = entry_mut(ed, id) {
+    if let Some(entry) = checkpoint_entry(ed, id, at) {
         entry
             .checkpoint_roots
             .insert(at.worktree.clone(), root.to_owned());
@@ -989,7 +1052,7 @@ pub(crate) fn review_base(ed: &Editor, id: SessionId) -> Result<CheckpointRef, C
 }
 
 pub(crate) fn set_review_base(cx: &mut Cx<'_>, id: SessionId, at: &CheckpointRef) {
-    if let Some(entry) = entry_mut(cx.editor(), id) {
+    if let Some(entry) = checkpoint_entry(cx.editor(), id, at) {
         entry.lookup_review_base = false;
         entry.review_base = Some(at.clone());
         acp::sessions::remember_review_base(cx, id, at);
@@ -998,7 +1061,7 @@ pub(crate) fn set_review_base(cx: &mut Cx<'_>, id: SessionId, at: &CheckpointRef
 
 /// Returning to an earlier tree moves its checkpoint to the end.
 pub fn record_checkpoint(cx: &mut Cx<'_>, id: SessionId, checkpoint: CheckpointRef) {
-    if let Some(entry) = entry_mut(cx.editor(), id) {
+    if let Some(entry) = checkpoint_entry(cx.editor(), id, &checkpoint) {
         entry.awaiting_checkpoint = None;
         let checkpoints = &mut entry.session.checkpoints;
         if checkpoints.last() == Some(&checkpoint) {
@@ -1998,7 +2061,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "agents.cancel",
-            "Stop an adapter installation, an agent start, a login or the current agent's turn. In an ACP conversation, return waiting text and its attachments to an empty prompt.",
+            "Stop an adapter installation, startup, login, a setting change or the current turn. Dismiss pending ACP questions. Queued drafts and their attachments return to an empty prompt or to prompt history.",
             Handler::Async(|core, inv, _| Box::pin(cancel_command(core, inv))),
         ),
         (
@@ -2145,6 +2208,60 @@ mod checkpoint_tests {
             };
             assert!(session_key(cx.editor(), next).is_err());
             assert!(!owns(cx.editor(), next, &numeric));
+        });
+    }
+
+    #[test]
+    fn changing_conversations_in_one_terminal_retires_the_previous_turn() {
+        use AgentState::{Blocked, Done, Error, Idle, Unknown, Working};
+
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let b = cx.editor().buffers.by_name("scratch").expect("scratch");
+            for state in [Working, Blocked, Error, Done] {
+                let id = attach(cx, b, "claude".into());
+                let old = StateReport {
+                    session: id,
+                    source: StateSource::Hooks,
+                    state,
+                    reason: Some("old turn".into()),
+                };
+                report(cx, old).expect("previous turn");
+                list::note_prompt(cx, id, "old task");
+                link_native(cx, id, "first");
+                link_native(cx, id, "first");
+                assert_eq!(state_of(cx.editor(), id), Some(state));
+                assert_eq!(list::prompted(cx.editor(), id).as_deref(), Some("old task"));
+                let turn = session_ref(cx.editor(), id).expect("session").turn;
+
+                link_native(cx, id, "second");
+                let new = session_ref(cx.editor(), id).expect("new conversation");
+                assert_eq!(new.state, Unknown);
+                assert_eq!(new.turn, turn);
+                assert!(new.seen && new.reason.is_none() && new.wait_for.is_none());
+                assert!(list::prompted(cx.editor(), id).is_none());
+                let prompt = StateReport {
+                    session: id,
+                    source: StateSource::Screen,
+                    state: Idle,
+                    reason: None,
+                };
+                report(cx, prompt.clone()).expect("ready");
+                assert_eq!(state_of(cx.editor(), id), Some(Idle));
+                report(
+                    cx,
+                    StateReport {
+                        state: Working,
+                        ..prompt.clone()
+                    },
+                )
+                .expect("new turn");
+                report(cx, prompt).expect("finished");
+                let new = session_ref(cx.editor(), id).expect("new conversation");
+                assert_eq!(new.state, Done);
+                assert_eq!(new.turn, turn + 1);
+                ended(cx, id, None);
+            }
         });
     }
 

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Run a shell command in a popup terminal that starts in copy mode.
 
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use ned_base::{BufferId, KeymapId, ModeId, StateId};
+use ned_base::{BufferId, CancelToken, KeymapId, ModeId, StateId};
 use ned_core::command::StaticPlace;
 use ned_core::command::args::{ArgValue, Args};
 use ned_core::command::invocation::Invocation;
@@ -18,14 +19,16 @@ use ned_core::mode::{Detect, ModeDef, ModeKind};
 use ned_core::project::root::find_root;
 use ned_core::prompt::{SHELL_MAP, dir_pivot};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::shell::ASYNC_SHELL_PROMPT_MAP;
+use ned_core::shell::{ASYNC_SHELL_PROMPT_MAP, input};
 use ned_core::value::Value;
 use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Cx, Editor, Handler};
 use ned_display::TermState;
+use ned_vt::TerminalBackend;
 use smallvec::SmallVec;
 
-use crate::api::text_field;
+use crate::api::{read_range, text_field};
 use crate::manager::{self, Placement, TermKind, TermSpec};
+use crate::record::TerminalShared;
 use crate::state::{COPY, TERM_MODE};
 
 pub const SHELL_OUTPUT_MODE: &str = "shell-output";
@@ -98,6 +101,60 @@ fn ended_async_shell(ed: &Editor) -> Option<BufferId> {
     })
 }
 
+/// Read the program's question at its live cursor, even while browsing earlier output.
+/// Limit the scan of a wrapped prompt to keep the grid lock short.
+fn asks_password(shared: &TerminalShared) -> bool {
+    const QUESTION_ROWS: u32 = 16;
+
+    let question = shared.with_backend(|vt| {
+        let last = vt.cursor().row;
+        let mut first = last;
+        while first > last.saturating_sub(QUESTION_ROWS - 1)
+            && vt.row_facts(first).is_ok_and(|row| row.wrap_continuation)
+        {
+            first -= 1;
+        }
+        read_range(
+            first..last.saturating_add(1),
+            &CancelToken::never(),
+            |rows, out| vt.read_plain_rows(rows, true, out),
+        )
+    });
+    // If the question could not be read, keep the answer private.
+    question.map_or(true, |text| input::asks_password(&text))
+}
+
+fn send_input(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'static, CmdResult> {
+    Box::pin(async move {
+        let shared = core.read(|r| {
+            let ed = r.editor();
+            if !manager::entry(ed, inv.buffer).is_some_and(|entry| entry.spec.kind == TermKind::AsyncShell) {
+                return Err(CmdError::user(
+                    "Select the output of a running async shell command",
+                ));
+            }
+            manager::live(ed, inv.buffer)
+        })??;
+        let job = shared.job_handle().ok_or(CmdError::Cancelled)?;
+        let reader = job.clone();
+        let checked = Cell::new(None);
+        let watching = Arc::clone(&shared);
+        let hidden = move || {
+            let seq = Some(watching.content_seq());
+            reader.hidden_input() || (checked.replace(seq) != seq && asks_password(&watching))
+        };
+        let (line, masked) =
+            input::read_line(&core, &inv, "shell-input", hidden(), move |_| hidden()).await?;
+
+        // The command may have exited or restarted in the same popup while the user was answering.
+        let current = core.read(|r| manager::live(r.editor(), inv.buffer))??;
+        if !Arc::ptr_eq(&shared, &current) {
+            return Err(CmdError::Cancelled);
+        }
+        input::write_line(&core, job, &line, masked)
+    })
+}
+
 fn shell_output_mode(owner: ned_base::UnitId, term: ModeId, copy: StateId) -> ModeDef {
     ModeDef {
         id: ModeId(0),
@@ -115,7 +172,10 @@ fn shell_output_mode(owner: ned_base::UnitId, term: ModeId, copy: StateId) -> Mo
         teardown: None,
         globalize: None,
         owner,
-        doc: Arc::from("The output of an async shell command: a terminal in copy state that follows it."),
+        doc: Arc::from(
+            "Follow an async shell command in terminal copy state. Use \\<shell-output>\\[shell.send_input] \
+             to answer a question or \\<terminal-copy>\\[terminal.char_mode] to type directly.",
+        ),
     }
 }
 
@@ -164,13 +224,22 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.mode(shell_output_mode(owner, term, copy))?;
     reg.command(CommandDef::anywhere(
         "shell.async_project",
-        "Run a shell command in the project root, its output in a terminal popup. The prompt starts with the primary selection.",
+        "Run a shell command in the project root, its output in a terminal popup. The prompt starts with \
+         the primary selection. Use \\<shell-output>\\[shell.send_input] to answer the program.",
         Handler::Async(|core, inv, _: Args| async_shell(core, inv, Root::Project)),
     ))?;
     reg.command(CommandDef::anywhere(
         "shell.async_here",
-        "Run a shell command in this buffer's directory, its output in a terminal popup. The prompt starts with the primary selection.",
+        "Run a shell command in this buffer's directory, its output in a terminal popup. The prompt starts \
+         with the primary selection. Use \\<shell-output>\\[shell.send_input] to answer the program.",
         Handler::Async(|core, inv, _: Args| async_shell(core, inv, Root::Here)),
+    ))?;
+    reg.command(CommandDef::at(
+        StaticPlace::Modes(&[SHELL_OUTPUT_MODE]),
+        "shell.send_input",
+        "Send a line to the async shell command in this popup, staying in copy state. Password prompts \
+         mask the answer. Use \\<terminal-copy>\\[terminal.char_mode] to type directly.",
+        Handler::Async(send_input),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::Internal,

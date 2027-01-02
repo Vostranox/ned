@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Track terminal styles and links in output offsets so redraws replace them with the text.
 //! Split runs at newlines to bound the viewport decorator's search.
@@ -209,7 +209,7 @@ fn face_of(ed: &mut Editor, style: Style) -> Option<FaceId> {
 pub(crate) fn spec_of(style: Style) -> FaceSpec {
     let (mut fg, mut bg) = (color_of(style.fg), color_of(style.bg));
     if style.inverse {
-        let swapped_fg = bg.unwrap_or_else(|| ColorRef::Palette(Arc::from("bg1")));
+        let swapped_fg = bg.unwrap_or_else(|| ColorRef::Palette(Arc::from("bg-alt")));
         let swapped_bg = fg.unwrap_or_else(|| ColorRef::Palette(Arc::from(FOREGROUND)));
         (fg, bg) = (Some(swapped_fg), Some(swapped_bg));
     }

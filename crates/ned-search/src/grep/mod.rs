@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 pub mod options;
 pub mod sink;
@@ -12,8 +12,8 @@ use std::sync::{Arc, OnceLock};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, sinks};
 use ignore::{DirEntry, ParallelVisitor, ParallelVisitorBuilder, WalkState};
 use ned_base::{CancelToken, CpuBudget};
-use ned_platform::fs::FileId;
 use ned_platform::fs::local::{file_id, path_id};
+use ned_platform::fs::{FileId, Stat};
 use ned_text::Text;
 
 pub use options::{GrepOptions, USER_GLOBS};
@@ -50,11 +50,56 @@ pub fn grep_with_unsaved(
     cancel: &CancelToken,
     out: &(dyn Fn(GrepBatch) + Sync),
 ) -> Result<(), WalkError> {
-    let unsaved: Vec<Unsaved> = unsaved
+    let unsaved = unsaved
         .iter()
         .take_while(|_| !cancel.is_cancelled())
-        .filter_map(Unsaved::of)
+        .filter_map(|(path, text)| Unsaved::of(path, text, None))
         .collect();
+    grep_files(roots, query, options, unsaved, budget, cancel, Output::Plain(out))
+}
+
+/// Each batch comes from one file. Editable results need the identity of the open file or
+/// the disk baseline of the unsaved text, even if something replaces the path before export.
+pub fn grep_with_sources(
+    roots: &[&Path],
+    query: &GrepQuery,
+    options: &GrepOptions,
+    unsaved: &[(PathBuf, Text, Arc<Stat>)],
+    budget: Option<&CpuBudget>,
+    cancel: &CancelToken,
+    out: &(dyn Fn(GrepBatch, &Arc<Stat>) + Sync),
+) -> Result<(), WalkError> {
+    let unsaved = unsaved
+        .iter()
+        .take_while(|_| !cancel.is_cancelled())
+        .filter_map(|(path, text, stat)| Unsaved::of(path, text, Some(Arc::clone(stat))))
+        .collect();
+    grep_files(
+        roots,
+        query,
+        options,
+        unsaved,
+        budget,
+        cancel,
+        Output::WithStat(out),
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Output<'a> {
+    Plain(&'a (dyn Fn(GrepBatch) + Sync)),
+    WithStat(&'a (dyn Fn(GrepBatch, &Arc<Stat>) + Sync)),
+}
+
+fn grep_files(
+    roots: &[&Path],
+    query: &GrepQuery,
+    options: &GrepOptions,
+    unsaved: Vec<Unsaved>,
+    budget: Option<&CpuBudget>,
+    cancel: &CancelToken,
+    out: Output<'_>,
+) -> Result<(), WalkError> {
     cancel.check().map_err(|_| WalkError::Cancelled)?;
     let Some((first, rest)) = roots.split_first() else {
         return Ok(());
@@ -137,11 +182,11 @@ pub fn grep_text(
         options,
         unsaved: &[],
         cancel,
-        out,
+        out: Output::Plain(out),
         failed: &failed,
         skipped: &skipped,
     };
-    searchers.searcher().search(path, Contents::Text(text));
+    searchers.searcher().search(path, Contents::Text(text, None));
     cancel.check().map_err(|_| WalkError::Cancelled)?;
     match failed.into_inner() {
         Some(e) => Err(WalkError::Regex(e)),
@@ -154,31 +199,50 @@ struct Unsaved {
     id: Option<FileId>,
     real: PathBuf,
     text: Text,
+    stat: Option<Arc<Stat>>,
 }
 
 impl Unsaved {
-    fn of((path, text): &(PathBuf, Text)) -> Option<Unsaved> {
+    fn of(path: &Path, text: &Text, stat: Option<Arc<Stat>>) -> Option<Unsaved> {
         Some(Unsaved {
             id: path_id(path).ok()?,
             real: std::fs::canonicalize(path).ok()?,
             text: text.clone(),
+            stat,
         })
     }
 }
 
 enum Contents<'a> {
     File(std::fs::File),
-    Text(&'a Text),
+    Text(&'a Text, Option<&'a Arc<Stat>>),
 }
 
 impl Contents<'_> {
     fn reader(&self) -> Box<dyn io::Read + '_> {
         match self {
             Contents::File(file) => Box::new(file),
-            Contents::Text(text) => Box::new(TextReader {
+            Contents::Text(text, _) => Box::new(TextReader {
                 chunks: text.chunks(0..text.len()),
                 left: b"",
             }),
+        }
+    }
+
+    fn stat(&self) -> Arc<Stat> {
+        match self {
+            Contents::Text(_, stat) => stat.cloned().unwrap_or_default(),
+            Contents::File(file) => {
+                // A missing stamp must stay unverifiable. Looking up the path could bless a replacement.
+                let Ok(meta) = file.metadata() else {
+                    return Arc::default();
+                };
+                let mut stat = ned_platform::fs::local::stat_of(&meta);
+                if stat.id.is_none() {
+                    stat.id = file_id(file).ok().flatten().filter(|id| id.ino != 0);
+                }
+                Arc::new(stat)
+            }
         }
     }
 }
@@ -219,7 +283,7 @@ struct Searchers<'a> {
     options: &'a GrepOptions,
     unsaved: &'a [Unsaved],
     cancel: &'a CancelToken,
-    out: &'a (dyn Fn(GrepBatch) + Sync),
+    out: Output<'a>,
     failed: &'a OnceLock<RegexError>,
     skipped: &'a parking_lot::Mutex<(usize, String)>,
 }
@@ -238,7 +302,6 @@ impl<'a> Searchers<'a> {
                 .line_number(true)
                 .binary_detection(BinaryDetection::quit(b'\0'))
                 .build(),
-            hits: Vec::new(),
             batches: crate::walk::HitBatches::default(),
         }
     }
@@ -255,11 +318,10 @@ struct FileSearcher<'a> {
     options: &'a GrepOptions,
     unsaved: &'a [Unsaved],
     cancel: &'a CancelToken,
-    out: &'a (dyn Fn(GrepBatch) + Sync),
+    out: Output<'a>,
     failed: &'a OnceLock<RegexError>,
     skipped: &'a parking_lot::Mutex<(usize, String)>,
     searcher: Searcher,
-    hits: Vec<GrepHit>,
     batches: crate::walk::HitBatches,
 }
 
@@ -272,14 +334,6 @@ impl<'a> FileSearcher<'a> {
         skipped.0 += 1;
     }
 
-    fn flush(&mut self) {
-        if !self.hits.is_empty() {
-            (self.out)(GrepBatch {
-                hits: std::mem::take(&mut self.hits),
-            });
-        }
-    }
-
     fn search_path(&mut self, path: &Path) {
         let file = match std::fs::File::open(path) {
             Ok(file) => file,
@@ -289,13 +343,13 @@ impl<'a> FileSearcher<'a> {
             }
         };
         let contents = match self.unsaved_of(path, &file) {
-            Some(text) => Contents::Text(text),
+            Some(u) => Contents::Text(&u.text, u.stat.as_ref()),
             None => Contents::File(file),
         };
         self.search(path, contents);
     }
 
-    fn unsaved_of(&self, path: &Path, file: &std::fs::File) -> Option<&'a Text> {
+    fn unsaved_of(&self, path: &Path, file: &std::fs::File) -> Option<&'a Unsaved> {
         if self.unsaved.is_empty() {
             return None;
         }
@@ -303,7 +357,7 @@ impl<'a> FileSearcher<'a> {
         let mut same = self.unsaved.iter().filter(|u| u.id == id).peekable();
         same.peek()?;
         let real = std::fs::canonicalize(path).ok()?;
-        same.find(|u| u.real == real).map(|u| &u.text)
+        same.find(|u| u.real == real)
     }
 
     fn search(&mut self, path: &Path, contents: Contents<'_>) {
@@ -323,7 +377,17 @@ impl<'a> FileSearcher<'a> {
         }
         let mut shared = None;
         let (query, cancel, max, failed) = (self.query, self.cancel, self.options.max_columns, self.failed);
-        let hits = &mut self.hits;
+        let mut hits = Vec::new();
+        let mut stat = None;
+        let mut emit = |hits: &mut Vec<GrepHit>| {
+            let batch = GrepBatch {
+                hits: std::mem::take(hits),
+            };
+            match self.out {
+                Output::Plain(out) => out(batch),
+                Output::WithStat(out) => out(batch, stat.get_or_insert_with(|| contents.stat())),
+            }
+        };
         let searched = self.searcher.search_reader(
             matcher,
             CancellableReader {
@@ -357,9 +421,7 @@ impl<'a> FileSearcher<'a> {
                             omitted_match,
                         });
                         if self.batches.ready(hits.len()) {
-                            (self.out)(GrepBatch {
-                                hits: std::mem::take(hits),
-                            });
+                            emit(&mut hits);
                         }
                         if let Some(left) = &mut left {
                             *left -= 1;
@@ -376,6 +438,9 @@ impl<'a> FileSearcher<'a> {
                 Ok(!cancel.is_cancelled())
             }),
         );
+        if !hits.is_empty() {
+            emit(&mut hits);
+        }
         if let Err(e) = searched {
             if e.kind() == io::ErrorKind::Other {
                 let _ = self.failed.set(RegexError::TooComplex(e.to_string()));
@@ -400,15 +465,8 @@ impl ParallelVisitor for FileSearcher<'_> {
         };
         if entry.file_type().is_some_and(|t| t.is_file()) {
             self.search_path(entry.path());
-            self.flush();
         }
         WalkState::Continue
-    }
-}
-
-impl Drop for FileSearcher<'_> {
-    fn drop(&mut self) {
-        self.flush();
     }
 }
 
@@ -419,6 +477,72 @@ mod tests {
     use parking_lot::Mutex;
 
     use super::*;
+
+    #[test]
+    fn all_batches_keep_the_open_file_even_if_its_path_is_replaced() {
+        let scratch = ned_platform::test_tools::Scratch::new("grep-replaced").unwrap();
+        let path = scratch.join("input.txt");
+        let original = "hit\n".repeat(600);
+        std::fs::write(&path, &original).unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let id = file_id(&file).unwrap();
+        std::fs::rename(&path, scratch.join("old.txt")).unwrap();
+        std::fs::write(&path, "replacement\n").unwrap();
+
+        let options = GrepOptions::default();
+        let query = GrepQuery::new(&["hit"], &options).unwrap();
+        let seen = Mutex::new(Vec::new());
+        let out = |batch: GrepBatch, stat: &Arc<Stat>| {
+            seen.lock().push((batch.hits.len(), Arc::clone(stat)));
+        };
+        let searchers = Searchers {
+            query: &query,
+            options: &options,
+            unsaved: &[],
+            cancel: &CancelToken::never(),
+            out: Output::WithStat(&out),
+            failed: &OnceLock::new(),
+            skipped: &Mutex::default(),
+        };
+        searchers.searcher().search(&path, Contents::File(file));
+        let seen = seen.into_inner();
+        assert_eq!(seen.iter().map(|(count, _)| count).sum::<usize>(), 600);
+        assert!(seen.len() > 1);
+        let stat = &seen[0].1;
+        assert_eq!(stat.id, id);
+        assert_eq!(stat.len, original.len() as u64);
+        assert!(seen.iter().all(|(_, other)| Arc::ptr_eq(stat, other)));
+    }
+
+    #[test]
+    fn unsaved_hits_keep_the_buffers_disk_baseline() {
+        let scratch = ned_platform::test_tools::Scratch::new("grep-buffer").unwrap();
+        let path = scratch.join("input.txt");
+        std::fs::write(&path, "base\n").unwrap();
+        let baseline = Contents::File(std::fs::File::open(&path).unwrap()).stat();
+        let unsaved = [(path.clone(), Text::from("hit\n"), Arc::clone(&baseline))];
+        std::fs::write(&path, "changed on disk\n").unwrap();
+
+        let options = GrepOptions::default();
+        let query = GrepQuery::new(&["hit"], &options).unwrap();
+        let seen = Mutex::new(Vec::new());
+        grep_with_sources(
+            &[&path],
+            &query,
+            &options,
+            &unsaved,
+            None,
+            &CancelToken::never(),
+            &|batch, stat| {
+                assert!(Arc::ptr_eq(stat, &baseline));
+                seen.lock().extend(batch.hits);
+            },
+        )
+        .unwrap();
+        let hits = seen.into_inner();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].line, b"hit");
+    }
 
     #[test]
     fn omitted_lines_do_not_retry_empty_matches_or_need_columns_for_existence() {
@@ -474,12 +598,11 @@ mod tests {
             options: &options,
             unsaved: &[],
             cancel: &cancel,
-            out: &|_| panic!("no hits"),
+            out: Output::Plain(&|_| panic!("no hits")),
             failed: &OnceLock::new(),
             skipped: &Mutex::default(),
             // The second line needs another read.
             searcher: SearcherBuilder::new().heap_limit(Some(line.len())).build(),
-            hits: Vec::new(),
             batches: crate::walk::HitBatches::default(),
         };
         let file = Contents::File(std::fs::File::open(&path).unwrap());

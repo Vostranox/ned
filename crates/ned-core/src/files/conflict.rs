@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! An open file conflict blocks automatic saves. Recheck both sides before resolving it
 //! so a choice discards only changes the user saw.
@@ -236,7 +236,11 @@ impl Sides {
         if sync.saving > 0 {
             return Err(CmdError::user(SAVING));
         }
-        if sync.conflict().is_none() || sync.unverified.is_some() || *self != Self::of(b, sync) {
+        if sync.conflict().is_none()
+            || sync.unverified.is_some()
+            || sync.unread()
+            || *self != Self::of(b, sync)
+        {
             return Err(CmdError::user(CHANGED));
         }
         Ok(sync)
@@ -313,8 +317,12 @@ pub async fn resolve(core: &AsyncCx, buffer: BufferId, how: Resolution, cancel: 
                 take_disk_text(core, buffer, current, disk, &name, cancel).await
             }
             Resolution::KeepBuffer => {
-                core.update(|cx| keep_buffer(cx, buffer, conflict.clone()))?;
-                Ok(())
+                core.update(|cx| {
+                    let b = cx.editor().buffers.get(buffer).ok_or(CmdError::Cancelled)?;
+                    sides.check(b)?;
+                    keep_buffer(cx, buffer, conflict.clone());
+                    Ok(())
+                })?
             }
             Resolution::Base => {
                 let plan = plan_change(core, mine.clone(), version, base.clone(), cancel).await?;

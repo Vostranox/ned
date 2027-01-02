@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 -- Staging takes the buffer's hunk. Reverting restores the index version as one undoable edit.
@@ -109,7 +109,9 @@ expect_bars("3 30", "a.txt's two hunks")
 t.lua [[ ned.buffer.current():insert({ line = 11 }, "unsaved\n") ]]
 expect_bars("3 11 31", "the unsaved line is a hunk")
 go(11)
-t.keys "C-x v S"
+-- t.git.wait advances the clock while Git and saves run. Replay keeps the
+-- command in the foreground so answering its prompts preserves the repeat.
+t.replay "C-x v S"
 asks("a.txt has unsaved changes; stage the hunk as the buffer shows it?")
 t.keys "y"
 says("Hunk staged", true)
@@ -126,7 +128,7 @@ says "Not staged"
 t.eq(git("diff", "--cached", "--", "a.txt"), cached, "the staged unsaved hunk is still in the index")
 
 go(31)
-t.keys "C-x v n"
+t.replay "C-x v n"
 asks("Buffer a.txt modified; save it?")
 t.keys "y"
 asks("Revert current hunk in a.txt?")

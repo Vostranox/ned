@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 mod merge;
 mod parse;
@@ -211,18 +211,18 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     };
     let faces = Faces {
         ours: reg.face("conflict-ours", tint("bg-green")),
-        theirs: reg.face("conflict-theirs", tint("niagara0")),
-        base: reg.face("conflict-base", tint("bg-quartz")),
+        theirs: reg.face("conflict-theirs", tint("bg-accent")),
+        base: reg.face("conflict-base", tint("bg-cyan")),
         marker: reg.face(
             "conflict-marker",
             FaceSpec {
-                fg: palette("quartz0"),
-                ..tint("bg1")
+                fg: palette("fg-dim"),
+                ..tint("bg-alt")
             },
         ),
         // Match the default colours of `git-diff-hunk-rule` and `git-diff-hunk-context`.
-        rule: reg.face("conflict-rule", fg("bg4")),
-        label: reg.face("conflict-label", fg("quartz1")),
+        rule: reg.face("conflict-rule", fg("bg-emphasis")),
+        label: reg.face("conflict-label", fg("cyan")),
     };
     reg.extension(faces);
     for ns in [NAMESPACE, RULES] {

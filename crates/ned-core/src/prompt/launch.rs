@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Launchers run in the prompt's origin window. Text commands stay in the prompt.
 //! Resolving a launcher closes its prompt and follows parent links up to the first
@@ -348,7 +348,29 @@ pub fn placed(cx: &mut Cx<'_>, inv: &Invocation, command: CommandId) -> Result<I
 
 /// When repeating a window command, only text commands return to the prompt.
 pub fn placed_again(cx: &mut Cx<'_>, inv: &Invocation, command: CommandId) -> Result<Invocation, CmdError> {
-    place(cx, inv, command, acts_on_text)
+    place_repeat(cx, inv, command, acts_on_text)
+}
+
+/// A nested command takes its buffer from the view when it starts. Validate
+/// the chosen destination after routing the repeat back to any prompt.
+fn place_repeat(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    command: CommandId,
+    there: fn(&CommandDef) -> bool,
+) -> Result<Invocation, CmdError> {
+    let at = place(cx, inv, command, there)?;
+    let ed = cx.editor();
+    if ed
+        .reg
+        .commands
+        .get(command)
+        .is_some_and(CommandDef::needs_same_buffer)
+        && crate::view::buffer_of(ed, at.view)? != at.buffer
+    {
+        return Err(crate::edit::prepared::changed());
+    }
+    Ok(at)
 }
 
 fn place(
@@ -388,7 +410,7 @@ pub fn repeating(cx: &mut Cx<'_>, inv: &Invocation) -> Result<(Invocation, Repea
         .and_then(|id| super::buffer::repeatable(ed, id))
         .cloned()
     {
-        return Ok((placed(cx, inv, ran.0)?, ran));
+        return Ok((place_repeat(cx, inv, ran.0, acts_in_prompt)?, ran));
     }
     let ran = ed
         .cmdloop

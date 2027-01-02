@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 -- The diagnostics list keeps the selected diagnostic as sources add and move entries.
@@ -124,3 +124,23 @@ t.expect_echo("a b ^ [X]")
 t.keys "M-g d C-w"
 t.settle()
 t.eq(t.ext("clip", "clipboard"), "a   b\n    ^", "copy preserves caret alignment")
+
+-- A hook can change buffers before the command handles the old file's diagnostics.
+t.open(t.file("other.lua", "local other = 1\n"))
+t.open "main.lua"
+t.lua [[
+  ned.lsp.diagnostics.set(ned.buffer.current(), "lint", {
+    { start = { line = 1, col = 6 }, message = "unused variable" },
+  })
+  ned.keymap.set("global", "<f6>", "lsp.diagnostics_next")
+  ned.on("command.pre", function()
+    local view = ned.view.current()
+    view:set_buffer(ned.buffer.get("other.lua"))
+    view:set_selections({1})
+  end, {once=true})
+]]
+t.keys "<f6>"
+t.settle()
+t.eq(t.lua "return ned.buffer.current().name", "other.lua")
+t.eq(t.lua "return ned.view.current():selections()[1].head", 1, "the other file keeps its cursor")
+t.expect_echo "The window no longer shows the buffer with diagnostics"

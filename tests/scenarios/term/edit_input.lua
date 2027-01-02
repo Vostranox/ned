@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: term, proc
 -- Shell integration lets the user edit a wrapped command line without losing the cursor position.
 
@@ -113,7 +113,7 @@ local function marks_and_copy_state(name, win)
   wait_modeline(function(line) return not line:find("✗", 1, true) end, "a command that succeeds clears it")
 
   t.term.type "e c h o SPC o u t RET"
-  t.ok(t.term.wait_screen(name, "out\n", 10000))
+  t.ok(t.term.wait_screen(name, "\nout\n", 10000))
   t.proc.run("sleep", "0.3")
   t.settle()
   t.keys "C-s"
@@ -152,7 +152,8 @@ local function marks_and_copy_state(name, win)
   t.lua [[ ned.option.set("terminal.line_mode", false) ]]
   t.type " again"
   t.keys "RET"
-  t.ok(t.term.wait_screen(name, win and "copy\nagain\n" or "copy again\n", 10000),
+  -- The shell can echo the edited command before it confirms the line. Wait for its output.
+  t.ok(t.term.wait_screen(name, win and "\ncopy\nagain\n" or "\ncopy again\n", 10000),
     "the line ran, typed into at once: " .. (t.term.screen(name) or ""))
   t.eq(newest_state(), "char", "running it went back to char state")
 end

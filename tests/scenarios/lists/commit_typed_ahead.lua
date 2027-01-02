@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 -- Committing before a live list catches up must include the last character typed.
@@ -69,6 +69,25 @@ t.lua [[
 ]]
 local before = "ab" .. original
 local row = t.buffer "Results"
+
+-- A refused field keeps the live session open. The accepted row can still be undone.
+edit_first_line()
+t.lua [[
+  local b = ned.buffer.current()
+  b:insert(b:text():find("foo gamma", 1, true) - 1, "other ")
+]]
+t.settle()
+t.expect_text("notes.txt", "abalpha foo\nbeta\nother foo gamma foo\n")
+t.keys "<f8>"
+t.settle()
+t.expect_echo "Applied 1 edits, 1 refused"
+t.eq(on_disk(), before, "a partial live batch is not saved")
+t.keys "C-c C-k"
+t.settle()
+t.expect_echo "Edits abandoned"
+t.expect_text("Results", row)
+t.expect_text("notes.txt", before)
+
 local version = t.lua "return ned.buffer.get('notes.txt').version"
 
 edit_first_line()
@@ -153,5 +172,18 @@ edit_first_line()
 t.keys "<f8>"
 t.settle()
 t.expect_echo "Applied 0 edits, 1 refused"
+t.expect_text("notes.txt", outside)
+t.eq(on_disk(), before)
+t.eq(t.lua "return ned.buffer.current().read_only", false)
+t.keys "C-x k RET"
+t.settle()
+t.ok(t.screen():find("Discard 1 unwritten edit in Results?", 1, true), t.screen())
+t.keys "n"
+t.settle()
+t.ok(t.buffer("Results"):find("1\n2", 1, true))
+t.keys "C-c C-k"
+t.settle()
+t.expect_echo "Edits abandoned"
+t.expect_text("Results", row)
 t.expect_text("notes.txt", outside)
 t.eq(on_disk(), before)

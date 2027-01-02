@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Cache raw blobs by object ID. Only raw blobs can share the `cat-file` reader because
 //! the batch protocol reports the unfiltered size. Drain replies to cancelled requests
@@ -16,6 +16,8 @@ use futures_util::future::join_all;
 use gix::bstr::ByteSlice as _;
 use gix::filter::plumbing::pipeline::convert::ToWorktreeOutcome;
 use ned_base::{CancelToken, Prio};
+use ned_platform::fs::Stat;
+use ned_platform::fs::local::stat_of;
 use ned_proc::{ExitInfo, JobHandle, OutputBatch, OutputSink, OutputStream};
 use parking_lot::Mutex;
 use tokio::sync::{Notify, oneshot};
@@ -81,9 +83,26 @@ pub struct BlobCache {
 
 struct Inner {
     repo: RepoHandle,
-    gix: Mutex<Option<gix::ThreadSafeRepository>>,
+    gix: Mutex<Option<CachedRepo>>,
     state: Mutex<State>,
     rules: RuleReader,
+}
+
+struct CachedRepo {
+    repo: gix::ThreadSafeRepository,
+    index_path: PathBuf,
+    index: Stat,
+}
+
+impl CachedRepo {
+    // gix shares the index across clones and reloads it only for a newer mtime.
+    // Git can replace the file twice in one tick, so check its identity too.
+    fn current(&self) -> bool {
+        self.index_path.metadata().is_ok_and(|m| {
+            let now = stat_of(&m);
+            now == self.index && now.entry_time == self.index.entry_time
+        })
+    }
 }
 
 type RuleAnswer = Result<EolRule, GitError>;
@@ -685,11 +704,19 @@ impl Inner {
                 .map(gix::Repository::into_sync);
         }
         let mut gix = self.gix.lock();
-        if let Some(repo) = &*gix {
-            return Ok(repo.clone());
+        if let Some(cached) = &*gix
+            && cached.current()
+        {
+            return Ok(cached.repo.clone());
         }
-        let repo = gix_reads::open(&ctx.paths.worktree, ctx.core.config.local_config_only)?.into_sync();
-        *gix = Some(repo.clone());
+        let repo = gix_reads::open(&ctx.paths.worktree, ctx.core.config.local_config_only)?;
+        let index_path = repo.index_path();
+        let repo = repo.into_sync();
+        *gix = index_path.metadata().ok().map(|m| CachedRepo {
+            repo: repo.clone(),
+            index_path,
+            index: stat_of(&m),
+        });
         Ok(repo)
     }
 }

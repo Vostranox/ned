@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::sync::Arc;
 
@@ -136,28 +136,27 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.yank_copy",
-                "In a directory listing's yank menu (`dir.yank_menu`): copy the files marked in every listing here.",
+                "Copy visible marked entries from other directories into this directory.",
                 yank_copy,
             ),
             (
                 "dir.yank_move",
-                "In a directory listing's yank menu (`dir.yank_menu`): move the files marked in every listing here.",
+                "Move visible marked entries from other directories into this directory.",
                 yank_move,
             ),
             (
                 "dir.yank_symlink",
-                "In a directory listing's yank menu (`dir.yank_menu`): symlink the files marked in every listing here.",
+                "Create absolute symbolic links here to visible marked entries in other directories.",
                 yank_symlink,
             ),
             (
                 "dir.yank_relative_symlink",
-                "In a directory listing's yank menu (`dir.yank_menu`): symlink the files marked in every listing here, \
-                 relatively.",
+                "Create relative symbolic links here to visible marked entries in other directories.",
                 yank_relative_symlink,
             ),
             (
                 "dir.yank_hardlink",
-                "In a directory listing's yank menu (`dir.yank_menu`): hardlink the files marked in every listing here.",
+                "Create hard links here to visible marked files in other directories.",
                 yank_hardlink,
             ),
         ],
@@ -167,7 +166,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         StaticPlace::Modes(&["dir"]),
         &[(
             "dir.yank_menu",
-            "In a directory listing (`dir.open`): copy, move or link the files marked in every listing here.",
+            "Copy, move or link visible marked entries into this directory. Collect marks from all open \
+             directory listings and skip entries already in this directory.",
             yank_menu,
         )],
     )

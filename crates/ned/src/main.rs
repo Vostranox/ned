@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `ned-editor` runs the UI on the main thread and the editor on `ned-core`.
 
@@ -61,14 +61,16 @@ fn main() -> ExitCode {
         Command::PrintDefaults(form) => print_defaults(form),
         Command::Vkbd => vkbd(),
         Command::KeepClipboard => ned_platform::gui::keeper::run(),
-        Command::Help => {
-            println!("{}", cli::USAGE);
-            ExitCode::SUCCESS
-        }
-        Command::Version => {
-            println!("ned-editor {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
+        Command::Help => report(format_args!("{}\n", cli::USAGE)),
+        Command::Version => report(concat!("ned-editor ", env!("CARGO_PKG_VERSION"), "\n")),
+    }
+}
+
+fn report(text: impl std::fmt::Display) -> ExitCode {
+    if ned_cli::write_report("ned-editor", text) == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
@@ -109,16 +111,13 @@ fn render(args: &ned_app::render_cli::RenderArgs) -> ExitCode {
         }
     };
     match ned_app::render_cli::render(args, fonts, load) {
-        Ok(rendered) => {
-            println!(
-                "ned-editor: {} -> {} ({}x{})",
-                args.scene.display(),
-                args.out.display(),
-                rendered.size_px.0,
-                rendered.size_px.1
-            );
-            ExitCode::SUCCESS
-        }
+        Ok(rendered) => report(format_args!(
+            "ned-editor: {} -> {} ({}x{})\n",
+            args.scene.display(),
+            args.out.display(),
+            rendered.size_px.0,
+            rendered.size_px.1
+        )),
         Err(err) => {
             eprintln!("ned-editor: {}: {err}", args.scene.display());
             ExitCode::FAILURE
@@ -155,13 +154,14 @@ fn check(json: bool) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    if json {
-        print!("{}", check_config::json_report(&units));
+    let output = if json {
+        check_config::json_report(&units)
     } else {
-        print!("{}", check_config::text_report(&units));
-    }
+        check_config::text_report(&units)
+    };
+    let status = report(output);
     if check_config::passed(&units) {
-        ExitCode::SUCCESS
+        status
     } else {
         ExitCode::FAILURE
     }
@@ -174,10 +174,7 @@ fn print_defaults(form: check_config::TextForm) -> ExitCode {
             .map_err(|err| err.to_string())
     });
     match text {
-        Ok(text) => {
-            print!("{text}");
-            ExitCode::SUCCESS
-        }
+        Ok(text) => report(text),
         Err(err) => {
             eprintln!("ned-editor: {err}");
             ExitCode::FAILURE
@@ -195,7 +192,9 @@ fn gen_meta(dir: Option<PathBuf>) -> ExitCode {
     match written {
         Ok(files) => {
             for file in files {
-                println!("{}", file.display());
+                if report(format_args!("{}\n", file.display())) == ExitCode::FAILURE {
+                    return ExitCode::FAILURE;
+                }
             }
             ExitCode::SUCCESS
         }

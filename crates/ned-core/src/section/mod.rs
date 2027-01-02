@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Keyed rendering of generated sections. Builders run without an editor borrow.
 //! Only a patch matched to the buffer's section state can reuse items and marks.
@@ -38,6 +38,6 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ..palette_face(Some("yellow"), None)
         },
     );
-    reg.face(apply::FRINGE_FACE, palette_face(Some("quartz0"), None));
+    reg.face(apply::FRINGE_FACE, palette_face(Some("fg-dim"), None));
     Ok(())
 }

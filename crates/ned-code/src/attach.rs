@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Attach file buffers to language servers shared by workspace root and configuration.
 //! Batch edits against the text the server has. Flush before requests and saves, and reopen
@@ -127,15 +127,24 @@ pub(crate) struct UserServer {
     pub(crate) root_markers: Vec<Arc<str>>,
 }
 
-/// A save can replace the text without assigning a new protocol version.
+/// Which positions we can associate with the text held by a server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Revision {
+    /// Both the protocol version and the buffer revision identify the text.
+    Numbered,
+    /// A save replaced the server text without assigning a protocol version.
+    Unnumbered,
+    /// The save changed lines or columns without a corresponding buffer revision.
+    Unmapped,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Synced {
     pub(crate) connection: (u64, u64),
     pub(crate) uri: Uri,
     /// The last protocol version sent.
     pub(crate) sent: i32,
-    /// Whether `sent` still identifies this text.
-    pub(crate) numbered: bool,
+    pub(crate) revision: Revision,
     pub(crate) version: Version,
     pub(crate) text: Text,
 }
@@ -154,10 +163,15 @@ impl Synced {
             connection,
             uri,
             sent,
-            numbered: true,
+            revision: Revision::Numbered,
             version,
             text,
         }
+    }
+
+    /// The change log addresses only revisions that actually appeared in the buffer.
+    pub(crate) fn buffer_version(&self) -> Option<Version> {
+        (self.revision != Revision::Unmapped).then_some(self.version)
     }
 
     pub(crate) fn is_open(&self, server: &ServerHandle) -> bool {
@@ -168,7 +182,9 @@ impl Synced {
 /// The version written to disk and the text of that write, even if the buffer changed meanwhile.
 struct Saved {
     version: Version,
-    text: Text,
+    disk: Text,
+    /// Same line and column positions as the server, with the draft's byte offsets.
+    source: Option<Text>,
 }
 
 struct Doc {
@@ -588,7 +604,8 @@ fn release_diagnostics(ed: &mut Editor, b: BufferId, id: ServerId) {
 
 pub(crate) fn synced(ed: &Editor, b: BufferId) -> Option<&Synced> {
     let a = ed.ext.get::<Lsp>()?.attached.get(&b)?;
-    a.doc.current.is_open(&a.server).then_some(&a.doc.current)
+    let current = &a.doc.current;
+    (current.revision != Revision::Unmapped && current.is_open(&a.server)).then_some(current)
 }
 
 /// A push with no version or one above the last sent refers to the last text. An explicit
@@ -596,8 +613,11 @@ pub(crate) fn synced(ed: &Editor, b: BufferId) -> Option<&Synced> {
 fn kept<'a>(mut texts: impl DoubleEndedIterator<Item = &'a Synced>, sent: Option<i32>) -> Option<&'a Synced> {
     let last = texts.next_back()?;
     match sent {
-        Some(n) if n < last.sent => texts.rev().find(|s| s.sent == n && s.numbered),
-        Some(n) if n == last.sent && !last.numbered => None,
+        Some(n) if n < last.sent => texts
+            .rev()
+            .find(|s| s.sent == n && s.revision == Revision::Numbered),
+        Some(n) if n == last.sent && last.revision != Revision::Numbered => None,
+        _ if last.revision == Revision::Unmapped => None,
         _ => Some(last),
     }
 }
@@ -645,7 +665,9 @@ pub(crate) fn text_at(ed: &Editor, b: BufferId, at: Version) -> Option<Text> {
     if doc.version == at {
         return Some(doc.text.clone());
     }
-    doc.texts().find(|s| s.version == at).map(|s| s.text.clone())
+    doc.texts()
+        .find(|s| s.buffer_version() == Some(at))
+        .map(|s| s.text.clone())
 }
 
 /// The opening serial prevents a stale reply from applying to a reopened document.
@@ -679,13 +701,14 @@ pub(crate) fn flush_documents(cx: &mut Cx<'_>, server: &ServerHandle) {
 
 /// Texts sent since `asked`, oldest first. A new opening or a gap leaves no sequence to follow.
 pub(crate) fn sent_since(ed: &Editor, asked: &Prepared) -> Option<Vec<(Version, Text)>> {
-    let now = synced(ed, asked.buffer)?;
-    if now.connection != asked.synced.connection || now.uri != asked.synced.uri {
+    if !asked.same_document(ed) {
         return None;
     }
     let mut texts = sent_texts(ed, asked.buffer);
     texts.find(|s| **s == asked.synced)?;
-    Some(texts.map(|s| (s.version, s.text.clone())).collect())
+    texts
+        .map(|s| Some((s.buffer_version()?, s.text.clone())))
+        .collect()
 }
 
 pub(crate) fn enabled(ed: &Editor) -> bool {
@@ -1662,12 +1685,21 @@ fn on_saved(cx: &mut Cx<'_>, args: &[Value]) -> Result<Value, CmdError> {
         let Some(sync) = ned_core::files::sync::state(ed, b) else {
             return Ok(Value::Nil);
         };
-        let Some((version, _)) = ed.buffers.get(b).and_then(|buffer| sync.saved_source(buffer)) else {
+        let Some(buffer) = ed.buffers.get(b) else {
             return Ok(Value::Nil);
         };
+        let Some((version, source)) = sync.saved_source(buffer) else {
+            return Ok(Value::Nil);
+        };
+        // Unpublished cleanup has no saved version. EOL conversion preserves
+        // columns unless adjacent CR and LF breaks collapsed into one.
+        let mapped = buffer.saved_version() == Some(version)
+            && (source.stamp() == sync.base().stamp()
+                || source.with_cr_lines().line_count() == sync.base().with_cr_lines().line_count());
         let saved = Saved {
             version,
-            text: sync.base().clone(),
+            disk: sync.base().clone(),
+            source: mapped.then(|| source.clone()),
         };
         let state = lsp(ed);
         let Some(a) = state.attached.get_mut(&b) else {
@@ -1794,10 +1826,16 @@ pub(crate) fn flush(ed: &mut Editor, b: BufferId) {
     // the open text on a server that takes no changes.
     if let Some(saved) = doc.unsent_save.take() {
         let current = &mut doc.current;
-        if a.server.did_save(&current.uri, Some(saved.text.clone())) {
-            current.numbered &= saved.text.stamp() == current.text.stamp();
+        if a.server.did_save(&current.uri, Some(saved.disk.clone())) {
+            current.revision = if saved.source.is_none() {
+                Revision::Unmapped
+            } else if current.revision == Revision::Numbered && saved.disk.stamp() == current.text.stamp() {
+                Revision::Numbered
+            } else {
+                Revision::Unnumbered
+            };
             current.version = saved.version;
-            current.text = saved.text;
+            current.text = saved.source.unwrap_or(saved.disk);
         }
     }
 }
@@ -1822,7 +1860,7 @@ fn send_changes(server: &ServerHandle, doc: &mut Doc) {
         connection: doc.current.connection,
         uri: doc.current.uri.clone(),
         sent,
-        numbered: true,
+        revision: Revision::Numbered,
         version: doc.version,
         text: doc.text.clone(),
     };
@@ -2001,11 +2039,19 @@ impl ClientDelegate for Delegate {
 pub(crate) struct Prepared {
     pub(crate) buffer: BufferId,
     pub(crate) server: ServerHandle,
+    pub(crate) serial: u64,
     pub(crate) synced: Synced,
     pub(crate) encoding: PositionEncoding,
 }
 
 impl Prepared {
+    /// A mode change can close and reopen a URI on the same connection.
+    pub(crate) fn same_document(&self, ed: &Editor) -> bool {
+        attachment(ed, self.buffer) == Some((self.server.id(), self.serial))
+            && synced(ed, self.buffer)
+                .is_some_and(|now| now.connection == self.synced.connection && now.uri == self.synced.uri)
+    }
+
     /// The generation that has this document, while that connection is still open.
     pub(crate) fn opened_on(&self) -> Option<u64> {
         self.synced
@@ -2065,6 +2111,7 @@ pub(crate) fn prepared_now(ed: &mut Editor, b: BufferId) -> Option<Prepared> {
     Some(Prepared {
         buffer: b,
         server: a.server.clone(),
+        serial: a.doc.serial,
         synced: synced(ed, b)?.clone(),
         encoding: a.server.encoding()?,
     })
@@ -2128,8 +2175,20 @@ pub(crate) async fn prepare(core: &AsyncCx, b: BufferId, cancel: &CancelToken) -
     })??;
     server.ready(cancel).await.map_err(|err| lsp_error(&err))?;
     core.update(|cx| {
-        prepared_now(cx.editor(), b)
-            .ok_or_else(|| CmdError::user(format!("{} is not running", server.name())))
+        let ed = cx.editor();
+        prepared_now(ed, b).ok_or_else(|| {
+            if ed
+                .ext
+                .get::<Lsp>()
+                .and_then(|lsp| lsp.attached.get(&b))
+                .is_some_and(|a| a.doc.current.revision == Revision::Unmapped)
+            {
+                return CmdError::user(
+                    "Save the buffer again or run lsp.restart to synchronize the language server",
+                );
+            }
+            CmdError::user(format!("{} is not running", server.name()))
+        })
     })?
 }
 

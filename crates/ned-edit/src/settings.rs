@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The settings menu `settings.menu` and the key scheme `keys.scheme`.
 //! Lua defines the rows in `runtime/lua/ned/keys/settings.lua`. Omit options until their packages load.
@@ -39,7 +39,7 @@ use ned_core::menu::spec::{Spans, VALUE_FACE, VALUE_INACTIVE_FACE};
 use ned_core::menu::{self, Group, MenuSpec, Suffix, SuffixAction};
 use ned_core::mode::activate::set_major_for_display;
 use ned_core::option::def::{OptionDef, ScopeMask, default_of, live};
-use ned_core::option::literal::{parse_toml, toml_value};
+use ned_core::option::literal::{parse_toml, toml_key, toml_value};
 use ned_core::option::provenance::{Provenance, Source};
 use ned_core::option::scope::OptScope;
 use ned_core::option::{AUTO, IntUnit, OptType, OptionError, SetRequest, opt, store};
@@ -52,7 +52,7 @@ use ned_core::session::recipe::{value_from_json, value_to_json};
 use ned_core::unit::{PackageId, PackageUnits};
 use ned_core::value::{Callback, ScriptError, ScriptFn, ScriptTask, SourceLoc, Value};
 use ned_core::view::float::card_cols;
-use ned_core::view::frame::{RENDER_BACKEND, metrics_of};
+use ned_core::view::frame::metrics_of;
 use ned_core::view::ops;
 use ned_core::view::view::{LINE_NUMBERS, NO_NUMBERS, RELATIVE_NUMBERS};
 use ned_platform::dirs::Dirs;
@@ -296,6 +296,12 @@ fn rejected_table(ed: &Editor, id: OptionId) -> Option<Value> {
     let saved = ed.ext.get::<SettingsBaseline>()?;
     saved.rejected_tables.get(def.name.as_ref())?;
     saved.get(&def.name).map(value_from_json)
+}
+
+/// Both entry points edit the value that Save will write, including an unsaved
+/// table that a later session command has temporarily overridden.
+fn value_to_edit(ed: &Editor, id: OptionId) -> Value {
+    rejected_table(ed, id).unwrap_or_else(|| menu_value(ed, id))
 }
 
 fn code_location(ed: &Editor, id: OptionId) -> Option<String> {
@@ -1028,16 +1034,22 @@ fn range_note(ty: &OptType) -> Option<String> {
     }
 }
 
-/// Sizes are entered in bytes even when the menu displays MiB.
-fn prompt_label(label: &str, ty: Option<&OptType>, unit: IntUnit) -> String {
+fn capitalized(label: &str) -> String {
     let mut chars = label.chars();
-    let label: String = chars
+    chars
         .next()
         .map(|c| c.to_uppercase().chain(chars).collect())
-        .unwrap_or_default();
-    let mut notes = Vec::new();
+        .unwrap_or_default()
+}
+
+/// Sizes are entered in bytes even when the menu displays MiB.
+fn prompt_label(label: &str, ty: Option<&OptType>, unit: IntUnit, current: Option<String>) -> String {
+    let mut notes: Vec<_> = current.into_iter().collect();
     match ty {
+        Some(OptType::FrameSize) => notes.push("width x height, e.g. 1200x800, or empty".to_owned()),
         Some(OptType::List(_)) => notes.push("JSON array".to_owned()),
+        Some(OptType::Map(_)) => notes.push("name = value, …".to_owned()),
+        Some(OptType::Record(_)) => notes.push("TOML table".to_owned()),
         Some(ty) => notes.extend(range_note(ty)),
         None => {}
     }
@@ -1071,6 +1083,7 @@ fn rejection(text: &str, ty: Option<&OptType>, unit: IntUnit) -> String {
             "Enter name = value pairs separated by commas, each value {}",
             item.describe()
         ),
+        Some(ty @ OptType::Record(_)) => format!("Use TOML to enter {}", ty.describe()),
         _ => format!("{text} is not a value of this option"),
     }
 }
@@ -1087,7 +1100,7 @@ async fn ask_value(core: &AsyncCx, inv: &Invocation, row: &Row, id: OptionId) ->
         let name = def.map(|d| Arc::clone(&d.name)).unwrap_or_default();
         let ty = def.map(|d| d.ty.clone());
         let unit = def.map(|d| d.unit).unwrap_or_default();
-        let value = rejected_table(ed, id).unwrap_or_else(|| menu_value(ed, id));
+        let value = value_to_edit(ed, id);
         (name, ty, unit, value)
     })?;
     let path = core.update(close_settings)?;
@@ -1096,7 +1109,7 @@ async fn ask_value(core: &AsyncCx, inv: &Invocation, row: &Row, id: OptionId) ->
         .filter(|ty| font_select::is_family_option(&name, ty))
         .and_then(|_| value.as_str());
     let initial = editable_value(ty.as_ref(), &value);
-    let label = Arc::from(prompt_label(&label, ty.as_ref(), unit));
+    let label = Arc::from(prompt_label(&capitalized(&label), ty.as_ref(), unit, None));
     let choices = named_choices(core, &name, ty.as_ref()).await;
     let spec = value_prompt(label, choices, initial);
     let changed = match read_value(core, inv, id, &spec, current_font, ty.as_ref(), unit).await {
@@ -1178,14 +1191,9 @@ async fn read_value(
         } => Some(text),
         _ => None,
     };
-    let retryable = match ty {
-        Some(OptType::List(_) | OptType::Map(_)) => original.is_some(),
-        Some(OptType::Int { .. } | OptType::Number { .. }) => true,
-        Some(OptType::OrFalse(inner) | OptType::Auto(inner) | OptType::Optional(inner)) => {
-            matches!(**inner, OptType::Int { .. } | OptType::Number { .. })
-        }
-        _ => false,
-    };
+    // Keep invalid free-form input editable. A picker must keep its own source
+    // of choices and cannot be replaced by an unrestricted text prompt.
+    let retryable = matches!(spec, ArgSpec::Text { .. });
     loop {
         let ArgValue::Text(text) = answer else {
             return Err(CmdError::user("No value was read"));
@@ -1195,7 +1203,7 @@ async fn read_value(
             return Ok(None);
         }
         let why = match parse_value(ty, &text) {
-            Some(value) if retryable => {
+            Ok(value) if retryable => {
                 let request = SetRequest {
                     option: id,
                     scope: OptScope::Global,
@@ -1211,8 +1219,9 @@ async fn read_value(
                     Err(err) => return Err(CmdError::user(err.to_string())),
                 }
             }
-            Some(value) => return Ok(Some(value)),
-            None => rejection(&text, ty, unit),
+            Ok(value) => return Ok(Some(value)),
+            Err(InputError::Invalid) => rejection(&text, ty, unit),
+            Err(InputError::Duplicate(name)) => format!("Repeated name {name:?}. Enter each name once"),
         };
         if !retryable {
             return Err(CmdError::user(why));
@@ -1222,16 +1231,22 @@ async fn read_value(
     }
 }
 
-fn parse_value(ty: Option<&OptType>, text: &str) -> Option<Value> {
-    let ty = ty?;
+#[derive(Debug)]
+enum InputError {
+    Invalid,
+    Duplicate(Arc<str>),
+}
+
+fn parse_value(ty: Option<&OptType>, text: &str) -> Result<Value, InputError> {
+    let ty = ty.ok_or(InputError::Invalid)?;
     let value = match ty {
         // The store applies an integer's lower bound before checking its range.
-        OptType::Int { .. } => return ty.read_text(text),
-        OptType::List(_) => value_from_json(&serde_json::from_str(text).ok()?),
+        OptType::Int { .. } => return ty.read_text(text).ok_or(InputError::Invalid),
+        OptType::List(_) => value_from_json(&serde_json::from_str(text).map_err(|_| InputError::Invalid)?),
         OptType::Map(item) => Value::Map(Rc::new(entries(item, text.trim())?)),
-        ty => ty.read_text(text)?,
+        ty => ty.read_text(text).ok_or(InputError::Invalid)?,
     };
-    ty.accepts(&value).then_some(value)
+    ty.accepts(&value).then_some(value).ok_or(InputError::Invalid)
 }
 
 /// Only backslashes immediately before a quote need escaping, including the closing quote.
@@ -1245,12 +1260,12 @@ fn quote_parts(text: &str) -> impl Iterator<Item = (&str, usize)> {
 
 /// Reads `name = value, …`.
 /// Bare values follow the item type. Nested arrays and tables use TOML.
-fn entries(item: &OptType, text: &str) -> Option<BTreeMap<Arc<str>, Value>> {
-    fn string(s: &str) -> Option<Arc<str>> {
+fn entries(item: &OptType, text: &str) -> Result<BTreeMap<Arc<str>, Value>, InputError> {
+    fn string(s: &str) -> Result<Arc<str>, InputError> {
         let Some(quoted) = s.strip_prefix('"') else {
-            return Some(Arc::from(s));
+            return Ok(Arc::from(s));
         };
-        let inner = quoted.strip_suffix('"')?;
+        let inner = quoted.strip_suffix('"').ok_or(InputError::Invalid)?;
         let mut out = String::with_capacity(inner.len());
         for (i, (part, slashes)) in quote_parts(inner).enumerate() {
             if i != 0 {
@@ -1259,23 +1274,32 @@ fn entries(item: &OptType, text: &str) -> Option<BTreeMap<Arc<str>, Value>> {
             out.push_str(part);
             out.extend(std::iter::repeat_n('\\', slashes / 2));
         }
-        Some(Arc::from(out))
+        Ok(Arc::from(out))
     }
     let mut entries = BTreeMap::new();
-    let (mut start, mut equal, mut quoted, mut escaped, mut depth) = (0, None, false, false, 0usize);
+    let (mut start, mut equal, mut depth) = (0, None, 0usize);
+    let mut quote = None;
+    let mut escaped = false;
     for (at, c) in text.char_indices().chain(std::iter::once((text.len(), ','))) {
         match c {
             _ if escaped => escaped = false,
-            '\\' if quoted => escaped = true,
-            '"' => quoted = !quoted,
-            _ if quoted => {}
+            '\\' if quote == Some('"') => escaped = true,
+            _ if quote == Some(c) => quote = None,
+            _ if quote.is_some() => {}
+            // A nested TOML literal has no escapes. In a bare path or
+            // name at the top level an apostrophe is just an apostrophe.
+            '"' => quote = Some(c),
+            '\'' if depth > 0 => quote = Some(c),
             '{' | '[' => depth += 1,
-            '}' | ']' => depth = depth.checked_sub(1)?,
+            '}' | ']' => depth = depth.checked_sub(1).ok_or(InputError::Invalid)?,
             '=' if depth == 0 && equal.is_none() => equal = Some(at),
             ',' if depth == 0 => {
                 if !text[start..at].trim().is_empty() {
-                    let sep = equal.take()?;
+                    let sep = equal.take().ok_or(InputError::Invalid)?;
                     let name = string(text[start..sep].trim())?;
+                    if entries.contains_key(&name) {
+                        return Err(InputError::Duplicate(name));
+                    }
                     let raw = text[sep + 1..at].trim();
                     let value = if raw.starts_with('"') {
                         Value::Str(string(raw)?)
@@ -1293,7 +1317,9 @@ fn entries(item: &OptType, text: &str) -> Option<BTreeMap<Arc<str>, Value>> {
             _ => {}
         }
     }
-    (!quoted && depth == 0).then_some(entries)
+    (quote.is_none() && depth == 0)
+        .then_some(entries)
+        .ok_or(InputError::Invalid)
 }
 
 /// The editable form of a table. Quote keys and values with the same escapes the reader accepts.
@@ -1342,21 +1368,8 @@ fn switched(ed: &Editor, id: OptionId) -> Option<bool> {
     live(ed, id)?.ty.accepts(&Value::Bool(!on)).then_some(!on)
 }
 
-/// The backend option recognizes every name, but only offers backends built here.
-fn selectable_type(def: &OptionDef) -> OptType {
-    if &*def.name == RENDER_BACKEND.name {
-        let names = std::iter::once(AUTO)
-            .chain(ned_platform::gpu::BACKENDS.iter().copied())
-            .map(Arc::from)
-            .collect();
-        OptType::Enum(names)
-    } else {
-        def.ty.clone()
-    }
-}
-
 fn next_choice(ed: &Editor, id: OptionId) -> Option<Value> {
-    let OptType::Enum(names) = selectable_type(live(ed, id)?) else {
+    let OptType::Enum(names) = live(ed, id)?.selectable_type() else {
         return None;
     };
     let now = menu_value(ed, id);
@@ -1806,7 +1819,7 @@ pub fn defaults_text(ed: &Editor, form: TextForm) -> String {
             table = Some(group);
             if !group.is_empty() {
                 let lead = if form == TextForm::Lua { comment } else { "" };
-                let _ = writeln!(out, "{lead}[{group}]");
+                let _ = writeln!(out, "{lead}[{}]", toml_key(group));
             }
         }
         option_text(&mut out, ed, &mut keys, (id, def), form);
@@ -1836,7 +1849,7 @@ fn option_text(
         TextForm::Lua => example::lua_setting(def, value),
     };
     commented(out, comment, &keyed_summary(keys, &def.doc));
-    for values in example::values(&def.ty, &default) {
+    for values in example::values(&def.selectable_type(), &default) {
         commented(out, comment, &values);
     }
     commented(out, comment, &scopes_line(&def.name, def.scopes));
@@ -1867,7 +1880,7 @@ fn schema_entries(ed: &Editor) -> Vec<SchemaEntry> {
         .into_iter()
         .map(|(_, def)| SchemaEntry {
             name: Arc::clone(&def.name),
-            ty: def.ty.clone(),
+            ty: def.selectable_type(),
             doc: Arc::from(keys.substitute(&def.doc)),
             scopes: def.scopes,
             default: toml_json(&default_of(def)),
@@ -2178,7 +2191,11 @@ fn option_choices(ed: &Editor) -> Vec<Choice> {
         .map(|(id, def)| {
             (
                 Arc::clone(&def.name),
-                option_value_text(def, &global_value(ed, id)),
+                if let Some(edit) = pending_edit(ed, id) {
+                    format!("{} *", option_value_text(def, &edit.value))
+                } else {
+                    option_value_text(def, &global_value(ed, id))
+                },
                 keyed_summary(&mut keys, &def.doc),
             )
         })
@@ -2226,24 +2243,23 @@ async fn change_any(core: &AsyncCx, inv: &Invocation) -> CmdResult {
         ArgValue::Text(name) if !name.is_empty() => name,
         _ => return Err(CmdError::user("No option was chosen")),
     };
-    let (def, value) = core
+    let (def, value, unsaved) = core
         .read(|r| {
             let ed = r.editor();
             let id = option_id(ed, &name)?;
             let def = live(ed, id)?;
-            let value = rejected_table(ed, id).unwrap_or_else(|| global_value(ed, id));
-            Some((def.clone(), value))
+            Some((def.clone(), value_to_edit(ed, id), pending_edit(ed, id).is_some()))
         })?
         .ok_or_else(|| CmdError::user(format!("No option named {name}")))?;
-    let (id, ty, unit) = (def.id, selectable_type(&def), def.unit);
+    let (id, ty, unit) = (def.id, def.selectable_type(), def.unit);
     let initial = editable_value(Some(&ty), &value);
-    let prompt_text: Arc<str> = if matches!(initial, Initial::Text(_)) {
-        Arc::from(prompt_label(&name, Some(&ty), unit))
+    let current = if matches!(initial, Initial::Text(_)) {
+        unsaved.then(|| "unsaved".to_owned())
     } else {
-        let now = option_value_text(&def, &value);
-        let in_bytes = if unit == IntUnit::Bytes { ", in bytes" } else { "" };
-        Arc::from(format!("{name} (now {now}{in_bytes}): "))
+        let state = if unsaved { "unsaved" } else { "now" };
+        Some(format!("{state} {}", option_value_text(&def, &value)))
     };
+    let prompt_text = Arc::from(prompt_label(&name, Some(&ty), unit, current));
     let choices = match value_choices(&ty) {
         Some(values) => Some(SourceSpec::Static(Arc::from(values))),
         None => named_choices(core, &name, Some(&ty)).await,
@@ -2753,12 +2769,27 @@ mod tests {
         let nested = r#"languages = { "rust.test" = ["a,b", "c"] }"#;
         for (item, text) in [(list.clone(), programs), (OptType::Map(Box::new(list)), nested)] {
             let ty = OptType::Map(Box::new(item.clone()));
-            let Some(Value::Map(parsed)) = parse_value(Some(&ty), text) else {
+            let Ok(Value::Map(parsed)) = parse_value(Some(&ty), text) else {
                 panic!("settings input {text}");
             };
             assert_eq!(entries_text(&item, &parsed), text);
-            assert!(parse_value(Some(&ty), &text.replace("\"a,b", "1, \"a,b")).is_none());
+            assert!(parse_value(Some(&ty), &text.replace("\"a,b", "1, \"a,b")).is_err());
         }
+    }
+
+    #[test]
+    fn a_toml_literal_can_contain_delimiters_and_a_trailing_backslash() {
+        let list = OptType::List(Box::new(OptType::Str));
+        let text = r#"one = ['[', '"', 'x,y', 'C:\'], two = ['b']"#;
+        let expected = r#"one = ["[", "\"", "x,y", "C:\\"], two = ["b"]"#;
+        assert_eq!(entries_text(&list, &entries(&list, text).unwrap()), expected);
+        assert!(entries(&list, "one = ['unterminated]").is_err());
+
+        let path = "root = Sam's files";
+        assert_eq!(
+            entries(&OptType::Str, path).unwrap()["root"],
+            Value::from("Sam's files")
+        );
     }
 
     #[test]
@@ -2776,7 +2807,11 @@ mod tests {
         ]);
         for values in [&paths, &quotes] {
             let text = entries_text(&OptType::Str, values);
-            assert_eq!(entries(&OptType::Str, &text).as_ref(), Some(values), "{text}");
+            assert_eq!(
+                entries(&OptType::Str, &text).ok().as_ref(),
+                Some(values),
+                "{text}"
+            );
         }
         assert_eq!(
             entries_text(&OptType::Str, &paths),
@@ -2785,7 +2820,7 @@ mod tests {
         );
         let typed = r#""C:\new" = "C:\temp", "\\host\share" = "C:\path, \"x\"""#;
         for (typed, expected) in [(typed, Some(paths)), ("k = \"open", None)] {
-            assert_eq!(entries(&OptType::Str, typed), expected, "{typed}");
+            assert_eq!(entries(&OptType::Str, typed).ok(), expected, "{typed}");
         }
     }
 }

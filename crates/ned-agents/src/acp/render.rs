@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each item owns its final newline. Insert chunks before it so interleaved messages
 //! stay within their original ranges.
@@ -758,7 +758,7 @@ impl Transcript {
         }
         if !replacing && !more.is_empty() {
             self.append(cx, b, id, &more);
-            if !first && !retitled && change.status.is_none() {
+            if !first && !retitled && change.status.is_none() && change.terminal_exit.is_none() {
                 return;
             }
         }
@@ -1108,6 +1108,15 @@ fn heading(call: &ToolCall, dir: &Path, state: AgentState, diff: Option<&permiss
             names.push((start..text.len(), path.to_owned()));
         }
     }
+    // The tool can complete successfully even when the command it ran failed.
+    if let Some(exit) = &call.terminal_exit {
+        if let Some(code) = exit.code.filter(|code| *code != 0) {
+            let _ = write!(text, "  exit {code}");
+        }
+        if let Some(signal) = exit.signal.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let _ = write!(text, "  signal {}", first_line(signal));
+        }
+    }
     if let Some(diff) = diff {
         let _ = write!(text, "  +{} -{}", diff.added, diff.removed);
     }
@@ -1144,7 +1153,17 @@ fn output(call: &ToolCall, diff: Option<&permission::Lines>, hold_cr: bool) -> B
             Item::Known(ToolCallContent::Diff(_)) => continue,
             Item::Known(ToolCallContent::Content(block)) => {
                 let label = content_text(&block.content, None, text.len(), &mut links);
-                let _ = writeln!(text, "{label}");
+                text.push_str(&label);
+                if let ContentBlock::Resource(resource) = &block.content
+                    && let EmbeddedResourceResource::TextResourceContents(contents) = &resource.resource
+                    && !contents.text.is_empty()
+                {
+                    if !label.is_empty() {
+                        text.push('\n');
+                    }
+                    text.push_str(&multiline(&contents.text));
+                }
+                text.push('\n');
             }
             Item::Known(ToolCallContent::Terminal(_)) => {}
             Item::Known(_) => {
@@ -1194,4 +1213,58 @@ fn output(call: &ToolCall, diff: Option<&permission::Lines>, hold_cr: bool) -> B
         text = body;
     }
     Body { text, links }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ned_acp::{decode, thread::Thread};
+    use serde_json::json;
+
+    fn render_tool(update: serde_json::Value) -> (String, Body) {
+        let params = json!({"sessionId": "s", "update": update});
+        let decoded = decode::session_update(params.to_string().as_bytes()).expect("tool update");
+        let mut thread = Thread::new();
+        thread.apply(decoded.update);
+        let (id, entry) = thread.entries().next().expect("tool entry");
+        let (heading, _, body) = Transcript::default().format_entry(id, entry, Path::new("."));
+        (heading, body)
+    }
+
+    #[test]
+    fn a_completed_tool_shows_the_commands_exit_or_signal() {
+        for (exit, expected) in [
+            (json!({"exit_code": 0}), "✓ Check"),
+            (json!({"exit_code": 7}), "✓ Check  exit 7"),
+            (json!({"signal": "SIGTERM"}), "✓ Check  signal SIGTERM"),
+            (
+                json!({"exit_code": 137, "signal": "SIGKILL"}),
+                "✓ Check  exit 137  signal SIGKILL",
+            ),
+        ] {
+            let (heading, _) = render_tool(json!({
+                "sessionUpdate": "tool_call", "toolCallId": "t1", "kind": "execute",
+                "title": "Check", "status": "completed", "_meta": {"terminal_exit": exit}
+            }));
+            assert_eq!(heading, expected);
+        }
+    }
+
+    #[test]
+    fn tool_results_include_embedded_text_before_the_next_link() {
+        let (_, body) = render_tool(json!({
+            "sessionUpdate": "tool_call", "toolCallId": "t1", "rawOutput": "redundant",
+            "content": [
+                {"type": "content", "content": {"type": "resource", "resource": {
+                    "uri": "tool://result", "text": "one\r\n\ttwo\u{1b}"
+                }}},
+                {"type": "content", "content": {
+                    "type": "resource_link", "name": "details", "uri": "tool://details"
+                }}
+            ]
+        }));
+        assert_eq!(body.text, "tool://result\none\n\ttwo\\u{1b}\ndetails");
+        assert_eq!(body.links.len(), 1);
+        assert_eq!(&body.text[body.links[0].range.clone()], "details");
+    }
 }

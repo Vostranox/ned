@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Window operations shared by commands, display rules and Lua. Record the layout before the
 //! first change and notify routing after changes. Left and right side windows are tree leaves,
@@ -867,6 +867,58 @@ fn quit_temporary_tab(ed: &mut Editor, loc: Location, view: ViewId) -> bool {
     true
 }
 
+#[derive(Default)]
+struct PopupReturns(HashMap<ViewId, PopupReturn>);
+
+struct PopupReturn {
+    caller: ViewId,
+    source: BufferId,
+    displaced: BufferId,
+}
+
+/// A report can reuse a split. Keep its return path with the report so jumping
+/// back and forward in that split doesn't replace it with the jump destination.
+pub fn remember_popup_caller(ed: &mut Editor, view: ViewId, caller: ViewId) {
+    if view != caller
+        && let Some(window) = ed.views.get(view)
+        && window.made_for != Some(window.buffer)
+        && let Some(origin) = ed.views.get(caller)
+        && origin.buffer != window.buffer
+        && let Some(previous) = window.history.previous.last()
+        && let Some(buffer) = ed.buffers.get_mut(window.buffer)
+    {
+        let returns = &mut buffer.ext.get_or_default::<PopupReturns>().0;
+        returns.retain(|id, _| ed.views.contains_key(*id));
+        let place = PopupReturn {
+            caller,
+            source: origin.buffer,
+            displaced: previous.buffer,
+        };
+        returns.insert(view, place);
+    }
+}
+
+fn popup_return(ed: &mut Editor, loc: Location, view: ViewId) -> Option<(ViewId, usize)> {
+    let window = ed.views.get(view)?;
+    let returns = ed.buffers.get_mut(window.buffer)?.ext.get_mut::<PopupReturns>()?;
+    let popup = returns.0.remove(&view)?;
+    let previous = &window.history.previous;
+    // A different visit in either window supersedes the report's return path.
+    let last = previous.last()?.buffer;
+    if (last != popup.displaced && last != popup.source)
+        || selected(ed, loc.frame) != Some(view)
+        || !tab_at(ed, loc)?.shows(popup.caller)
+        || ed.views.get(popup.caller)?.buffer != popup.source
+        || ed.buffers.get(popup.displaced).is_none()
+    {
+        return None;
+    }
+    let index = previous
+        .iter()
+        .rposition(|entry| entry.buffer == popup.displaced)?;
+    Some((popup.caller, index))
+}
+
 /// Keep the buffer alive. Close a window or temporary tab opened for this buffer.
 pub fn quit(ed: &mut Editor, view: ViewId) -> Result<(), WindowError> {
     let loc = locate(ed, view).ok_or(WindowError::NoWindow)?;
@@ -897,6 +949,12 @@ pub fn quit(ed: &mut Editor, view: ViewId) -> Result<(), WindowError> {
         }
         Place::Window if quit_temporary_tab(ed, loc, view) => Ok(()),
         Place::Window => {
+            if let Some((caller, index)) = popup_return(ed, loc, view) {
+                select(ed, caller)?;
+                let entry = ed.views[view].history.previous.remove(index);
+                history::show_again(ed, view, &entry);
+                return Ok(());
+            }
             let alone = tab_at(ed, loc).is_none_or(|t| side::main_count(ed, loc.frame, loc.tab, t) == 1);
             let v = ed.views.get_mut(view).ok_or(WindowError::NoWindow)?;
             if v.made_for == Some(buffer) && !alone {

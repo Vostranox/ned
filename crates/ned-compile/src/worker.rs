@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The output worker takes a bounded stream of decoded text from a job's PTY or pipes.
 //! A full delta queue stops the reader and can block the child in its writes.
@@ -7,7 +7,7 @@
 //! or EOF because a carriage return can still replace the line.
 
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -20,11 +20,12 @@ use ned_base::{
     Merge, Prio, batch_channel,
 };
 use ned_core::diagnostics::store::Severity;
-use ned_core::files::visit::resolve_in_text;
+use ned_core::files::visit::{resolve_in_text, resolve_path};
 use ned_core::list::{FileRef, Item, ItemKind, LocPos, Target};
 use ned_core::runtime::{BatchApply, TaskScope};
 use ned_core::{CmdError, Cx};
 use ned_platform::fs::ssh::RemoteName;
+use ned_platform::fs::{Stat, Vfs};
 use ned_platform::proc::share_drive;
 use ned_platform::remote::{host, names};
 use ned_proc::ExitInfo;
@@ -62,6 +63,7 @@ pub struct CompileDelta {
     pub(crate) start: u64,
     pub(crate) text: String,
     pub(crate) items: VecDeque<(Range<u64>, Item)>,
+    pub(crate) sources: Vec<(PathBuf, Stat)>,
     faces: VecDeque<(Range<u64>, FaceId)>,
     conceals: VecDeque<Range<u64>>,
     /// Styles and links, split at line and batch boundaries.
@@ -196,6 +198,7 @@ impl Merge for CompileDelta {
         self.take_back(later.start);
         self.text.push_str(&later.text);
         self.items.extend(later.items);
+        self.sources.extend(later.sources);
         self.faces.extend(later.faces);
         self.conceals.extend(later.conceals);
         self.paints.extend(later.paints);
@@ -816,11 +819,80 @@ fn offsets(r: &Range<usize>) -> Range<u64> {
     r.start as u64..r.end as u64
 }
 
+/// Bind each file before publishing its first editable row, whether the
+/// location was supplied by a picker or parsed from command output.
+pub(crate) struct GrepSources {
+    dir: PathBuf,
+    vfs: Arc<dyn Vfs>,
+    seen: HashSet<PathBuf>,
+}
+
+impl GrepSources {
+    pub(crate) fn new(dir: PathBuf, vfs: Arc<dyn Vfs>) -> Self {
+        Self {
+            dir,
+            vfs,
+            seen: HashSet::new(),
+        }
+    }
+
+    /// Keep the first identity, including when later rows use an absolute name.
+    /// The filesystem must resolve any parent components after symlinks.
+    fn first(&mut self, path: &Path) -> Option<PathBuf> {
+        if self.seen.contains(path) {
+            return None;
+        }
+        let full = resolve_path(&self.dir, path);
+        if full != path {
+            self.seen.insert(path.to_owned());
+        }
+        self.seen.insert(full.clone()).then_some(full)
+    }
+
+    /// Native grep identifies the open file it read. A later stat during
+    /// export could already refer to a replacement with an identical hit.
+    pub(crate) fn searched(&mut self, path: &Path, stat: &Stat, sources: &mut Vec<(PathBuf, Stat)>) {
+        if let Some(full) = self.first(path) {
+            sources.push((full, stat.clone()));
+        }
+    }
+
+    pub(crate) async fn capture(
+        &mut self,
+        delta: &mut CompileDelta,
+        stop: &CancelToken,
+    ) -> Result<(), CmdError> {
+        let mut paths = Vec::new();
+        for (_, item) in &delta.items {
+            let Some((path, _)) = crate::grep::edit::row_location(item) else {
+                continue;
+            };
+            // Printed output alone must not initiate a connection to another host.
+            if let Some(full) = self.first(path)
+                && ned_platform::fs::ssh::same_host(&self.dir, &full)
+            {
+                paths.push(full);
+            }
+        }
+        if !paths.is_empty() {
+            let stats = ned_core::command::args::cancellable(stop, self.vfs.stat_many(paths.clone())).await?;
+            delta.sources.extend(
+                paths
+                    .into_iter()
+                    .zip(stats)
+                    .filter_map(|(path, stat)| Some((path, stat?))),
+            );
+        }
+        Ok(())
+    }
+}
+
 /// Writes wait for the core to catch up. Blocking calls must stay off the core and UI threads.
 pub struct OutputWriter {
     /// `None` during a CPU pool parse and permanently after cancellation.
     shaper: Option<LazyShaper>,
     sink: BatchSink<CompileDelta>,
+    grep: Option<GrepSources>,
     cpu: CpuPool,
     cancel: CancelToken,
     buffer: BufferId,
@@ -901,8 +973,11 @@ impl OutputWriter {
             .collect())
     }
 
-    async fn push_all(&self, deltas: Vec<CompileDelta>) -> Result<(), Closed> {
-        for delta in deltas {
+    async fn push_all(&mut self, deltas: Vec<CompileDelta>) -> Result<(), Closed> {
+        for mut delta in deltas {
+            if let Some(grep) = &mut self.grep {
+                grep.capture(&mut delta, &self.cancel).await.map_err(|_| Closed)?;
+            }
             self.sink.push(delta).await?;
         }
         Ok(())
@@ -915,13 +990,14 @@ pub fn writer(cx: &mut Cx<'_>, b: BufferId) -> Result<OutputWriter, CmdError> {
     let out = buffer::output_mut(cx.editor(), b).ok_or_else(not_free)?;
     let generation = out.generation;
     let mut shaper = out.take_shaper().ok_or_else(not_free)?;
+    let grep = out.grep;
     if out.rich || out.grep {
         shaper.tracker = Some(Tracker::new(!out.rich));
     }
-    if let Some(buffer) = cx.editor().buffers.get(b) {
-        shaper.set_dir(&buffer.dir);
-    }
+    let dir = cx.editor().buffers.get(b).ok_or_else(not_free)?.dir.clone();
+    shaper.set_dir(&dir);
     Ok(OutputWriter {
+        grep: grep.then(|| GrepSources::new(dir, Arc::clone(&cx.services().vfs))),
         shaper: Some(shaper),
         sink: attach(cx),
         cpu: cx.services().cpu.clone(),

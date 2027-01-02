@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Edit the shell's command line in a prompt. Restored drafts stay local until accepted
 //! for insertion without execution.
@@ -738,12 +738,12 @@ pub(super) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::Modes(&[state::TERM_MODE]),
         "terminal.edit_input",
-        "In a terminal (`terminal.switch`): edit the shell's command line in a prompt. \
-         \\<prompt>\\[prompt.submit] runs it, \\<prompt>\\[prompt.abort] restores it and \
-         \\<terminal-line-edit>\\[terminal.line_to_shell] hands it to the shell's completion. \
-         The insert keys open it at copy state's point. Without integration, the shell keeps its keys. \
-         If a restored command still awaits a prompt, edit the saved draft here instead. \
-         \\<prompt>\\[prompt.submit] inserts that draft without running it.",
+        "Edit the shell command in a prompt. In copy mode, editing starts at point.\n\n\
+         Use `\\<prompt>\\[prompt.submit]` to run it, `\\<prompt>\\[prompt.abort]` to restore it or \
+         `\\<terminal-line-edit>\\[terminal.line_to_shell]` for shell completion. Without shell \
+         integration the shell handles its own keys.\n\n\
+         While a restored command is waiting for the shell prompt, you can edit the saved draft. \
+         `\\<prompt>\\[prompt.submit]` inserts the draft without running it.",
         Handler::Async(edit_input),
     ))?;
     reg.command(CommandDef::at(

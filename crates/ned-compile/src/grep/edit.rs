@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Only the text after each grep row's `file:line:` prefix is editable.
 //! Apply each file's edits as one undo group. Refuse rows whose source text has changed.
@@ -27,9 +27,9 @@ use ned_core::list::{
     line_targets::{LineTargets, mapped_line},
 };
 use ned_core::option::opt;
-use ned_core::project;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::{AsyncCx, CmdError, Cx};
+use ned_platform::fs::Stat;
 use ned_text::{ChangeSet, PreparedChange, Text};
 
 use super::export;
@@ -71,7 +71,7 @@ impl EditTarget for ResultsEdit {
     }
 }
 
-fn row_location(item: &Item) -> Option<(&Path, u32)> {
+pub(crate) fn row_location(item: &Item) -> Option<(&Path, u32)> {
     match &item.target {
         Some(Target::Location {
             file: FileRef::Path(path),
@@ -240,6 +240,7 @@ impl OriginalRows {
 
 struct FileEdits {
     path: PathBuf,
+    searched: Stat,
     shown: Arc<str>,
     rows: Vec<RowEdit>,
     original: OriginalRows,
@@ -275,6 +276,7 @@ async fn commit(core: AsyncCx, list: BufferId, edits: Vec<FieldEdit>) -> CommitR
     let sources = open_all(&core, files, &cancel, &mut report.rejected).await;
     let mut opened = Vec::new();
     let mut changed = Vec::new();
+    let mut before = HashMap::new();
     let mut after = HashMap::new();
     for Source {
         mut file,
@@ -285,9 +287,11 @@ async fn commit(core: AsyncCx, list: BufferId, edits: Vec<FieldEdit>) -> CommitR
         if created {
             opened.push(file.buffer);
         }
+        let searched = (edits.path.clone(), edits.searched.clone());
         let (applied, refused) = apply(&core, list, &mut file, edits, &cancel).await;
         report.applied += applied.len();
         if !applied.is_empty() {
+            before.insert(file.buffer, searched);
             // The line shifts below describe the text before any save hooks run.
             let _ = core.update(|cx| {
                 let ed = cx.editor();
@@ -303,9 +307,10 @@ async fn commit(core: AsyncCx, list: BufferId, edits: Vec<FieldEdit>) -> CommitR
     let save = core.read(|r| saves(r.editor(), list)).unwrap_or(false);
     if save {
         let _batch = core.update(|cx| save_batch(cx.editor())).ok();
-        report
+        let written = report
             .save_files(&core, changed.clone(), &cancel, "grep.save")
             .await;
+        let _ = core.update(|cx| advance_sources(cx.editor(), list, &before, written));
     }
     let check_names = !report.unsaved.is_empty() || edits.iter().any(|e| e.new.contains('\n'));
     let identities = result_files(&core, list, check_names, &changed, &cancel).await;
@@ -326,6 +331,40 @@ async fn commit(core: AsyncCx, list: BufferId, edits: Vec<FieldEdit>) -> CommitR
     report
 }
 
+/// An atomic save can change the file ID. Advance aliases from the write
+/// receipt, even if a watcher has already reported a subsequent replacement.
+fn advance_sources(
+    ed: &mut Editor,
+    list: BufferId,
+    before: &HashMap<BufferId, (PathBuf, Stat)>,
+    written: Vec<(BufferId, Stat)>,
+) {
+    let Some(out) = crate::buffer::output_mut(ed, list) else {
+        return;
+    };
+    let mut saved = HashMap::new();
+    for (buffer, stat) in written {
+        let Some((path, old)) = before.get(&buffer) else {
+            continue;
+        };
+        if let Some(id) = old.id {
+            saved.insert(id, (old, stat));
+        } else if let Some(source) = out.sources.get_mut(path).filter(|s| s.is_unchanged(old)) {
+            // Without a file ID, a matching timestamp and size cannot prove aliasing.
+            *source = stat;
+        }
+    }
+    if !saved.is_empty() {
+        for old in out.sources.values_mut() {
+            if let Some((before, new)) = old.id.and_then(|id| saved.get(&id))
+                && old.is_unchanged(before)
+            {
+                *old = new.clone();
+            }
+        }
+    }
+}
+
 /// Compute shifts while the source files are open. The list stays locked until `ended`.
 struct NewNumbers {
     labels: ChangeSet,
@@ -337,6 +376,7 @@ struct NewNumbers {
 enum Identity {
     File(ned_platform::fs::FileId),
     Canonical(PathBuf),
+    OtherHost,
 }
 
 impl Identity {
@@ -389,22 +429,53 @@ async fn result_files(
     let vfs = &core.services().vfs;
     let mut files = HashMap::new();
     for chunk in paths.chunks(PLAN_SLICE) {
-        let full: Vec<_> = chunk
-            .iter()
-            .map(|p| project::root::normalize(&resolve_path(&dir, p)))
-            .collect();
-        let Ok(stats) = cancellable(cancel, vfs.stat_many(full.clone())).await else {
-            break;
+        // A local edit must not connect to a host named in another row.
+        let mut names = Vec::new();
+        let mut full = Vec::new();
+        for path in chunk {
+            let absolute = resolve_path(&dir, path);
+            if ned_platform::fs::ssh::same_host(&dir, &absolute) {
+                names.push(path);
+                full.push(absolute);
+            } else {
+                files.insert(path.clone(), Identity::OtherHost);
+            }
+        }
+        if full.is_empty() {
+            continue;
+        }
+        let stats = if cancel.is_cancelled() {
+            None
+        } else {
+            cancellable(cancel, vfs.stat_many(full.clone())).await.ok()
         };
-        for ((path, absolute), stat) in chunk.iter().zip(full).zip(stats) {
+        let Some(stats) = stats else {
+            // Interrupted lookups say nothing about which files disappeared.
+            // Use the search and save receipts to map rows without more I/O.
+            // A later commit still checks each file against its receipt in open().
+            core.read(|r| {
+                if let Some(out) = crate::buffer::output(r.editor(), list) {
+                    for (path, absolute) in names.into_iter().zip(full) {
+                        if let Some(id) = out.sources.get(&absolute).and_then(|stat| stat.id) {
+                            files.insert(path.clone(), Identity::File(id));
+                        }
+                    }
+                }
+            })
+            .ok()?;
+            continue;
+        };
+        for ((path, absolute), stat) in names.into_iter().zip(full).zip(stats) {
             let Some(stat) = stat else { continue };
             let identity = match stat.id {
                 Some(id) => Identity::File(id),
-                None => match cancellable(cancel, vfs.canonicalize(&absolute)).await {
-                    Ok(Ok(real)) => Identity::Canonical(real),
-                    Ok(Err(_)) => continue,
-                    Err(_) => return Some(files),
-                },
+                None if cancel.is_cancelled() => continue,
+                None => {
+                    let Ok(Ok(real)) = cancellable(cancel, vfs.canonicalize(&absolute)).await else {
+                        continue;
+                    };
+                    Identity::Canonical(real)
+                }
             };
             files.insert(path.clone(), identity);
         }
@@ -476,6 +547,9 @@ fn plan_numbers(
             moved.push((key, None));
             continue;
         };
+        if *identity == Identity::OtherHost {
+            continue;
+        }
         let Some(source) = sources.get(identity) else {
             if unresolved {
                 moved.push((key, None));
@@ -576,7 +650,7 @@ async fn open_all(
     let mut sources: Vec<Source> = Vec::new();
     let mut by_buffer: HashMap<BufferId, usize> = HashMap::new();
     for edits in files {
-        match open(core, &edits.path, &edits.shown, cancel).await {
+        match open(core, &edits, cancel).await {
             Ok((mut file, opened)) => {
                 if let Some(known) = by_buffer.get(&file.buffer).and_then(|&at| sources.get_mut(at)) {
                     known.file.include(&edits.path);
@@ -626,11 +700,24 @@ impl Grouping {
             let at = match self.by_name.get(path) {
                 Some(&at) => at,
                 None => {
-                    let file = project::root::normalize(&resolve_path(&buffer.dir, path));
+                    let file = resolve_path(&buffer.dir, path);
+                    let Some(searched) =
+                        crate::buffer::output(ed, list).and_then(|out| out.sources.get(&file))
+                    else {
+                        refused.push((
+                            e.field,
+                            Arc::from(format!(
+                                "{} no longer exists or could not be verified during the search",
+                                path.display()
+                            )),
+                        ));
+                        continue;
+                    };
                     let files = &mut self.files;
                     let at = *self.by_path.entry(file.clone()).or_insert_with(|| {
                         files.push(FileEdits {
                             path: file,
+                            searched: searched.clone(),
                             shown: Arc::from(path.display().to_string()),
                             rows: Vec::new(),
                             original: OriginalRows::default(),
@@ -722,13 +809,23 @@ async fn plan(
 /// Only a new buffer that survived the visit belongs to the commit.
 async fn open(
     core: &AsyncCx,
-    path: &Path,
-    shown: &str,
+    edits: &FileEdits,
     cancel: &CancelToken,
 ) -> Result<(EditedFile, bool), CmdError> {
+    let original = &edits.path;
+    let shown = &edits.shown;
+    let changed = || CmdError::user(format!("{shown} changed since the search"));
     cancel.check()?;
+    // Keep the reported spelling as an alias for the later save checks.
+    let path = &crate::nav::checked_path(core, original, shown, cancel).await?;
     // Check before visiting so a deleted file cannot be recreated by auto-save.
     cancellable(cancel, check(core, path, shown)).await??;
+    if !cancellable(cancel, core.services().vfs.stat(path))
+        .await?
+        .is_ok_and(|now| now.is_unchanged(&edits.searched))
+    {
+        return Err(changed());
+    }
     cancel.check()?;
     visit::recheck_alias(core, path, cancel).await?;
     let (source, created) = core.update(|cx| visit::visit(cx, path))?;
@@ -748,13 +845,25 @@ async fn open(
     } else {
         (source, false)
     };
-    core.read(|r| {
+    let result = core.read(|r| {
         let buffer = r.editor().buffers.get(b).ok_or(CmdError::Cancelled)?;
         if buffer.flags.contains(BufferFlags::LOADING) {
             return Err(CmdError::user(format!("{shown} is still being read")));
         }
+        if !buffer
+            .file
+            .as_ref()
+            .and_then(|f| f.stat.as_ref())
+            .is_some_and(|s| s.is_unchanged(&edits.searched))
+        {
+            return Err(changed());
+        }
         Ok((EditedFile::of(buffer).ok_or(CmdError::Cancelled)?, opened))
-    })?
+    })?;
+    if result.is_err() && opened {
+        core.update(|cx| visit::close_unused(cx.editor(), b))?;
+    }
+    result
 }
 
 async fn check(core: &AsyncCx, path: &Path, shown: &str) -> Result<(), CmdError> {

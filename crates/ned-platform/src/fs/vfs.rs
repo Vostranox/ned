@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The virtual file system. The editor uses [`Vfs`] for local and remote (`ssh`, WSL) file access
 //! off the core. The local implementation runs blocking work in the CPU pool's I/O class.
@@ -401,6 +401,20 @@ impl Stat {
             && proven
             && (self.len, self.mtime) == (known.len, known.mtime)
     }
+
+    /// Compare direct lookups of a file that has not been moved. On Unix
+    /// the status time also catches rewrites that restore the original mtime.
+    pub fn unchanged_in_place(&self, known: &Stat) -> bool {
+        self.is_unchanged(known) && (known.entry_time.is_none() || self.entry_time == known.entry_time)
+    }
+
+    /// Staging can take long enough for another save, even to the same inode.
+    pub(super) fn check_overwrite(&self, expected: &Stat) -> io::Result<()> {
+        if self != expected || self.entry_time != expected.entry_time {
+            return Err(io::Error::other("destination changed during staging"));
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn changed_meanwhile() -> io::Error {
@@ -517,7 +531,7 @@ pub struct SaveRequest {
     /// Only applies when no file is expected.
     pub create_parents: bool,
     pub new_file_mode: Option<u32>,
-    /// Limit group and other access at local creation, subject to the process umask.
+    /// Limit group and other access at creation, subject to the destination host's umask.
     pub new_file_most: Option<u32>,
     /// Local recovery directory. Without one, in-place saves of readable files are refused.
     /// Remote hosts keep their own recovery copies.
@@ -529,6 +543,11 @@ pub struct SaveRequest {
 }
 
 impl SaveRequest {
+    /// A new copy starts with ordinary file permissions, narrowed by its source.
+    pub(super) fn creation_limit(&self) -> Option<u32> {
+        self.new_file_most.map(|mode| 0o666 & (mode | 0o600))
+    }
+
     /// Prefix the old bytes for comparison after a transfer or password prompt.
     /// Returns helper input, prefix length and hash of the new bytes.
     /// `None` means the prior bytes could not be verified. Abort the save.
@@ -886,7 +905,8 @@ pub trait Vfs: Send + Sync {
         unsupported("unlink file")
     }
 
-    /// Verify [`Stat::is_unchanged`] at the point of removal.
+    /// Verify [`Stat::is_unchanged`] at the point of removal. Local Unix
+    /// callers should pass the status time from a fresh direct lookup.
     fn remove_known(&self, p: &Path, known: &Stat) -> BoxFuture<'_, io::Result<()>> {
         let _ = (p, known);
         unsupported("removal of a known file")
@@ -994,11 +1014,15 @@ pub trait Vfs: Send + Sync {
         let (target, link) = (target.to_owned(), link.to_owned());
         Box::pin(async move {
             let dir = super::atomic::parent_of(&link)?;
+            let before = super::if_present(self.lstat(&link).await)?;
             let staged = super::atomic::temp_path(&dir, Path::new("link"))?;
             self.symlink(&target, &staged).await?;
             let result = async {
-                if !super::if_present(self.lstat(&link).await)?.is_some_and(|stat| stat.kind == FileKind::Dir)
-                {
+                let Some(before) = before else {
+                    return self.move_new(&staged, &link).await;
+                };
+                self.lstat(&link).await?.check_overwrite(&before)?;
+                if before.kind != FileKind::Dir {
                     return self.rename(&staged, &link).await;
                 }
                 if self.entry_count(&link, 1).await? != 0 {

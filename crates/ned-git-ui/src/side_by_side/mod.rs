@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! In-place layout changes reuse the diff model. Comparisons open real buffers and
 //! resolve entries again even on a blob cache hit, since `git add` can move the index.
@@ -62,20 +62,19 @@ const ALWAYS: &str = "always";
 const NEVER: &str = "never";
 
 ned_core::declare_options! {
-    /// When git buffers that show diffs (the status, diff, revision and staging buffers) draw their hunks
-    /// side by side, the old lines beside the new ones as rows of real text: `auto` while the window is at
-    /// least `git.side_by_side_min_width` columns wide, and unified when it is narrower, switching by itself
-    /// as a split, `\[window.delete_others]`, a frame resize or the text scale take the window's width across
-    /// that; `always`; or `never`. A buffer shown in several windows follows the selected one, else the
-    /// widest. `\<git-page>\[diff.side_by_side]` switches layouts for this buffer. Press it again to
+    /// Show old and new lines side by side in Git status, diff, revision and staging buffers.
+    /// With `auto`, windows at least `git.side_by_side_min_width` text columns wide use side-by-side
+    /// hunks and narrower ones use unified hunks. Choose `always` or `never` to ignore window width.
+    /// A buffer shown in several windows follows the selected one, else the widest.
+    ///
+    /// Use `\<git-page>\[diff.side_by_side]` to switch layouts for this buffer. Press it again to
     /// follow the option. In automatic mode, crossing the minimum width also restores that behavior.
+    /// For comparisons between buffers, see `compare.layout`.
     pub SIDE_BY_SIDE: Arc<str> = "git.side_by_side", default Arc::from(AUTO), scopes GLOBAL,
         type OptType::Enum(Arc::from([Arc::from(AUTO), Arc::from(ALWAYS), Arc::from(NEVER)])),
         apply relayout_all;
-    /// The narrowest window, in columns of text, in which `git.side_by_side = "auto"` draws a git
-    /// buffer's hunks side by side: 170 by default, so each side gets 84 cells, a line number of 5 and 79
-    /// of text (about the 80 columns code is written to), beside the divider; a full-width frame is
-    /// wider, a window split beside another one narrower.
+    /// Minimum width in text columns for side-by-side hunks when `git.side_by_side` is `auto`.
+    /// The default is 170. Gutter columns do not count toward the width.
     pub SIDE_BY_SIDE_MIN_WIDTH: u32 = "git.side_by_side_min_width", default 170, scopes GLOBAL,
         type OptType::Int { min: 40, max: 10_000 }, apply relayout_all;
 }
@@ -88,7 +87,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let filler = reg.face(
         "git-diff-filler",
         FaceSpec {
-            bg: Some(ColorRef::Palette(Arc::from("bg1"))),
+            bg: Some(ColorRef::Palette(Arc::from("bg-alt"))),
             ..FaceSpec::default()
         },
     );
@@ -154,7 +153,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             TOGGLE,
             StaticPlace::Modes(&["git-page"]),
-            "In a git buffer (`git.status_dwim`): switch between side-by-side and unified hunks.",
+            "Switch between side-by-side and unified hunks in this Git status, diff, revision or \
+             staging buffer. Run again to follow `git.side_by_side`.",
             toggle,
         ),
         (
@@ -227,20 +227,23 @@ fn install_async(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "git.compare_stage",
             StaticPlace::Anywhere,
-            "Stage parts of a file: the index compared with the work tree, each edit of the index's side, a \
-             copied hunk included, staged at once. The file prompt defaults to the file at point.",
+            "Compare a tracked file with an editable copy of its index entry. Edits to the index side \
+             and hunks copied into it are staged automatically. Use `compare.undo` in the window you \
+             edited or copied from to undo a change. The file prompt defaults to the file at point.",
             |c, i, _| Box::pin(compare_show(c, i, Show::Stage)),
         ),
         (
             "git.compare_unstaged",
             StaticPlace::Anywhere,
-            "Compare a file's unstaged changes: the index beside the work tree. The file prompt defaults to the file at point.",
+            "Compare a file's working copy with a read-only copy of the index. To stage hunks, use \
+             `git.compare_stage`. The file prompt defaults to the file at point.",
             |c, i, _| Box::pin(compare_show(c, i, Show::Unstaged)),
         ),
         (
             "git.compare_staged",
             StaticPlace::Anywhere,
-            "Compare a file's staged changes: HEAD beside the index, read-only. The file prompt defaults to the file at point.",
+            "Compare a file at HEAD with its staged version. Both are read-only. \
+             The file prompt defaults to the file at point.",
             |c, i, _| Box::pin(compare_show(c, i, Show::Staged)),
         ),
         (

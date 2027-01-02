@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Word wrap without truncation enables visual-line mode. The lighter and key remaps share [`visual_line`].
 //! Vertical motion follows wrapped rows even without the remaps.
 //! Check each window separately. A narrow split can wrap while another view of the buffer truncates.
 
-use std::collections::HashMap;
 use std::ops::Range;
 
 use ned_base::{BufferId, Pos, ViewId};
+use ned_lang::syntax::CharCursor;
 use ned_layout::{Doc, ViewLayout};
 use ned_text::{Goal, Text};
 use smallvec::SmallVec;
@@ -161,7 +161,7 @@ fn visual_line_mode(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResul
     Ok(())
 }
 
-type KillRanges = HashMap<Pos, Result<Range<Pos>, CmdError>>;
+type KillRanges = SmallVec<[Result<Option<Range<Pos>>, CmdError>; 1]>;
 
 /// Resolve all ranges on the original rows, before a later cursor can shorten or rewrap them.
 fn kill_ends(ed: &mut Editor, view: ViewId, count: Option<i64>) -> Option<KillRanges> {
@@ -170,8 +170,10 @@ fn kill_ends(ed: &mut Editor, view: ViewId, count: Option<i64>) -> Option<KillRa
     let heads: SmallVec<[Pos; 8]> = sels.iter().map(|s| s.head).collect();
     with_layout(ed, view, |layout, doc| {
         let len = doc.len();
-        let mut ends = HashMap::with_capacity(heads.len());
+        let chars = CharCursor::new(doc.text());
+        let mut ends = KillRanges::with_capacity(heads.len());
         for head in heads {
+            let head = chars.snap(head);
             let kill = match count {
                 Some(n) => RowKill::To(row_start(layout, doc, head, n, len)),
                 None => {
@@ -187,7 +189,7 @@ fn kill_ends(ed: &mut Editor, view: ViewId, count: Option<i64>) -> Option<KillRa
                     RowKill::Row { end, next }
                 }
             };
-            ends.insert(head, visual_kill_range(doc.text(), head, kill));
+            ends.push(visual_kill_range(doc.text(), head, kill).map(Some));
         }
         ends
     })
@@ -231,24 +233,8 @@ fn visual_kill_range(text: &Text, head: Pos, kill: RowKill) -> Result<Range<Pos>
 
 fn kill_visual_line(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let count = inv.prefix.is_given().then(|| inv.prefix.numeric());
-    let mut ends = kill_ends(cx.editor(), inv.view, count).unwrap_or_default();
-    kill::kill_each(cx, inv, count.is_some_and(|n| n <= 0), |s| {
-        let head = s.selection().head;
-        let b = s.buffer();
-        let Some(buffer) = s.cx().editor().buffers.get(b) else {
-            return Ok(None);
-        };
-        let overlap = || CmdError::user(crate::select::each::OVERLAP);
-        let range = ends.remove(&head).ok_or_else(overlap)??;
-        let text = buffer.text();
-        if range.end > text.len()
-            || text.floor_char_boundary(range.start) != range.start
-            || text.floor_char_boundary(range.end) != range.end
-        {
-            return Err(overlap());
-        }
-        Ok(Some(range))
-    })
+    let ends = kill_ends(cx.editor(), inv.view, count).ok_or(CmdError::Cancelled)?;
+    kill::kill_planned(cx, inv, count.is_some_and(|n| n <= 0), &ends)
 }
 
 type Command = (

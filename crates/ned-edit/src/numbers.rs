@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ops::Range;
 
@@ -7,6 +7,7 @@ use ned_base::Pos;
 use ned_core::command::{Args, CmdError, CmdResult, Invocation};
 use ned_core::cx::Cx;
 use ned_core::registry::{RegisterError, Registrar};
+use ned_core::select::ops::SuspendedRegion;
 use ned_core::select::run_each;
 use ned_text::Text;
 
@@ -174,53 +175,67 @@ fn add_to_numbers(cx: &mut Cx<'_>, inv: &Invocation, delta: impl Fn(usize) -> i1
     let ed = cx.editor();
     crate::stale::check_view(ed, inv)?;
     ed.flush(inv.buffer);
-    let sels = &ed.views[inv.view].sels;
-    if sels.len() > 1 {
-        let text = ed
-            .buffers
-            .get(inv.buffer)
-            .ok_or_else(ned_core::edit::prepared::changed)?
-            .text();
-        for (i, sel) in sels.as_slice().iter().enumerate() {
-            inv.cancel.check()?;
-            let line = text.line_range(text.line_of(sel.head));
-            if delta(i) != 0
-                && number_near(text, line, sel.head)
-                    .is_some_and(|(_, n)| n.value.is_none() && matches!(n.form, Form::Hex { .. }))
-            {
-                return Err(too_wide());
-            }
+    let text = ed
+        .buffers
+        .get(inv.buffer)
+        .ok_or_else(ned_core::edit::prepared::changed)?
+        .text();
+    let sels = ed.views[inv.view].sels.as_slice();
+    let mut targets = Vec::with_capacity(sels.len());
+    for (i, sel) in sels.iter().enumerate() {
+        inv.cancel.check()?;
+        let line = text.line_range(text.line_of(sel.head));
+        let target = number_near(text, line, sel.head);
+        if delta(i) != 0
+            && target
+                .as_ref()
+                .is_some_and(|(_, n)| n.value.is_none() && matches!(n.form, Form::Hex { .. }))
+        {
+            return Err(too_wide());
         }
+        targets.push(target);
     }
-    let mut found = false;
-    run_each(cx, inv, |s| {
-        let head = s.selection().head;
+    if targets.iter().all(Option::is_none) {
+        return Err(CmdError::user("No number at point"));
+    }
+    let active = SuspendedRegion::for_heads(cx, inv)?;
+    // Visit right to left. Cursors aimed at the same number follow the
+    // winning edit to its final digit, even if it gains or loses a digit.
+    let mut last = None;
+    let result = run_each(cx, inv, |s| {
         let index = s.index();
-        let Some(text) = text_of(s) else {
+        let Some((start, number)) = &targets[index] else {
             return Ok(());
         };
-        let line = text.line_range(text.line_of(head));
-        let Some((start, number)) = number_near(&text, line, head) else {
+        let range = start + number.range.start..start + number.range.end;
+        if let Some((owner, previous, head)) = &last
+            && Some(*owner) == s.last_edit_index()
+            && previous == &range
+        {
+            s.set_head(*head);
             return Ok(());
-        };
-        found = true;
+        }
         let delta = delta(index);
         if delta == 0 {
-            s.set_head(start + number.range.end - 1);
+            s.set_head(range.end - 1);
             return Ok(());
         }
-        let range = start + number.range.start..start + number.range.end;
-        let new = bumped(&number, delta, &text.slice(range.clone()).to_cow()).ok_or_else(too_wide)?;
-        drop(text);
+        let new = {
+            let text = text_of(s).ok_or_else(ned_core::edit::prepared::changed)?;
+            bumped(number, delta, &text.slice(range.clone()).to_cow()).ok_or_else(too_wide)?
+        };
         s.replace(range.clone(), &new).map_err(edit_error)?;
-        s.set_head(range.start + new.len().saturating_sub(1));
+        let head = range.start + new.len().saturating_sub(1);
+        s.set_head(head);
+        last = Some((index, range, head));
         Ok(())
-    })?;
-    if found {
-        Ok(())
-    } else {
-        Err(CmdError::user("No number at point"))
+    });
+    if (result.is_err() || last.is_none())
+        && let Some(saved) = active
+    {
+        saved.restore(cx.editor(), inv.view);
     }
+    result
 }
 
 fn count(inv: &Invocation) -> i128 {

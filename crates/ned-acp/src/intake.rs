@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! One queue preserves wire order. Notifications can slow the stdout reader down.
 //! Requests and replies must enter without waiting. Their senders limit how many can be in flight.
@@ -119,6 +119,22 @@ impl<T> IntakeSender<T> {
 
     pub fn is_closed(&self) -> bool {
         self.shared.state.lock().closed
+    }
+
+    /// The single stdout reader queues its current notification before waiting.
+    /// Do not read another message until both limits allow it.
+    pub(crate) async fn wait_for_room(&self) {
+        loop {
+            let mut room = pin!(self.shared.room.notified());
+            room.as_mut().enable();
+            {
+                let state = self.shared.state.lock();
+                if state.closed || state.has_room(self.shared.capacity, 1) {
+                    return;
+                }
+            }
+            room.await;
+        }
     }
 
     fn add(&self, item: T, weight: usize, always: bool) -> Result<(), Refused<T>> {

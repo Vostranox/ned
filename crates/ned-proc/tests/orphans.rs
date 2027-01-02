@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -9,8 +9,30 @@ use std::process::Command;
 use std::time::Duration;
 
 use ned_platform::proc::{ADOPTS_ORPHANS, inspector, zombie_children};
-use ned_proc::ExitStatus;
+use ned_proc::{ExitStatus, KillPolicy};
 use support::{Record, jobs, runtime, shell, wait_until};
+
+#[test]
+fn killing_a_job_reaps_its_worker_even_when_the_leader_dies_too() {
+    if !ADOPTS_ORPHANS {
+        return;
+    }
+    let rt = runtime();
+    let jobs = jobs(&rt);
+    let record = Record::default();
+    let mut spec = shell("sleep 30 & echo $!; wait");
+    spec.kill = KillPolicy::immediate();
+    let handle = jobs.spawn(spec, record.sink());
+    let leader = rt.block_on(handle.started()).expect("the shell starts");
+    assert!(record.wait_for("\n", Duration::from_secs(5)));
+    let worker: u32 = record.output().trim().parse().expect("the worker's pid");
+    assert_eq!(inspector().parent(worker), Some(leader));
+    handle.terminate();
+    assert_eq!(rt.block_on(handle.exited()).status, ExitStatus::Signal(9));
+    // The leader can finish before the kill policy confirms that the whole group is gone.
+    assert!(wait_until(Duration::from_secs(3), || jobs.is_drained()));
+    assert_eq!(inspector().parent(worker), None, "the worker was reaped");
+}
 
 #[test]
 fn an_orphan_a_job_leaves_behind_is_reparented_and_reaped() {

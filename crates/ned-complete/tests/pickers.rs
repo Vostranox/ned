@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -624,7 +624,11 @@ mod pickers {
                ned.kill.new("Q")
                ned.kill.new({"1", "2"}, {rect = true})"#,
         );
-        h.keys("<f5> RET");
+        h.keys("<f5>");
+        let shown = h.screen();
+        assert!(shown.contains("a1bc") && shown.contains("d2ef"), "{shown}");
+        assert_eq!(h.buffer("scratch"), "abc\ndef");
+        h.keys("RET");
         assert_eq!(h.buffer("scratch"), "a1bc\nd2ef");
         h.keys("<f5>");
         assert_eq!(h.buffer("scratch"), "a1bc\nd2ef");

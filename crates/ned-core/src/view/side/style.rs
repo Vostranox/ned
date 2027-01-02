@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The project tree and Live share a grid measured on Zed's project panel.
 //! In read-only panels the current row's band serves as the cursor.
@@ -344,7 +344,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         })
     };
     let icon = reg.face("side-icon", palette_face(Some("fg-muted"), None));
-    let chevron = reg.face("side-chevron", palette_face(Some("quartz0"), None));
+    let chevron = reg.face("side-chevron", palette_face(Some("fg-dim"), None));
     let shapes = SHAPES.map(|shape| {
         let colour = match shape {
             IconShape::ChevronRight | IconShape::ChevronDown => chevron,
@@ -362,10 +362,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let faces = Faces {
         title: (
             reg.face("side-header", title("fg-muted")),
-            reg.face("side-header-focused", title("fg0")),
+            reg.face("side-header-focused", title("fg")),
         ),
-        detail: reg.face("side-detail", smaller(palette_face(Some("quartz0"), None))),
-        name: reg.face("side-name", palette_face(Some("fg0"), None)),
+        detail: reg.face("side-detail", smaller(palette_face(Some("fg-dim"), None))),
+        name: reg.face("side-name", palette_face(Some("fg"), None)),
         icon,
         current: (
             reg.face(
@@ -380,9 +380,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             reg.face("side-current-inactive", palette_face(None, Some("bg-current"))),
         ),
-        hover: reg.face("side-hover", palette_face(None, Some("bg1"))),
-        guide: reg.face("side-guide", palette_face(Some("bg2"), None)),
-        bar: reg.face("side-header-line", palette_face(None, Some("bg0"))),
+        hover: reg.face("side-hover", palette_face(None, Some("bg-alt"))),
+        guide: reg.face("side-guide", palette_face(Some("bg-highlight"), None)),
+        bar: reg.face("side-header-line", palette_face(None, Some("bg"))),
         shapes,
     };
     reg.extension(faces);

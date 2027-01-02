@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! File marks share visibility options across the mode line, tabs and buffer switcher.
 //! The window title also follows `modeline.modified_mark`.
@@ -72,6 +72,7 @@ pub enum ReadOnlyWhy {
     RemoteNotWritable,
     Made,
     Git,
+    Decrypted,
 }
 
 /// The spinner replaces the unsaved dot. During a load it is the only mark.
@@ -97,11 +98,12 @@ pub fn marks(ed: &Editor, b: &Buffer) -> SmallVec<[FileMark; 3]> {
     marks
 }
 
-/// Hide the lock where read-only is normal, except for file contents shown from Git.
+/// Keep the lock for read-only views of file contents.
 fn locks(ed: &Editor, b: &Buffer) -> bool {
     let text = matches!(b.kind, BufferKind::File | BufferKind::Scratch)
         && matches!(b.props.role, Role::File | Role::Scratch);
-    (text || b.ext.get::<GitText>().is_some()) && crate::image::display(ed, b.id).is_none()
+    (text || b.is_decrypted() || b.ext.get::<GitText>().is_some())
+        && crate::image::display(ed, b.id).is_none()
 }
 
 pub fn icons(ed: &Editor, b: &Buffer, view: ViewId) -> SmallVec<[FileMark; 3]> {
@@ -123,6 +125,9 @@ pub fn read_only_why(ed: &Editor, b: BufferId) -> Option<ReadOnlyWhy> {
     if !buffer.flags.contains(BufferFlags::READ_ONLY) {
         return None;
     }
+    if buffer.is_decrypted() {
+        return Some(ReadOnlyWhy::Decrypted);
+    }
     if buffer.ext.get::<GitText>().is_some() {
         return Some(ReadOnlyWhy::Git);
     }
@@ -139,6 +144,9 @@ pub fn refusal(ed: &Editor, b: BufferId) -> String {
     };
     let name = buffer.name();
     let why = read_only_why(ed, b);
+    if why == Some(ReadOnlyWhy::Decrypted) {
+        return "Decrypted buffers are read-only".to_owned();
+    }
     if why == Some(ReadOnlyWhy::Git) {
         return format!("{name} is read-only: the file as git holds it");
     }
@@ -178,6 +186,7 @@ pub fn describe(ed: &Editor, b: BufferId, mark: FileMark, view: Option<ViewId>) 
                 "Read-only: you may not write the file"
             }
             Some(ReadOnlyWhy::Git) => "Read-only: the file as git holds it",
+            Some(ReadOnlyWhy::Decrypted) => "Read-only: decrypted text",
             _ => "Read-only",
         },
     };
@@ -186,7 +195,7 @@ pub fn describe(ed: &Editor, b: BufferId, mark: FileMark, view: Option<ViewId>) 
         FileMark::Modified => Some("click to save"),
         FileMark::Conflict => Some("click to compare, mouse-3 to take the disk's text"),
         FileMark::ReadOnly => match why {
-            Some(ReadOnlyWhy::Git | ReadOnlyWhy::RemoteNotWritable) => None,
+            Some(ReadOnlyWhy::Git | ReadOnlyWhy::RemoteNotWritable | ReadOnlyWhy::Decrypted) => None,
             Some(ReadOnlyWhy::NotWritable) => Some("click to edit it as root"),
             _ => Some("click or \\[buffer.read_only_toggle] to make it editable"),
         },
@@ -205,7 +214,7 @@ pub fn command(ed: &Editor, b: BufferId, mark: FileMark, button: MouseButton) ->
         (FileMark::Modified, MouseButton::Left) => Some("file.save"),
         (FileMark::ReadOnly, MouseButton::Left) => match read_only_why(ed, b) {
             Some(ReadOnlyWhy::NotWritable) => Some(SUDO_EDIT),
-            Some(ReadOnlyWhy::Git | ReadOnlyWhy::RemoteNotWritable) => None,
+            Some(ReadOnlyWhy::Git | ReadOnlyWhy::RemoteNotWritable | ReadOnlyWhy::Decrypted) => None,
             _ => Some("buffer.read_only_toggle"),
         },
         (FileMark::Conflict, MouseButton::Left) => Some("file.conflict_diff"),

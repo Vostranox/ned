@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Theme TOML can be read before Lua runs. Mix derived colours only after merging
 //! inherited palettes so a child's overrides also affect its parent's mixes.
@@ -524,8 +524,11 @@ pub const INDENT_GUIDE_ACTIVE_FACE: &str = "indent-guide-active";
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     install_options(reg)?;
-    reg.face(INDENT_GUIDE_FACE, super::palette_face(Some("bg2"), None));
-    reg.face(INDENT_GUIDE_ACTIVE_FACE, super::palette_face(Some("bg4"), None));
+    reg.face(INDENT_GUIDE_FACE, super::palette_face(Some("bg-highlight"), None));
+    reg.face(
+        INDENT_GUIDE_ACTIVE_FACE,
+        super::palette_face(Some("bg-emphasis"), None),
+    );
     Ok(())
 }
 

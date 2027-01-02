@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Compilation and grep buffers insert text at the process mark. Output offsets include
 //! bytes trimmed from the head, so locate worker results by counting back from the mark.
 //! The header and footer stay outside the parsed output.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -55,6 +55,8 @@ pub(crate) const PIECE: usize = 32 << 10;
 const APPLY_SLICE: Duration = Duration::from_micros(750);
 
 const ITEMS_BETWEEN_CLOCKS: usize = 8;
+/// Row alignment runs after insertion. Limit its share of a slice even for very short lines.
+const ITEMS_PER_ALIGNMENT: usize = 128;
 
 /// Leave a fraction of the cap free to avoid trimming every batch.
 const TRUNCATE_SLACK_SHARE: usize = 8;
@@ -194,6 +196,7 @@ pub(crate) struct Output {
     pub(crate) trimmed_messages: bool,
     pub(crate) status: Status,
     pub(crate) grep: bool,
+    pub(crate) sources: HashMap<PathBuf, ned_platform::fs::Stat>,
     /// In the rich profile the program's colours replace locus faces.
     pub(crate) rich: bool,
 }
@@ -612,6 +615,7 @@ pub(crate) fn create_in(
         trimmed_messages: false,
         status: Status::Idle,
         grep,
+        sources: HashMap::new(),
         rich: false,
     });
     follow_end(ed, b, None);
@@ -806,6 +810,11 @@ pub(crate) fn apply(cx: &mut Cx<'_>, delta: &mut CompileDelta) -> Progress {
     }
     if !delta.retracted {
         delta.retracted = true;
+        if !delta.sources.is_empty()
+            && let Some(out) = output_mut(cx.editor(), b)
+        {
+            out.sources.extend(delta.sources.drain(..));
+        }
         retract(cx, b, delta.start);
     }
     loop {
@@ -1083,7 +1092,7 @@ fn add_marks(ed: &mut Editor, b: BufferId, delta: &mut CompileDelta, until: u64,
             out.trimmed_messages = true;
         }
         added += 1;
-        if added % ITEMS_BETWEEN_CLOCKS == 0 && slice.over() {
+        if added == ITEMS_PER_ALIGNMENT || (added % ITEMS_BETWEEN_CLOCKS == 0 && slice.over()) {
             break;
         }
     }
@@ -1291,7 +1300,7 @@ pub(crate) fn write_footer(cx: &mut Cx<'_>, b: BufferId, footer: &str) {
     move_followers(ed, b, &followers, at, at + text.len());
 }
 
-pub(crate) fn rewrite_header(cx: &mut Cx<'_>, b: BufferId, from: Pos, text: &str, face: FaceId) {
+pub(crate) fn rewrite_header(cx: &mut Cx<'_>, b: BufferId, from: Pos, text: &str, face: Option<FaceId>) {
     if !sync(cx.editor(), b, None) {
         return;
     }
@@ -1321,8 +1330,11 @@ pub(crate) fn rewrite_header(cx: &mut Cx<'_>, b: BufferId, from: Pos, text: &str
     let ed = cx.editor();
     if let (Some(ns), Some(buffer)) = (namespace(ed), ed.buffers.get_mut(b)) {
         let end = from + text.len();
-        let status = Decoration::highlight(from..end, face);
-        buffer.derived().decor.replace(ns, Some(0..end + 1), vec![status]);
+        let status = face.map(|id| Decoration::highlight(from..end, id));
+        buffer
+            .derived()
+            .decor
+            .replace(ns, Some(0..end + 1), status.into_iter().collect());
     }
 }
 
@@ -1409,15 +1421,15 @@ pub(crate) fn install_faces(reg: &mut Registrar<'_>) {
     let faces = OutputFaces {
         error: reg.face("compile-error", palette_face(Some("red"), None)),
         warning: reg.face("compile-warning", palette_face(Some("yellow"), None)),
-        info: reg.face("compile-info", palette_face(Some("quartz1"), None)),
-        line: reg.face("compile-line-number", palette_face(Some("quartz1"), None)),
-        column: reg.face("compile-column-number", palette_face(Some("quartz1"), None)),
+        info: reg.face("compile-info", palette_face(Some("cyan"), None)),
+        line: reg.face("compile-line-number", palette_face(Some("cyan"), None)),
+        column: reg.face("compile-column-number", palette_face(Some("cyan"), None)),
         message: reg.face(MESSAGE_FACE, message),
         dir_enter: reg.face("compile-directory-enter", dir_enter),
         dir_leave: reg.face("compile-directory-leave", dir_leave),
         ellipsis: reg.face("compile-ellipsis", ellipsis),
-        run: reg.face("compile-mode-line-run", palette_face(Some("wisteria"), None)),
-        exit: reg.face("compile-mode-line-exit", palette_face(Some("quartz1"), None)),
+        run: reg.face("compile-mode-line-run", palette_face(Some("magenta"), None)),
+        exit: reg.face("compile-mode-line-exit", palette_face(Some("cyan"), None)),
         fail: reg.face("compile-mode-line-fail", palette_face(Some("red"), None)),
         success: ensure_face(reg.editor(), "success"),
         failure: ensure_face(reg.editor(), "error"),

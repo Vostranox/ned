@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Cancelling a sudo password prompt aborts the privileged operation.
 -- ext: api, proc
@@ -14,11 +14,17 @@ end
 local secret = t.file("sudo/secret.conf", "token = 1\n")
 local dir = secret:match("^(.*)/secret%.conf$")
 local log = dir .. "/asked.log"
+local hold = dir .. "/hold"
 local sudo = t.file("bin/sudo", table.concat({
   "#!/bin/sh",
   '[ "$1" = -A ] || { echo "sudo: a terminal is required" >&2; exit 1; }',
   "shift",
   '[ "$1" = -- ] && shift',
+  ('if [ -f %q ]; then'):format(hold),
+  '  printf "token = "',
+  ('  (while [ -f %q ]; do sleep 0.02; done; echo 1) &'):format(hold),
+  '  exit 0',
+  'fi',
   ('if [ -f %q ]; then'):format(dir .. "/refuse"),
   '  case "$1" in',
   '    */perl) echo "Sorry, user me is not allowed to execute $1 as root on box." >&2; exit 1 ;;',
@@ -72,12 +78,16 @@ local function failures()
   return cancelled + refused, cancelled
 end
 
-local function refuse(keys, n)
+local function sudo_edit()
   t.keys "M-x"
   t.type "file.sudo_edit"
   t.keys "RET"
   t.type(secret)
   t.keys "RET"
+end
+
+local function refuse(keys, n)
+  sudo_edit()
   t.settle()
   t.ok(t.api.wait_screen("[sudo] password for tester", 20000), keys .. ": asked\n" .. t.screen())
   t.type "abc"
@@ -99,13 +109,18 @@ refuse("C-g", 1)
 refuse("ESC ESC", 2)
 refuse("<f9>", 3)
 
+-- A successful wrapper can leave a child holding the rest of the file.
+t.file("sudo/hold", "")
+sudo_edit()
+wait_for(function()
+  return t.buffer "secret.conf" or (t.buffer "Messages" or ""):find("incomplete output", 1, true)
+end, "the interrupted output")
+assert(os.remove(hold))
+t.ok(t.buffer "secret.conf" == nil, "partial output must never become a file buffer")
+
 -- The policy permits cat and tee only. A refusal to run Perl still lets us open the file.
 t.file("sudo/refuse", "")
-t.keys "M-x"
-t.type "file.sudo_edit"
-t.keys "RET"
-t.type(secret)
-t.keys "RET"
+sudo_edit()
 wait_for(function()
   return t.buffer "secret.conf" == "token = 1\n"
 end, "the file read with cat")

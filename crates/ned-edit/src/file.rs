@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -121,11 +121,9 @@ fn write(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'static, 
         let (source, _cleanup) = core.update(|cx| {
             let ed = cx.editor();
             ed.flush(inv.buffer);
-            let Some(b) = ed
-                .buffers
-                .get(inv.buffer)
-                .filter(|b| b.kind == BufferKind::Special && b.props.kind.as_ref() == kind::AGENT)
-            else {
+            let Some(b) = ed.buffers.get(inv.buffer).filter(|b| {
+                b.kind == BufferKind::Special && b.props.kind.as_ref() == kind::AGENT && !b.is_decrypted()
+            }) else {
                 return (inv.buffer, None);
             };
             // Save As rebinds its source and replaces its modes. Keep the live thread independent.
@@ -245,6 +243,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         CommandDef::anywhere(
             "file.find",
             "Visit a file in the current window, creating its buffer if needed.\nUse `PATH:N` for line N, `PATH:N:C` for column C, or `PATH:N-M` to select whole lines.\n\
+             Local .gpg files open read-only with GnuPG. Its pinentry program asks for a passphrase if needed.\n\
              On Windows the prompt fetches WSL distribution names as it opens. Type `/wsl:` or \
              `//wsl.localhost/` to choose one.",
             Handler::Async(|core, inv, args| find(core, inv, args, Visit::Here, false)),

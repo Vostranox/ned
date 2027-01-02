@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(
     clippy::expect_used,
@@ -1167,6 +1167,19 @@ fn restoring_a_directory_checks_every_tracked_child_before_writing() {
     assert_eq!(read(&dir, "src/second"), "saved meanwhile\n");
     assert_eq!(read(&dir, "src/first"), "before\n");
     says_changed(&h, "src/second");
+
+    // Git would remove the entire replacement directory to restore a tracked file.
+    std::fs::rename(dir.join("src/second"), dir.join("saved")).expect("move the edit aside");
+    std::fs::create_dir(dir.join("src/second")).expect("replacement directory");
+    std::fs::write(dir.join("src/second/notes"), "untracked work\n").expect("new file");
+    h.keys("M-x").type_text("git.file_restore").keys("RET");
+    h.wait_for(
+        |h| h.screen().contains("Cannot restore over src/second"),
+        Duration::from_secs(20),
+    )
+    .expect("the directory blocks the entire restore");
+    assert_eq!(read(&dir, "src/second/notes"), "untracked work\n");
+    assert_eq!(read(&dir, "src/first"), "before\n");
 }
 
 #[test]

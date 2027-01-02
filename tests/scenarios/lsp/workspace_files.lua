@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- ext: proc
 -- Workspace edits apply file operations in order and refuse conflicts before making changes.
@@ -14,14 +14,22 @@ local function wait_for(ready, what)
     if ready() then
       return
     end
+    local failure = t.lua "return _G.request_error"
+    if failure then error(failure) end
     t.proc.run("sleep", "0.02")
   end
   error("timed out waiting for " .. what)
 end
 
-local function asks_to_proceed()
-  local prompt = t.screen():gsub("\n", "")
-  return prompt:find("Proceed?", 1, true) ~= nil or prompt:find("Apply %d+ operations from the server") ~= nil
+local function wait_for_confirmation(what)
+  wait_for(function()
+    return t.lua 'return ned.view.current().role == "prompt"'
+  end, what)
+  -- The prompt can arrive during t.lua. Let it finish its input guard before answering.
+  t.settle()
+  local question = t.lua "return ned.buffer.current():text()"
+  t.ok(question:find("Proceed?", 1, true) or question:find("Apply %d+ operations from the server"), question)
+  return question
 end
 
 t.file(".project", "")
@@ -38,17 +46,26 @@ end, "the server")
 local function uri(path)
   return "file://" .. (path:find("^/") and "" or "/") .. path
 end
-local function ask_rename(from, to)
-  t.lua(([[ _G.answer = nil
+
+-- The server waits for the user to answer. An ordinary request can time out
+-- while the confirmation is open, so send the edit through a server command.
+local function request(ops, field)
+  t.lua(([[ _G.answer, _G.request_error = nil, nil
     ned.spawn(function()
-      _G.answer = ned.lsp.request(ned.buffer.current(), "ned-test/ask", { method = "workspace/applyEdit",
-        params = { edit = { documentChanges = { { kind = "rename", oldUri = %q, newUri = %q } } } } })
-    end) ]]):format(uri(from), uri(to)))
+      local ok, reply = pcall(ned.lsp.request, ned.buffer.current(), "workspace/executeCommand", {
+        command = "ned-test/ask",
+        arguments = { { method = "workspace/applyEdit", params = { edit = { %s = { %s } } } } },
+      })
+      if ok then _G.answer = reply else _G.request_error = tostring(reply) end
+    end) ]]):format(field or "documentChanges", ops))
+end
+
+local function ask_rename(from, to)
+  request(('{ kind = "rename", oldUri = %q, newUri = %q }'):format(uri(from), uri(to)))
 end
 
 local function confirm_summary(operations, meanwhile)
-  wait_for(function() return t.lua 'return ned.view.current().role == "prompt"' end, "the confirmation")
-  local question = t.lua "return ned.buffer.current():text()"
+  local question = wait_for_confirmation("the confirmation")
   if t.windows then question = question:gsub("\\", "/") end
   t.eq(question, "The server wants to: " .. operations .. ". Proceed? (M-y or M-n) ")
   local shown = t.screen():gsub("\n", "")
@@ -86,7 +103,7 @@ t.eq(read(main), "fn main() {}\n")
 
 t.keys "t"
 ask_rename(main, moved)
-wait_for(asks_to_proceed, "the confirmation in Insert")
+wait_for_confirmation("the confirmation in Insert")
 t.keys "ESC"
 wait_for(function() return t.lua "return _G.answer ~= nil" end, "the cancelled rename")
 t.eq(t.lua "return _G.answer.result.applied", false)
@@ -108,15 +125,11 @@ local first = t.file("src/first.txt", "first\n")
 local finished = first .. ".done"
 local missing = first .. ".missing"
 local function ask_ordered(second)
-  t.lua(([[ _G.answer = nil
-    ned.spawn(function()
-      _G.answer = ned.lsp.request(ned.buffer.current(), "ned-test/ask", { method = "workspace/applyEdit",
-        params = { edit = { documentChanges = {
-          { kind = "rename", oldUri = %q, newUri = %q },
-          { kind = %q, uri = %q },
-          { kind = "delete", uri = %q }
-        } } } })
-    end) ]]):format(uri(first), uri(finished), second, uri(missing), uri(taken)))
+  request(([[
+    { kind = "rename", oldUri = %q, newUri = %q },
+    { kind = %q, uri = %q },
+    { kind = "delete", uri = %q }
+  ]]):format(uri(first), uri(finished), second, uri(missing), uri(taken)))
 end
 ask_ordered "delete"
 wait_for(function() return t.lua "return _G.answer ~= nil" end, "the refusal of a delete of nothing")
@@ -139,14 +152,6 @@ t.eq(read(finished), nil)
 t.eq(read(missing), "appeared")
 t.eq(read(taken), "// taken\n")
 
-local function request(ops, field)
-  t.lua(([[ _G.answer = nil
-    ned.spawn(function()
-      _G.answer = ned.lsp.request(ned.buffer.current(), "ned-test/ask", { method = "workspace/applyEdit",
-        params = { edit = { %s = { %s } } } })
-    end) ]]):format(field or "documentChanges", ops))
-end
-
 local function refuse(ops, why)
   request(ops)
   wait_for(function() return t.lua "return _G.answer ~= nil" end, "the refusal")
@@ -157,7 +162,7 @@ end
 
 local function confirm(ops, detail, absent)
   request(ops)
-  wait_for(asks_to_proceed, "the file plan")
+  wait_for_confirmation("the file plan")
   local prompt = t.screen():gsub("\n", "")
   if detail then t.ok(prompt:find(detail, 1, true), prompt) end
   if absent then t.ok(not prompt:find(absent, 1, true), prompt) end
@@ -180,6 +185,20 @@ t.ok(confirm(move, "rename", "skipped").applied)
 t.eq(read(b), "original")
 t.eq(read(twin), "original", "both names keep their text")
 t.eq(read(a), nil)
+
+-- On case-sensitive volumes two distinct directory entries can have both
+-- the same file identity and the same case-folded path.
+local lower = t.file("src/case.txt", "shared")
+local upper = lower:gsub("case%.txt$", "CASE.txt")
+if read(upper) == nil then
+  t.eq(t.proc.run("ln", lower, upper).code, 0)
+  t.open(upper)
+  t.lua "_G.other_link = ned.buffer.current()"
+  t.open(moved)
+  local rename = ('{ kind = "rename", oldUri = %q, newUri = %q }'):format(uri(lower), uri(lower .. ".new"))
+  t.ok(confirm(rename).applied)
+  t.eq(t.lua "return _G.other_link.path", upper, "the other hard link keeps its visiting buffer")
+end
 
 local created = moved .. ".new/first"
 t.ok(confirm(create:format(uri(created))).applied)
@@ -209,7 +228,7 @@ t.file("src/not-created", "still linked")
 t.eq(read(link), "still linked")
 
 ask_rename(b, a)
-wait_for(asks_to_proceed, "an unoccupied destination")
+wait_for_confirmation("an unoccupied destination")
 t.file("src/a.txt", "appeared")
 t.keys "M-y"
 wait_for(function() return t.lua "return _G.answer ~= nil" end, "the exclusive rename")
@@ -265,8 +284,38 @@ t.eq(read(taken), "// taken\n", "a malformed edit after create prevents the earl
 t.eq(read(new), nil)
 
 request(("[%q] = %s, [%q] = %s"):format(uri(moved), replace, uri(alias), replace), "changes")
-wait_for(asks_to_proceed, "edits through two names")
+wait_for_confirmation("edits through two names")
 t.keys "M-y"
 wait_for(function() return t.lua "return _G.answer ~= nil" end, "the alias check")
 t.eq(t.lua "return _G.answer.result.applied", false)
 t.eq(t.buffer("moved.rs"), "fn main() {}\n", "unordered aliases leave the buffer intact")
+
+local removable = t.file("src/removable.rs", "fn removable() {}\n")
+t.open(removable)
+wait_for(function()
+  return t.lua [[ local s = ned.lsp.server(ned.buffer.current()); return s ~= nil and s.status == "running" ]]
+end, "the attachment of a file to delete")
+t.open(moved)
+t.eq(served(uri(removable)), "fn removable() {}\n")
+local deleting = '{ kind = "delete", uri = %q }'
+local removed = confirm(deleting:format(uri(removable)))
+t.ok(removed.applied, removed.failureReason)
+t.eq(read(removable), nil, "an unchanged document can be deleted")
+
+-- The server knows this buffer, but deleting it removes the bytes on disk.
+-- An in-place rewrite can leave the identity, length and modification time unchanged.
+local stamp = t.file("src/stamp", "")
+t.eq(t.proc.run("touch", "-r", moved, stamp).code, 0)
+request(create:format(uri(new)) .. ", " .. deleting:format(uri(moved)))
+wait_for_confirmation("the deletion of an attached document")
+local f = assert(io.open(moved, "wb"))
+assert(f:write("fn next() {}\n"))
+assert(f:close())
+t.eq(t.proc.run("touch", "-r", stamp, moved).code, 0)
+t.keys "M-y"
+wait_for(function() return t.lua "return _G.answer ~= nil" end, "the changed file check")
+local changed = t.lua "return _G.answer.result"
+t.eq(changed.applied, false)
+t.eq(changed.failedChange, 1)
+t.eq(read(moved), "fn next() {}\n", "the other writer's bytes survive")
+t.eq(read(new), nil, "a changed deletion stops the entire plan")

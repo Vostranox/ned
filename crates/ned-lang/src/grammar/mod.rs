@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The static core loads without I/O. Build and load dynamic grammars on the CPU pool.
 //! Libraries stay open for the lifetime of the process so old trees survive reloads.
@@ -505,6 +505,19 @@ mod tests {
         let roots = source_roots_for(Some(&app.join("Contents/MacOS/ned-editor")), None);
         fs::remove_dir_all(app.parent().expect("its directory")).expect("the scratch bundle goes");
         assert_eq!(roots, [trees]);
+    }
+
+    #[test]
+    fn every_vendored_grammar_loads_from_the_static_core_without_a_cache() {
+        let grammars = Grammars::new(GrammarConfig::new(None, Arc::new(dynamic::LocalRunner)));
+        let vendored: Vec<_> = VENDORED_UPSTREAMS.iter().map(|&(name, ..)| name).collect();
+        assert_eq!(builtin::names().collect::<Vec<_>>(), vendored);
+        for name in vendored {
+            let spec = GrammarSpec::new(name);
+            assert_eq!(spec.link, Link::Static, "{name}");
+            let grammar = grammars.load(&spec).expect("a built-in grammar");
+            assert_eq!(grammar.origin(), &Origin::Static, "{name}");
+        }
     }
 
     #[test]

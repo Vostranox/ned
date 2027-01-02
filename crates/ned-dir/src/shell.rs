@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Expand `*` once for all files and `?` once per file. Detect background requests before
 //! inserting names. On cmd and PowerShell, trailing `&` still runs files sequentially.
@@ -558,13 +558,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.shell_command",
-                "In a directory listing (`dir.open`): run a shell command on the marked files (or the file at point).",
+                "Run a shell command on the marked entries or the entry at point. An unquoted `*` \
+                 supplies all names together. Use `?` for one command per file, or leave out both \
+                 to append each name in turn. A trailing `&` runs the command in a terminal.",
                 bang,
             ),
             (
                 "dir.async_shell_command",
-                "In a directory listing (`dir.open`): run a shell command on the marked files in a terminal, in the \
-                 background.",
+                "Run a shell command in the background in a terminal on the marked entries or the entry \
+                 at point. The same `*` and `?` placeholders work as in `dir.shell_command`.",
                 ampersand,
             ),
         ],

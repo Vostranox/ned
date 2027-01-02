@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- The notes menu edits and removes commit notes and can push their ref to a remote.
 -- ext: git
@@ -67,7 +67,7 @@ git("commit", "-q", "-m", "First")
 git("remote", "add", "origin", "../remote.git")
 t.file("notes/repo/a.txt", "a\nchanged\n")
 
-t.git.open(dir)
+local repo = t.git.open(dir)
 t.open(dir .. "/a.txt")
 press "M-x git.status_dwim RET"
 
@@ -214,10 +214,24 @@ local included = t.file("notes/included", "[notes]\n displayRef = refs/notes/inc
 git("config", "--local", "include.path", included)
 git("config", "--local", "core.notesRef", "refs/notes/commits")
 git("config", "--local", "notes.displayRef", "refs/notes/local")
-press "T c"
+-- The external config edits refresh status. Menu actions need a stable section.
+t.git.refresh(repo)
+settle()
+press "T"
+press "c"
+eventually(function()
+  return t.buffer("Minibuf-1") == "core.notesRef: refs/notes/commits"
+end, "the local notes ref is ready to edit")
 answer ""
 press "d"
+eventually(function()
+  return t.buffer("Minibuf-1") == "notes.displayRef: refs/notes/local"
+end, "only the local display ref is offered for editing")
 answer ",refs/notes/other"
+-- Git writes each value separately. Wait until the menu has reread them both.
+eventually(function()
+  return (t.buffer("menu") or ""):find("refs/notes/local,refs/notes/other", 1, true)
+end, "the menu has reread both local display refs")
 t.eq(git("config", "--local", "--get-all", "core.notesRef"), "refs/notes/commits")
 t.eq(git("config", "--local", "--get-all", "notes.displayRef"), "refs/notes/local\nrefs/notes/other")
 t.eq(git("config", "--local", "--includes", "--get-all", "notes.displayRef"),

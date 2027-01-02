@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The kill-ring picker and `edit.yank_pop`.
 
@@ -107,7 +107,14 @@ fn in_view(view: ViewId, range: std::ops::Range<Pos>, kind: DecorKind) -> Decora
 }
 
 /// The text after `at` on the original line is concealed and appears at the end of the last row.
-fn more_lines(ed: &mut Editor, view: ViewId, buffer: BufferId, at: Pos, rest: &str) -> Vec<DecorId> {
+fn more_lines(
+    ed: &mut Editor,
+    view: ViewId,
+    buffer: BufferId,
+    at: Pos,
+    rest: &str,
+    after: usize,
+) -> Vec<DecorId> {
     let ns = ned_core::decor::namespace(ed, LINES_NAMESPACE);
     let face = ed.reg.faces.id(GHOST_FACE);
     // The first line is already shown by the ghost at point.
@@ -122,8 +129,8 @@ fn more_lines(ed: &mut Editor, view: ViewId, buffer: BufferId, at: Pos, rest: &s
     let mut rows = Vec::new();
     for (i, line) in rest.split('\n').take(visible).enumerate() {
         let line = line.strip_suffix('\r').unwrap_or(line);
-        let shown = if i + 1 == total && at < line_end {
-            Arc::from(format!("{line}{}", text.slice(at..line_end)))
+        let shown = if i + 1 == total && (at < line_end || after > 0) {
+            Arc::from(format!("{line}{}{}", " ".repeat(after), text.slice(at..line_end)))
         } else {
             Arc::from(line)
         };
@@ -192,7 +199,7 @@ impl Preview for Insertion {
         let entry = entry_index(ed, &candidate.text)
             .and_then(|n| ed.kill.get(n).cloned())
             .unwrap_or_else(|| KillEntry::text(Arc::clone(&candidate.text)));
-        let ranges = kill::preview_ranges(ed, self.view, self.buffer, &entry)?;
+        let kill::PastePreview { ranges, parts } = kill::preview(ed, self.view, self.buffer, entry)?;
         if ranges.is_empty() {
             return Ok(());
         }
@@ -209,23 +216,29 @@ impl Preview for Insertion {
         };
         let start = text.line_range(first).start;
         let end = text.line_range(last).end;
-        let common = (entry.parts.len() != ranges.len()).then(|| preview_lines(&candidate.text));
+        let common = (parts.len() != ranges.len()).then(|| preview_lines(&candidate.text));
         let from = ranges.partition_point(|p| p.range.end < start);
         for (i, piece) in ranges.into_iter().enumerate().skip(from) {
             let range = piece.range;
             if range.start > end {
                 break;
             }
-            let (mut first, rest) = common.clone().unwrap_or_else(|| preview_lines(&entry.parts[i]));
-            if piece.short > 0 {
-                first = Arc::from(format!("{}{first}", " ".repeat(piece.short as usize)));
+            let (mut first, rest) = common.clone().unwrap_or_else(|| preview_lines(&parts[i]));
+            let after = if rest.is_none() { piece.after } else { 0 };
+            if piece.before > 0 || after > 0 {
+                first = Arc::from(format!(
+                    "{}{first}{}",
+                    " ".repeat(piece.before),
+                    " ".repeat(after)
+                ));
             }
             let Some(ghost) = Ghost::show(cx, self.view, range.start, first) else {
                 break;
             };
             let ed = cx.editor();
-            let mut lines =
-                rest.map_or_else(Vec::new, |s| more_lines(ed, self.view, self.buffer, range.end, s));
+            let mut lines = rest.map_or_else(Vec::new, |s| {
+                more_lines(ed, self.view, self.buffer, range.end, s, piece.after)
+            });
             if !range.is_empty() {
                 let ns = ned_core::decor::namespace(ed, LINES_NAMESPACE);
                 let hidden = in_view(self.view, range, DecorKind::Conceal { replacement: None });
@@ -363,6 +376,42 @@ mod tests {
     }
 
     #[test]
+    fn a_preview_keeps_the_unselected_columns_on_both_sides_of_a_tab() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.focused_view(ed.focused_frame().expect("frame")).expect("view");
+            let buffer = ed.create_buffer(BufferSpec::scratch("tabs").with_text(Text::from("ab\n\t99\nab")));
+            ed.show_buffer(view, buffer);
+            let sels = &mut ed.views[view].sels;
+            sels.update(|_, s| {
+                s.mark = Some(1);
+                s.head = 9;
+            });
+            sels.set_region(ned_text::RegionState::Active);
+            sels.set_rect(true);
+            let preview = Insertion::new(view, buffer);
+            let id = PickerId::default();
+            preview.show(cx, id, &Candidate::new("X")).expect("one line");
+            let middle = preview.shown.borrow()[1]
+                .ghost
+                .shown(cx.editor())
+                .expect("middle row");
+            assert_eq!(&*middle, " X  ");
+            preview.show(cx, id, &Candidate::new("X\nY")).expect("two lines");
+            let shown = preview.shown.borrow();
+            let middle = &shown[1];
+            assert_eq!(&*middle.ghost.shown(cx.editor()).expect("middle row"), " X");
+            let decor = cx.editor().buffers.get(buffer).expect("buffer").decor();
+            let (_, _, lines) = decor.get(middle.lines[0]).expect("preview");
+            let DecorKind::VirtualLines { rows, .. } = &lines.kind else {
+                panic!("expected virtual lines");
+            };
+            assert_eq!(&*rows[0].text.text, "Y  99");
+        });
+    }
+
+    #[test]
     fn a_long_preview_counts_the_lines_that_do_not_fit() {
         let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
         h.update(|cx| {
@@ -371,7 +420,7 @@ mod tests {
             let buffer = ed.views[view].buffer;
             ed.flush(buffer);
             let height = crate::preview::pane_rows(ed, view) as usize;
-            let ids = more_lines(ed, view, buffer, 0, &"x\n".repeat(10_000));
+            let ids = more_lines(ed, view, buffer, 0, &"x\n".repeat(10_000), 0);
             let decor = ed.buffers.get(buffer).expect("buffer").decor();
             let (_, _, lines) = decor.get(ids[0]).expect("preview");
             let DecorKind::VirtualLines { rows, .. } = &lines.kind else {

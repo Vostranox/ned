@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! File operations run serially in a background queue. `dir.create_file` bypasses it.
 //! Deletion and trash apply only to the entries identified before confirmation.
 
 use std::cell::OnceCell;
 use std::collections::VecDeque;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use futures_util::future::{LocalBoxFuture, select};
 use ned_base::{BufferId, CancelToken, Prio, TimerId, ViewId};
@@ -22,7 +22,7 @@ use ned_core::command::{ArgSpec, ArgValue, Args, CmdResult, Invocation, StaticPl
 use ned_core::edit::{Caps, Origin};
 use ned_core::files::relative_path;
 pub(crate) use ned_core::files::visit::moves::{Conflict, conflict};
-use ned_core::files::visit::moves::{MoveVisits, differs_in_case};
+use ned_core::files::visit::moves::{MoveVisits, differs_in_case, same_entry};
 use ned_core::keymap::describe::KeyNames;
 use ned_core::list::Visit;
 use ned_core::option::opt;
@@ -35,7 +35,9 @@ use ned_core::runtime::{PendingMenuInput, TaskScope, Timers};
 use ned_core::value::{Callback, Value};
 use ned_core::{AsyncCx, CmdError, Cx, Editor};
 use ned_platform::fs::ops::{HAS_TOUCH, SYMLINK_HELP, SymlinkPrivilege};
-use ned_platform::fs::{CopyOpts, DirEntry, EntryId, FileId, FileKind, FileType, REPLACED, Vfs};
+use ned_platform::fs::{
+    CopyOpts, DirEntry, EntryId, FileId, FileKind, FileType, REPLACED, Revision, Stat, Vfs,
+};
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use tokio::sync::oneshot;
@@ -133,7 +135,11 @@ impl Kind {
     }
 
     fn removes(self) -> bool {
-        matches!(self, Kind::Move | Kind::Delete | Kind::Trash)
+        self == Kind::Move || self.deletes()
+    }
+
+    fn deletes(self) -> bool {
+        matches!(self, Kind::Delete | Kind::Trash)
     }
 
     fn is_windows_symlink(self) -> bool {
@@ -147,14 +153,29 @@ pub struct Item {
     pub to: Option<PathBuf>,
 }
 
-pub type Seen = Result<EntryId, String>;
+/// A file can be rewritten in place without changing its identity, length or mtime.
+pub type Seen = Result<(EntryId, Option<SystemTime>), String>;
 
 /// Check the listing against the same identities the queue will use after confirmation.
 async fn look_up(vfs: &dyn Vfs, files: &[Arc<Entry>]) -> io::Result<Vec<Seen>> {
     let ids = vfs
         .entry_ids(files.iter().map(|file| file.path.clone()).collect())
         .await?;
+    let regular =
+        |file: &Entry| file.ls.kind == FileType::Regular && !ned_platform::fs::ssh::is_remote(&file.path);
+    let paths: Vec<_> = files
+        .iter()
+        .filter(|f| regular(f))
+        .map(|f| f.path.clone())
+        .collect();
+    let mut stamps = if paths.is_empty() {
+        Vec::new()
+    } else {
+        vfs.lstat_many_checked(paths).await?
+    }
+    .into_iter();
     let seen = files.iter().zip(ids).map(|(file, id)| {
+        let stat = regular(file).then(|| stamps.next());
         let shown = match file.ls.kind {
             FileType::Regular => FileKind::File,
             FileType::Dir => FileKind::Dir,
@@ -163,11 +184,21 @@ async fn look_up(vfs: &dyn Vfs, files: &[Arc<Entry>]) -> io::Result<Vec<Seen>> {
         };
         let id = id.map_err(|err| ned_core::files::io_reason(&err))?;
         let (place, time) = id.listed_identity();
-        if id.kind() == shown && file.same_identity(place, time) {
-            Ok(id)
-        } else {
-            Err(REPLACED.to_owned())
+        if id.kind() != shown || !file.same_identity(place, time) {
+            return Err(REPLACED.to_owned());
         }
+        let changed = if let Some(stat) = stat {
+            let stat = stat
+                .ok_or_else(|| REPLACED.to_owned())?
+                .map_err(|err| ned_core::files::io_reason(&err))?;
+            if stat.kind != shown || place.zip(stat.id).is_some_and(|(a, b)| a != b) {
+                return Err(REPLACED.to_owned());
+            }
+            stat.entry_time
+        } else {
+            None
+        };
+        Ok((id, changed))
     });
     Ok(seen.collect())
 }
@@ -230,6 +261,8 @@ pub struct Outcome {
     pub junctions: usize,
     pub skipped: usize,
     pub kept_members: usize,
+    /// Archives counted as done even though the user declined some members.
+    pub partial_unpacks: Vec<usize>,
     pub failed: Vec<(PathBuf, String)>,
     pub notes: Vec<String>,
     pub stopped: bool,
@@ -239,6 +272,12 @@ pub struct Outcome {
     pub moves: Vec<(PathBuf, PathBuf)>,
     /// Directory copies that may have replaced children before stopping or failing.
     pub partial_merges: Vec<PathBuf>,
+}
+
+impl Outcome {
+    fn complete(&self) -> bool {
+        self.failed.is_empty() && !self.stopped && self.skipped == 0 && self.kept_members == 0
+    }
 }
 
 struct Queued {
@@ -304,6 +343,10 @@ struct Queue {
 }
 
 impl Queue {
+    fn has_pending_deletions(&self) -> bool {
+        !self.checking.is_empty() || self.waiting.iter().any(|job| job.op.kind.deletes())
+    }
+
     /// Cancelled deletions can sit between still-queued jobs in the log.
     fn trim_log(&mut self, finished: bool) {
         let running = self.running.as_ref().map(|r| r.id);
@@ -438,12 +481,22 @@ pub fn enqueue(cx: &mut Cx<'_>, mut op: Op) -> u64 {
 
 const ACTIVITY: &str = "dir.ops";
 
-/// Keep the name on one line and leave room for the rest of the mode line.
+/// Use the listing's spelling in questions and messages, even for names containing newlines.
+fn display_path(path: &Path) -> String {
+    let shown = ned_platform::path::shown(path);
+    let mut name = String::with_capacity(shown.len());
+    crate::listing_format::push_name(&mut name, &shown);
+    name
+}
+
+fn display_name(path: &Path) -> String {
+    display_path(path.file_name().map_or(path, Path::new))
+}
+
+/// Leave room for the rest of the mode line.
 fn short_name(path: &Path) -> String {
     const CELLS: usize = 24;
-    let file = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-    let mut name = String::with_capacity(file.len());
-    crate::listing_format::push_name(&mut name, &file);
+    let mut name = display_name(path);
     if unicode_width::UnicodeWidthStr::width(name.as_str()) > CELLS {
         let mut width = 0;
         for (i, c) in name.char_indices() {
@@ -540,7 +593,13 @@ pub fn cancel_all(cx: &mut Cx<'_>) -> usize {
     }
     for queued in std::mem::take(&mut q.waiting) {
         if !q.checking.is_empty() {
-            keep_sources(q, &queued.op, &[], &mut String::new());
+            keep_sources(
+                q,
+                &queued.op,
+                &Outcome::default(),
+                &ResolvedParents::default(),
+                &mut String::new(),
+            );
         }
         n += 1;
         if let Some(line) = q.log.iter_mut().find(|l| l.id == queued.id) {
@@ -571,8 +630,9 @@ async fn runner(core: AsyncCx) {
         let clock = core.services().clock.clone();
         let paint = select(futures_util::future::join_all(painted), clock.sleep(PAINT_WAIT));
         let _ = cancellable(&next.cancel, paint).await;
+        let aliases = deletion_parents(&core, &next.op, &outcome).await;
         if core
-            .update(|cx| finished(cx, next.id, &next.op, &outcome))
+            .update(|cx| finished(cx, next.id, &next.op, &outcome, &aliases))
             .is_err()
         {
             return;
@@ -626,7 +686,7 @@ pub(crate) enum Answer {
 /// Overwriting the source would remove it before use.
 pub(crate) fn same_file(kind: Kind, from: &Path) -> String {
     let verb = kind.verb().to_lowercase();
-    format!("Cannot {verb} to same file: {}", ned_platform::path::shown(from))
+    format!("Cannot {verb} to same file: {}", display_path(from))
 }
 
 fn refused(kind: Kind, item: &Item) -> Option<String> {
@@ -696,11 +756,16 @@ fn reveal_name(cx: &mut Cx<'_>, _: &[Value]) -> Result<Value, CmdError> {
     Ok(Value::Nil)
 }
 
+/// Only names occupied at the first lookup are covered by "overwrite all".
+/// Later arrivals have no approved revision.
+type Taken = FxHashMap<PathBuf, Option<TargetRevision>>;
+
 struct Clashes<'a> {
     visits: &'a mut MoveVisits,
     input: Option<Rc<PendingMenuInput>>,
     /// The initial lookup can go stale. Recheck each conflict before asking.
-    taken: FxHashSet<PathBuf>,
+    taken: Taken,
+    linked: LinkedTargets,
     overwrite_all: bool,
     decline_all: bool,
     /// A question can be stopped even while a swap must finish its moves.
@@ -747,6 +812,7 @@ async fn run(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, visits: &mut Mov
     let mut clashes = Clashes {
         visits,
         input: None,
+        linked: LinkedTargets::new(op, &taken),
         taken,
         overwrite_all: op.overwrite,
         decline_all: false,
@@ -829,23 +895,30 @@ async fn run_together(
     outcome
 }
 
-/// Only look up completed moves when another destination is occupied. Batch new names with
-/// the destination so an ordinary move into an empty directory needs no extra round trips.
+/// Only look up completed writes when another destination is occupied. A batch can
+/// include equal names from several directories, even on a case-insensitive volume.
 #[derive(Default)]
-struct MoveTargets {
+struct BatchTargets {
     names: FxHashSet<PathBuf>,
     indexed: usize,
     by_id: FxHashMap<FileId, SmallVec<[usize; 1]>>,
     without_id: FxHashMap<FileKind, Vec<usize>>,
 }
 
-impl MoveTargets {
-    async fn contains(&mut self, vfs: &dyn Vfs, moves: &[(PathBuf, PathBuf)], to: &Path) -> io::Result<bool> {
+impl BatchTargets {
+    async fn contains(
+        &mut self,
+        vfs: &dyn Vfs,
+        items: &[Item],
+        done: &[usize],
+        to: &Path,
+    ) -> io::Result<bool> {
         if self.names.contains(to) {
             return Ok(true);
         }
-        let new = &moves[self.indexed..];
-        let mut paths: Vec<_> = new.iter().map(|(_, path)| path.clone()).collect();
+        let target_path = |i: usize| items[done[i]].to.as_ref().ok_or(io::ErrorKind::InvalidInput);
+        let new = &done[self.indexed..];
+        let mut paths: Vec<_> = new.iter().filter_map(|&i| items[i].to.clone()).collect();
         paths.push(to.to_owned());
         let mut found = vfs.lstat_many_checked(paths).await?;
         let target = found.pop().ok_or(io::ErrorKind::UnexpectedEof)??;
@@ -876,7 +949,7 @@ impl MoveTargets {
                 candidates.extend_from_slice(indices);
             }
         } else {
-            candidates.extend(0..moves.len());
+            candidates.extend(0..done.len());
         }
         if candidates.is_empty() {
             return Ok(false);
@@ -890,7 +963,7 @@ impl MoveTargets {
             return Ok(true);
         };
         for i in candidates {
-            let previous = &moves[i].1;
+            let previous = target_path(i)?;
             if previous.parent() != to.parent() {
                 let other = previous.parent().unwrap_or(Path::new("."));
                 if vfs.canonicalize(other).await? != vfs.canonicalize(parent).await? {
@@ -925,17 +998,110 @@ async fn stored_name<'a>(
     Ok(listed(&vfs.canonicalize(path).await?))
 }
 
+/// A directory merge can replace a selected file deep under the destination.
+/// Index the source parents only for batches that actually merge directories.
+async fn check_merge(
+    vfs: &dyn Vfs,
+    items: &[Item],
+    to: &Path,
+    ancestors: &mut Option<FxHashSet<PathBuf>>,
+) -> io::Result<()> {
+    if items.len() < 2 {
+        return Ok(());
+    }
+    if ancestors.is_none() {
+        let parents: FxHashSet<_> = items.iter().filter_map(|item| item.from.parent()).collect();
+        let mut dirs = FxHashSet::default();
+        for parent in parents {
+            dirs.extend(vfs.canonicalize(parent).await?.ancestors().map(Path::to_owned));
+        }
+        *ancestors = Some(dirs);
+    }
+    let dest = vfs.canonicalize(to).await?;
+    if ancestors.as_ref().is_some_and(|dirs| dirs.contains(&dest)) {
+        return Err(io::Error::other("destination contains a selected source"));
+    }
+    Ok(())
+}
+
+/// Editing a file in place need not change its parent's timestamp. Visit only
+/// directories present on both sides, treating links as entries, never as trees.
+async fn visit_merge_targets(
+    vfs: &dyn Vfs,
+    from: &Path,
+    to: &Path,
+    mut visit: impl FnMut(PathBuf, TargetRevision) -> io::Result<()>,
+) -> io::Result<()> {
+    for root in [from, to] {
+        let stat = vfs.lstat(root).await?;
+        if stat.kind != FileKind::Dir || stat.is_link() {
+            return Err(io::Error::other(REPLACED));
+        }
+    }
+    let mut pending = vec![(from.to_owned(), to.to_owned())];
+    while let Some((src, dst)) = pending.pop() {
+        let entries = ned_base::Deferred::new(vfs.list_for_completion(&src).await?);
+        for batch in entries.chunks(256) {
+            let names = batch.iter().map(|entry| dst.join(&entry.name)).collect();
+            let found = vfs.lstat_many_checked(names).await?;
+            if found.len() != batch.len() {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            for (entry, result) in batch.iter().zip(found) {
+                let Some(stat) = ned_platform::fs::if_present(result)? else {
+                    continue;
+                };
+                let path = dst.join(&entry.name);
+                if entry.stat.kind == FileKind::Dir && stat.kind == FileKind::Dir {
+                    if entry.stat.is_link() || stat.is_link() {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    pending.push((src.join(&entry.name), path.clone()));
+                }
+                visit(path, TargetRevision::from(&stat))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Resolve parent aliases only for selected names that could match a destination.
+pub(crate) fn selected_names<'a>(
+    paths: impl ExactSizeIterator<Item = &'a Path>,
+) -> FxHashMap<String, SmallVec<[usize; 1]>> {
+    let mut sources = FxHashMap::<String, SmallVec<[usize; 1]>>::default();
+    if paths.len() > 1 {
+        for (i, path) in paths.enumerate() {
+            if let Some(name) = path.file_name() {
+                sources
+                    .entry(name.to_string_lossy().to_lowercase())
+                    .or_default()
+                    .push(i);
+            }
+        }
+    }
+    sources
+}
+
 async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &mut Clashes<'_>) -> Outcome {
     let tools = Tools::of(core, cancel);
     let vfs = Arc::clone(&tools.vfs);
     let mut outcome = Outcome::default();
     let mut modes = Vec::new();
     let mut keep: FxHashSet<PathBuf> = FxHashSet::default();
-    let mut moved_to = MoveTargets::default();
+    let mut deletions = Deletions::new(op);
+    let mut written = BatchTargets::default();
+    let mut source_dirs = None;
+    let sources = if op.kind.makes_target() {
+        selected_names(op.items.iter().map(|item| item.from.as_path()))
+    } else {
+        FxHashMap::default()
+    };
     let Clashes {
         visits,
         input,
         taken,
+        linked,
         overwrite_all,
         decline_all,
         cancel: stop_question,
@@ -986,10 +1152,12 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
             }
             let item = &op.items[i];
             let mut overwrite = false;
+            let mut approved = None;
             let mut replacing = None;
             let mut merge = None;
+            let mut overlaps = None;
             if let Some(to) = item.to.as_deref().filter(|_| op.kind.makes_target())
-                && taken.contains(to)
+                && let Some(initial) = taken.get(to).copied()
             {
                 let Ok(clash) = cancellable(cancel, conflict(&*vfs, &item.from, to)).await else {
                     outcome.stopped = true;
@@ -1001,14 +1169,17 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                     taken.remove(to);
                     continue;
                 }
-                if !outcome.moves.is_empty() {
-                    let check = moved_to.contains(&*vfs, &outcome.moves, to);
+                if !outcome.done.is_empty() {
+                    let check = written.contains(&*vfs, &op.items, &outcome.done, to);
                     match cancellable(cancel, check).await {
                         Ok(Ok(false)) => {}
                         Ok(Ok(true)) => {
-                            outcome
-                                .failed
-                                .push((item.from.clone(), "another moved file has this name".to_owned()));
+                            let reason = if op.kind == Kind::Move {
+                                "another moved file has this name"
+                            } else {
+                                "another file in this operation has this name"
+                            };
+                            outcome.failed.push((item.from.clone(), reason.to_owned()));
                             continue 'steps;
                         }
                         Ok(Err(err)) => {
@@ -1020,6 +1191,25 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                         Err(_) => {
                             outcome.stopped = true;
                             break 'steps;
+                        }
+                    }
+                }
+                if !sources.is_empty()
+                    && let Some(name) = to.file_name()
+                    && let Some(indices) = sources.get(&name.to_string_lossy().to_lowercase())
+                {
+                    for &other in indices.iter().filter(|&&other| other != i) {
+                        let check = same_entry(&*vfs, &op.items[other].from, to);
+                        let Ok(selected) = cancellable(cancel, check).await else {
+                            outcome.stopped = true;
+                            break 'steps;
+                        };
+                        if selected {
+                            outcome.failed.push((
+                                item.from.clone(),
+                                "destination is another selected source".to_owned(),
+                            ));
+                            continue 'steps;
                         }
                     }
                 }
@@ -1038,7 +1228,31 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                         continue 'steps;
                     }
                 }
-                if op.kind == Kind::Copy && clash == Some(Conflict::Directories) {
+                if op.kind == Kind::Copy && clash == Some(Conflict::Directories) && !*decline_all {
+                    let check = async {
+                        check_merge(&*vfs, &op.items, to, &mut source_dirs).await?;
+                        if !op.overwrite {
+                            let mut targets = ned_base::Deferred::new(FxHashMap::default());
+                            visit_merge_targets(&*vfs, &item.from, to, |path, revision| {
+                                targets.insert(path, revision);
+                                Ok(())
+                            })
+                            .await?;
+                            overlaps = Some(targets);
+                        }
+                        Ok::<_, io::Error>(())
+                    };
+                    match cancellable(cancel, check).await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(err)) => {
+                            outcome.failed.push((item.from.clone(), err.to_string()));
+                            continue 'steps;
+                        }
+                        Err(_) => {
+                            outcome.stopped = true;
+                            break 'steps;
+                        }
+                    }
                     merge = Some(to);
                 }
                 if let Some(compress::Plan::Archive { approved, .. }) = &mut op.compression {
@@ -1065,24 +1279,30 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                         outcome.notes.push(same_file(op.kind, &item.from));
                         continue 'steps;
                     }
-                    _ if *overwrite_all => Answer::Yes,
                     _ if *decline_all => Answer::No,
+                    // The batch lookup covered individual entries, not their children.
+                    _ if *overwrite_all && initial.is_some() && overlaps.is_none() => {
+                        approved = initial.map(|before| {
+                            Ok(Approval {
+                                id: None,
+                                target: linked.current(before),
+                            })
+                        });
+                        Answer::Yes
+                    }
                     _ => {
                         let more = pending.iter().any(|step| {
                             op.items[step.start]
                                 .to
                                 .as_ref()
-                                .is_some_and(|p| taken.contains(p))
+                                .is_some_and(|p| taken.contains_key(p))
                         });
-                        let question = ask_clash(core, to, stop_question, input, more);
-                        let check = confirm_move(&*vfs, to, question);
-                        match cancellable(stop_question, check).await {
-                            Ok(Ok(answer)) => answer,
-                            Ok(Err(err)) => {
-                                outcome
-                                    .failed
-                                    .push((item.from.clone(), failure_reason(op.kind, item, &err)));
-                                continue 'steps;
+                        match cancellable(stop_question, approval(&*vfs, to)).await {
+                            Ok(before) => {
+                                // A failed lookup still allows declining or stopping the
+                                // whole batch. It must never authorize a replacement.
+                                approved = Some(before);
+                                ask_clash(core, to, stop_question, input, more).await
                             }
                             Err(_) => Answer::Stop,
                         }
@@ -1117,6 +1337,31 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                 outcome.stopped = true;
                 break 'steps;
             }
+            if let (Some(to), Some(mut before)) = (merge, overlaps) {
+                // Recheck before starting the merge, so a refusal leaves every
+                // destination and its marks untouched, even for a late conflict.
+                let inspect = visit_merge_targets(&*vfs, &item.from, to, |path, revision| {
+                    if before.remove(&path) != Some(revision) {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    Ok(())
+                });
+                let result = cancellable(cancel, inspect).await;
+                match result {
+                    Ok(Ok(())) if before.is_empty() => {}
+                    Ok(result) => {
+                        let err = result.err().unwrap_or_else(|| io::Error::other(REPLACED));
+                        outcome
+                            .failed
+                            .push((item.from.clone(), failure_reason(op.kind, item, &err)));
+                        continue 'steps;
+                    }
+                    Err(_) => {
+                        outcome.stopped = true;
+                        break 'steps;
+                    }
+                }
+            }
             let checked = match (replacing, item.to.as_deref()) {
                 (Some(to), _) => visits.check(core, &item.from, to, cancel).await,
                 (None, Some(to)) if op.kind == Kind::Move && !overwrite => {
@@ -1132,7 +1377,10 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                 outcome.failed.push((item.from.clone(), err.to_string()));
                 continue 'steps;
             }
-            let result = apply(core, &tools, op, i, overwrite).await;
+            let moving = linked
+                .before_move(&*vfs, &item.from, op.sources.get(i).and_then(|e| e.id))
+                .await;
+            let result = apply(core, &tools, op, i, overwrite, approved, &mut deletions).await;
             if result.is_err()
                 && let Some(dir) = merge
             {
@@ -1150,6 +1398,9 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                     }
                     if let ItemResult::Unpacked { kept } = result {
                         outcome.kept_members += kept;
+                        if kept > 0 {
+                            outcome.partial_unpacks.push(i);
+                        }
                     }
                     if result == ItemResult::CopiedPrefix {
                         outcome.grew.push(i);
@@ -1157,12 +1408,15 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                     outcome.junctions += usize::from(result == ItemResult::Junction);
                     outcome.done.push(i);
                     if let Some(to) = &item.to {
-                        taken.insert(to.clone());
+                        taken.insert(to.clone(), None);
+                        if op.items.len() > 1 && op.kind.makes_target() {
+                            written.names.insert(to.clone());
+                        }
                         if op.kind == Kind::Move {
-                            if op.items.len() > 1 {
-                                moved_to.names.insert(to.clone());
-                            }
                             outcome.moves.push((item.from.clone(), to.clone()));
+                            if let Some(link) = moving {
+                                link.after_move(&*vfs, to).await;
+                            }
                         }
                     }
                 }
@@ -1186,20 +1440,19 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
                 {
                     if let Some(to) = &item.to {
                         occupied = true;
-                        taken.insert(to.clone());
+                        taken.insert(to.clone(), None);
                     }
                     continue;
                 }
                 Err(err) => {
-                    if matches!(op.kind, Kind::Delete | Kind::Trash) {
+                    if op.kind.deletes() {
                         // A recursive removal must not bypass a child's failed identity check.
                         keep.extend(item.from.ancestors().skip(1).map(Path::to_path_buf));
                     }
                     if let Some(code) = err.raw_os_error() {
-                        outcome.notes.push(format!(
-                            "{}: OS error {code}",
-                            ned_platform::path::shown(&item.from)
-                        ));
+                        outcome
+                            .notes
+                            .push(format!("{}: OS error {code}", display_path(&item.from)));
                     }
                     outcome
                         .failed
@@ -1215,17 +1468,21 @@ async fn run_items(core: &AsyncCx, op: &mut Op, cancel: &CancelToken, clashes: &
     outcome
 }
 
-async fn in_the_way(vfs: &dyn Vfs, op: &Op) -> FxHashSet<PathBuf> {
+async fn in_the_way(vfs: &dyn Vfs, op: &Op) -> Taken {
     if !op.kind.makes_target() {
-        return FxHashSet::default();
+        return Taken::default();
     }
     let targets: Vec<PathBuf> = op.items.iter().filter_map(|i| i.to.clone()).collect();
-    // Even a dangling link occupies its name.
-    let found = vfs.lstat_many(targets.clone()).await;
+    // Match the final lstat. Directory listings can return birth time instead
+    // of Unix ctime, which is needed to detect a rewrite with restored mtime.
+    let found = vfs.lstat_many_checked(targets.clone()).await.unwrap_or_default();
     targets
         .into_iter()
         .zip(found)
-        .filter_map(|(path, entry)| entry.map(|_| path))
+        .filter_map(|(path, entry)| {
+            let stat = entry.ok()?;
+            Some((path, Some(TargetRevision::from(&stat))))
+        })
         .collect()
 }
 
@@ -1235,22 +1492,22 @@ async fn is_directory(vfs: &dyn Vfs, path: &Path) -> bool {
 }
 
 /// The chosen name may conflict by case or have been taken since the listing.
-async fn next_free_name(vfs: &dyn Vfs, item: &mut Item, taken: &FxHashSet<PathBuf>) {
+async fn next_free_name(vfs: &dyn Vfs, item: &mut Item, taken: &Taken) {
     const AT_ONCE: usize = 16;
-    if !item.to.as_ref().is_some_and(|to| taken.contains(to)) {
+    if !item.to.as_ref().is_some_and(|to| taken.contains_key(to)) {
         return;
     }
     let name = item.from.file_name().unwrap_or_default();
     for first in (1..).step_by(AT_ONCE) {
         let names: Vec<PathBuf> = (first..first + AT_ONCE)
-            .filter_map(|n| ned_platform::path::edit_name(name, |s| Some(duplicate_name(s, n))))
+            .filter_map(|n| duplicate_component(name, n))
             .map(|name| item.from.with_file_name(name))
             .collect();
         let found = vfs.lstat_many(names.clone()).await;
         let free = names
             .into_iter()
             .zip(found)
-            .find(|(name, found)| found.is_none() && !taken.contains(name));
+            .find(|(name, found)| found.is_none() && !taken.contains_key(name));
         if let Some((name, _)) = free {
             item.to = Some(name);
             return;
@@ -1258,25 +1515,129 @@ async fn next_free_name(vfs: &dyn Vfs, item: &mut Item, taken: &FxHashSet<PathBu
     }
 }
 
-pub(crate) async fn entry_id(vfs: &dyn Vfs, path: &Path) -> io::Result<EntryId> {
-    vfs.entry_ids(vec![path.to_owned()])
-        .await?
-        .pop()
-        .ok_or_else(|| io::Error::other(REPLACED))?
+/// An entry can keep its id through an in-place save. Bind an overwrite
+/// answer to the contents visible at the question as well as to the name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TargetRevision {
+    kind: FileKind,
+    revision: Revision,
+    changed: Option<std::time::SystemTime>,
 }
 
-/// An overwrite answer covers the entry at the prompt, including a dangling link.
-pub(crate) async fn confirm_move(
-    vfs: &dyn Vfs,
-    to: &Path,
-    question: impl Future<Output = Answer>,
-) -> io::Result<Answer> {
-    let before = entry_id(vfs, to).await;
-    let answer = question.await;
-    if matches!(answer, Answer::Yes | Answer::Last | Answer::All) && before? != entry_id(vfs, to).await? {
+/// Renaming one hard link changes the status time at its other names. Only
+/// follow that change if the source still matched the approval before the move.
+#[derive(Default)]
+struct LinkedTargets(FxHashMap<FileId, LinkedTarget>);
+
+struct LinkedTarget {
+    initial: TargetRevision,
+    current: TargetRevision,
+}
+
+impl LinkedTargets {
+    fn new(op: &Op, taken: &Taken) -> Self {
+        let mut linked = Self::default();
+        if op.kind == Kind::Move && op.items.len() > 1 {
+            for &initial in taken.values().flatten() {
+                if initial.kind == FileKind::File
+                    && initial.revision.links > 1
+                    && initial.changed.is_some()
+                    && let Some(id) = initial.revision.id.filter(|id| id.ino != 0)
+                {
+                    linked.0.insert(
+                        id,
+                        LinkedTarget {
+                            initial,
+                            current: initial,
+                        },
+                    );
+                }
+            }
+        }
+        linked
+    }
+
+    fn current(&self, before: TargetRevision) -> TargetRevision {
+        before
+            .revision
+            .id
+            .and_then(|id| self.0.get(&id))
+            .filter(|target| target.initial == before)
+            .map_or(before, |target| target.current)
+    }
+
+    async fn before_move(
+        &mut self,
+        vfs: &dyn Vfs,
+        from: &Path,
+        id: Option<FileId>,
+    ) -> Option<&mut LinkedTarget> {
+        if self.0.is_empty() || id.is_some_and(|id| !self.0.contains_key(&id)) {
+            return None;
+        }
+        let stat = vfs.lstat(from).await.ok()?;
+        self.0
+            .get_mut(&stat.id?)
+            .filter(|target| target.current == TargetRevision::from(&stat))
+    }
+}
+
+impl LinkedTarget {
+    async fn after_move(&mut self, vfs: &dyn Vfs, to: &Path) {
+        if let Ok(after) = vfs.lstat(to).await
+            && after.kind == self.current.kind
+            && Revision::from(&after) == self.current.revision
+        {
+            self.current.changed = after.entry_time;
+        }
+    }
+}
+
+impl From<&Stat> for TargetRevision {
+    fn from(stat: &Stat) -> Self {
+        Self {
+            kind: stat.kind,
+            revision: Revision::from(stat),
+            changed: stat.entry_time,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Approval {
+    /// An individual question checks the entry id as well as the batch revision.
+    id: Option<EntryId>,
+    target: TargetRevision,
+}
+
+impl Approval {
+    async fn check(&self, vfs: &dyn Vfs, path: &Path) -> io::Result<()> {
+        let unchanged = if self.id.is_some() {
+            *self == approval(vfs, path).await?
+        } else {
+            self.target == TargetRevision::from(&vfs.lstat(path).await?)
+        };
+        if !unchanged {
+            return Err(io::Error::other(REPLACED));
+        }
+        Ok(())
+    }
+}
+
+pub(crate) async fn approval(vfs: &dyn Vfs, path: &Path) -> io::Result<Approval> {
+    let id = vfs
+        .entry_ids(vec![path.to_owned()])
+        .await?
+        .pop()
+        .ok_or_else(|| io::Error::other(REPLACED))??;
+    let stat = vfs.lstat(path).await?;
+    if id.kind() != stat.kind || id.moved_identity().0.zip(stat.id).is_some_and(|(a, b)| a != b) {
         return Err(io::Error::other(REPLACED));
     }
-    Ok(answer)
+    Ok(Approval {
+        id: Some(id),
+        target: TargetRevision::from(&stat),
+    })
 }
 
 async fn ask_clash(
@@ -1286,10 +1647,7 @@ async fn ask_clash(
     input: &mut Option<Rc<PendingMenuInput>>,
     more: bool,
 ) -> Answer {
-    let name = to.file_name().map_or_else(
-        || ned_platform::path::shown(to).to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    );
+    let name = display_name(to);
     let label = format!("Overwrite '{name}'? ");
     // The prompt releases its hold while open. When it closes, collect only
     // the keys already waiting, then let the user work during the transfer.
@@ -1380,10 +1738,11 @@ async fn symlink_item(
     core: &AsyncCx,
     tools: &Tools,
     op: &Op,
-    from: &Path,
+    index: usize,
     to: &Path,
-    overwrite: bool,
+    approved: Option<&Approval>,
 ) -> io::Result<ItemResult> {
+    let from = &op.items[index].from;
     if !crate::jobs::same_host(from, to) {
         return Err(ned_platform::fs::ssh::across_hosts());
     }
@@ -1392,7 +1751,11 @@ async fn symlink_item(
     } else {
         from.to_owned()
     };
-    let made = if overwrite {
+    if let Some(before) = approved {
+        before.check(&*tools.vfs, to).await?;
+    }
+    tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
+    let made = if approved.is_some() {
         tools.vfs.replace_symlink(&target, to).await
     } else {
         tools.vfs.symlink(&target, to).await
@@ -1421,7 +1784,7 @@ async fn symlink_item(
     else {
         return Ok(ItemResult::Stopped);
     };
-    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let name = display_name(to);
     let spec = ArgSpec::YesNo {
         prompt: Arc::from(format!("{message}  {name}: {question} ")),
     };
@@ -1432,9 +1795,17 @@ async fn symlink_item(
                     .message(format!("Creating junction {name} (\\[dir.ops_cancel] to stop)"))
             })
             .map_err(io::Error::other)?;
+            // The junction question gives both paths time to change.
+            if let Some(entry) = op.sources.get(index) {
+                entry.check_at(&*tools.vfs, from).await?;
+            }
+            if let Some(before) = approved {
+                before.check(&*tools.vfs, to).await?;
+            }
+            tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
             tools
                 .vfs
-                .junction(from, to, overwrite)
+                .junction(from, to, approved.is_some())
                 .await
                 .map(|()| ItemResult::Junction)
         }
@@ -1448,7 +1819,7 @@ async fn symlink_item(
 fn failure_reason(kind: Kind, item: &Item, err: &io::Error) -> String {
     let reason = ned_core::files::io_reason(err);
     match &item.to {
-        Some(to) => format!("{} to {}: {reason}", kind.verb(), ned_platform::path::shown(to)),
+        Some(to) => format!("{} to {}: {reason}", kind.verb(), display_path(to)),
         None => reason,
     }
 }
@@ -1459,10 +1830,14 @@ async fn apply(
     op: &Op,
     index: usize,
     overwrite: bool,
+    approved: Option<io::Result<Approval>>,
+    deletions: &mut Deletions,
 ) -> io::Result<ItemResult> {
     let item = &op.items[index];
     let (vfs, kind, arg) = (&*tools.vfs, op.kind, op.arg.as_deref().unwrap_or_default());
-    if let Some(entry) = op.sources.get(index) {
+    if !kind.deletes()
+        && let Some(entry) = op.sources.get(index)
+    {
         entry.check_at(vfs, &item.from).await?;
     }
     let to = || {
@@ -1470,6 +1845,14 @@ async fn apply(
             .as_deref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no target"))
     };
+    let approved = approved.transpose()?;
+    if !matches!(kind, Kind::Symlink | Kind::RelativeSymlink)
+        && let Some(before) = &approved
+    {
+        before.check(vfs, to()?).await?;
+    }
+    // Source and overwrite checks can be slow. Some writes have no cancellation token.
+    tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
     match kind {
         Kind::Copy => {
             let opts = CopyOpts {
@@ -1489,7 +1872,7 @@ async fn apply(
             .move_cancellable(&item.from, to()?, overwrite, tools.cancel.clone())
             .await
             .map(drop),
-        Kind::Delete => remove(core, tools, &item.from, seen(op, index)?).await,
+        Kind::Delete | Kind::Trash => deletions.apply(core, tools, op, index).await,
         Kind::Mkdir => {
             if vfs
                 .lstat_many(vec![item.from.clone()])
@@ -1501,26 +1884,290 @@ async fn apply(
             {
                 return Err(io::Error::new(io::ErrorKind::AlreadyExists, "File exists"));
             }
+            tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
             vfs.create_dir_all(&item.from).await
         }
         Kind::Symlink | Kind::RelativeSymlink => {
-            return symlink_item(core, tools, op, &item.from, to()?, overwrite).await;
+            return symlink_item(core, tools, op, index, to()?, approved.as_ref()).await;
         }
-        Kind::Hardlink if overwrite => replace_link(vfs, &item.from, to()?, Link::Hard, &tools.cancel).await,
-        Kind::Hardlink => vfs.hard_link(&item.from, to()?).await,
+        Kind::Hardlink => match &approved {
+            Some(before) => replace_link(vfs, &item.from, to()?, Link::Hard(before), &tools.cancel).await,
+            None => vfs.hard_link(&item.from, to()?).await,
+        },
         Kind::Chmod => {
             return attrs::change_mode(tools, arg, &item.from)
                 .await
                 .map(ItemResult::Mode);
         }
         Kind::Chgrp | Kind::Chown | Kind::Touch => attrs::apply(tools, kind, arg, item).await,
-        Kind::Trash => vfs.trash_entry(&item.from, seen(op, index)?).await,
         Kind::Compress | Kind::Archive => return compress::apply(core, tools, op, index).await,
     }?;
     Ok(ItemResult::Done)
 }
 
-fn seen(op: &Op, index: usize) -> io::Result<&EntryId> {
+/// Track changes that deleting one selected entry makes to other selected entries.
+#[derive(Default)]
+struct Deletions {
+    dirs: FxHashMap<PathBuf, SelectedDir>,
+    last: FxHashMap<FileId, usize>,
+    links: FxHashMap<FileId, RemovedLink>,
+}
+
+struct SelectedDir {
+    index: usize,
+    remaining: Option<Remaining>,
+}
+
+/// Only expand branches that lead to another selected entry. Removing a
+/// grandchild changes the unmarked directory above it, but not its parent.
+struct Remaining {
+    entries: FxHashMap<OsString, Stat>,
+    branches: FxHashMap<OsString, Remaining>,
+}
+
+impl Remaining {
+    async fn read(vfs: &dyn Vfs, path: &Path) -> io::Result<Self> {
+        let entries = vfs.list_dir(path).await?;
+        Ok(Self {
+            entries: entries.into_iter().map(|e| (e.name, e.stat)).collect(),
+            branches: FxHashMap::default(),
+        })
+    }
+
+    async fn check(
+        &self,
+        tools: &Tools,
+        path: &Path,
+        links: &FxHashMap<FileId, RemovedLink>,
+    ) -> io::Result<()> {
+        let vfs = &*tools.vfs;
+        let mut pending = vec![(path.to_owned(), self)];
+        while let Some((dir, expected)) = pending.pop() {
+            let current = vfs.list_dir(&dir).await?;
+            if current.len() != expected.entries.len() {
+                return Err(io::Error::other(REPLACED));
+            }
+            for entry in current {
+                let old = expected
+                    .entries
+                    .get(&entry.name)
+                    .ok_or_else(|| io::Error::other(REPLACED))?;
+                if let Some(branch) = expected.branches.get(&entry.name) {
+                    if !entry.stat.moves_as(old) {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    pending.push((dir.join(entry.name), branch));
+                } else if old != &entry.stat || old.entry_time != entry.stat.entry_time {
+                    // A sibling may be another name for a file we just unlinked.
+                    let link = old
+                        .id
+                        .and_then(|id| links.get(&id))
+                        .ok_or_else(|| io::Error::other(REPLACED))?;
+                    if !entry.stat.is_unchanged(old) {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    let child = dir.join(entry.name);
+                    let stat = vfs.lstat(&child).await?;
+                    if !stat.is_unchanged(&entry.stat) {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    link.verify(tools, &child, &stat).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+// Unlinking one name changes the status time at all the others. Only
+// follow that change if the link count and the bytes still agree.
+struct RemovedLink {
+    hash: u128,
+    remaining: u64,
+    trashed: bool,
+}
+
+impl RemovedLink {
+    async fn verify(&self, tools: &Tools, path: &Path, stat: &Stat) -> io::Result<()> {
+        let count = stat.nlink == self.remaining || self.trashed && stat.nlink == self.remaining + 1;
+        if !count || linked_hash(tools, path, stat).await? != self.hash {
+            return Err(io::Error::other(REPLACED));
+        }
+        Ok(())
+    }
+}
+
+async fn linked_hash(tools: &Tools, path: &Path, stat: &Stat) -> io::Result<u128> {
+    let reader = io::Read::take(tools.vfs.open_reader(path).await?, stat.len);
+    let hash = tools
+        .cpu
+        .run(Prio::Io, tools.cancel.clone(), move |_| {
+            ned_platform::fs::ops::content_hash(reader)
+        })
+        .await
+        .map_err(|_| io::ErrorKind::Interrupted)??;
+    let now = tools.vfs.lstat(path).await?;
+    if !now.unchanged_in_place(stat) || now.nlink != stat.nlink {
+        return Err(io::Error::other(REPLACED));
+    }
+    Ok(hash)
+}
+
+impl Deletions {
+    fn new(op: &Op) -> Self {
+        let mut checks = Self::default();
+        if op.kind.deletes() && op.items.len() > 1 {
+            for (index, entry) in op.sources.iter().enumerate() {
+                if entry.ls.kind == FileType::Dir {
+                    checks.dirs.insert(
+                        entry.path.clone(),
+                        SelectedDir {
+                            index,
+                            remaining: None,
+                        },
+                    );
+                } else if let Some(id) = entry.id {
+                    checks.last.insert(id, index);
+                }
+            }
+        }
+        checks
+    }
+
+    async fn apply(&mut self, core: &AsyncCx, tools: &Tools, op: &Op, index: usize) -> io::Result<()> {
+        let vfs = &*tools.vfs;
+        let path = &op.items[index].from;
+        let (id, changed) = seen(op, index)?;
+        self.check_parent(vfs, op, path).await?;
+        let remaining = self.dirs.remove(path).and_then(|d| d.remaining);
+        let file = id.listed_identity().0.filter(|id| id.ino != 0);
+        let previous = file.and_then(|key| self.links.get(&key));
+        // Windows can release a handle only after a writer has finished.
+        // Check the contents on each attempt, after waiting for jobs.
+        let attempt = async || {
+            let mut removed = None;
+            if let Some(remaining) = &remaining {
+                remaining.check(tools, path, &self.links).await?;
+            } else if let Some(entry) = op.sources.get(index) {
+                let time = if previous.is_some() { None } else { *changed };
+                let stat = entry.check_contents(vfs, time).await?;
+                if let Some(link) = previous {
+                    link.verify(tools, path, &stat).await?;
+                }
+                if stat.kind == FileKind::File
+                    && stat.nlink > 1
+                    && index + 1 < op.items.len()
+                    && let Some(file) = file
+                    && stat.id == Some(file)
+                    && (self.last.get(&file).is_some_and(|&last| last > index)
+                        || path.ancestors().skip(1).any(|p| self.dirs.contains_key(p)))
+                    && !ned_platform::fs::ssh::is_remote(path)
+                {
+                    let hash = match previous {
+                        Some(link) => link.hash,
+                        None => linked_hash(tools, path, &stat).await?,
+                    };
+                    removed = Some((
+                        file,
+                        RemovedLink {
+                            hash,
+                            remaining: stat.nlink - 1,
+                            trashed: op.kind == Kind::Trash,
+                        },
+                    ));
+                }
+            }
+            tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
+            if op.kind == Kind::Delete {
+                vfs.remove_entry(path, id, tools.cancel.clone()).await?;
+            } else {
+                vfs.trash_entry(path, id).await?;
+            }
+            Ok(removed)
+        };
+        let removed = if op.kind == Kind::Delete
+            && ned_platform::RUNNING_ON_WINDOWS
+            && !ned_platform::fs::ssh::is_remote(path)
+        {
+            remove_on_windows(core, tools, path, attempt).await?
+        } else {
+            attempt().await?
+        };
+        if let Some((file, link)) = removed {
+            self.links.insert(file, link);
+        }
+        Ok(())
+    }
+
+    /// Save the listings up to every selected ancestor before the first
+    /// removal below it. A failed step keeps all those ancestors in place.
+    async fn check_parent(&mut self, vfs: &dyn Vfs, op: &Op, path: &Path) -> io::Result<()> {
+        if self.dirs.is_empty() {
+            return Ok(());
+        }
+        let mut child = path;
+        for ancestor in path.ancestors().skip(1) {
+            let Some(dir) = self.dirs.get_mut(ancestor) else {
+                continue;
+            };
+            let first = dir.remaining.is_none();
+            dir.removing(vfs, &op.sources[dir.index], child).await?;
+            if !first {
+                // The first removal already accounted for this directory above.
+                break;
+            }
+            child = ancestor;
+        }
+        Ok(())
+    }
+}
+
+impl SelectedDir {
+    async fn removing(&mut self, vfs: &dyn Vfs, parent: &Entry, path: &Path) -> io::Result<()> {
+        use std::collections::hash_map::Entry::{Occupied, Vacant};
+
+        let mut remaining = match &mut self.remaining {
+            Some(remaining) => remaining,
+            None => {
+                let remaining = Remaining::read(vfs, &parent.path).await?;
+                parent.check_contents(vfs, None).await?;
+                self.remaining.insert(remaining)
+            }
+        };
+        let mut at = parent.path.clone();
+        for name in path
+            .strip_prefix(&parent.path)
+            .map_err(|_| io::Error::other(REPLACED))?
+        {
+            at.push(name);
+            if at == path {
+                remaining.entries.remove(name);
+                break;
+            }
+            let listed = remaining
+                .entries
+                .get(name)
+                .filter(|s| s.kind == FileKind::Dir && !s.is_link())
+                .ok_or_else(|| io::Error::other(REPLACED))?;
+            remaining = match remaining.branches.entry(name.to_owned()) {
+                Occupied(branch) => branch.into_mut(),
+                Vacant(branch) => {
+                    // No earlier deletion touched this branch. Check its original
+                    // directory entry before accepting the new listing as a baseline.
+                    let children = Remaining::read(vfs, &at).await?;
+                    let now = vfs.lstat_many(vec![at.clone()]).await.pop().flatten();
+                    if !now.is_some_and(|e| e.stat == *listed && e.stat.entry_time == listed.entry_time) {
+                        return Err(io::Error::other(REPLACED));
+                    }
+                    branch.insert(children)
+                }
+            };
+        }
+        Ok(())
+    }
+}
+
+fn seen(op: &Op, index: usize) -> io::Result<&(EntryId, Option<SystemTime>)> {
     match op.seen.get(index) {
         Some(Ok(entry)) => Ok(entry),
         Some(Err(reason)) => Err(io::Error::other(reason.clone())),
@@ -1530,7 +2177,7 @@ fn seen(op: &Op, index: usize) -> io::Result<&EntryId> {
 
 /// An edited target replaces only the link shown in the listing.
 pub(crate) enum Link<'a> {
-    Hard,
+    Hard(&'a Approval),
     Retarget(&'a Entry),
 }
 
@@ -1548,7 +2195,7 @@ pub(crate) async fn replace_link(
         if tmp == to {
             continue;
         }
-        let create = if matches!(link, Link::Hard) {
+        let create = if matches!(link, Link::Hard(_)) {
             vfs.hard_link(from, &tmp)
         } else {
             vfs.symlink(from, &tmp)
@@ -1559,9 +2206,11 @@ pub(crate) async fn replace_link(
             Ok(()) => {
                 let result = async {
                     cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
-                    if let Link::Retarget(entry) = link {
-                        entry.check_at(vfs, to).await?;
+                    match link {
+                        Link::Hard(before) => before.check(vfs, to).await?,
+                        Link::Retarget(entry) => entry.check_at(vfs, to).await?,
                     }
+                    cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
                     vfs.rename(&tmp, to).await
                 }
                 .await;
@@ -1571,7 +2220,7 @@ pub(crate) async fn replace_link(
                 return Err(match ned_platform::fs::if_present(vfs.remove_file(&tmp).await) {
                     Ok(_) => err,
                     Err(left) => {
-                        io::Error::other(format!("{err}. Could not remove {}: {left}", tmp.display()))
+                        io::Error::other(format!("{err}. Could not remove {}: {left}", display_path(&tmp)))
                     }
                 });
             }
@@ -1584,10 +2233,12 @@ pub(crate) async fn replace_link(
 }
 
 /// On Windows a job's working directory can block deletion even after all file reads close.
-async fn remove(core: &AsyncCx, tools: &Tools, path: &Path, entry: &EntryId) -> io::Result<()> {
-    if !ned_platform::RUNNING_ON_WINDOWS || ned_platform::fs::ssh::is_remote(path) {
-        return tools.vfs.remove_entry(path, entry, tools.cancel.clone()).await;
-    }
+async fn remove_on_windows<T>(
+    core: &AsyncCx,
+    tools: &Tools,
+    path: &Path,
+    attempt: impl AsyncFn() -> io::Result<T>,
+) -> io::Result<T> {
     let _watches = core.services().watch.pause_tree(path).await;
     let mut retried = false;
     loop {
@@ -1604,7 +2255,7 @@ async fn remove(core: &AsyncCx, tools: &Tools, path: &Path, entry: &EntryId) -> 
         if tools.cancel.is_cancelled() {
             return Err(io::ErrorKind::Interrupted.into());
         }
-        match tools.vfs.remove_entry(path, entry, tools.cancel.clone()).await {
+        match attempt().await {
             Err(error) if ned_platform::fs::ops::sharing_violation(&error) => {
                 if retried {
                     let path = path.to_owned();
@@ -1663,41 +2314,67 @@ fn progress(cx: &mut Cx<'_>) {
     show_log(cx);
 }
 
-/// A queued deletion may rely on this copy. Keep the whole confirmed batch together.
-fn keep_sources(q: &mut Queue, op: &Op, completed: &[usize], message: &mut String) {
+/// A queued deletion may rely on this transfer. Keep the whole confirmed batch together.
+fn keep_sources(q: &mut Queue, op: &Op, outcome: &Outcome, aliases: &ResolvedParents, message: &mut String) {
     q.checking.retain(|request| request.strong_count() > 0);
-    if q.checking.is_empty() && !q.waiting.iter().any(|job| job.op.kind == Kind::Delete) {
+    if !q.has_pending_deletions() {
         return;
     }
     let sources: FxHashSet<&Path> = match &op.compression {
         Some(compress::Plan::Archive { paths, .. }) => paths.iter().map(PathBuf::as_path).collect(),
-        Some(compress::Plan::Files(plans)) => {
-            // A single command can pack some files and unpack others.
-            let done: FxHashSet<_> = completed.iter().copied().collect();
+        Some(compress::Plan::Files(_)) => {
+            // A declined member can still have its only copy in the original archive.
+            let mut done: FxHashSet<_> = outcome.done.iter().copied().collect();
+            for i in &outcome.partial_unpacks {
+                done.remove(i);
+            }
             op.items
                 .iter()
-                .zip(plans)
                 .enumerate()
-                .filter(|(i, (_, plan))| plan.compresses() && !done.contains(i))
-                .map(|(_, (item, _))| item.from.as_path())
+                .filter(|(i, _)| !done.contains(i))
+                .map(|(_, item)| item.from.as_path())
                 .collect()
         }
-        None if op.kind == Kind::Copy => op.items.iter().map(|item| item.from.as_path()).collect(),
+        None if matches!(op.kind, Kind::Copy | Kind::Move) => {
+            op.items.iter().map(|item| item.from.as_path()).collect()
+        }
         None => return,
     };
-    block_deletions(q, &sources, &format!("{} did not finish", op.label), message);
+    block_deletions(
+        q,
+        &sources,
+        aliases,
+        &format!("{} did not finish", op.label),
+        message,
+    );
 }
 
-fn block_deletions(q: &mut Queue, sources: &FxHashSet<&Path>, reason: &str, message: &mut String) {
-    let parents: FxHashSet<_> = sources.iter().flat_map(|p| p.ancestors().skip(1)).collect();
-    let overlaps = |path: &Path| parents.contains(path) || buffer::touched(path, sources);
+type ResolvedParents = FxHashMap<PathBuf, PathBuf>;
+
+fn block_deletions(
+    q: &mut Queue,
+    sources: &FxHashSet<&Path>,
+    aliases: &ResolvedParents,
+    reason: &str,
+    message: &mut String,
+) {
+    let resolve = |path: &Path| Some(aliases.get(path.parent()?)?.join(path.file_name()?));
+    let resolved: Vec<_> = sources.iter().filter_map(|p| resolve(p)).collect();
+    let paths: FxHashSet<_> = sources
+        .iter()
+        .copied()
+        .chain(resolved.iter().map(PathBuf::as_path))
+        .collect();
+    let parents: FxHashSet<_> = paths.iter().flat_map(|p| p.ancestors().skip(1)).collect();
+    let affected = |path: &Path| parents.contains(path) || buffer::touched(path, &paths);
+    let overlaps = |path: &Path| affected(path) || resolve(path).is_some_and(|real| affected(&real));
     for request in q.checking.iter().filter_map(Weak::upgrade) {
         if request.files.iter().any(|file| overlaps(&file.path)) {
             request.blocked_by.get_or_init(|| reason.to_owned());
         }
     }
     q.waiting.retain(|job| {
-        if job.op.kind != Kind::Delete || !job.op.items.iter().any(|item| overlaps(&item.from)) {
+        if !job.op.kind.deletes() || !job.op.items.iter().any(|item| overlaps(&item.from)) {
             return true;
         }
         if let Some(line) = q.log.iter_mut().find(|line| line.id == job.id) {
@@ -1708,7 +2385,64 @@ fn block_deletions(q: &mut Queue, sources: &FxHashSet<&Path>, reason: &str, mess
     });
 }
 
-fn finished(cx: &mut Cx<'_>, id: u64, op: &Op, outcome: &Outcome) {
+/// A transfer and a queued deletion can use different links to the same directory.
+/// Resolve each parent once, never the final link that would itself be deleted.
+async fn deletion_parents(core: &AsyncCx, op: &Op, outcome: &Outcome) -> ResolvedParents {
+    let mut aliases = ResolvedParents::default();
+    let protect_sources = (!outcome.complete() || !outcome.grew.is_empty())
+        && (matches!(op.kind, Kind::Copy | Kind::Move) || op.compression.is_some());
+    if outcome.moves.is_empty() && !protect_sources {
+        return aliases;
+    }
+    let Ok(mut dirs) = core.read(|r| {
+        let mut dirs = FxHashSet::default();
+        let mut add = |p: &Path| dirs.extend(p.parent().map(Path::to_owned));
+        if let Some(q) = r.editor().ext.get::<Queue>() {
+            for request in q.checking.iter().filter_map(Weak::upgrade) {
+                for entry in &request.files {
+                    add(&entry.path);
+                }
+            }
+            for job in q.waiting.iter().filter(|job| job.op.kind.deletes()) {
+                for item in &job.op.items {
+                    add(&item.from);
+                }
+            }
+        }
+        dirs
+    }) else {
+        return aliases;
+    };
+    if dirs.is_empty() {
+        return aliases;
+    }
+    dirs.extend(
+        outcome
+            .moves
+            .iter()
+            .filter_map(|(_, to)| to.parent().map(Path::to_owned)),
+    );
+    if protect_sources {
+        dirs.extend(
+            op.items
+                .iter()
+                .filter_map(|item| item.from.parent().map(Path::to_owned)),
+        );
+        if let Some(compress::Plan::Archive { paths, .. }) = &op.compression {
+            dirs.extend(paths.iter().filter_map(|p| p.parent().map(Path::to_owned)));
+        }
+    }
+    for dir in dirs {
+        if let Ok(real) = core.services().vfs.canonicalize(&dir).await
+            && real != dir
+        {
+            aliases.insert(dir, real);
+        }
+    }
+    aliases
+}
+
+fn finished(cx: &mut Cx<'_>, id: u64, op: &Op, outcome: &Outcome, aliases: &ResolvedParents) {
     let summary = summary(op, outcome);
     let failed = !outcome.failed.is_empty();
     if failed {
@@ -1722,7 +2456,7 @@ fn finished(cx: &mut Cx<'_>, id: u64, op: &Op, outcome: &Outcome) {
             },
         ));
     }
-    if failed && matches!(op.kind, Kind::Delete | Kind::Trash) {
+    if failed && op.kind.deletes() {
         let due = cx.services().clock.now() + Duration::from_secs(3);
         cx.editor().timers.add(
             due,
@@ -1749,27 +2483,45 @@ fn finished(cx: &mut Cx<'_>, id: u64, op: &Op, outcome: &Outcome) {
         line.details = outcome
             .failed
             .iter()
-            .map(|(path, err)| format!("{}: {err}", ned_platform::path::shown(path)))
+            .map(|(path, err)| format!("{}: {err}", display_path(path)))
             .chain(outcome.notes.iter().cloned())
             .collect();
         if !op.unmark.is_empty() {
             // A yank can move files from listings that are no longer visible.
             for (from, _) in &outcome.moves {
-                line.details.push(ned_platform::path::shown(from).into_owned());
+                line.details.push(display_path(from));
             }
         }
     }
-    let clean = !failed && !outcome.stopped && outcome.skipped == 0;
+    let clean = outcome.complete();
     let mut message = match &op.message {
         Some(message) if clean => message.clone(),
         _ => summary,
     };
     let q = ed.ext.get_or_default::<Queue>();
     if !clean {
-        keep_sources(q, op, &outcome.done, &mut message);
+        keep_sources(q, op, outcome, aliases, &mut message);
     } else if !outcome.grew.is_empty() {
         let sources = outcome.grew.iter().map(|&i| op.items[i].from.as_path()).collect();
-        block_deletions(q, &sources, "the source grew during copying", &mut message);
+        block_deletions(
+            q,
+            &sources,
+            aliases,
+            "the source grew during copying",
+            &mut message,
+        );
+    }
+    // A directory keeps its identity when a move puts a new file inside it.
+    // A deletion confirmed before that move could erase the only copy.
+    if !outcome.moves.is_empty() && q.has_pending_deletions() {
+        let targets = outcome.moves.iter().map(|(_, to)| to.as_path()).collect();
+        block_deletions(
+            q,
+            &targets,
+            aliases,
+            "a move changed the destination",
+            &mut message,
+        );
     }
     q.trim_log(true);
     ed.message_literal(message);
@@ -1923,16 +2675,13 @@ fn summary(op: &Op, outcome: &Outcome) -> String {
             "{}: {} of {n} failed ({}: {err})",
             op.kind.verb(),
             outcome.failed.len(),
-            path.file_name().map_or_else(
-                || ned_platform::path::shown(path).to_string(),
-                |f| f.to_string_lossy().into_owned()
-            )
+            display_name(path)
         )
-    } else if matches!(op.kind, Kind::Delete | Kind::Trash) {
+    } else if op.kind.deletes() {
         let dirs = outcome
             .done
             .iter()
-            .filter(|&&i| seen(op, i).is_ok_and(|id| id.kind() == FileKind::Dir))
+            .filter(|&&i| seen(op, i).is_ok_and(|(id, _)| id.kind() == FileKind::Dir))
             .count();
         format!("{} {}", op.kind.done(), deletion_counts(outcome.done.len(), dirs))
     } else if outcome.junctions > 0 {
@@ -2016,7 +2765,7 @@ fn dwim_target(ed: &Editor, inv: &Invocation, here: &Path) -> PathBuf {
 
 pub(crate) fn describe(files: &[Arc<Entry>]) -> String {
     match files {
-        [one] => one.ls.name.clone(),
+        [one] => display_path(Path::new(&one.ls.name)),
         many => format!("* [{} files]", many.len()),
     }
 }
@@ -2097,14 +2846,14 @@ async fn items_to(
     if !is_dir && files.len() > 1 {
         return Err(CmdError::user(format!(
             "Target must be a directory: {}",
-            ned_platform::path::shown(path)
+            display_path(path)
         )));
     }
     if !is_dir && target.into_dir && files.iter().any(|f| !f.is_dir) {
         return Err(CmdError::user(format!(
             "{}: Target directory does not exist: {}",
             kind.verb(),
-            ned_platform::path::shown_dir(path)
+            ned_platform::path::Style::HOST.with_trailing_separator(display_path(path))
         )));
     }
     Ok(files
@@ -2149,28 +2898,23 @@ async fn copy_or_move(core: AsyncCx, inv: Invocation, kind: Kind) -> CmdResult {
         _ => None,
     };
     let target = read_target(&core, &inv, verb, &files, &default).await?;
+    let shown = display_path(&target.path);
     if kind.is_windows_symlink() {
         core.update(|cx| {
             cx.editor().message(format!(
-                "{verb}: checking {} (\\[keyboard.quit_dwim] to stop)",
-                ned_platform::path::shown(&target.path)
+                "{verb}: checking {shown} (\\[keyboard.quit_dwim] to stop)"
             ))
         })?;
     }
     let lookup = items_to(&core, kind, &files, &target);
     let items = if kind == Kind::Move {
-        let notice = format!("{verb}: checking {}", ned_platform::path::shown(&target.path));
+        let notice = format!("{verb}: checking {shown}");
         let activity = ned_core::redisplay::modeline::RunningActivity::begin(&core, "dir", notice)?;
         activity.wait(&inv, lookup).await??
     } else {
         cancellable(&inv.cancel, lookup).await??
     };
-    let label = format!(
-        "{} {} to {}",
-        kind.verb(),
-        describe(&files),
-        ned_platform::path::shown(&target.path)
-    );
+    let label = format!("{} {} to {shown}", kind.verb(), describe(&files));
     inv.cancel.check()?;
     core.update(|cx| {
         enqueue(
@@ -2229,19 +2973,24 @@ async fn delete_files(
 ) -> CmdResult {
     // A link to a directory removes only the link.
     let dirs = files.iter().filter(|f| f.ls.kind == FileType::Dir).count();
+    // A single flagged entry can be several directories below point, with a namesake nearby.
+    let root = core
+        .read(|r| buffer::state(r.editor(), buf).map(|d| d.root.clone()))?
+        .unwrap_or_default();
+    let name = |file: &Entry| match file.path.strip_prefix(&root) {
+        Ok(path) if !path.as_os_str().is_empty() => display_path(path),
+        _ => display_path(&file.path),
+    };
     let what = match files.as_slice() {
-        [one] if dirs == 1 => format!("directory {} and its contents", one.ls.name),
-        [one] => one.ls.name.clone(),
+        [one] if dirs == 1 => format!("directory {} and its contents", name(one)),
+        [one] => name(one),
         many => {
-            let root = core
-                .read(|r| buffer::state(r.editor(), buf).map(|d| d.root.clone()))?
-                .unwrap_or_default();
             let mut names = String::new();
             for file in many {
                 if !names.is_empty() {
                     names.push_str(", ");
                 }
-                crate::listing_format::push_name(&mut names, &file.relative_to(&root));
+                names.push_str(&name(file));
                 if unicode_width::UnicodeWidthStr::width(names.as_str()) > 48 {
                     let first = short_name(&many[0].path);
                     names = format!("{first} … {}", short_name(&many[many.len() - 1].path));
@@ -2265,11 +3014,9 @@ async fn delete_files(
     });
     core.update(|cx| {
         cx.gate().keep_until_prompt(inv.id);
-        if !trash {
-            let checking = &mut cx.editor().ext.get_or_default::<Queue>().checking;
-            checking.retain(|held| held.strong_count() > 0);
-            checking.push(Rc::downgrade(&request));
-        }
+        let checking = &mut cx.editor().ext.get_or_default::<Queue>().checking;
+        checking.retain(|held| held.strong_count() > 0);
+        checking.push(Rc::downgrade(&request));
     })?;
     let vfs = core.services().vfs.clone();
     let notice = format!("{verb}: checking {what}");
@@ -2308,6 +3055,7 @@ async fn delete_files(
             cx,
             Op {
                 view: Some(inv.view),
+                sources: request.files.clone(),
                 seen,
                 ..Op::new(kind, items, Some(buf), format!("{verb} {what}"))
             },
@@ -2352,7 +3100,7 @@ fn create_directory(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFutu
     Box::pin(async move {
         let (buf, root) = core.update(|cx| creation_dir(cx, &inv))??;
         let (path, _) = read_file(&core, &inv, "Create directory: ".to_owned(), &root, true).await?;
-        let label = format!("Create directory {}", ned_platform::path::shown(&path));
+        let label = format!("Create directory {}", display_path(&path));
         core.update(|cx| {
             enqueue(
                 cx,
@@ -2381,7 +3129,7 @@ fn create_file(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'s
             vfs.create_file(&path).await
         };
         create.await.map_err(|err| {
-            let shown = ned_platform::path::shown(&path);
+            let shown = display_path(&path);
             if err.kind() == io::ErrorKind::AlreadyExists {
                 CmdError::user(format!("{shown} already exists"))
             } else {
@@ -2401,8 +3149,7 @@ fn create_file(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'s
             if let Some(key) = key {
                 buffer::place_later(cx, inv.view, buf, Spot::Entry(Arc::from(key)));
             }
-            cx.editor()
-                .message(format!("Created {}", ned_platform::path::shown(&path)));
+            cx.editor().message(format!("Created {}", display_path(&path)));
         })?;
         Ok(())
     })
@@ -2417,16 +3164,54 @@ fn shown_in(root: &Path, path: &Path) -> PathBuf {
         .map_or_else(|| path.to_path_buf(), |first| root.join(first))
 }
 
+fn duplicate_component(name: &OsStr, n: usize) -> Option<OsString> {
+    if let Some(name) = name.to_str() {
+        return Some(duplicate_name(name, n).into());
+    }
+    // The placeholders used for undecodable bytes may be longer than the
+    // bytes they represent. Check the actual name before shortening it.
+    let raw = ned_platform::path::edit_name(name, |s| Some(copy_name(s, n, usize::MAX)))?;
+    if raw.len() <= 255 {
+        return Some(raw);
+    }
+    ned_platform::path::edit_name(name, |s| Some(duplicate_name(s, n)))
+}
+
 pub fn duplicate_name(name: &str, n: usize) -> String {
+    copy_name(name, n, 255)
+}
+
+fn copy_name(name: &str, n: usize, limit: usize) -> String {
+    use ned_platform::path::name_units;
+
+    let suffix = match n {
+        1 => "_copy".to_owned(),
+        n => format!("_copy{n}"),
+    };
     let (base, ext) = match name.rfind('.') {
         Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
         _ => (name, ""),
     };
     let base = strip_copy_suffix(base);
-    match n {
-        1 => format!("{base}_copy{ext}"),
-        n => format!("{base}_copy{n}{ext}"),
+    let room = limit - suffix.len();
+    if base.len() + ext.len() <= room {
+        return format!("{base}{suffix}{ext}");
     }
+    // Preserve the extension if it leaves room for a stem. Otherwise
+    // shorten the whole name, keeping the counter intact in either case.
+    let ext_len: usize = ext.chars().map(name_units).sum();
+    let (base, ext, mut left) = if ext_len + base.chars().next().map_or(0, name_units) <= room {
+        (base, ext, room - ext_len)
+    } else {
+        (name, "", room)
+    };
+    for (i, c) in base.char_indices() {
+        let Some(rest) = left.checked_sub(name_units(c)) else {
+            return format!("{}{suffix}{ext}", &base[..i]);
+        };
+        left = rest;
+    }
+    format!("{base}{suffix}{ext}")
 }
 
 fn strip_copy_suffix(base: &str) -> &str {
@@ -2455,7 +3240,7 @@ fn duplicates(files: &[PathBuf], listings: &[(PathBuf, Vec<DirEntry>)], cancel: 
         };
         let free = (1..)
             .take_while(|_| !cancel.is_cancelled())
-            .filter_map(|n| ned_platform::path::edit_name(name, |s| Some(duplicate_name(s, n))))
+            .filter_map(|n| duplicate_component(name, n))
             .find(|candidate| !taken.contains(&(dir, candidate.clone())));
         if let Some(free) = free {
             items.push(Item {
@@ -2525,7 +3310,7 @@ fn ops_cancel(core: AsyncCx, _inv: Invocation, _args: Args) -> LocalBoxFuture<'s
             let n = cancel_all(cx);
             if let Some(r) = cx.editor().ext.get::<Queue>().and_then(|q| q.running.as_ref()) {
                 let item = r.current.as_ref().map_or_else(String::new, |(path, count)| {
-                    let name = step_name(ned_platform::path::shown(path).into_owned(), *count);
+                    let name = step_name(display_path(path), *count);
                     format!(" {name}")
                 });
                 let text = format!(
@@ -2571,8 +3356,11 @@ fn ops_log(core: AsyncCx, _inv: Invocation, _args: Args) -> LocalBoxFuture<'stat
 }
 
 ned_core::declare_options! {
-    /// Whether the directory buffers' deletions (`\<dir>\[dir.delete]`, `\[dir.do_flagged_delete]`) move the files to the trash instead of deleting
-    /// them for good. The trash is the desktop's (freedesktop.org's, `~/.local/share/Trash`).
+    /// Move entries to the trash with `\<dir>\[dir.delete]`, `\[dir.do_flagged_delete]` and
+    /// `\<actions:file>\[act.delete_file]`. Off by default, so confirmed deletions are permanent.
+    /// When enabled, ned uses the Recycle Bin on Windows, the Trash on macOS and the freedesktop
+    /// trash on Linux and other Unix systems. Remote files go to the host's trash. If the move
+    /// fails, ned reports the error and never falls back to permanent deletion.
     pub TRASH: bool = "dir.delete_by_moving_to_trash", default false, scopes GLOBAL, flags PERSIST,
         example true;
 }
@@ -2585,12 +3373,14 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.copy",
-                "In a directory listing (`dir.open`): copy the marked files (or the file at point) to a directory.",
+                "Copy the visible marked entries or the entry at point. Choose an existing directory \
+                 for multiple entries. For one entry, you can also give a new name.",
                 copy,
             ),
             (
                 "dir.rename",
-                "In a directory listing (`dir.open`): rename or move the marked files (or the file at point).",
+                "Rename or move the visible marked entries or the entry at point. For multiple entries, \
+                 choose an existing directory.",
                 rename,
             ),
             (
@@ -2617,12 +3407,14 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "dir.delete",
-                "In a directory listing (`dir.open`): delete the marked files (or the file at point), after asking.",
+                "Delete the visible marked entries or the entry at point after confirmation. \
+                 Deletion is permanent unless `dir.delete_by_moving_to_trash` is on.",
                 delete,
             ),
             (
                 "dir.do_flagged_delete",
-                "In a directory listing (`dir.open`): delete the files flagged D, after asking.",
+                "Delete the visible entries flagged D after confirmation. Deletion is permanent \
+                 unless `dir.delete_by_moving_to_trash` is on.",
                 flagged_delete,
             ),
             (
@@ -2688,10 +3480,16 @@ mod tests {
             tools.vfs = Arc::new(ned_platform::fs::LocalVfs::new(tools.cpu.clone()));
             let a = Path::new("/ssh:a:/src/file");
             let b = Path::new("/ssh:b:/src/link");
+            let before = approval(&*tools.vfs, &local).await.unwrap();
             for kind in [Kind::Symlink, Kind::RelativeSymlink] {
-                let op = Op::new(kind, Vec::new(), None, String::new());
                 for (from, to) in [(a, local.as_path()), (local.as_path(), a), (a, b)] {
-                    let result = symlink_item(&core, &tools, &op, from, to, true).await;
+                    let item = Item {
+                        from: from.to_owned(),
+                        to: Some(to.to_owned()),
+                    };
+                    let op = Op::new(kind, vec![item], None, String::new());
+                    let approved = (to == local).then_some(&before);
+                    let result = symlink_item(&core, &tools, &op, 0, to, approved).await;
                     assert!(matches!(result, Err(e) if e.kind() == io::ErrorKind::CrossesDevices));
                 }
             }
@@ -2748,6 +3546,21 @@ mod tests {
                 [0..1, 1..3, 3..4, 4..5]
             );
         }
+    }
+
+    #[test]
+    fn long_duplicate_names_keep_the_counter_and_an_extension_when_it_fits() {
+        let name = format!("{}.txt", "a".repeat(251));
+        assert_eq!(duplicate_name(&name, 1), format!("{}_copy.txt", "a".repeat(246)));
+        assert_eq!(duplicate_name(&name, 2), format!("{}_copy2.txt", "a".repeat(245)));
+        let name = format!("a.{}", "z".repeat(253));
+        assert_eq!(duplicate_name(&name, 1), format!("a.{}_copy", "z".repeat(248)));
+        let fit = 245 / ned_platform::path::name_units('山');
+        let name = format!("{}.txt", "山".repeat(fit + 1));
+        assert_eq!(
+            duplicate_name(&name, 2),
+            format!("{}_copy2.txt", "山".repeat(fit))
+        );
     }
 
     #[test]

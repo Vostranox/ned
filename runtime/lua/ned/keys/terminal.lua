@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 local terminal_input = {
   ["<f12>"] = ned.cmd.terminal.passthrough_toggle,
@@ -37,7 +37,10 @@ ned.keymap.set_many("terminal-copy", terminal_copy)
 -- TAB hands the line to the shell for completion.
 ned.keymap.set("terminal-line-edit", "TAB", ned.cmd.terminal.line_to_shell)
 
-ned.keymap.set("shell-output", "q", ned.cmd.window.quit_and_kill)
+ned.keymap.set_many("shell-output", {
+  ["C-c C-s"] = ned.cmd.shell.send_input,
+  ["q"]       = ned.cmd.window.quit_and_kill,
+})
 
 -- The leader needs its own layer if its first key already has a use here or in a scheme.
 local scheme_input = {

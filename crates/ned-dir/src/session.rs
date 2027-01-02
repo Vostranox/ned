@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Directory history and session restore. Ordinary listings share one buffer per directory,
 //! including restored placeholders. Project trees stay separate.
@@ -246,7 +246,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.jump_dwim",
-                "Pick a previously listed directory.\n\nOn empty input, \\<picker>\\[prompt.submit_input] opens the most recent other listing.",
+                "Pick a directory whose listing is still open.\n\nOn empty input, \\<picker>\\[prompt.submit_input] opens the most recent other listing.",
                 jump_dwim,
             ),
             (

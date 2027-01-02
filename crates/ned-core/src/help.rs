@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Help and settings. Placeholders let key schemes bind commands before registration.
 
@@ -194,10 +194,6 @@ pub const CATALOGUE: &[&str] = &[
     "completion.inline_previous",
     "completion.insert_separator",
     "completion.last",
-    "completion.list_choose",
-    "completion.list_next",
-    "completion.list_previous",
-    "completion.list_search",
     "completion.next",
     "completion.previous",
     "conflict.keep_base",

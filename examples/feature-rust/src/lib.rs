@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vostranox
 
-//! The wordcount feature: counts the buffer's lines, words and characters (the command `wordcount.count`).
+//! The `wordcount` feature counts lines, words and characters in a buffer.
 //!
-//! Layer L5 (features). Threads: the core thread. Main types: `WordcountFeature`.
-//!
-//! A feature is a crate `ned-app` links in: its [`feature::WordcountFeature`] registers the feature's
-//! commands, options and keys through the call list `INSTALL_HOOKS` before `init.lua` runs, so the
-//! user's configuration can rebind and set them.
+//! [`feature::WordcountFeature`] registers `wordcount.count` and
+//! `wordcount.words_only` before `init.lua` runs. Bind the command in Lua.
+//! The example counts on the core thread. For a cancellable background
+//! count, see `crates/ned-edit/src/count.rs`.
 
 pub mod count;
 pub mod feature;

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Find the first bad commit by hand and with a script, then end the bisect.
 -- ext: git
@@ -65,7 +65,7 @@ for i = 1, 8 do
 end
 local script = t.file("bisect/test.sh", "! git grep -q bug -- '*.txt'\n")
 
-t.git.open(dir)
+local repo = t.git.open(dir)
 t.open(dir .. "/f.txt")
 press "M-x git.status_dwim RET"
 
@@ -126,13 +126,18 @@ t.lua [[ require("ned.git.menus")["git.bisect"].detail = 7 ]]
 git("bisect", "start", "--no-checkout", "HEAD", commits[1])
 local candidate = git("rev-parse", "BISECT_HEAD")
 t.ok(candidate ~= commits[8])
-press "B m"
+-- The external start refreshes status, then opening the menu loads the bisect sections.
+t.git.refresh(repo)
+settle()
+press "B"
+press "m"
 t.ok(t.screen():find("BISECT_HEAD (" .. candidate:sub(1, 7) .. ")", 1, true), t.screen())
 git("bisect", "skip")
 t.ok(git("rev-parse", "BISECT_HEAD") ~= candidate)
 press "o"
 t.ok(git("bisect", "log"):find("git bisect good " .. candidate, 1, true), "mark the commit shown before Skip")
-press "B r"
+press "B"
+press "r"
 press "y"
 
 press "B"

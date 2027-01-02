@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Fonts and display
 
@@ -46,12 +46,23 @@ To type a path on the bottom line, use `\[file.find]`. To put another command th
 add its name to `prompt.command_layouts` in `init.lua`.
 
 ```lua
+-- Use an inline command picker
 ned.opt.prompt.command_layouts = { ["command.execute"] = "inline" }
 ```
 
-To move all the new floating pickers to the bottom line, use `ned.opt.prompt.layout = "inline"`.
-Use `"list"` for rows below the input. Your command entries take precedence.
-The Live and agent switchers and send targets keep their floats unless you name them too.
+To change the default for all pickers, set `ned.opt.prompt.layout` in `init.lua`.
+
+- `"auto"` keeps text and path prompts inline and opens pickers in a floating window.
+- `"inline"` shows matches beside the input.
+- `"list"` shows matches below the input.
+- `"float"` shows a panel near the top of the frame.
+
+Use `\<picker>\[prompt.layout_toggle]` to switch between the panel and a list.
+Entries in `prompt.command_layouts` take priority. Live and agent switchers and the picker
+for send targets stay in a floating panel unless you give them individual entries.
+Shell and compile prompts default to `"echo"`, which follows `prompt.layout` but
+uses a list under `"float"`. To float the project compile prompt too, add
+`["compile.project"] = "float"` to `prompt.command_layouts`.
 
 See `examples/settings/floating-pickers.lua` to change the size, row count and previews.
 

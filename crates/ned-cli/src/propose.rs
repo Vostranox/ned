@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `ned propose` waits for review. Partial acceptance counts as success.
 
@@ -84,10 +84,10 @@ pub fn main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
         Ok(result) => result,
         Err(code) => return code,
     };
-    println!("{result}");
+    let status = crate::report(format_args!("{result}\n"));
     match decoded(&result) {
         Ok(json) if json["outcome"] == json!("rejected") => exit::FAILED,
-        Ok(_) => exit::OK,
+        Ok(_) => status,
         Err(code) => code,
     }
 }

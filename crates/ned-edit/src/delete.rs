@@ -1,30 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Outside prompts, a cluster deletion past an edge deletes nothing. Inside a prompt,
 //! clip silently to the available input so the label stays intact.
 
 use std::ops::Range;
-use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::case::{downcase, is_upper};
-use ned_base::{Pos, ViewId};
+use ned_base::{BufferId, Pos, ViewId};
 use ned_core::command::{
     ArgSpec, ArgValue, Args, CmdError, CmdFlags, CmdResult, CommandDef, DelSel, Handler, Invocation,
 };
 use ned_core::cx::{AsyncCx, Cx};
 use ned_core::editor::Editor;
-use ned_core::kill::kill_each;
 use ned_core::prompt::buffer::{in_secret, input_start};
 use ned_core::prompt::{Asker, ask};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{SelCx, run_each};
+use ned_core::select::{ops, run_each};
 use ned_lang::syntax::CharCursor;
-use ned_text::Text;
+use ned_text::{ChangeSet, Text};
 
 use crate::insert::{edit_error, repeated};
-use crate::motion::{BEGINNING, END, clusters, per_selection, text_of};
+use crate::motion::{BEGINNING, END, TextSyntax, clusters, per_selection, text_of};
 use crate::words::{self, Kind, WordScan};
 
 pub(crate) fn blanks_before(text: &Text, head: Pos) -> Pos {
@@ -110,7 +108,14 @@ impl Floor {
     }
 }
 
+/// From inside a CRLF either deletion direction takes the entire break.
+pub(crate) fn deletion_head(text: &Text, head: Pos, n: i64) -> Pos {
+    let start = CharCursor::new(text).snap(head);
+    if n < 0 && start < head { head + 1 } else { start }
+}
+
 fn cluster_range(text: &Text, head: Pos, n: i64) -> Result<Range<Pos>, Edge> {
+    let head = deletion_head(text, head, n);
     let (to, all) = clusters(text, head, n, 0);
     let reached = head.min(to)..head.max(to);
     if all {
@@ -122,31 +127,28 @@ fn cluster_range(text: &Text, head: Pos, n: i64) -> Result<Range<Pos>, Edge> {
     })
 }
 
-fn clusters_at(s: &mut SelCx<'_, '_>, floor: Floor, n: i64) -> Result<Option<Range<Pos>>, CmdError> {
-    let Some(text) = text_of(s) else {
-        return Ok(None);
-    };
-    floor.bound(cluster_range(&text, s.selection().head, n))
-}
-
 fn delete_clusters(cx: &mut Cx<'_>, inv: &Invocation, n: i64, kill: bool) -> CmdResult {
-    let floor = Floor::of(cx.editor(), inv.view);
     if kill {
-        return kill_each(cx, inv, n < 0, |s| {
-            Ok(clusters_at(s, floor, n)?.filter(|r| !r.is_empty()))
+        let floor = Floor::of(cx.editor(), inv.view);
+        return crate::kill::kill_from_point(cx, inv, n < 0, |ed, b, head| {
+            let Some(buf) = ed.buffers.get(b) else {
+                return Ok(None);
+            };
+            Ok(floor
+                .bound(cluster_range(buf.text(), head, n))?
+                .filter(|r| !r.is_empty()))
         });
     }
-    run_each(cx, inv, |s| match clusters_at(s, floor, n)? {
-        Some(range) => s.delete(range).map(drop).map_err(edit_error),
-        None => Ok(()),
-    })
+    // A cursor inside a grapheme can be swallowed by the next cursor's
+    // backspace. Rescanning from there would delete the preceding grapheme.
+    delete_original_ranges(cx, inv, |syntax, head| cluster_range(&syntax.text, head, n))
 }
 
 fn delete_char(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     delete_clusters(cx, inv, inv.prefix.numeric(), inv.prefix.is_given())
 }
 
-fn delete_backward_char(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
+pub(crate) fn delete_backward_char(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     delete_clusters(
         cx,
         inv,
@@ -155,7 +157,6 @@ fn delete_backward_char(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdR
     )
 }
 
-/// For both DWIM commands, `DelSel::Supersede` handles nonempty regions before the handler runs.
 fn delete_backward_dwim(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     delete_clusters(cx, inv, -1, false)
 }
@@ -164,15 +165,98 @@ fn delete_forward_dwim(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdRe
     delete_clusters(cx, inv, 1, false)
 }
 
+pub(crate) fn merged_ranges(mut ranges: Vec<Range<Pos>>) -> Vec<Range<Pos>> {
+    ranges.sort_by_key(|r| r.start);
+    let mut out: Vec<Range<Pos>> = Vec::with_capacity(ranges.len());
+    for r in ranges {
+        match out.last_mut() {
+            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+            _ => out.push(r),
+        }
+    }
+    out
+}
+
+/// Resolve targets before deleting any text. Joining two words or exposing
+/// a matching delimiter must not change the next cursor's target.
+pub(crate) fn delete_original_ranges(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    target: impl Fn(&TextSyntax, Pos) -> Result<Range<Pos>, Edge>,
+) -> CmdResult {
+    let ed = cx.editor();
+    let b = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    let floor = Floor::of(ed, inv.view);
+    let sels = &ed.views[inv.view].sels;
+    // Rectangle rows acquire their cursor indices and padding inside run_each.
+    if sels.len() == 1 || (sels.rect && sels.region.is_active()) {
+        return run_each(cx, inv, |s| {
+            let Some(syntax) = crate::motion::text_syntax(s) else {
+                return Ok(());
+            };
+            let Some(range) = floor.bound(target(&syntax, s.selection().head))? else {
+                return Ok(());
+            };
+            drop(syntax);
+            s.replace(range, "").map_err(edit_error)
+        });
+    }
+
+    let syntax = TextSyntax::of(ed, b).ok_or_else(ned_core::edit::prepared::changed)?;
+    let total = sels.len();
+    let guarded = ed.buffers.get(b).is_some_and(|buf| buf.spans().has_guards());
+    let mut ranges = Vec::with_capacity(total);
+    let mut refused = None;
+    for i in 0..total {
+        inv.cancel.check()?;
+        let sels = &ed.views[inv.view].sels;
+        let sel = &sels.as_slice()[i];
+        let original = ops::active_region(sels, sel).map_or_else(|| target(&syntax, sel.head), Ok);
+        let range = match floor.bound(original) {
+            Ok(Some(range)) => range,
+            Ok(None) => sel.head..sel.head,
+            Err(err) => {
+                refused = Some(err);
+                continue;
+            }
+        };
+        // Check the entire original target. An inner selection can be writable
+        // even when the word containing it crosses protected text.
+        if guarded
+            && !range.is_empty()
+            && let Err(err) = ned_core::edit::readonly::user_range(ed, b, &range)
+        {
+            refused = Some(edit_error(err));
+            continue;
+        }
+        ranges.push(range);
+    }
+    if let Some(err) = refused {
+        let failed = total - ranges.len();
+        let message = format!("{failed} of {total} cursors failed: {err}");
+        if failed == total {
+            return Err(CmdError::user(message));
+        }
+        ed.message(message);
+    }
+    let mut edits = ChangeSet::builder(syntax.text.len());
+    drop(syntax);
+    // A word can contain another cursor's entire selection. Delete their
+    // union in one transaction, including the tail past that selection.
+    for range in merged_ranges(ranges) {
+        edits.delete(range);
+    }
+    let edits = edits.build();
+    cx.edit(b)
+        .and_then(|mut tx| tx.apply_user_changes(&edits))
+        .map_err(edit_error)
+}
+
 /// Forward deletion on spaces or tabs stops after the blanks. At a line boundary it
 /// can take the line break.
 fn delete_word(cx: &mut Cx<'_>, inv: &Invocation, direction: i64) -> CmdResult {
-    let floor = Floor::of(cx.editor(), inv.view);
-    run_each(cx, inv, |s| {
-        let Some(syntax) = crate::motion::text_syntax(s) else {
-            return Ok(());
-        };
-        let head = s.selection().head;
+    delete_original_ranges(cx, inv, |syntax, head| {
+        let head = deletion_head(&syntax.text, head, direction);
         let chars = CharCursor::new(&syntax.text);
         let line = syntax.text.line_range(syntax.text.line_of(head));
         let to = if direction < 0 && head == line.start {
@@ -182,17 +266,14 @@ fn delete_word(cx: &mut Cx<'_>, inv: &Invocation, direction: i64) -> CmdResult {
         } else if direction > 0 && matches!(chars.at(head), Some(' ' | '\t')) {
             chars.skip_blanks(head)
         } else {
-            WordScan::new(&syntax, Kind::Word).seek_within(
+            WordScan::new(syntax, Kind::Word).seek_within(
                 head,
                 direction,
                 words::Edge::along(direction),
                 line,
             )
         };
-        if let Some(range) = floor.cut(to.min(head)..to.max(head)) {
-            s.replace(range, "").map_err(edit_error)?;
-        }
-        Ok(())
+        Ok(to.min(head)..to.max(head))
     })
 }
 
@@ -208,11 +289,11 @@ fn delete_horizontal_space(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> C
     let backward_only = inv.prefix.is_given();
     let floor = Floor::of(cx.editor(), inv.view);
     run_each(cx, inv, |s| {
-        let head = s.selection().head;
         let blanks = {
             let Some(text) = text_of(s) else {
                 return Ok(());
             };
+            let head = CharCursor::new(&text).snap(s.selection().head);
             let end = if backward_only {
                 head
             } else {
@@ -228,80 +309,112 @@ fn delete_horizontal_space(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> C
 }
 
 /// One cursor's whitespace before `edit.cycle_spacing` touched it, so the third press can put it back.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Original {
-    text: Arc<str>,
+    text: String,
     /// The cursor's byte offset within the whitespace.
     head: usize,
 }
 
 #[derive(Debug, Default)]
 struct Spacing {
+    at: (BufferId, u64, u64, u64),
     step: u8,
-    /// Keep slots in selection order so each cursor restores its own whitespace.
+    /// A failed cursor keeps an empty slot. Merged cursors share a slot.
     originals: Vec<Option<Original>>,
+}
+
+/// Between keys a hook can move the cursors, switch files or edit a gap.
+/// The text stamp already reflects changes before the transaction commits.
+fn spacing_at(ed: &Editor, view: ViewId) -> Option<(BufferId, u64, u64, u64)> {
+    let v = ed.views.get(view)?;
+    let text = ed.buffers.get(v.buffer)?.text();
+    Some((v.buffer, text.stamp(), v.sels.generation(), v.sels.writes()))
 }
 
 /// Recompute whitespace around each cursor on every step because other edits can shift it.
 fn cycle_spacing(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let n = inv.prefix.numeric();
-    let again = inv.last == Some(inv.command);
     let ed = cx.editor();
+    ned_core::view::flushed_buffer_of(ed, inv.view)?;
     let floor = Floor::of(ed, inv.view);
-    let mut state = ed.ext.remove::<Spacing>().filter(|_| again).unwrap_or_default();
-    let step = if again { (state.step + 1) % 3 } else { 0 };
-    let count = ed.views.get(inv.view).map_or(0, |v| v.sels.len());
-    if step == 0 {
-        state.originals = vec![None; count];
-    }
-    let spaces: Arc<str> = if step == 0 {
-        Arc::from(repeated(
+    let mut state = ed
+        .ext
+        .remove::<Spacing>()
+        .filter(|s| inv.last == Some(inv.command) && Some(s.at) == spacing_at(ed, inv.view))
+        .unwrap_or_default();
+    let step = state.step;
+    let count = ed.views[inv.view].sels.len();
+    let spaces = if step == 0 {
+        repeated(
             " ",
             usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX),
             count,
-        )?)
+        )?
     } else {
-        Arc::from("")
+        String::new()
     };
     let mut previous = None;
     let result = run_each(cx, inv, |s| {
-        let Some(slot) = state.originals.get_mut(s.index()) else {
+        let Some(text) = text_of(s) else {
             return Ok(());
         };
-        let head = floor.raise(s.selection().head);
-        // The later cursor already replaced this run and mapped this head to its start.
-        if previous == Some(head) {
+        let head = floor.raise(CharCursor::new(&text).snap(s.selection().head));
+        // A rejected replacement leaves both cursors in place. Merge their
+        // slots only when the later cursor actually replaced the shared run.
+        if let Some(i) = s.last_edit_index()
+            && previous == Some((i, head))
+        {
             s.set_head(head + spaces.len());
             return Ok(());
         }
-        let (range, put, cursor) = {
-            let Some(text) = text_of(s) else {
+        if step == 0 {
+            // Reserve the slot before editing, but only save a restorable gap on success.
+            let index = state.originals.len();
+            state.originals.push(None);
+            let range = floor.within(whitespace_around(&text, head, n < 0));
+            let start = range.start;
+            let original = Original {
+                text: text.slice(range.clone()).to_string(),
+                head: head - start,
+            };
+            s.replace(range, &spaces).map_err(edit_error)?;
+            state.originals[index] = Some(original);
+            previous = Some((s.index(), start));
+            s.set_head(start + spaces.len());
+        } else {
+            let Some(slot) = state.originals.get_mut(s.index()) else {
+                return Ok(());
+            };
+            let Some(original) = slot.take() else {
                 return Ok(());
             };
             let blanks = floor.within(blanks_before(&text, head)..blanks_after(&text, head));
-            match (step, slot.as_ref()) {
-                (0, _) => {
-                    let range = floor.within(whitespace_around(&text, head, n < 0));
-                    previous = Some(range.start);
-                    *slot = Some(Original {
-                        text: Arc::from(text.slice(range.clone()).to_string()),
-                        head: head - range.start,
-                    });
-                    (range, Arc::clone(&spaces), spaces.len())
-                }
-                (1, Some(_)) => (blanks, Arc::clone(&spaces), 0),
-                (_, Some(original)) => (blanks, Arc::clone(&original.text), original.head),
-                (_, None) => return Ok(()),
+            let start = blanks.start;
+            if step == 1 {
+                s.replace(blanks, "").map_err(edit_error)?;
+                s.set_head(start);
+                *slot = Some(original);
+            } else {
+                s.replace(blanks, &original.text).map_err(edit_error)?;
+                s.set_head(start + original.head);
             }
-        };
-        s.replace(range.clone(), &put).map_err(edit_error)?;
-        s.set_head(range.start + cursor);
+        }
         Ok(())
     });
-    state.originals.retain(Option::is_some);
-    state.step = step;
-    cx.editor().ext.insert(state);
-    result
+    if step == 0 {
+        // The visit collected slots from the last cursor to the first.
+        state.originals.reverse();
+    }
+    result?;
+    if step < 2
+        && let Some(at) = spacing_at(cx.editor(), inv.view)
+    {
+        state.step += 1;
+        state.at = at;
+        cx.editor().ext.insert(state);
+    }
+    Ok(())
 }
 
 /// Return the far edge of the match in the search direction. Uppercase forces exact case.
@@ -348,12 +461,12 @@ fn zap_to_char(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'st
         let n = inv.prefix.numeric();
         core.update(|cx| {
             let floor = Floor::of(cx.editor(), inv.view);
-            kill_each(cx, &inv, n < 0, |s| {
-                let Some(text) = text_of(s) else {
+            crate::kill::kill_from_point(cx, &inv, n < 0, |ed, b, head| {
+                let Some(buf) = ed.buffers.get(b) else {
                     return Ok(None);
                 };
-                let head = floor.raise(s.selection().head);
-                let end = zap_end(&text, head, c, n)
+                let head = floor.raise(deletion_head(buf.text(), head, n));
+                let end = zap_end(buf.text(), head, c, n)
                     .filter(|&end| floor.holds(end))
                     .ok_or_else(|| {
                         // `Messages` keeps it, and no key of a secret belongs there.

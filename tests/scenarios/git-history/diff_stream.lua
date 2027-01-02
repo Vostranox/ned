@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc
 
 -- Git has emitted one complete file but the last file still needs EOF.
@@ -82,3 +82,17 @@ t.keys "M-x jump.back RET"
 t.eq(point(), assert(t.buffer(buf):find("\nREADME%.md +|")), "back to the file below the new summary")
 t.keys "M-x jump.forward RET"
 t.eq(point(), at - 1, "forward to the patch")
+
+-- Refreshing this diff produces README.md before src/lib.rs. A partial replacement
+-- would move point to the first file and leave it there even after the second arrived.
+g.point(buf, "+fn helper() {}")
+local old, selected = t.buffer(buf), point()
+assert(os.remove(script .. ".entered"))
+t.file(script .. ".hold", "")
+t.keys "D -w g"
+g.wait(entered, "the refresh is waiting for EOF")
+t.eq(t.buffer(buf), old, "the complete diff stays visible during refresh")
+t.eq(point(), selected, "the last file stays selected")
+assert(os.remove(script .. ".hold"))
+t.ok(t.git.wait(20000))
+t.eq(point(), selected, "the refreshed diff keeps the selected line")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The review buffer. Proposals and checkpoint diffs share one `SectionDoc` format built off the core.
 //! Proposal decisions take effect on finish. Rejecting a checkpoint hunk restores it immediately.
@@ -96,12 +96,12 @@ impl Faces {
         };
         Faces {
             heading: reg.face("review-heading", bold(fg("yellow"))),
-            help: reg.face("review-help", fg("bg3")),
+            help: reg.face("review-help", fg("bg-strong")),
             file: reg.face("review-file-heading", bold(FaceSpec::default())),
             hunk: reg.face(
                 "review-hunk-heading",
                 FaceSpec {
-                    bg: Some(ColorRef::Palette(Arc::from("bg1"))),
+                    bg: Some(ColorRef::Palette(Arc::from("bg-alt"))),
                     ..FaceSpec::default()
                 },
             ),
@@ -113,8 +113,8 @@ impl Faces {
             rejected: reg.face(
                 "review-rejected",
                 FaceSpec {
-                    strike: Some(ColorRef::Palette(Arc::from("bg3"))),
-                    ..fg("bg3")
+                    strike: Some(ColorRef::Palette(Arc::from("bg-strong"))),
+                    ..fg("bg-strong")
                 },
             ),
         }
@@ -287,6 +287,16 @@ pub(crate) fn state_mut(ed: &mut Editor, buf: BufferId) -> Option<&mut ReviewSta
 /// Count each decision, including a rename or executable bit alongside the text.
 pub fn counts(ed: &Editor, buf: BufferId) -> Option<model::Counts> {
     Some(state(ed, buf)?.shown.tally.all())
+}
+
+/// A checkpoint decision can still be updating a buffer or saving it between Git jobs.
+pub fn checkpoints_idle(ed: &Editor) -> bool {
+    ed.buffers.iter().all(|(_, buffer)| {
+        buffer
+            .ext
+            .get::<ReviewState>()
+            .is_none_or(|review| !review.is_checkpoint() || !review.is_busy())
+    })
 }
 
 pub(crate) fn not_a_review() -> CmdError {

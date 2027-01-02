@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Merged stderr shares the stdout pipe to preserve order. Remote jobs must read the preamble
 //! before discarding output.
@@ -68,6 +68,7 @@ struct Collected {
     stdout: Kept,
     stderr: Kept,
     truncated: bool,
+    stdout_ended: bool,
 }
 
 #[derive(Debug)]
@@ -122,6 +123,7 @@ impl Collector {
             stdout,
             stderr,
             truncated: false,
+            stdout_ended: false,
         })))
     }
 
@@ -134,6 +136,12 @@ impl Collector {
             collector: self.clone(),
             observer,
         })
+    }
+
+    /// Whether the pipe reader saw stdout end. A relay or a drain cut short
+    /// after exit can finish the job without this notification.
+    pub fn stdout_ended(&self) -> bool {
+        self.0.lock().stdout_ended
     }
 
     /// Takes the collected bytes, emptying the shared storage.
@@ -160,6 +168,12 @@ impl OutputSink for Collector {
         }
     }
 
+    fn ended(&mut self, stream: OutputStream) {
+        if stream == OutputStream::Stdout {
+            self.0.lock().stdout_ended = true;
+        }
+    }
+
     fn exited(&mut self, _info: &ExitInfo) {}
 }
 
@@ -174,6 +188,10 @@ impl OutputSink for Observed {
         self.collector.batch(batch);
     }
 
+    fn ended(&mut self, stream: OutputStream) {
+        self.collector.ended(stream);
+    }
+
     fn exited(&mut self, info: &ExitInfo) {
         self.collector.exited(info);
     }
@@ -182,6 +200,20 @@ impl OutputSink for Observed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_process_exiting_does_not_mean_stdout_ended() {
+        let cut = Collector::limited(4);
+        let mut sink = cut.sink();
+        sink.ended(OutputStream::Stderr);
+        sink.exited(&ExitInfo::NOT_STARTED);
+        assert!(!cut.stdout_ended());
+
+        let complete = Collector::limited(4);
+        let mut sink = complete.observed(Box::new(|_, _| {}));
+        sink.ended(OutputStream::Stdout);
+        assert!(complete.stdout_ended());
+    }
 
     #[test]
     fn an_observed_collector_shows_every_batch_and_keeps_its_limit() {

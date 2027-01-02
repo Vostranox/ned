@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Restoring a queued prompt must never send it.
 
@@ -211,20 +211,18 @@ impl Unsent {
             attached: context::attached(ed, b).to_vec(),
         };
         let buf = ed.buffers.get(b)?;
-        let (current, local) = unsent(buf, current);
-        let mut recovered: Vec<_> = local.0.into_iter().map(Rc::unwrap_or_clone).collect();
+        let (current, mut local) = unsent(buf, current);
         if let Some(link) = hub::session_in(ed, b).and_then(|id| hub::acp_ref(ed, id)) {
             let pending = link.turn.as_ref().and_then(|turn| turn.undelivered.as_ref());
-            for next in pending.into_iter().chain(&link.next).filter(|next| next.typed()) {
-                recovered.insert(
-                    0,
-                    Draft {
-                        text: next.text.to_string(),
-                        attached: next.attached.clone(),
-                    },
-                );
+            for next in pending.into_iter().chain(&link.next) {
+                let draft = next.draft();
+                if !draft.is_empty() {
+                    // A script can queue the attachment currently recalled from local history.
+                    local.keep(Rc::new(draft));
+                }
             }
         }
+        let recovered = local.0.into_iter().map(Rc::unwrap_or_clone).collect();
         Some(Self { current, recovered }.normalized())
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Shell completion uses the shell of the window that opened the prompt.
 //! Backslashes escape metacharacters in POSIX shells but separate folders in cmd and PowerShell.
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use ned_base::{BufferId, CancelToken, CpuPool, Pos, Prio};
-use ned_core::buffer::BufferKind;
+use ned_core::buffer::{Buffer, BufferKind};
 use ned_core::command::args::cancellable;
 use ned_core::keymap::map::ancestors;
 use ned_core::list::index::Target;
@@ -22,7 +22,7 @@ use ned_core::prompt::{self, SHELL_MAP};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::TaskScope;
 use ned_core::shell::{self, ShellKind};
-use ned_core::{CmdError, Cx, Editor};
+use ned_core::{CmdError, CmdResult, Cx, Editor};
 use ned_match::{Pattern, PatternConfig};
 use ned_platform::fs::{DirEntry, FileKind, Stat, Vfs};
 use ned_platform::path::{Style, shown_in};
@@ -30,7 +30,7 @@ use ned_platform::remote::wsl::{self, Feature};
 use ned_proc::{ChildContext, EnvPolicy};
 
 use super::providers::{list_entries, resolve_dir, stream_candidates, stream_dir};
-use super::{Acceptance, CompletionProvider, CompletionRequest, current_range, define_provider, place_point};
+use super::{Acceptance, CompletionProvider, CompletionRequest, define_provider};
 use crate::source::builtin::{self, Listing, Made};
 use crate::source::{Candidate, CandidateSink};
 
@@ -56,7 +56,7 @@ impl Word {
         }
     }
 
-    /// A path keeps its anchor when a `/` starts the next directory.
+    /// The start of the fragment containing the field, before any directory.
     fn anchor(self) -> usize {
         match self {
             Word::Command(at) | Word::Variable(at) => at,
@@ -103,8 +103,12 @@ impl Quote {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Scan {
+    /// Start of the whole argument, including any earlier quoted fragments.
+    argument: usize,
     word: Word,
+    /// Quotes at the start and end of the field may differ within one filename.
     quote: Quote,
+    end_quote: Quote,
     kind: ShellKind,
 }
 
@@ -114,6 +118,30 @@ fn ends_command(c: char) -> bool {
 
 fn ends_word(c: char) -> bool {
     c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')')
+}
+
+fn separator(kind: ShellKind, c: char) -> bool {
+    c == '/' || (kind.is_windows() && c == '\\')
+}
+
+/// Reuse an escape or a closer before a slash, as in `dir\/file` or `"$DIR"/file`.
+fn separator_len(kind: ShellKind, quote: Quote, following: &str) -> usize {
+    let (quote, text) = match following.strip_prefix(quote.closing()) {
+        Some(after) => (Quote::Bare, after),
+        None => (quote, following),
+    };
+    let closer = following.len() - text.len();
+    if text.starts_with(|c| separator(kind, c)) {
+        return closer + 1;
+    }
+    if quote == Quote::Bare
+        && let Some(escape) = quote.escape(kind)
+        && let Some(after) = text.strip_prefix(escape)
+        && after.starts_with(|c| separator(kind, c))
+    {
+        return closer + 2;
+    }
+    0
 }
 
 const ESCAPED_BARE: &str = " \t|&<>();$*?[]!\"'`#\\";
@@ -154,64 +182,104 @@ fn variable_at(word: &str, escape: Option<char>) -> Option<usize> {
 }
 
 fn scan(input: &str, kind: ShellKind) -> Scan {
+    scanner(kind)(input)
+}
+
+/// Each successive prefix ends at a later cursor. Restart at the current
+/// word so quotes and escapes spanning a cursor are interpreted correctly.
+fn scanner(kind: ShellKind) -> impl FnMut(&str) -> Scan {
     let mut command = true;
     let mut word_start = 0;
-    let mut start = 0;
-    let mut quote = Quote::Bare;
-    let mut chars = input.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if quote.escape(kind) == Some(c) {
-            chars.next();
-            continue;
-        }
-        match quote {
-            Quote::Double if c != '"' => continue,
-            Quote::Single if c != '\'' => continue,
-            Quote::Double | Quote::Single => {
-                if quote.doubled(kind, c) && chars.next_if(|&(_, next)| next == c).is_some() {
-                    continue;
-                }
-                quote = Quote::Bare;
+    move |input| {
+        let mut start = word_start;
+        let offset = word_start;
+        let mut quote = Quote::Bare;
+        let mut path_start = start;
+        let mut path_quote = quote;
+        let mut name = start;
+        let mut chars = input[offset..].char_indices().peekable();
+
+        while let Some((i, c)) = chars.next() {
+            let i = offset + i;
+            if separator(kind, c) {
+                name = i + 1;
+                path_start = start;
+                path_quote = quote;
+                continue;
             }
-            Quote::Bare if kind == ShellKind::Cmd && matches!(c, '\'' | '`' | ';') => continue,
-            Quote::Bare if ends_command(c) => {
-                command = true;
-                word_start = i + c.len_utf8();
+            if quote.escape(kind) == Some(c) {
+                // An escaped slash still starts a path component.
+                chars.next_if(|&(_, next)| !separator(kind, next));
+                continue;
             }
-            Quote::Bare if ends_word(c) => {
-                quote = match c {
-                    '"' => Quote::Double,
-                    '\'' => Quote::Single,
-                    _ => {
-                        // Quoted fragments belong to the assignment until an unquoted boundary.
-                        command &= word_start == i || is_assignment(&input[word_start..i]);
-                        word_start = i + c.len_utf8();
-                        Quote::Bare
+
+            match quote {
+                Quote::Double if c != '"' => continue,
+                Quote::Single if c != '\'' => continue,
+                Quote::Double | Quote::Single => {
+                    if quote.doubled(kind, c) && chars.next_if(|&(_, next)| next == c).is_some() {
+                        continue;
                     }
-                };
+                    quote = Quote::Bare;
+                }
+                Quote::Bare if kind == ShellKind::Cmd && matches!(c, '\'' | '`' | ';') => continue,
+                Quote::Bare if ends_command(c) => {
+                    command = true;
+                    word_start = i + c.len_utf8();
+                }
+                Quote::Bare if ends_word(c) => {
+                    quote = match c {
+                        '"' => Quote::Double,
+                        '\'' => Quote::Single,
+                        _ => {
+                            // Quoted fragments belong to the assignment until an unquoted boundary.
+                            command &= word_start == i || is_assignment(&input[word_start..i]);
+                            word_start = i + c.len_utf8();
+                            Quote::Bare
+                        }
+                    };
+                }
+                Quote::Bare => continue,
             }
-            Quote::Bare => continue,
+
+            start = i + c.len_utf8();
+            // Keep quotes before the first character, including a closing quote
+            // in 'dir/'file. Later quotes belong to the name being replaced.
+            if word_start == start || name == i {
+                name = start;
+                path_start = start;
+                path_quote = quote;
+            }
         }
-        start = i + c.len_utf8();
+
+        let text = &input[start..];
+        let variable = if quote == Quote::Single {
+            None
+        } else {
+            variable_at(text, quote.escape(kind))
+        };
+        let end_quote = quote;
+        let word = if let Some(name) = variable {
+            Word::Variable(start + name)
+        } else {
+            quote = path_quote;
+            if command && !input[word_start..name].contains(|c| separator(kind, c)) {
+                Word::Command(name)
+            } else {
+                Word::Path {
+                    start: path_start,
+                    name,
+                }
+            }
+        };
+        Scan {
+            argument: word_start,
+            word,
+            quote,
+            end_quote,
+            kind,
+        }
     }
-    let text = &input[start..];
-    let variable = if quote == Quote::Single {
-        None
-    } else {
-        variable_at(text, quote.escape(kind))
-    };
-    let slash = text.rfind(|c| c == '/' || (kind.is_windows() && c == '\\'));
-    let word = if let Some(name) = variable {
-        Word::Variable(start + name)
-    } else if command && slash.is_none() {
-        Word::Command(start)
-    } else {
-        Word::Path {
-            start,
-            name: start + slash.map_or(0, |slash| slash + 1),
-        }
-    };
-    Scan { word, quote, kind }
 }
 
 fn value_of(env: &[(OsString, OsString)], name: &str) -> Option<String> {
@@ -232,14 +300,13 @@ fn reference(rest: &str) -> Option<(&str, usize)> {
         .then_some((name, len))
 }
 
-fn unquoted(text: &str, kind: ShellKind, quote: Quote, env: Option<&[(OsString, OsString)]>) -> String {
-    let escape = quote.escape(kind);
+fn unquoted(text: &str, kind: ShellKind, mut quote: Quote, env: Option<&[(OsString, OsString)]>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
         rest = &rest[c.len_utf8()..];
         match c {
-            _ if Some(c) == escape => match rest.chars().next() {
+            _ if Some(c) == quote.escape(kind) => match rest.chars().next() {
                 Some(next) if quote == Quote::Bare || kind.is_windows() || escapes_double(next) => {
                     out.push(next);
                     rest = &rest[next.len_utf8()..];
@@ -250,6 +317,11 @@ fn unquoted(text: &str, kind: ShellKind, quote: Quote, env: Option<&[(OsString, 
                 out.push(c);
                 rest = &rest[c.len_utf8()..];
             }
+            // A directory may span quoted and bare fragments of the same argument.
+            '"' if quote == Quote::Bare => quote = Quote::Double,
+            '\'' if quote == Quote::Bare && kind != ShellKind::Cmd => quote = Quote::Single,
+            '"' if quote == Quote::Double => quote = Quote::Bare,
+            '\'' if quote == Quote::Single => quote = Quote::Bare,
             // ShellKind::quoted spells a literal percent this way in cmd.
             '%' if kind == ShellKind::Cmd && quote == Quote::Double => {
                 out.push('%');
@@ -299,16 +371,12 @@ fn quoted(text: &str, quote: Quote) -> String {
 }
 
 impl Scan {
-    /// Keep the popup anchored at the start of a word when completing a prefix opens quotes.
+    /// Include earlier directory fragments in the popup's lookup context,
+    /// even when accepting a prefix opens or closes quotes.
     fn anchor(self) -> usize {
-        let start = self.word.anchor();
-        if matches!(self.kind, ShellKind::Cmd | ShellKind::Nu)
-            && self.quote != Quote::Bare
-            && !matches!(self.word, Word::Variable(_))
-        {
-            start - 1
-        } else {
-            start
+        match self.word {
+            Word::Variable(name) => name,
+            Word::Command(_) | Word::Path { .. } => self.argument,
         }
     }
 
@@ -386,39 +454,19 @@ fn escaped(text: &str, escape: char, special: &str) -> String {
 }
 
 /// Only the directory lookup uses ned's slashes. Keep the spelling in the prompt.
-fn path_dir(dir: &str, kind: ShellKind, base: &Path) -> PathBuf {
+fn path_dir(input: &str, kind: ShellKind, base: &Path, env: Option<&[(OsString, OsString)]>) -> PathBuf {
+    let dir = unquoted(input, kind, Quote::Bare, env);
     if kind.is_windows() {
-        resolve_dir(&shown_in(dir, Style::Windows), base)
+        resolve_dir(&shown_in(&dir, Style::Windows), base)
+    } else if matches!(kind, ShellKind::Posix | ShellKind::Fish)
+        && dir.starts_with("~/")
+        && !input.starts_with("~/")
+    {
+        // Quoting, escaping or variable expansion produced a literal tilde.
+        resolve_dir(&format!("./{dir}"), base)
     } else {
-        resolve_dir(dir, base)
+        resolve_dir(&dir, base)
     }
-}
-
-fn suffix(read: Scan, input: &str, candidate: &Candidate) -> String {
-    match read.word {
-        // Leave the quote open for the next path component.
-        Word::Path { .. } if candidate.text.ends_with('/') => String::new(),
-        Word::Command(_) | Word::Path { .. } => format!("{} ", read.quote.closing()),
-        Word::Variable(name) => {
-            let brace = if input[..name].ends_with('{') { "}" } else { "" };
-            let slash = if matches!(candidate.target, Some(Target::Dir(_))) {
-                "/"
-            } else {
-                ""
-            };
-            format!("{brace}{slash}")
-        }
-    }
-}
-
-/// Reuse closing quotes and whitespace after point so acceptance doesn't insert them twice.
-fn kept(suffix: &str, following: &str) -> usize {
-    suffix
-        .chars()
-        .zip(following.chars())
-        .take_while(|&(want, have)| want == have || (want == ' ' && have == '\t'))
-        .map(|(want, _)| want.len_utf8())
-        .sum()
 }
 
 fn reads_shell(ed: &Editor, buffer: BufferId) -> bool {
@@ -456,18 +504,23 @@ pub(super) fn prepare(cx: &mut Cx<'_>, buffer: BufferId) {
     }
 }
 
-fn input_before(ed: &Editor, buffer: BufferId, pos: Pos) -> Option<(Pos, String, Scan)> {
+fn shell_input(ed: &Editor, buffer: BufferId) -> Option<(Pos, &Buffer, ShellKind)> {
     let b = ed.buffers.get(buffer)?;
     let BufferKind::Prompt(id) = b.kind else {
         return None;
     };
     let start = prompt::buffer::input_start(ed, ed.prompts.get(id)?.view)?;
+    Some((start, b, *b.ext.get::<ShellKind>()?))
+}
+
+fn input_before(ed: &Editor, buffer: BufferId, pos: Pos) -> Option<(Pos, String, Scan)> {
+    let (start, b, kind) = shell_input(ed, buffer)?;
     let text = b.text();
     if !(start..=text.len()).contains(&pos) {
         return None;
     }
     let input = text.slice(start..pos).to_cow().into_owned();
-    let read = scan(&input, *b.ext.get::<ShellKind>()?);
+    let read = scan(&input, kind);
     Some((start, input, read))
 }
 
@@ -520,17 +573,14 @@ impl CompletionProvider for Shell {
     }
 
     fn unquote<'a>(&self, ed: &Editor, req: &CompletionRequest, text: &'a str) -> Cow<'a, str> {
-        match input_before(ed, req.buffer, req.prefix.end) {
-            Some((_, _, read)) => Cow::Owned(unquoted(text, read.kind, read.quote, None)),
+        match input_before(ed, req.buffer, req.prefix.start) {
+            Some((_, _, read)) => Cow::Owned(unquoted(text, read.kind, read.end_quote, None)),
             _ => Cow::Borrowed(text),
         }
     }
 
-    fn requote(&self, ed: &Editor, req: &CompletionRequest, text: &str) -> (Range<Pos>, String) {
-        match input_before(ed, req.buffer, req.prefix.end) {
-            Some((_, input, read)) => read.replacement(&input, req.prefix.clone(), text, false),
-            None => (req.prefix.clone(), text.to_owned()),
-        }
+    fn insert_common(&self, cx: &mut Cx<'_>, req: &CompletionRequest, text: &str) -> CmdResult {
+        insert(cx, req, text, None)
     }
 
     fn accept(
@@ -539,46 +589,394 @@ impl CompletionProvider for Shell {
         req: &CompletionRequest,
         candidate: &Candidate,
     ) -> Result<Acceptance, CmdError> {
-        let gone = || CmdError::user("The text to complete is gone");
-        let ed = cx.editor();
-        ed.flush(req.buffer);
-        let mut range = current_range(ed, req.buffer, req.version, &req.prefix).ok_or_else(gone)?;
-        let (start, input, mut read) = input_before(ed, req.buffer, range.end).ok_or_else(gone)?;
-        let all = ed.buffers.get(req.buffer).ok_or_else(gone)?.text();
-        // Nu needs double quotes around the entire argument if it contains an apostrophe.
-        let (range, text) =
-            if read.kind == ShellKind::Nu && read.quote == Quote::Single && candidate.text.contains('\'') {
-                let dir = &input[read.word.anchor()..read.word.field()];
-                range.start = start + read.anchor();
-                read.quote = Quote::Double;
-                if all
-                    .get_slice(range.end..range.end + 1)
-                    .is_some_and(|s| s.to_cow() == "'")
-                {
-                    range.end += 1;
-                }
-                let mut word = read.kind.quoted(&format!("{dir}{}", candidate.text));
-                word.pop();
-                (range, word)
-            } else {
-                read.replacement(&input, range, &candidate.text, true)
-            };
-        let suffix = suffix(read, &input, candidate);
-        // The suffix is ASCII: as many characters after the field as it has bytes are compared with it.
-        let upto = all.floor_char_boundary((range.end + 4 * suffix.len()).min(all.len()));
-        let keep = kept(&suffix, &all.slice(range.end..upto).to_cow());
-        let rest_at = range.start + text.len() + keep;
-        cx.edit(req.buffer)
-            .and_then(|mut tx| {
-                tx.replace(range.clone(), &text)?;
-                tx.insert(rest_at, &suffix[keep..])
-            })
-            .map_err(|err| CmdError::user(err.to_string()))?;
-        let ed = cx.editor();
-        ed.flush(req.buffer);
-        place_point(ed, req, range.start, range.start + text.len() + suffix.len());
+        insert(cx, req, &candidate.text, Some(candidate))?;
         Ok(Acceptance::Done)
     }
+}
+
+struct Argument {
+    range: Range<Pos>,
+    text: String,
+    back: usize,
+}
+
+impl Scan {
+    fn directory(self, input: &str) -> &str {
+        let prefix = &input[self.argument..self.word.field()];
+        prefix
+            .rfind(|c| separator(self.kind, c))
+            .map_or("", |at| &prefix[..=at])
+    }
+
+    fn mixed(self) -> bool {
+        self.argument + self.quote.closing().len() != self.word.anchor()
+    }
+
+    /// Candidates come from one lookup. A variable in single quotes is
+    /// literal even if it looks like the directory at another cursor.
+    fn compatible(self, primary: Scan, input: &str) -> bool {
+        match (self.word, primary.word) {
+            (Word::Variable(_), Word::Variable(_)) => true,
+            (Word::Command(_), Word::Command(_)) => !self.mixed() && !primary.mixed(),
+            (Word::Path { start, name }, Word::Path { start: a, name: b }) => {
+                if self.mixed() || primary.mixed() {
+                    return input[self.argument..name] == input[primary.argument..b];
+                }
+                let dir = &input[start..name];
+                if matches!(self.kind, ShellKind::Posix | ShellKind::Fish)
+                    && dir.starts_with("~/")
+                    && (self.quote == Quote::Bare) != (primary.quote == Quote::Bare)
+                {
+                    return false;
+                }
+
+                // Backslashes separate directories in cmd and PowerShell, even inside quotes.
+                let sensitive =
+                    dir.contains(['$', '`', '^', '%']) || (!self.kind.is_windows() && dir.contains('\\'));
+                dir == &input[a..b] && (self.quote == primary.quote || !sensitive)
+            }
+            _ => false,
+        }
+    }
+
+    fn typed(self, before: &str) -> String {
+        unquoted(&before[self.word.field()..], self.kind, self.quote, None)
+    }
+
+    /// A quote or brace can already be part of the replacement. Check the
+    /// following space or separator separately so it is only inserted once.
+    fn finish(self, input: &str, candidate: &Candidate, end: &mut Pos, text: &mut String) {
+        let close = match self.word {
+            Word::Path { .. } if candidate.text.ends_with('/') => return,
+            Word::Command(_) | Word::Path { .. } => self.quote.closing(),
+            Word::Variable(name) if input[..name].ends_with('{') => "}",
+            Word::Variable(_) => "",
+        };
+        text.push_str(close);
+        if input[*end..].starts_with(close) {
+            *end += close.len();
+        }
+
+        let after = &input[*end..];
+        let (keep, default) = match self.word {
+            Word::Variable(_) if matches!(candidate.target, Some(Target::Dir(_))) => {
+                (separator_len(self.kind, self.end_quote, after), '/')
+            }
+            Word::Variable(_) => return,
+            _ => (usize::from(after.starts_with([' ', '\t'])), ' '),
+        };
+        if keep == 0 {
+            text.push(default);
+        } else {
+            text.push_str(&after[..keep]);
+            *end += keep;
+        }
+    }
+
+    /// Remaining bytes of this name and the width of an existing path separator.
+    fn component_tail(self, following: &str) -> Option<(&str, usize)> {
+        if matches!(self.word, Word::Variable(_)) {
+            let end = following.find(|c| !is_name_char(c)).unwrap_or(following.len());
+            return Some((&following[..end], 0));
+        }
+
+        let boundary = |c| match c {
+            '"' | '\'' => false,
+            ';' | '`' if self.kind == ShellKind::Cmd => false,
+            _ => ends_word(c) || ends_command(c),
+        };
+        let mut quote = self.end_quote;
+        let mut chars = following.char_indices().peekable();
+        while let Some((at, c)) = chars.next() {
+            let slash = separator_len(self.kind, quote, &following[at..]);
+            if slash != 0 {
+                // Removing a quote transition here would change the next component.
+                return (quote == self.end_quote).then_some((&following[..at], slash));
+            }
+            if quote.escape(self.kind) == Some(c) {
+                chars.next();
+                continue;
+            }
+            if quote.doubled(self.kind, c) && chars.next_if(|&(_, next)| next == c).is_some() {
+                continue;
+            }
+
+            if quote == Quote::Bare {
+                match c {
+                    '"' => quote = Quote::Double,
+                    '\'' if self.kind != ShellKind::Cmd => quote = Quote::Single,
+                    _ if boundary(c) => return Some((&following[..at], 0)),
+                    _ => {}
+                }
+            } else if following[at..].starts_with(quote.closing()) {
+                // A closer inside a name can introduce another fragment.
+                let after = &following[at + 1..];
+                if quote == self.end_quote && (after.is_empty() || after.starts_with(boundary)) {
+                    return Some((&following[..at], 0));
+                }
+                quote = Quote::Bare;
+            }
+        }
+        Some((following, 0))
+    }
+
+    /// The replacement ends where this range starts. A non-empty range
+    /// includes an existing separator to keep under the completed directory.
+    fn continuation(
+        self,
+        input: &str,
+        mut at: Pos,
+        typed: &str,
+        value: &str,
+        complete: bool,
+    ) -> Option<Range<Pos>> {
+        let (tail, slash) = self.component_tail(&input[at..])?;
+        if !tail.is_empty() {
+            let name = value.strip_suffix('/').unwrap_or(value);
+            if !complete {
+                // Advance over the part of the common prefix already present.
+                // Wait for a choice if the end of this name is still ambiguous.
+                let extension = self.fragment(name.strip_prefix(typed)?);
+                if !tail.starts_with(&extension) {
+                    return None;
+                }
+                at += extension.len();
+                if extension.len() != tail.len() {
+                    return Some(at..at);
+                }
+            } else if name.strip_prefix(typed).is_some_and(|extension| {
+                let tail = unquoted(tail, self.kind, self.end_quote, None);
+                // The missing part may follow other letters already in place
+                // (o|n.txt -> one.txt). An empty field can precede a new argument.
+                extension.ends_with(&tail)
+                    || (!typed.is_empty() && super::insert::gap(extension, &tail).is_some())
+            }) {
+                at += tail.len();
+            } else if typed.is_empty()
+                && self.end_quote == Quote::Bare
+                && matches!(self.word, Word::Path { .. })
+            {
+                // An empty field can insert a new argument before the old one.
+                return Some(at..at);
+            } else {
+                // Never overwrite a different name or split a quoted argument.
+                return None;
+            }
+        }
+
+        if slash == 0 || !complete {
+            Some(at..at)
+        } else {
+            value.ends_with('/').then_some(at..at + slash)
+        }
+    }
+
+    fn edit(
+        self,
+        input: &str,
+        at: Pos,
+        typed: &str,
+        value: &str,
+        candidate: Option<&Candidate>,
+        whole_path: bool,
+    ) -> Option<Argument> {
+        // Expanding a unique name completes the component, but only accepting
+        // the row should close the argument and add a space.
+        let complete_name = candidate.is_some() || whole_path;
+        let keep_open = candidate.is_none() || value.ends_with('/');
+        let separator = self.continuation(input, at, typed, value, complete_name)?;
+        let at = separator.start;
+        let (before, following) = input.split_at(at);
+        let mut range = self.word.field()..at;
+        let mut ending = self;
+        let mut back = 0;
+
+        // Nu needs double quotes around the entire argument if it contains an apostrophe.
+        let (mut range, mut text) = if complete_name
+            && self.kind == ShellKind::Nu
+            && self.quote == Quote::Single
+            && value.contains('\'')
+        {
+            let dir = &before[self.word.anchor()..self.word.field()];
+            range.start = self.word.anchor() - 1;
+            let mut word = self.kind.quoted(&format!("{dir}{value}"));
+            if self.end_quote == Quote::Single && !separator.is_empty() && following.starts_with('/') {
+                // The old closing quote is beyond the next component. Nu
+                // treats everything up to it literally. Without a closer we
+                // cannot tell how much of the line to quote again.
+                let (tail, _) = input[separator.end..].split_once('\'')?;
+                let point = word.len() - 1;
+                word.insert_str(point, &escaped(tail, '\\', "\\\""));
+                range.end = separator.end + tail.len() + 1;
+                return Some(Argument {
+                    range,
+                    back: word.len() - point,
+                    text: word,
+                });
+            }
+
+            if self.end_quote == Quote::Single && following.starts_with('\'') {
+                // Keep point inside the new closing quote when the argument stays open.
+                range.end += 1;
+                ending.quote = Quote::Bare;
+                back = usize::from(keep_open);
+            } else {
+                ending.quote = Quote::Double;
+                word.pop();
+            }
+            (range, word)
+        } else {
+            self.replacement(before, range, value, candidate.is_some())
+        };
+
+        // A quoted fragment can start in this name and end in the next
+        // component. Replacing the name must keep that component quoted.
+        let reopen = (!complete_name || !separator.is_empty())
+            && self.quote != self.end_quote
+            && !following.is_empty()
+            && !following.starts_with(self.end_quote.closing());
+        if self.quote != self.end_quote {
+            // Replacing a mixed name removes its quote transitions. Consume
+            // the old closer and close the retained opening quote instead.
+            let old = self.end_quote.closing();
+            if following.starts_with(old) {
+                range.end += old.len();
+            }
+            if !keep_open || !following.is_empty() || self.end_quote == Quote::Bare {
+                let close = ending.quote.closing();
+                text.push_str(close);
+                ending.quote = Quote::Bare;
+                if keep_open {
+                    back = close.len();
+                }
+            }
+        }
+
+        let following = &input[range.end..];
+        if let Some(candidate) = candidate {
+            ending.finish(input, candidate, &mut range.end, &mut text);
+        }
+        // A quote opened for a partial word must not swallow later arguments.
+        // Leave point inside the pair for the next component or acceptance.
+        if self.quote == Quote::Bare
+            && matches!(self.kind, ShellKind::Cmd | ShellKind::Nu)
+            && keep_open
+            && !following.is_empty()
+            && let Some(quote @ ('"' | '\'')) = text.chars().next()
+            && !following.starts_with(quote)
+        {
+            text.push(quote);
+            back = 1;
+        }
+
+        if !separator.is_empty() {
+            // A directory carries a slash of its own. Reuse the original
+            // spelling, including a closing quote just before the separator.
+            let start = text[..text.len() - back].strip_suffix('/')?.len();
+            text.replace_range(start..start + 1, &input[range.end..separator.end]);
+            range.end = separator.end;
+        }
+        if reopen {
+            let quote = self.end_quote.closing();
+            if back > 0 && text.ends_with(quote) {
+                // Cmd or nu may have already opened the right quote.
+                text.truncate(text.len() - back);
+            } else {
+                text.push_str(quote);
+            }
+            back = 0;
+        }
+        Some(Argument { range, text, back })
+    }
+}
+
+fn insert(cx: &mut Cx<'_>, req: &CompletionRequest, value: &str, candidate: Option<&Candidate>) -> CmdResult {
+    let ed = cx.editor();
+    ed.flush(req.buffer);
+    let (start, b, kind) = shell_input(ed, req.buffer).ok_or(CmdError::Cancelled)?;
+    let view = ed.views.get(req.view).ok_or(CmdError::Cancelled)?;
+    let point = view.sels.primary().head;
+    if view.buffer != req.buffer
+        || point != req.prefix.end
+        || b.version() != req.version
+        || req.prefix.start < start
+    {
+        return Err(CmdError::Cancelled);
+    }
+
+    let text = b.text();
+    let input = text.slice(start..text.len()).to_cow();
+    // M-SPC appends filters to the field. The original field still owns the edit.
+    let before = &input[..point - start - req.filter_len];
+    let primary = scan(before, kind);
+    if primary.word.field() != req.prefix.start - start {
+        return Err(CmdError::Cancelled);
+    }
+    let typed = primary.typed(before);
+    let Some(main) = primary.edit(&input, point - start, &typed, value, candidate, req.whole_path) else {
+        return if candidate.is_none() {
+            Ok(())
+        } else {
+            Err(CmdError::user("The rest of the name does not match"))
+        };
+    };
+
+    let index = view.sels.primary_index();
+    let mut scan_to = scanner(kind);
+    let mut edits = Vec::with_capacity(view.sels.len());
+    let mut next = 0;
+    let mut bytes = 0;
+    let main_range = main.range.clone();
+    let mut main = Some(main);
+    for (i, cursor) in view.sels.as_slice().iter().enumerate() {
+        let Some(at) = cursor.head.checked_sub(start) else {
+            continue;
+        };
+        let arg = if i == index {
+            main.take().ok_or(CmdError::Cancelled)?
+        } else {
+            let Some(end) = req.filter_start(cursor.head).and_then(|p| p.checked_sub(start)) else {
+                continue;
+            };
+            let prior = &input[..end];
+            let read = scan_to(prior);
+            if !read.compatible(primary, &input) {
+                continue;
+            }
+            let other = read.typed(prior);
+            if !super::matches_prefix(&other, &typed, value) {
+                continue;
+            }
+            let Some(arg) = read.edit(&input, at, &other, value, candidate, req.whole_path) else {
+                continue;
+            };
+            if arg.range.start < next || super::insert::conflicts(&arg.range, &main_range) {
+                continue;
+            }
+            arg
+        };
+
+        bytes += arg.text.len();
+        if bytes > ned_core::edit::MAX_REPEATED {
+            return Err(CmdError::user("The completed command would be too large"));
+        }
+        next = super::insert::next_field(&arg.range);
+        edits.push((i, arg));
+    }
+
+    super::apply_completions(
+        cx,
+        req,
+        edits.iter().map(|(i, arg)| {
+            (
+                *i,
+                start + arg.range.start..start + arg.range.end,
+                arg.text.as_str(),
+                arg.back,
+            )
+        }),
+    )
+    .map(drop)
 }
 
 impl Shell {
@@ -604,7 +1002,10 @@ impl Shell {
             Arc::clone(&services.vfs),
             services.cpu.clone(),
         );
-        let Scan { word, quote, kind } = read;
+        let Scan {
+            word, quote, kind, ..
+        } = read;
+        let directory = read.directory(&input);
         match word {
             Word::Command(start) => {
                 let path = ned_proc::env::var(&environment(&env), "PATH")
@@ -627,20 +1028,19 @@ impl Shell {
                     Box::pin(stream_variables(vfs, cpu, env, base, kind, req.cancel, sink))
                 });
             }
-            Word::Path { start, name } if quote != Quote::Single && input[start..name].contains('$') => {
+            Word::Path { .. } if directory.contains('$') => {
                 // Expand variables for lookup only. Keep the user's spelling in the prompt.
-                let typed = input[start..name].to_owned();
+                let typed = directory.to_owned();
                 let made = listed.then(|| made(cx));
                 cx.spawn(TaskScope::Detached, "complete.shell.paths", move |_| {
                     Box::pin(async move {
                         let job = cpu.run(Prio::Interactive, req.cancel.clone(), move |_| {
-                            unquoted(&typed, kind, quote, Some(environment(&env).as_slice()))
+                            path_dir(&typed, kind, &base, Some(&environment(&env)))
                         });
                         let Ok(dir) = job.await else {
                             sink.close();
                             return;
                         };
-                        let dir = path_dir(&dir, kind, &base);
                         match made {
                             Some(made) => stream_files(vfs, cpu, dir, made, req.cancel, sink).await,
                             None => stream_dir(vfs, cpu, dir, req.cancel, sink).await,
@@ -648,8 +1048,8 @@ impl Shell {
                     })
                 });
             }
-            Word::Path { start, name } => {
-                let dir = path_dir(&unquoted(&input[start..name], kind, quote, None), kind, &base);
+            Word::Path { .. } => {
+                let dir = path_dir(directory, kind, &base, None);
                 if listed {
                     let made = made(cx);
                     cx.spawn(TaskScope::Detached, "complete.shell.files", move |_| {
@@ -985,12 +1385,32 @@ mod tests {
     }
 
     #[test]
+    fn scanning_successive_cursors_agrees_with_scanning_each_prefix() {
+        for kind in [
+            ShellKind::Posix,
+            ShellKind::Fish,
+            ShellKind::Cmd,
+            ShellKind::PowerShell,
+            ShellKind::Nu,
+        ] {
+            let command = r#"CC='two words' make x\ y "à ""b" ${HOME}/file | cat 'it''s' ; echo $VAR "#;
+            let mut scan_to = scanner(kind);
+            for at in command.char_indices().map(|(i, _)| i).chain([command.len()]) {
+                let prefix = &command[..at];
+                assert_eq!(scan_to(prefix), scan(prefix, kind), "{kind:?} {prefix:?}");
+            }
+        }
+    }
+
+    #[test]
     fn the_first_word_and_the_first_after_an_operator_name_commands() {
         for prefix in [r#"CC="clang" "#, "CC='foo bar'xx ", "X=a'b' Y=2 "] {
             assert_eq!(word_at(&format!("{prefix}ma")), Word::Command(prefix.len()));
         }
         assert_eq!(word_at(""), Word::Command(0));
         assert_eq!(word_at("ech"), Word::Command(0));
+        assert_eq!(word_at("e'c'h"), Word::Command(0));
+        assert_eq!(word_at("'ec'h"), Word::Command(1));
         assert_eq!(word_at("  gi"), Word::Command(2));
         assert_eq!(word_at("make && gi"), Word::Command(8));
         assert_eq!(word_at("ls | gr"), Word::Command(5));
@@ -1011,9 +1431,11 @@ mod tests {
     #[test]
     fn an_escape_or_a_quote_keeps_blanks_and_operators_in_the_word() {
         let scan = |input| scan(input, ShellKind::Posix);
-        let path = |start, name, quote| Scan {
+        let path = |start, name, quote: Quote| Scan {
+            argument: start - quote.closing().len(),
             word: Word::Path { start, name },
             quote,
+            end_quote: quote,
             kind: ShellKind::Posix,
         };
         assert_eq!(scan(r"cat my\ no"), path(4, 4, Quote::Bare));
@@ -1104,6 +1526,184 @@ mod tests {
         for input in ["cat 'it", "cat \"it"] {
             assert_eq!(scan(input, ShellKind::Posix).fragment(name), name);
         }
+    }
+
+    #[test]
+    fn the_lookup_keeps_earlier_quoted_directory_fragments() {
+        let kind = ShellKind::Posix;
+        let env = [(OsString::from("DIR"), OsString::from("some dir"))];
+        let file = Candidate::new("one.txt");
+        for (input, dir, expected) in [
+            ("cat 'other/'on", "other/", "cat 'other/'one.txt "),
+            ("cat 'other dir'/on", "other dir/", "cat 'other dir'/one.txt "),
+            (
+                r#"cat "$DIR"/'sub dir'/on"#,
+                "some dir/sub dir/",
+                r#"cat "$DIR"/'sub dir'/one.txt "#,
+            ),
+            (
+                r#"cat '$DIR'/"sub dir/on"#,
+                "$DIR/sub dir/",
+                r#"cat '$DIR'/"sub dir/one.txt" "#,
+            ),
+        ] {
+            let read = scan(input, kind);
+            assert_eq!(read.anchor(), "cat ".len());
+            assert_eq!(
+                unquoted(read.directory(input), kind, Quote::Bare, Some(&env)),
+                dir
+            );
+
+            let arg = read
+                .edit(input, input.len(), "on", &file.text, Some(&file), false)
+                .unwrap();
+            let mut line = input.to_owned();
+            line.replace_range(arg.range, &arg.text);
+            assert_eq!(line, expected);
+        }
+    }
+
+    #[test]
+    fn a_directory_reuses_the_separator_and_leaves_point_ready_for_the_next_component() {
+        for (kind, before, after, expected, rest) in [
+            (ShellKind::Posix, "cat d", "/file", "cat dir/", "file"),
+            (ShellKind::Posix, "cat d", r"\/file", r"cat dir\/", "file"),
+            (ShellKind::Posix, "cat 'd", "ir/file'", "cat 'dir/", "file'"),
+            (ShellKind::Posix, "cat 'd", "'/file", "cat 'dir'/", "file"),
+            (ShellKind::Posix, "cat 'd'", "", "cat 'dir/", "'"),
+            (ShellKind::Cmd, r"type sub\d", r"\file", "type sub\\dir\\", "file"),
+            (ShellKind::Pwsh, "cat 'd", "\\file'", "cat 'dir\\", "file'"),
+        ] {
+            let line = format!("{before}{after}");
+            let read = scan(before, kind);
+            let entry = Candidate::new("dir/");
+            for candidate in [Some(&entry), None] {
+                let edit = read
+                    .edit(
+                        &line,
+                        before.len(),
+                        "d",
+                        &entry.text,
+                        candidate,
+                        candidate.is_none(),
+                    )
+                    .unwrap();
+                let point = edit.range.start + edit.text.len() - edit.back;
+                let mut result = line.clone();
+                result.replace_range(edit.range, &edit.text);
+                assert_eq!(result.split_at(point), (expected, rest), "{line}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_name_can_reuse_its_escaped_tail_but_never_owns_the_next_argument() {
+        let before = "cat my";
+        let read = scan(before, ShellKind::Posix);
+        let entry = Candidate::new("my file");
+        let edit = |line| read.edit(line, before.len(), "my", &entry.text, Some(&entry), false);
+        for line in [r"cat my\ file tail", "cat my file tail"] {
+            let arg = edit(line).unwrap();
+            let mut result = line.to_owned();
+            result.replace_range(arg.range, &arg.text);
+            let after = if line.contains('\\') { "tail" } else { "file tail" };
+            assert_eq!(result, format!("cat 'my file' {after}"));
+        }
+        assert!(edit(r"cat my\ file.bak tail").is_none());
+        assert!(edit("cat my/subpath").is_none());
+    }
+
+    #[test]
+    fn a_quoted_directory_cannot_borrow_another_cursors_lookup() {
+        let mut scan_to = scanner(ShellKind::Posix);
+        let first = scan_to("cat 'other/'on");
+        let second = scan_to("cat 'other/'on on");
+        let input = "cat 'other/'on on 'other/'on";
+        let third = scan_to(input);
+        assert!(!first.compatible(second, input));
+        assert!(!second.compatible(first, input));
+        assert!(third.compatible(first, input));
+    }
+
+    #[test]
+    fn only_a_bare_tilde_refers_to_the_shell_home() {
+        let input = r#"cat '~/on' "~/on" ~/on"#;
+        for kind in [ShellKind::Posix, ShellKind::Fish] {
+            let single = scan("cat '~/on", kind);
+            let double = scan(r#"cat '~/on' "~/on"#, kind);
+            let bare = scan(input, kind);
+            assert!(single.compatible(double, input));
+            assert!(!single.compatible(bare, input));
+            assert!(!bare.compatible(double, input));
+        }
+    }
+
+    #[test]
+    fn windows_backslashes_keep_quoted_and_bare_directories_compatible() {
+        let input = r#"type "w\env\on" w\env\on"#;
+        let at = r#"type "w\env\on"#.len();
+        for kind in [ShellKind::Cmd, ShellKind::PowerShell, ShellKind::Pwsh] {
+            let quoted = scan(&input[..at], kind);
+            let bare = scan(input, kind);
+            assert!(quoted.compatible(bare, input), "{kind:?}");
+            assert!(bare.compatible(quoted, input), "{kind:?}");
+
+            let file = Candidate::new("one.txt");
+            let first = quoted
+                .edit(input, at, "on", &file.text, Some(&file), false)
+                .unwrap();
+            let second = bare
+                .edit(input, input.len(), "on", &file.text, Some(&file), false)
+                .unwrap();
+            let mut line = input.to_owned();
+            line.replace_range(second.range, &second.text);
+            line.replace_range(first.range, &first.text);
+            assert_eq!(line, r#"type "w\env\one.txt" w\env\one.txt "#);
+        }
+
+        let input = r#"cat "w\env/on" w\env/on"#;
+        let quoted = scan(r#"cat "w\env/on"#, ShellKind::Posix);
+        assert!(!quoted.compatible(scan(input, ShellKind::Posix), input));
+    }
+
+    #[test]
+    fn nu_requotes_a_directory_without_swallowing_the_next_argument() {
+        let input = "cat 'w/o' tail";
+        let at = "cat 'w/o".len();
+        let read = scan(&input[..at], ShellKind::Nu);
+        for (value, expected, point) in [
+            ("o'brien/", r#"cat "w/o'brien/" tail"#, r#"cat "w/o'brien/"#),
+            (
+                "o'brien.txt",
+                r#"cat "w/o'brien.txt" tail"#,
+                r#"cat "w/o'brien.txt" "#,
+            ),
+        ] {
+            let arg = read
+                .edit(input, at, "o", value, Some(&Candidate::new(value)), false)
+                .unwrap();
+            let mut line = input.to_owned();
+            let head = arg.range.start + arg.text.len() - arg.back;
+            line.replace_range(arg.range, &arg.text);
+            assert_eq!(line, expected);
+            assert_eq!(&line[..head], point);
+        }
+    }
+
+    #[test]
+    fn nu_requotes_an_existing_suffix_only_up_to_its_closer() {
+        let before = "cat 'z/o";
+        let read = scan(before, ShellKind::Nu);
+        let entry = Candidate::new("o'brien/");
+        let edit = |line| read.edit(line, before.len(), "o", &entry.text, Some(&entry), false);
+        let input = r#"cat 'z/o/a "b"\c/$n' tail"#;
+        let arg = edit(input).unwrap();
+        let point = arg.range.start + arg.text.len() - arg.back;
+        let mut result = input.to_owned();
+        result.replace_range(arg.range, &arg.text);
+        assert_eq!(result, r#"cat "z/o'brien/a \"b\"\\c/$n" tail"#);
+        assert_eq!(&result[..point], r#"cat "z/o'brien/"#);
+        assert!(edit("cat 'z/o/file.txt tail").is_none());
     }
 
     #[test]

@@ -1,22 +1,27 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Extending ned
 
-To share commands or add a file type, put the code in a package. The walkthrough in `docs/plugins/README.md` starts with a greeting
-and shows how to test it.
+To share commands or add a file type, put the code in a package. The walkthrough
+in `docs/plugins/README.md` starts with a greeting and shows how to test it.
 
 ## Load a Lua package
 
-To try the INI mode, add this to `init.lua`. Change the path to your copy of the examples,
-then run `\[settings.reload]` and open an INI file.
+ned already recognizes INI files. The sample package adds commands to count
+sections and jump between them. Add this to `init.lua` and change the path
+to your copy of the examples.
 
 ```lua
 ned.pkg.add { "ini-mode", dir = "~/src/ned/examples/mode-lua" }
 ```
 
-The INI package's grammar runs native code. ned asks whether you trust its source
-even with `language.auto_install` enabled. Use `\[language.install]` to reconsider a refusal.
+Run `\[settings.reload]` and open an INI file with two sections. The grammar
+runs native code, so ned asks whether you trust its source even with
+`language.auto_install` enabled. Use `\[language.install]` to reconsider a refusal.
+
+Try `ini.sections` and `ini.next_section` with `\[command.execute]`. Both
+commands work even if you declined to build the grammar.
 
 - Edit `languages/ini/language.toml` for file detection, comments and indentation.
   See the `languages` guide for adding a grammar.
@@ -32,16 +37,22 @@ Build the sample in `crates/ned-ext/src/bin/ned-ext-hello.rs` from the source ro
 cargo build --release -p ned-ext
 ```
 
-Set the program path in `init.lua` to the binary you built.
+If you tried the `ned-hello` Lua package, remove its declaration first. Both
+examples define `hello.greet`. Set the program path in `init.lua` to the binary you built.
 
 ```lua
+-- Register the hello extension
 ned.extension.add("hello", {
   program = "~/src/ned/target/release/ned-ext-hello",
   options = { ["hello.greeting"] = "Howdy" },   -- set once the extension defines it
 })
 ```
 
-ned starts the program once its server is listening. Check the process with `\[extensions.list]`.
+Run `\[settings.reload]`. Once ned's server is listening, ned starts the program.
+Check its status with `\[extensions.list]` and run `hello.greet` with `\[command.execute]`.
+You should see “Howdy from the hello extension”. Try `hello.lines` to read the
+current buffer from the separate process.
+
 In the sample, `Extension::connect().await` connects to ned. The extension registers its commands,
 option and binding before `ext.run().await` handles calls.
 
@@ -49,6 +60,27 @@ For the protocol, run `ned api schema` in a shell and find the *extension.attach
 
 ## Build a feature into ned
 
-From the source root, run `cargo xtask new-feature wordstats`, then `cargo build -p ned`.
-This creates `crates/ned-wordstats` from `examples/feature-rust` and links it into the editor.
-Use `\[help.search]` in the new build to find its commands and options.
+Use `examples/feature-rust` as a template when you need direct access to editor
+state. Run these commands in a working copy of ned. The first creates
+`crates/ned-wordstats`, edits the workspace manifests and registers the feature.
+
+```sh
+# Build a word counter into ned
+cargo xtask new-feature wordstats
+cargo test -p ned-wordstats
+cargo build -p ned
+./target/debug/ned-editor -Q
+```
+
+In the new editor, type `one two` on the first line and `three` on the second.
+Run `wordstats.count` with `\[command.execute]`. With no final newline you get
+`2 lines, 3 words, 13 characters`.
+
+Use `\[lua.eval_expression]` to try `ned.opt.wordstats.words_only = true`.
+Run the command again to see `3 words`. To bind it, evaluate
+`ned.keymap.set("global", "C-c w", "wordstats.count")`.
+
+In `crates/ned-wordstats/src/count.rs`, `install` registers the command and option.
+The counter runs on the editor thread. For work that can take longer, see the
+cancellable background task in `crates/ned-edit/src/count.rs`.
+Run `cargo xtask stubs` after changing commands or options to update Lua completion.

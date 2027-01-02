@@ -1,21 +1,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Writing ned plugins
 
-Start with a module in your configuration directory. Put the code in `lua/hello/init.lua`
-and call `require("hello").setup()` from `init.lua`. Use `\[settings.reload]` after each change.
-Keep the `ned.` namespace for built-in modules.
+Start with a Lua module in your configuration directory. The first two chapters
+use local modules. You can try the remaining examples independently.
 
-In these chapters, `\[command.execute]` means the key for that command in your layout.
-Use `\[help.where_is]` to look up a binding by command name.
+When reading the source, `\[settings.reload]` means “run the command `settings.reload`”.
+Use `\[command.execute]` to run a command by name or `\[help.where_is]` to find its keys.
 
 1. [A first plugin](01-first-plugin.md) defines a command with a key and an option.
 2. [Faces and decorations](02-faces-and-decorations.md) colours names in directory listings.
 3. [Lists and sections](03-lists-and-sections.md) opens files from a results list.
-4. [Side windows](04-side-windows.md) builds an outline and a file tree.
+4. [Side windows](04-side-windows.md) shows a panel and draws a file tree.
 5. [Async work and performance](05-async-and-performance.md) runs a search and measures delays.
-6. [Packaging and tests](06-packaging-and-tests.md) loads and tests a local package.
+6. [Packaging and tests](06-packaging-and-tests.md) tests a local package and shares it through Git.
 7. [Modes](07-modes.md) adds a mode and reading keys for log files.
 
 Use `\[help.search]` to find Lua functions and `\[help.setup_lua_ls]` to set up completion.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The Git gutter compares the buffer with `HEAD` and uses the index to identify staged lines.
 //! Clean the buffer for each diff. Keep the base in Git's stored form unless checkout filters
@@ -95,13 +95,12 @@ const LATEST: Duration = Duration::from_millis(150);
 const PRIORITY: i16 = 10;
 
 ned_core::declare_options! {
-    /// Whether file buffers in a git repository have the gutter: the hunks of the lines changed against
-    /// `HEAD`, live while typing, which the hunk commands move to, show inline, stage and revert, and their
-    /// fringe bars unless `git.gutter_bars` is off. On by default, since the gutter keeps no git process
-    /// per buffer: two short runs of git read the line-end rules of the files shown.
+    /// Track changes against `HEAD` as you type in Git file buffers. The gutter uses the index to
+    /// distinguish staged lines. Its hunk commands let you visit, preview, stage and revert changes.
+    /// To hide just the bars, turn off `git.gutter_bars`.
     pub ENABLE: bool = "git.gutter", default true, scopes GLOBAL | MODE | BUFFER, flags PERSIST, apply reconsider;
-    /// Whether the gutter shows its fringe bars; without them its hunk commands work all the same, as
-    /// `lsp.diagnostics_inline` shows the diagnostics `lsp.diagnostics` finds.
+    /// Show bars beside changed lines when `git.gutter` is on. The gutter's hunk commands also
+    /// work when the bars are hidden.
     pub BARS: bool = "git.gutter_bars", default true, scopes GLOBAL | MODE | BUFFER, flags PERSIST,
         apply reconsider;
 }
@@ -4134,8 +4133,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "git.gutter_toggle",
             StaticPlace::Anywhere,
-            "Turn the git gutter on or off: its hunks of the lines changed against HEAD and their bars \
-             (`git.gutter`).",
+            "Turn the Git gutter (`git.gutter`) on or off for the session and the current buffer. \
+             The bars also require `git.gutter_bars`.",
             gutter_toggle,
         ),
         (

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Files
 
@@ -19,9 +19,25 @@ Use `\[path.copy_full]` to copy the full path or `\[path.copy_name]` for the fil
 Both include the selected line range. Clear the selection to leave out line numbers.
 See the `dir` guide to browse the surrounding directory.
 
+## Read encrypted text
+
+Install GnuPG and make sure `gpg` is on your PATH. Open a local `.gpg` file
+from Dir or with `\[file.find]`. GnuPG handles any passphrase prompt.
+
+ned opens decrypted text read-only and leaves it out of saved sessions.
+If the text exceeds 64 MiB, ned refuses to open it. You can't create or save
+encrypted files in ned.
+
+Search with `\[search.forward]`. ned blocks commands that would list matches
+in a separate buffer. Close the decrypted buffer with `\[buffer.kill]` when
+you finish. Text you copied can remain on the clipboard or in the kill ring.
+
 ## Read a large file
 
-You can start reading while the rest of a file loads. A search covers the text loaded so far.
+Text files must be smaller than 4 GiB, both on disk and after decoding.
+You can browse larger tar archives. See the `dir` guide.
+
+You can start reading while a file loads. Searches cover only the text loaded so far.
 Wait for the spinner beside the file name to stop before editing or searching the whole file.
 
 If folding or structural movement is missing, look up `syntax.whole_tree_max_bytes`
@@ -34,12 +50,16 @@ in `\[help.search]`. A file can have syntax colours even when ned has no tree fo
   To overwrite, use `\[file.save]` and confirm. If the file changes again or becomes
   unreadable, ned stops the save and keeps your edits.
 - If a save fails, check `\[messages.show]` for the error and the location of any recovery copy.
+- If a remote connection drops or a privileged helper does not confirm a save,
+  the write may already have finished. Check the file before retrying and keep
+  your edited buffer open until you know which version is on disk.
 - To edit a protected local file, use `\[file.sudo_edit]` and follow the permission prompt.
   Saving with `sudo` or the macOS dialog requires Perl.
 
-By default, `whitespace.trim_on_save` removes trailing blanks when saving.
-Markdown keeps them. Set `whitespace.trim_skip_modes` to choose which modes keep them.
-Use `\[whitespace.cleanup]` to try cleanup before saving.
+By default, `whitespace.trim_on_save` removes trailing spaces and tabs and
+extra blank lines at the end of a file. Markdown keeps them. Set
+`whitespace.trim_skip_modes` to choose which modes keep them.
+Use `\[whitespace.cleanup]` to clean up the selection or the whole buffer before saving.
 
 ## Fix text that looks wrong
 
@@ -50,16 +70,16 @@ To convert text you can already read, use `\[file.set_encoding]`.
 Saving keeps mixed line endings. To make them uniform, choose the ending you want
 with `\[file.set_line_endings]`, even if the mode line already shows it.
 
-For example, a project that needs a byte-order mark and Windows line endings can use
-`.editorconfig`. To set your own defaults for new files, put this in `init.lua`.
+To start new files with a UTF-8 byte-order mark and Windows line endings,
+put this in `init.lua`. A project's `.editorconfig` can override these defaults.
 
 ```lua
 ned.opt.files.encoding = "UTF-8 with BOM"
 ned.opt.files.eol = "CRLF"
 ```
 
-After decoding, undo skips raw byte views. If you edited the raw view first, decoding
-starts a new undo history.
+If ned shows raw bytes, use `\[file.set_encoding]` to decode them.
+Undo skips the raw view. If you edited it first, decoding starts a new undo history.
 
 For raw bytes, run `\[hex.find_file]` and use `\<hex>\[hex.goto_offset]` to jump to an offset.
 
@@ -90,6 +110,8 @@ Include `compile` to run builds there. Use `\[terminal.new_wsl]` for a Linux she
 In an image, `\<image>\[image.zoom_in]` and `\[image.zoom_out]` zoom.
 Running `ui.text_scale_up` or `ui.text_scale_down` by name changes the text size.
 
-For PDFs, install Poppler's `pdftoppm`. Set `pdf.program` if ned can't find it.
+For PDFs, install Poppler's `pdftoppm` to render pages, `pdfinfo` to count
+them and `pdftotext` to search. If needed, set `pdf.program` to the path
+of `pdftoppm`. ned looks for the other tools beside it.
 Use `\<pdf>\[pdf.fit_width]` to read across the page and
 `\<pdf>\[pdf.search]` to find text.

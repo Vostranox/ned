@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 local t = ned.test
@@ -22,11 +22,6 @@ local function unused(key)
   t.ok(t.lua(("return ned.keymap.lookup(%q).undefined"):format(key)), key .. " must stay in the menu")
 end
 
-local function menu(keys, title)
-  t.keys(keys)
-  g.wait(function() return (t.buffer("menu") or ""):find(title, 1, true) end, keys .. " opens " .. title)
-end
-
 local function close()
   t.keys "C-q"
   t.settle()
@@ -37,13 +32,13 @@ local function check_menus()
   bindings()
   for _, key in ipairs { "L", "D" } do
     local label = key == "L" and "Log" or "Diff"
-    menu(key, label .. " refresh")
+    g.menu(key, label .. " refresh")
     if key == "D" then unused("L") end
     close()
-    menu("h", "Dispatch")
+    g.menu("h", "Dispatch")
     t.ok(t.buffer("menu"):find(label .. " (change)", 1, true), t.screen())
     binding(key, "menu.dispatch")
-    menu(key, label .. " refresh")
+    g.menu(key, label .. " refresh")
     close()
   end
 end
@@ -76,8 +71,8 @@ local function normal(scheme)
   binding("L", "git.log_refresh")
   binding("D", scheme == "emacs" and "git.diff_refresh" or "move.symbol_backward")
   if scheme == "ned-adv360" then
-    menu("SPC m h", "Dispatch")
-    menu("D", "Diff refresh")
+    g.menu("SPC m h", "Dispatch")
+    g.menu("D", "Diff refresh")
     close()
   end
   t.lua(("ned.modal.enter(%q)"):format(state))
@@ -106,7 +101,7 @@ for _, scheme in ipairs { "emacs", "ned-adv360" } do
   ]]
   bindings()
   g.point("demo", "+line 3 changed")
-  menu("c", "Commit")
+  g.menu("c", "Commit")
   local function check_commit()
     for _, key in ipairs { "L", "D", "X", "x" } do unused(key) end
     t.keys "X x"
@@ -119,14 +114,14 @@ for _, scheme in ipairs { "emacs", "ned-adv360" } do
   bindings()
 
   margin("demo", commit)
-  menu("D", "Diff refresh")
+  g.menu("D", "Diff refresh")
   t.keys "g"
   t.expect_echo_match("not available here")
   t.keys "t"
   t.expect_echo_match("Hunk refinement off")
   t.keys "D t"
   t.expect_echo_match("Hunk refinement on")
-  menu("h D", "Diff refresh")
+  g.menu("h D", "Diff refresh")
   t.keys "T"
   t.expect_echo_match("Syntax highlighting off")
   t.keys "D T"
@@ -161,7 +156,7 @@ for _, scheme in ipairs { "emacs", "ned-adv360" } do
     return not shows_readme() and t.buffer("diff: demo"):find("+line 3 changed", 1, true)
   end, "refresh uses Ignore all whitespace saved in refs")
   t.keys "D C-x C-k C-q"
-  menu("D", "Diff refresh")
+  g.menu("D", "Diff refresh")
   t.ok(t.lua [[ return table.concat(ned.menu.args()):find("--ignore-all-space", 1, true) ~= nil ]],
     "after resetting the override, the menu uses the diff's own switches")
   close()

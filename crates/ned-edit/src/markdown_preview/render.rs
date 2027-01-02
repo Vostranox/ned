@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Render a Markdown tree as text and decorations on the CPU pool. Prose wraps using
 //! font advances. Inline code uses fixed advances. Blocks, tables and prefixes stay on the grid.
@@ -36,6 +36,8 @@ pub struct Look {
     pub block: Option<FaceId>,
     /// A code block's language.
     pub label: Option<FaceId>,
+    /// The transcript copy button and its height as a percentage of normal text.
+    pub copy: Option<(FaceId, u16)>,
     pub link: Option<FaceId>,
     pub image: Option<FaceId>,
     pub quote: Option<FaceId>,
@@ -110,7 +112,7 @@ pub struct Rendered {
     pub marks: Vec<Mark>,
     pub map: BlockMap,
     pub anchors: Vec<Anchor>,
-    /// Index of the line face and the code it covers in a transcript.
+    /// Index of a transcript line face or its copy icon and the code it covers.
     pub(super) code_rows: Vec<(usize, CodeRow)>,
     /// Preview line and file name relative to the source directory.
     pub pictures: Vec<(u32, String)>,
@@ -146,6 +148,9 @@ const BAR: &str = "▎";
 const RULE: &str = "─";
 
 const CODE_INDENT: &str = "  ";
+
+// The bundled Nerd Font's cod-copy glyph, with a clickable cell on either side.
+const COPY_BUTTON: &str = " \u{ebcc} ";
 
 /// Preferred breaks within long paths and names.
 const CUTS: &[u8] = b"/.-_";
@@ -939,23 +944,17 @@ impl Renderer<'_, '_> {
 
     fn code(&mut self, node: Node<'_>, content: Option<Node<'_>>, language: Option<&str>, strip: usize) {
         let start = self.open_block();
-        self.band_line();
-        if let Some(language) = language.filter(|l| !l.is_empty()) {
-            let at = self.last_line_start();
-            let text = StyledText::plain(language, self.look.label);
-            let style = EolStyle::RightAligned {
-                reserved: 1,
-                min_room: u16::try_from(text_cells(language) + 2).unwrap_or(u16::MAX),
-            };
-            self.mark(at..at, DecorKind::Eol { text, style }, BASE_PRIORITY);
-        }
+        let language = language.filter(|l| !l.is_empty());
+        let lines = content.map_or_else(Vec::new, |content| {
+            code_lines(self.source.text, content, strip, self.copy_code)
+        });
+        let block = (self.copy_code && !lines.is_empty()).then(|| {
+            let parts: Vec<_> = lines.iter().map(|r| &self.source.text[r.clone()]).collect();
+            Arc::<str>::from(parts.join("\n"))
+        });
+        self.code_header(language, block.as_ref());
         let mut placed: Vec<(Range<usize>, usize)> = Vec::new();
         if let Some(content) = content {
-            let lines = code_lines(self.source.text, content, strip);
-            let block = self.copy_code.then(|| {
-                let parts: Vec<_> = lines.iter().map(|r| &self.source.text[r.clone()]).collect();
-                Arc::<str>::from(parts.join("\n"))
-            });
             let mut base = 0;
             for line in lines {
                 let mark = self.out.marks.len();
@@ -972,6 +971,60 @@ impl Renderer<'_, '_> {
         }
         self.band_line();
         self.close_block(node, start);
+    }
+
+    fn code_header(&mut self, language: Option<&str>, block: Option<&Arc<str>>) {
+        if let Some(block) = block
+            && let Some((face, height_pct)) = self.look.copy
+        {
+            // Unlike a decorative end-of-line label, a button needs its own hit range.
+            self.begin_band();
+            let cells = (text_cells(COPY_BUTTON) * usize::from(height_pct)).div_ceil(100);
+            let room = self.window_room().saturating_sub(cells);
+            let mut gap = room;
+            if let Some(language) = language
+                && text_cells(language) + CODE_INDENT.len() < room
+            {
+                self.out.text.push_str(CODE_INDENT);
+                let at = self.out.text.len();
+                self.out.text.push_str(language);
+                self.face(at..self.out.text.len(), self.look.label, BASE_PRIORITY);
+                gap -= CODE_INDENT.len() + text_cells(language);
+            }
+            self.out.text.extend(std::iter::repeat_n(' ', gap));
+            let at = self.out.text.len();
+            self.out.text.push_str(COPY_BUTTON);
+            // The header maps to byte zero so a selection crossing it omits the controls.
+            let index = self.out.marks.len();
+            self.mark(
+                at..self.out.text.len(),
+                DecorKind::Sized {
+                    face,
+                    height_pct,
+                    prose: None,
+                },
+                BAND_PRIORITY,
+            );
+            self.out.code_rows.push((
+                index,
+                CodeRow {
+                    block: Arc::clone(block),
+                    parts: vec![(0..0, 0)],
+                },
+            ));
+            self.end_line();
+        } else {
+            self.band_line();
+            if let Some(language) = language {
+                let at = self.last_line_start();
+                let text = StyledText::plain(language, self.look.label);
+                let style = EolStyle::RightAligned {
+                    reserved: 1,
+                    min_room: u16::try_from(text_cells(language) + 2).unwrap_or(u16::MAX),
+                };
+                self.mark(at..at, DecorKind::Eol { text, style }, BASE_PRIORITY);
+            }
+        }
     }
 
     /// Use the same runs as syntax highlighting. A tab expanded into spaces and a break
@@ -1042,6 +1095,9 @@ impl Renderer<'_, '_> {
         // Use the hanging indent if the original would leave no room for code.
         let first = if lead < room { lead } else { hang };
         let parts = hanging(code, room - first, room - hang);
+        // Both lists are in display order. Only a run crossing a wrap can
+        // contribute to more than one row.
+        let mut runs = runs.as_slice();
         for (k, part) in parts.into_iter().enumerate() {
             self.begin_band();
             self.out.text.push_str(CODE_INDENT);
@@ -1054,8 +1110,11 @@ impl Renderer<'_, '_> {
             let at = self.out.text.len();
             let part = start..lead + part.end;
             self.out.text.push_str(&drawn[part.clone()]);
-            for (run, from) in &runs {
-                let shared = part.start.max(*from)..part.end.min(from + run.len());
+            while let Some((run, from)) = runs.first()
+                && *from < part.end
+            {
+                let end = from + run.len();
+                let shared = part.start.max(*from)..part.end.min(end);
                 if !shared.is_empty() {
                     let base = line.start + run.start;
                     placed.push((
@@ -1063,6 +1122,10 @@ impl Renderer<'_, '_> {
                         at + shared.start - part.start,
                     ));
                 }
+                if end > part.end {
+                    break;
+                }
+                runs = &runs[1..];
             }
             self.end_line();
         }
@@ -1159,7 +1222,7 @@ impl Renderer<'_, '_> {
 
     fn verbatim(&mut self, node: Node<'_>, face: Option<FaceId>) {
         let start = self.open_block();
-        for line in code_lines(self.source.text, node, 0) {
+        for line in code_lines(self.source.text, node, 0, false) {
             self.begin_line();
             let at = self.out.text.len();
             self.out.text.push_str(&self.source.text[line]);
@@ -1214,33 +1277,47 @@ fn ends_blank(item: &str) -> bool {
     text.rsplit_once('\n').is_some_and(|(_, last)| blank(last))
 }
 
-fn code_lines(src: &str, node: Node<'_>, strip: usize) -> Vec<Range<usize>> {
+fn code_lines(src: &str, node: Node<'_>, strip: usize, preserve_blank_lines: bool) -> Vec<Range<usize>> {
+    let indented = node.kind() == "indented_code_block";
     let mut cursor = node.walk();
-    let continuations: Vec<Range<usize>> = node
+    let mut continuations = node
         .children(&mut cursor)
         .filter(|c| c.kind() == "block_continuation")
         .map(|c| c.byte_range())
-        .collect();
+        .peekable();
     let range = node.byte_range();
     let mut lines = Vec::new();
     let mut at = range.start;
+    let mut after_blank = false;
     while at < range.end {
         let next = memchr::memchr(b'\n', &src.as_bytes()[at..range.end]).map_or(range.end, |n| at + n);
-        let mut start = continuations
-            .iter()
-            .find(|c| c.start == at)
-            .map_or(at, |c| c.end.min(next));
+        let continuation = continuations.next_if(|c| c.start == at);
+        let mut start = continuation.as_ref().map_or(at, |c| c.end.min(next));
+        // The quote or list prefix before a closing fence belongs to the content
+        // node. It has no line break of its own and adds no blank line to the code.
+        if start == range.end {
+            break;
+        }
         let end = if next > start && src.as_bytes()[next - 1] == b'\r' {
             next - 1
         } else {
             next
         };
-        let blanks = src[start..end]
-            .bytes()
-            .take(strip)
-            .take_while(|&b| b == b' ')
-            .count();
-        start += blanks;
+        // Within an indented chunk the grammar already consumed its four
+        // columns. At a new chunk a continuation covers only a list or quote.
+        if !indented || continuation.is_none() || after_blank {
+            for byte in src[start..end].bytes().take(strip) {
+                match byte {
+                    b' ' => start += 1,
+                    b'\t' if indented => {
+                        start += 1;
+                        break;
+                    }
+                    _ => break,
+                }
+            }
+        }
+        after_blank = start == end;
         lines.push(start..end);
         at = next + 1;
     }
@@ -1248,7 +1325,9 @@ fn code_lines(src: &str, node: Node<'_>, strip: usize) -> Vec<Range<usize>> {
         .iter()
         .rposition(|line| !src[line.clone()].trim().is_empty())
         .map_or(0, |last| last + 1);
-    lines.truncate(kept);
+    if indented || !preserve_blank_lines || kept == 0 {
+        lines.truncate(kept);
+    }
     lines
 }
 
@@ -1323,7 +1402,8 @@ pub(super) fn fitted(text: &str, width: usize) -> Vec<Range<usize>> {
         let mut used = 0;
         // Where the line could break after a cut, and the cells of the line through it.
         let mut cut: Option<(usize, usize)> = None;
-        for (i, cells) in clusters(&text[start..end.max(start)]) {
+        let mut graphemes = clusters(&text[start..end.max(start)]);
+        while let Some((i, cells)) = graphemes.next() {
             let here = start + i;
             while used + cells > width && used > 0 {
                 let (after, through) = cut.filter(|&(after, _)| after > at).unwrap_or((here, used));
@@ -1334,7 +1414,7 @@ pub(super) fn fitted(text: &str, width: usize) -> Vec<Range<usize>> {
             }
             used += cells;
             if CUTS.contains(&text.as_bytes()[here]) {
-                cut = Some((here + 1, used));
+                cut = Some((start + graphemes.at, used));
             }
         }
         lines.push(at..end.max(at));
@@ -1380,4 +1460,11 @@ fn untabified(line: &str, column: usize, tab: usize) -> (Cow<'_, str>, Vec<(Rang
         start = end + 1;
     }
     (Cow::Owned(drawn), runs)
+}
+
+#[test]
+fn a_preferred_wrap_after_punctuation_keeps_its_combining_marks() {
+    let text = "a_\u{301}bc";
+    let lines: Vec<_> = fitted(text, 3).into_iter().map(|line| &text[line]).collect();
+    assert_eq!(lines, ["a_\u{301}", "bc"]);
 }

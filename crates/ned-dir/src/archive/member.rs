@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Read archives off the core. Rust readers check each ordinal against the listed path
 //! in case the archive changed. A bounded channel limits the files awaiting extraction.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::future::Future;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use std::task::{Context, Poll, Wake, Waker};
 
 use ned_base::{CancelToken, ErrorKind, Prio};
 use ned_core::command::cancellable;
+use ned_core::files::visit::moves::same_entry;
 use ned_core::runtime::services::local_zone;
 use ned_core::{AsyncCx, CmdError};
 use ned_platform::fs::atomic::SparseFile;
@@ -23,7 +24,7 @@ use ned_proc::{Capture, ChildContext, ExitStatus, JobError, JobIo, JobSpec, Kill
 use rustc_hash::{FxHashMap, FxHashSet};
 use tokio::sync::mpsc;
 
-use super::index::{self, Format, Index, Member, plain_path};
+use super::index::{self, DiskStamp, Format, Index, Member, plain_path};
 use crate::attrs::Tools;
 
 /// Limit in-memory reads by uncompressed size. Larger extractions require a staged writer.
@@ -197,15 +198,17 @@ fn wait<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
-fn tar_stream(format: Format, r: Box<dyn SeekRead>) -> io::Result<Box<dyn Read>> {
-    Ok(match format {
+fn tar_stream(format: Format, r: Box<dyn SeekRead>, cancel: &CancelToken) -> io::Result<Box<dyn Read>> {
+    let decoded: Box<dyn Read> = match format {
         Format::TarGz => Box::new(flate2::read::MultiGzDecoder::new(r)),
         Format::TarZst => Box::new(zstd::stream::read::Decoder::new(r)?),
-        Format::Tar | Format::Zip | Format::Program => Box::new(r),
-    })
+        Format::Tar | Format::Zip | Format::Program => return Ok(Box::new(r)),
+    };
+    Ok(Box::new(CancelReader(cancel.clone(), decoded)))
 }
 
-/// Check decompressed reads too. A single compressed page may hold many headers.
+/// Check both compressed and decoded reads. Many empty frames may produce
+/// no output, and a single compressed page may hold many headers.
 struct CancelReader<R>(CancelToken, R);
 
 impl<R: Read> Read for CancelReader<R> {
@@ -222,7 +225,44 @@ impl<R: Seek> Seek for CancelReader<R> {
     }
 }
 
+pub(super) async fn disk_stamp(core: &AsyncCx, path: &Path) -> Option<DiskStamp> {
+    let stat = core.services().vfs.stat(path).await.ok()?;
+    Some(((&stat).into(), stat.entry_time))
+}
+
+async fn check_source(
+    core: &AsyncCx,
+    path: &Path,
+    index: &Index,
+    cancel: &CancelToken,
+) -> Result<(), CmdError> {
+    if index.disk.is_some() && cancellable(cancel, disk_stamp(core, path)).await? != index.disk {
+        return Err(unreadable(path, &changed()));
+    }
+    Ok(())
+}
+
 pub async fn read_index(
+    core: &AsyncCx,
+    path: &Path,
+    format: Format,
+    cancel: &CancelToken,
+) -> Result<Index, ReadError> {
+    let disk = cancellable(cancel, disk_stamp(core, path)).await?;
+    match index_contents(core, path, format, cancel).await {
+        Ok(mut index) => {
+            index.disk = disk;
+            Ok(index)
+        }
+        // Falling back to text would replace the reader's diagnostic with the 4 GiB limit.
+        Err(err) if disk.is_some_and(|(rev, _)| rev.len >= ned_core::files::visit::MAX_TEXT_BYTES) => {
+            Err(ReadError::Failed(err.into()))
+        }
+        Err(err) => Err(err),
+    }
+}
+
+async fn index_contents(
     core: &AsyncCx,
     path: &Path,
     format: Format,
@@ -230,59 +270,72 @@ pub async fn read_index(
 ) -> Result<Index, ReadError> {
     let cpu = core.services().cpu.clone();
     let zone = local_zone(&cpu).await;
-    if format == Format::Program {
-        let out = run(
-            core,
-            vec!["-tvf".into(), operand(core, path)?],
-            path,
-            LISTING_LIMIT,
-            cancel,
-        )
-        .await?;
-        let now = crate::listing::now().secs;
-        let listed = !out.trim_ascii().is_empty();
-        let parse = |out: Bytes, names: Option<Bytes>| {
-            cpu.run(Prio::Interactive, cancel.clone(), move |_| {
-                let names = names.as_deref().map(String::from_utf8_lossy);
-                index::parse_listing(&String::from_utf8_lossy(&out), zone, now, names.as_deref())
-            })
-        };
-        let members = match parse(out.clone(), None).await? {
-            Some(members) => members,
-            None => {
-                let names = run(
-                    core,
-                    vec!["-tf".into(), operand(core, path)?],
-                    path,
-                    LISTING_LIMIT,
-                    cancel,
-                )
-                .await?;
-                parse(out, Some(names))
-                    .await?
-                    .ok_or_else(|| ReadError::Unreadable(unreadable(path, &changed())))?
+    if format != Format::Program {
+        let r = cancellable(cancel, open(core, path, cancel))
+            .await?
+            .map_err(ReadError::Unreadable)?;
+        // Not on the I/O class: a reader of parts waits for the file system's reads, which run there.
+        let read = cpu.run(Prio::Interactive, cancel.clone(), move |tok| {
+            let r = CancelReader(tok.clone(), r);
+            match format {
+                Format::Zip => index::read_zip(r, zone).map(Index::new).map(Some),
+                Format::Tar => index::read_tar(r),
+                Format::TarGz | Format::TarZst | Format::Program => {
+                    index::read_tar_stream(tar_stream(format, Box::new(r), tok)?)
+                }
             }
-        };
-        if listed && members.is_empty() {
-            let why = format!("{PROGRAM}'s listing of it does not read as one");
-            return Err(ReadError::Unreadable(unreadable(path, &why)));
+        });
+        let result = read.await?;
+        cancel.check()?;
+        if let Some(index) = result.map_err(|err| ReadError::Unreadable(unreadable(path, &err)))? {
+            return Ok(index);
         }
-        return Ok(Index::new(members));
     }
-    let r = cancellable(cancel, open(core, path, cancel))
-        .await?
-        .map_err(ReadError::Unreadable)?;
-    // Not on the I/O class: a reader of parts waits for the file system's reads, which run there.
-    let read = cpu.run(Prio::Interactive, cancel.clone(), move |tok| match format {
-        Format::Zip => index::read_zip(CancelReader(tok.clone(), r), zone).map(Index::new),
-        Format::Tar => index::read_tar(CancelReader(tok.clone(), r)),
-        Format::TarGz | Format::TarZst | Format::Program => {
-            index::read_tar_stream(CancelReader(tok.clone(), tar_stream(format, r)?))
+    let out = run(
+        core,
+        vec!["-tvf".into(), operand(core, path)?],
+        path,
+        LISTING_LIMIT,
+        cancel,
+    )
+    .await
+    .map_err(|err| match err {
+        ReadError::Missing if format != Format::Program => {
+            ReadError::Failed(unreadable(path, &"sparse PAX tar archives need bsdtar"))
         }
-    });
-    let result = read.await?;
-    cancel.check()?;
-    result.map_err(|err| ReadError::Unreadable(unreadable(path, &err)))
+        other => other,
+    })?;
+    let now = crate::listing::now().secs;
+    let listed = !out.trim_ascii().is_empty();
+    let parse = |out: Bytes, names: Option<Bytes>| {
+        cpu.run(Prio::Interactive, cancel.clone(), move |_| {
+            let names = names.as_deref().map(String::from_utf8_lossy);
+            index::parse_listing(&String::from_utf8_lossy(&out), zone, now, names.as_deref())
+        })
+    };
+    let members = match parse(out.clone(), None).await? {
+        Some(members) => members,
+        None => {
+            let names = run(
+                core,
+                vec!["-tf".into(), operand(core, path)?],
+                path,
+                LISTING_LIMIT,
+                cancel,
+            )
+            .await?;
+            parse(out, Some(names))
+                .await?
+                .ok_or_else(|| ReadError::Unreadable(unreadable(path, &changed())))?
+        }
+    };
+    if listed && members.is_empty() {
+        let why = format!("{PROGRAM}'s listing of it does not read as one");
+        return Err(ReadError::Unreadable(unreadable(path, &why)));
+    }
+    let mut index = Index::new(members);
+    index.program = true;
+    Ok(index)
 }
 
 pub async fn read_member(
@@ -296,7 +349,8 @@ pub async fn read_member(
     if source.size > MEMBER_LIMIT {
         return Err(too_large(member));
     }
-    if format == Format::Program {
+    check_source(core, path, index, cancel).await?;
+    if format == Format::Program || index.program {
         let name = source.raw.as_deref().unwrap_or(&source.path);
         let args = vec![
             "-xOf".into(),
@@ -305,31 +359,39 @@ pub async fn read_member(
             literal_name(name),
         ];
         let limit = usize::try_from(MEMBER_LIMIT).unwrap_or(usize::MAX);
-        return Ok(run(core, args, path, limit, cancel).await?);
+        let bytes = run(core, args, path, limit, cancel).await?;
+        if source.kind == FileType::Regular && bytes.len() as u64 != source.size {
+            return Err(unreadable(path, &changed()));
+        }
+        return Ok(bytes);
     }
     let ordinal = source
         .ordinal
         .ok_or_else(|| CmdError::user(format!("{} holds no data", member.path)))?;
     let expected = source.path.clone();
+    let size = source.size;
     let r = cancellable(cancel, open(core, path, cancel)).await??;
     let read = core
         .services()
         .cpu
         .run(Prio::Interactive, cancel.clone(), move |tok| {
             let mut out = Vec::new();
-            let r = Box::new(CancelReader(tok.clone(), r));
-            Reader::new(format, r)?.each(&[(ordinal, &expected)], &mut |_, data, _| {
-                read_bounded(data, &mut out, MEMBER_LIMIT).map(|()| true)
+            Reader::new(format, r, tok)?.each(&[(ordinal, &expected)], &mut |_, data, _| {
+                read_listed(data, &mut out, size).map(|()| true)
             })?;
             Ok::<_, io::Error>(Bytes::from(out))
         });
     read.await?.map_err(|err| unreadable(path, &err))
 }
 
-/// A new archive can have a larger member at the same position and name.
-fn read_bounded(data: &mut dyn Read, out: &mut Vec<u8>, limit: u64) -> io::Result<()> {
-    data.take(limit + 1).read_to_end(out)?;
-    if out.len() as u64 > limit {
+/// A seekable tar can list the full size even when the last member ends early.
+/// Read one extra byte to catch a larger replacement at the same ordinal too.
+fn read_listed(data: &mut dyn Read, out: &mut Vec<u8>, size: u64) -> io::Result<()> {
+    if size > MEMBER_LIMIT {
+        return Err(changed());
+    }
+    data.take(size + 1).read_to_end(out)?;
+    if out.len() as u64 != size {
         return Err(changed());
     }
     Ok(())
@@ -337,8 +399,9 @@ fn read_bounded(data: &mut dyn Read, out: &mut Vec<u8>, limit: u64) -> io::Resul
 
 fn too_large(member: &Member) -> CmdError {
     CmdError::user(format!(
-        "{} has {} bytes: ned reads members of at most {MEMBER_LIMIT}",
-        member.path, member.size
+        "{} exceeds the {} MiB display limit. Use archive.extract to write it to disk.",
+        member.path,
+        MEMBER_LIMIT >> 20
     ))
 }
 
@@ -352,12 +415,13 @@ enum Reader {
 }
 
 impl Reader {
-    fn new(format: Format, r: Box<dyn SeekRead>) -> io::Result<Reader> {
+    fn new(format: Format, r: Box<dyn SeekRead>, cancel: &CancelToken) -> io::Result<Reader> {
+        let r: Box<dyn SeekRead> = Box::new(CancelReader(cancel.clone(), r));
         Ok(match format {
             Format::Zip => Reader::Zip(zip::ZipArchive::new(r).map_err(io::Error::other)?),
             Format::Tar => Reader::TarSeek(tar::Archive::new(r)),
             Format::TarGz | Format::TarZst | Format::Program => {
-                Reader::Tar(tar::Archive::new(tar_stream(format, r)?))
+                Reader::Tar(tar::Archive::new(tar_stream(format, r, cancel)?))
             }
         })
     }
@@ -402,10 +466,15 @@ fn walk<R: Read>(
         }
         next.next();
         let named = index::tar_key(entry.path()?.as_ref());
-        if named.as_deref() != Some(path) {
+        let kind = entry.header().entry_type();
+        if named.as_deref() != Some(path)
+            || kind.is_hard_link()
+            || index::tar_kind(kind) != Some(FileType::Regular)
+            || index::sparse_pax(&mut entry)?
+        {
             return Err(changed());
         }
-        let sparse = entry.header().entry_type().is_gnu_sparse();
+        let sparse = kind.is_gnu_sparse();
         if !f(i, &mut entry, sparse)? {
             return Ok(());
         }
@@ -529,6 +598,79 @@ async fn lookup(
 
 pub type Approved = FxHashMap<PathBuf, Destination>;
 
+/// Other inputs and outputs in a mixed `dir.compress` batch. A later
+/// extraction must preserve the only copy of a file already gzipped.
+#[derive(Debug, Default)]
+pub(crate) struct Reserved {
+    exact: FxHashSet<PathBuf>,
+    by_name: FxHashMap<OsString, FxHashMap<PathBuf, PathBuf>>,
+}
+
+fn folded(name: &std::ffi::OsStr) -> OsString {
+    name.to_str()
+        .map_or_else(|| name.to_ascii_lowercase(), |s| s.to_lowercase().into())
+}
+
+impl Reserved {
+    /// Resolve the parent once per directory, leaving final links distinct.
+    pub(crate) fn reserve(&mut self, parent: &Path, path: &Path) {
+        if let Some(name) = path.file_name() {
+            let real = parent.join(name);
+            self.exact.insert(real.clone());
+            self.by_name
+                .entry(folded(name))
+                .or_default()
+                .insert(parent.to_owned(), real);
+        }
+    }
+
+    async fn check(
+        &self,
+        vfs: &dyn Vfs,
+        root: &Path,
+        items: &[Extract],
+        cancel: &CancelToken,
+    ) -> Result<(), CmdError> {
+        let mut parents = FxHashMap::default();
+        let mut checked = FxHashSet::default();
+        for item in items {
+            // A staged subtree may move intact. Check its top name too, as
+            // well as each existing parent into which members would merge.
+            for path in item.to.ancestors() {
+                if Some(path) == root.parent() || !checked.insert(path) {
+                    break;
+                }
+                let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+                    break;
+                };
+                let Some(candidates) = self.by_name.get(&folded(name)) else {
+                    continue;
+                };
+                if let std::collections::hash_map::Entry::Vacant(entry) = parents.entry(parent) {
+                    let real =
+                        ned_platform::fs::if_present(cancellable(cancel, vfs.canonicalize(parent)).await?)
+                            .map_err(|err| cannot_write(path, &err))?;
+                    entry.insert(real);
+                }
+                let Some(real) = &parents[parent] else { continue };
+                let Some(other) = candidates.get(real) else {
+                    continue;
+                };
+                let target = real.join(name);
+                if self.exact.contains(&target)
+                    || cancellable(cancel, same_entry(vfs, other, &target)).await?
+                {
+                    return Err(cannot_write(
+                        path,
+                        &io::Error::other("another input or output of this compression"),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Prefer the host's tar for compressed tar files. GNU tar can use xz even
 /// where there is no bsdtar. Keep the standalone extractors for other hosts.
 pub(super) async fn stage_archive(
@@ -586,8 +728,7 @@ pub(super) async fn stage_archive(
         let unpacked = tools
             .cpu
             .run(Prio::Io, CancelToken::never(), move |_| {
-                let stream = tar_stream(format, reader)?;
-                unpack_tar(CancelReader(cancel.clone(), stream), &target, &cancel)
+                unpack_tar(format, reader, &target, &cancel)
             })
             .await?;
         tools.cancel.check()?;
@@ -601,11 +742,20 @@ pub(super) async fn stage_archive(
 
 /// Filter headers before the tar reader can turn an unsupported entry into
 /// an empty file. Apply directory dates and modes after their children.
-fn unpack_tar(stream: impl Read, target: &Path, cancel: &CancelToken) -> io::Result<()> {
-    let mut archive = tar::Archive::new(stream);
+fn unpack_tar(
+    format: Format,
+    reader: Box<dyn SeekRead>,
+    target: &Path,
+    cancel: &CancelToken,
+) -> io::Result<()> {
+    let reader = Box::new(CancelReader(cancel.clone(), reader));
+    let mut archive = tar::Archive::new(tar_stream(format, reader, cancel)?);
     let mut dirs = Vec::new();
     for entry in archive.entries()? {
         let mut entry = entry?;
+        if index::sparse_pax(&mut entry)? {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
         match index::tar_kind(entry.header().entry_type()) {
             Some(FileType::Dir) => dirs.push(entry),
             Some(_) => {
@@ -618,6 +768,9 @@ fn unpack_tar(stream: impl Read, target: &Path, cancel: &CancelToken) -> io::Res
     for mut dir in dirs {
         cancel.check().map_err(io::Error::other)?;
         dir.unpack_in(target)?;
+    }
+    if format != Format::Tar {
+        index::finish_tar(archive.into_inner())?;
     }
     Ok(())
 }
@@ -641,8 +794,19 @@ pub(super) async fn matches_zip(
                 return Ok(false);
             };
             let path = format!("{prefix}{name}");
-            if index.get(&path).map(|m| m.kind) != Some(entry.stat.file_type()) {
+            let Some(member) = index.get(&path) else {
                 return Ok(false);
+            };
+            if member.kind != entry.stat.file_type() {
+                return Ok(false);
+            }
+            if member.kind == FileType::Symlink {
+                let Some(target) = &member.link else {
+                    return Ok(false);
+                };
+                if entry.link_target.as_deref().map(Path::as_os_str) != Some(OsStr::new(target)) {
+                    return Ok(false);
+                }
             }
             if entry.stat.kind == FileKind::Dir && !entry.stat.is_link() {
                 dirs.push(format!("{path}/"));
@@ -820,20 +984,41 @@ pub(super) async fn clean_stage<T>(
 /// Inspect the entry itself. Only a missing target needs no overwrite decision.
 pub(super) async fn existing(
     vfs: &dyn Vfs,
+    archive: &Path,
     root: Directory<'_>,
     items: &[Extract],
+    reserved: Option<&Reserved>,
     cancel: &CancelToken,
 ) -> Result<Approved, CmdError> {
     check_directories(vfs, root, items, cancel).await?;
+    if let Some(reserved) = reserved {
+        reserved.check(vfs, root.path(), items, cancel).await?;
+    }
     let paths: Vec<_> = items
         .iter()
         .filter(|item| !item.member.is_dir())
         .map(|item| item.to.clone())
         .collect();
     let results = lookup(vfs, &paths, cancel).await?;
+    // The overwrite prompt covers a count of files. Never let it include the
+    // archive being read, even through a different spelling of its directory.
+    let source = if ssh::same_host(archive, root.path()) && results.iter().any(Result::is_ok) {
+        cancellable(cancel, vfs.stat(archive))
+            .await?
+            .map_err(|err| unreadable(archive, &err))?
+            .id
+    } else {
+        None
+    };
     let mut existing = Approved::default();
     for (path, result) in paths.into_iter().zip(results) {
         if let Some(entry) = ned_platform::fs::if_present(result).map_err(|err| cannot_write(&path, &err))? {
+            if path == archive || source.is_some() && entry.id == source {
+                return Err(cannot_write(
+                    &path,
+                    &io::Error::other("would replace the source archive"),
+                ));
+            }
             let dest = cancellable(cancel, Destination::from_lookup(vfs, path.clone(), Some(entry)))
                 .await?
                 .map_err(|err| cannot_write(&path, &err))?;
@@ -905,6 +1090,14 @@ pub async fn extract(
     if items.is_empty() {
         return Ok(0);
     }
+    check_source(core, path, index, cancel).await?;
+    // Check every selected name and hard-link target before creating files.
+    // The native readers select an ordinal, but bsdtar only accepts names.
+    if index.program {
+        for item in &items {
+            index.data_of(&item.member).map_err(CmdError::user)?;
+        }
+    }
     let into = root.path();
     let mut outputs = Outputs {
         tools: Tools::of(core, cancel),
@@ -930,7 +1123,7 @@ pub async fn extract(
         }
         outputs.stage = Some(stage);
     }
-    let result = if format == Format::Program {
+    let result = if format == Format::Program || index.program {
         extract_with_program(core, path, (root, index), &items, &outputs, cancel).await
     } else {
         extract_members(core, (path, format), (into, index), items, &outputs, cancel).await
@@ -1002,7 +1195,9 @@ async fn extract_members(
         let at = source
             .ordinal
             .ok_or_else(|| CmdError::user(format!("{} holds no data", item.member.path)))?;
-        let (name, mode, time) = (source.path.clone(), source.mode, source.mtime);
+        // A hard link's own tar header describes zero bytes.
+        let (name, size, mode, time) = (source.path.clone(), source.size, source.mode, source.mtime);
+        item.member.size = size;
         item.member.mode = mode;
         item.member.mtime = time;
         files.push((at, name, item));
@@ -1102,14 +1297,14 @@ fn produce(
     vfs: &dyn Vfs,
 ) {
     let wanted: Vec<(usize, &str)> = groups.iter().map(|(at, path, _)| (*at, path.as_str())).collect();
-    let read = Reader::new(format, r).and_then(|mut reader| {
+    let read = Reader::new(format, r, tok).and_then(|mut reader| {
         reader.each(&wanted, &mut |i, data, sparse| {
             let (first, others) = groups[i].2.split_first().ok_or_else(changed)?;
             let data_file = if sparse || first.member.size > MEMBER_LIMIT {
                 read_sparse(vfs, first, data, tok)?
             } else {
                 let mut bytes = Vec::with_capacity(usize::try_from(first.member.size).unwrap_or(0));
-                read_bounded(data, &mut bytes, MEMBER_LIMIT)?;
+                read_listed(data, &mut bytes, first.member.size)?;
                 first.file(bytes.into())
             };
             // Each ordinal has one data file. Write it before linking any other selected name.
@@ -1153,24 +1348,23 @@ fn read_sparse(
     };
     let mut bytes = Vec::new();
     let mut block = vec![0; 64 << 10];
-    let mut total = 0;
-    let limit = item.member.size.max(MEMBER_LIMIT);
+    let mut remaining = item.member.size;
     loop {
         check()?;
         let n = data.read(&mut block)?;
         if n == 0 {
             break;
         }
-        total += n as u64;
-        if total > limit {
-            return Err(changed());
-        }
+        remaining = remaining.checked_sub(n as u64).ok_or_else(changed)?;
         if let Some(file) = &mut staged {
             check()?;
             file.append(&block[..n])?;
         } else {
             bytes.extend_from_slice(&block[..n]);
         }
+    }
+    if remaining != 0 {
+        return Err(changed());
     }
     Ok(match staged {
         Some(file) => Written::Sparse(item.to.clone(), file, item.member.mtime),
@@ -1513,7 +1707,7 @@ mod tests {
         wanted: &[(usize, &str)],
     ) -> io::Result<Vec<(usize, Vec<u8>)>> {
         let mut out = Vec::new();
-        Reader::new(format, boxed(bytes))?.each(wanted, &mut |i, data, _| {
+        Reader::new(format, boxed(bytes), &CancelToken::never())?.each(wanted, &mut |i, data, _| {
             let mut read = Vec::new();
             data.read_to_end(&mut read)?;
             out.push((i, read));
@@ -1525,9 +1719,35 @@ mod tests {
     #[test]
     fn an_oversized_member_cannot_be_published_as_a_prefix() {
         let mut out = Vec::new();
-        read_bounded(&mut &b"abc"[..], &mut out, 3).expect("exact limit");
+        read_listed(&mut &b"abc"[..], &mut out, 3).expect("exact limit");
         out.clear();
-        assert!(read_bounded(&mut &b"abcd"[..], &mut out, 3).is_err());
+        assert!(read_listed(&mut &b"abcd"[..], &mut out, 3).is_err());
+        out.clear();
+        assert!(read_listed(&mut &b"abcd"[..], &mut out, u64::MAX).is_err());
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn a_staged_tar_must_pass_the_decoder_checksum_after_the_zero_header() {
+        use std::io::Write;
+
+        let mut encoder = zstd::stream::write::Encoder::new(Vec::new(), 1).unwrap();
+        encoder.include_checksum(true).unwrap();
+        encoder.write_all(&index::tests::tar_of(&[])).unwrap();
+        let mut bytes = encoder.finish().unwrap();
+        // The empty tar needs no destination. Its checksum follows the end marker.
+        let unpack = |bytes| unpack_tar(Format::TarZst, boxed(bytes), Path::new(""), &CancelToken::never());
+        unpack(bytes.clone()).unwrap();
+        *bytes.last_mut().unwrap() ^= 1;
+        assert!(unpack(bytes).is_err());
+    }
+
+    #[test]
+    fn tar_padding_checks_are_bounded_and_cancellable() {
+        assert!(index::finish_tar(io::repeat(0)).is_err());
+        let cancel = CancelToken::detached();
+        cancel.cancel();
+        assert!(index::finish_tar(CancelReader(cancel, io::empty())).is_err());
     }
 
     #[test]
@@ -1640,7 +1860,10 @@ mod tests {
         // The file and seven hard links exceed MEMBER_LIMIT together but share one read.
         let items = (0..8)
             .map(|i| Extract {
-                member: Member::default(),
+                member: Member {
+                    size: hole + 4,
+                    ..Member::default()
+                },
                 to: PathBuf::from(i.to_string()),
             })
             .collect();
@@ -1673,7 +1896,10 @@ mod tests {
     fn sparse_expansion_stops_between_blocks() {
         let vfs = Counted(Bytes::new(), Default::default());
         let item = Extract {
-            member: Member::default(),
+            member: Member {
+                size: 128 << 10,
+                ..Member::default()
+            },
             to: "original".into(),
         };
         let token = CancelToken::detached();
@@ -1756,7 +1982,7 @@ mod tests {
             read <= 2 * PART,
             "the index reads the central directory, not {len} bytes: {read}"
         );
-        let mut reader = Reader::new(Format::Zip, Box::new(parts(&vfs))).unwrap();
+        let mut reader = Reader::new(Format::Zip, Box::new(parts(&vfs)), &CancelToken::never()).unwrap();
         let mut small = Vec::new();
         reader
             .each(&[(1, "small.txt")], &mut |_, data, _| {

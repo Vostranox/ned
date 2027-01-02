@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A rejected commit reports the hook's output and preserves any finished message.
 -- ext: api, git
@@ -34,6 +34,8 @@ local function echoed(what)
     t.git.wait(100)
     echo = tostring(t.echo())
     if echo:find(what, 1, true) then
+      -- Git reports the error before the status view finishes rendering it.
+      t.ok(t.git.wait(20000), "the status view settled after " .. what)
       break
     end
   end

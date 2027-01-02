@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A slot can hold a place or the text of a region. A place follows edits.
 -- The picker can rename, delete or move a pin to another slot.
@@ -126,3 +126,84 @@ t.keys "M-x pin.jump RET p"
 t.settle()
 t.eq(buffer(), "empty.txt", "an empty rectangle pins a place")
 t.eq(point(), 1)
+
+t.open(t.file("column.txt", "abcd\nefgh\nijkl\n"))
+t.keys "C-f C-x SPC C-n C-n <f9> p"
+t.settle()
+t.open(b)
+local before = t.buffer("b.txt")
+t.keys "M-x pin.jump RET p"
+t.settle()
+t.eq(t.buffer("b.txt"), before, "jumping leaves the other buffer alone")
+t.eq(buffer(), "column.txt", "a zero-width rectangle across lines also pins a place")
+t.eq(point(), 11)
+
+t.lua [[ ned.keys.set("global", "<f8>", { cmd = ned.cmd.pin.store, args = { "rectangle" } }) ]]
+t.open(t.file("source.txt", "abcd\nefgh\nijkl\n"))
+t.keys "C-f C-x SPC C-n C-n <f8> q"
+t.settle()
+t.open(t.file("target.txt", "x\n"))
+t.keys "M-x pin.jump RET q"
+t.settle()
+t.eq(buffer(), "target.txt", "an explicit rectangle stays a text pin")
+t.expect_text("target.txt", "x\n\n", "the three rows keep their height")
+
+t.open(t.file("blanks.txt", "A  B\nC  D\n"))
+t.keys "C-f C-x SPC C-n C-f C-f <f9> w"
+t.settle()
+t.keys "M-< M-x pin.jump RET w"
+t.settle()
+t.expect_text("blanks.txt", "  A  B\n  C  D\n", "selected spaces still count as text")
+
+-- One slot holds one selection. A bare cursor or an empty mark has no text.
+for i, case in ipairs {
+  { "0", "cat" },
+  { "{head=0,mark=0}", "cat" },
+  { "{head=1,mark=0}", "a" },
+} do
+  local name = "multi-pin-" .. i .. ".txt"
+  t.open(t.file(name, "a cat"))
+  t.lua(('ned.view.current():set_selections({%s,{head=5,mark=2}},{region="active"})'):format(case[1]))
+  t.keys "<f9> e"
+  t.expect_echo("Pinned “" .. case[2] .. "” [e]")
+  t.lua "ned.view.current():set_selections({5})"
+  t.keys "M-x pin.jump RET e"
+  t.settle()
+  t.expect_text(name, "a cat" .. case[2])
+end
+
+-- The window can change files while the slot or name prompt is open.
+-- Keep the old slot intact and leave the replacement file alone.
+local first = t.file("first.txt", "original")
+local second = t.file("second.txt", "unrelated")
+t.open(second)
+t.open(first)
+t.lua [[
+  ned.keys.set("global", "<f10>", "pin.jump")
+  pin_window = ned.window.current()
+  pin_window:set_selections({{mark=0,head=8}}, {region="active"})
+]]
+t.keys "<f9> y"
+t.expect_echo "Pinned “original” [y]"
+for _, case in ipairs {
+  { "<f9>", "y" },
+  { "<f10>", "y" },
+  { "M-x pin.set RET", "r a c e RET" },
+} do
+  t.open(first)
+  t.keys(case[1])
+  t.settle()
+  t.lua [[
+    pin_window:set_buffer(ned.buffer.get("second.txt"))
+    pin_window:set_selections({{mark=0,head=9}}, {region="active"})
+  ]]
+  t.keys(case[2])
+  t.settle()
+  t.expect_echo_match("window changed buffers")
+  t.expect_text("second.txt", "unrelated")
+end
+t.open(first)
+t.lua [[ ned.window.current():set_selections({8}) ]]
+t.keys "<f10> y"
+t.settle()
+t.expect_text("first.txt", "originaloriginal")

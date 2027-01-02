@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Diff buffers (`diff: REPO`) open in another window, with one unlocked buffer per repository.
 //! Staged and unstaged diffs use the snapshot unless Git needs extra arguments.
@@ -592,14 +592,17 @@ impl Read for DiffModel {
 pub(crate) fn patch_readiness(streams: impl IntoIterator<Item = Progress>) -> Readiness {
     let mut waiting = false;
     let mut cancelled = false;
+    let mut has_files = false;
     for progress in streams {
-        if progress.files > 0 {
-            return Readiness::Ready;
-        }
+        has_files |= progress.files > 0;
         waiting |= !progress.done;
         cancelled |= progress.cancelled;
     }
-    if waiting {
+    if has_files && waiting {
+        Readiness::Streaming
+    } else if has_files {
+        Readiness::Ready
+    } else if waiting {
         Readiness::Waiting
     } else if cancelled {
         Readiness::Cancelled
@@ -2624,13 +2627,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "git.diff_toggle_refine_hunk",
             StaticPlace::Modes(diff_look::HIGHLIGHT_MODES),
-            "In a diff, status, staging, revision or stash buffer, toggle highlighting of changed words.",
+            "In a diff, status, staging, revision or stash buffer, toggle highlighting of changed words. \
+             This requires `git.diff_text` set to `syntax`.",
             toggle_refine_hunk,
         ),
         (
             "git.diff_toggle_fontify_hunk",
             StaticPlace::Modes(diff_look::HIGHLIGHT_MODES),
-            "In a diff, status, staging, revision or stash buffer, toggle syntax highlighting in hunks.",
+            "In a diff, status, staging, revision or stash buffer, toggle syntax highlighting in hunks. \
+             This requires `git.diff_text` set to `syntax`.",
             toggle_fontify_hunk,
         ),
         (
@@ -2700,6 +2705,15 @@ mod tests {
             ..Progress::default()
         };
         let partial = Progress { files: 1, ..stopped };
+        let streaming = Progress {
+            files: 1,
+            ..Progress::default()
+        };
+        assert!(matches!(patch_readiness([streaming]), Readiness::Streaming));
+        assert!(matches!(
+            patch_readiness([partial, Progress::default()]),
+            Readiness::Streaming
+        ));
         assert!(matches!(patch_readiness([empty]), Readiness::Ready));
         assert!(matches!(patch_readiness([stopped]), Readiness::Cancelled));
         assert!(matches!(patch_readiness([partial]), Readiness::Ready));

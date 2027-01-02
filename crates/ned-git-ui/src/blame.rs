@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Inline blame reads visible lines first, then the whole file.
 //! Blame-line mode keeps the buffer editable, so incoming chunks must follow intervening edits.
@@ -1820,13 +1820,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let faces = BlameFaces {
         ages: std::array::from_fn(|step| {
             let colour = if step == 0 {
-                "niagara2".to_owned()
+                "accent".to_owned()
             } else {
                 format!("blame-age-{step}")
             };
             reg.face(&format!("git-blame-age-{step}"), fg(&colour))
         }),
-        annotation: reg.face("git-blame-annotation", fg("quartz0")),
+        annotation: reg.face("git-blame-annotation", fg("fg-dim")),
     };
     reg.extension(faces);
     ned_core::decor::namespace(reg.editor(), NAMESPACE);

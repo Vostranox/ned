@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit dec3156a6f795450d1b1b634f0a0d5cefd056ee3.
+# Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit 47171967debcccb0d1997e645df6247261b3cbaa.
 # herdr's src/detect/manifests/github-copilot.toml (detection engine 3), with ned detection rules.
 
 id = "copilot"
-version = "2026.08.29.1"
+version = "2026.12.05.2"
 min_engine_version = 1
-updated_at = "2026-08-29T00:00:00Z"
+updated_at = "2026-12-05T00:00:00Z"
 aliases = ["github-copilot", "ghcs"]
 
 # Old dialogs stay in the transcript without their selection hints.
@@ -16,17 +16,32 @@ wait_for = "permission"
 visible_blocker = true
 priority = 320
 region = "bottom_non_empty_lines(10)"
-regex = ['(?im)^\s*(?:[❯›]\s*)?(?:\d+\.\s*)?Yes,?\s+(?:and\s+)?(?:allow|approve|don.t ask again)\b[^\n]*(?:\n[^\n]*)*\n[^\n]*enter (?:to )?(?:select|confirm)[^\n]*esc (?:to )?cancel\s*\z']
+regex = ['(?im)^\s*(?:[❯›]\s*)?(?:\d+\.\s*)?Yes,?\s+(?:and\s+)?(?:allow|approve|don.t ask again)\b[^\n]*(?:\n[^\n]*)*\n[^\n]*e\n?n\n?t\n?e\n?r\s+(?:to\s+)?(?:s\n?e\n?l\n?e\n?c\n?t|confirm)[^\n]*[\s│║|·•,]*e\n?s\n?c\s+(?:to\s+)?c\n?a\n?n\n?c\n?e\n?l[\s│║|─═╰╯└┘╚╝]*\z']
 
 [[rules]]
 id = "selection_blocker"
 state = "blocked"
 priority = 300
-region = "bottom_non_empty_lines(2)"
+region = "bottom_non_empty_lines(14)"
 visible_blocker = true
-all = [
-  { regex = ['(?i)esc\s+(?:to\s+)?cancel'] },
-  { regex = ['(?i)enter\s+(?:to\s+)?(?:select|confirm|submit|accept)'] },
+# Pair hints on the last footer. A newer prompt retires old dialogs.
+any = [
+  { regex = ['''
+(?imx)^[\x20\t│║|]*(?:[^│║|·•,\r\n]+[·•,|][\x20\t]*)*
+ \be\r?\n?n\r?\n?t\r?\n?e\r?\n?r (?:[\x20\t]+|[\x20\t]*\r?\n[\x20\t]*)(?:to[\x20\t]+)?(?:s\r?\n?e\r?\n?l\r?\n?e\r?\n?c\r?\n?t|confirm|submit|accept)\b
+ [\x20\t]*(?:[·•,|][^│║|·•,\r\n]+)*[\x20\t]*
+ (?:[·•,|][\x20\t]*|[\x20\t]+|[\x20\t│║|·•,]*\r?\n[\x20\t│║|·•,]*(?:[^│║|·•,\r\n]+[·•,|][\x20\t]*)*)
+ \be\r?\n?s\r?\n?c (?:[\x20\t]+|[\x20\t]*\r?\n[\x20\t]*)(?:to[\x20\t]+)?c\r?\n?a\r?\n?n\r?\n?c\r?\n?e\r?\n?l\b
+ [\x20\t]*(?:[·•,│║|].*)?[\s─═╰╯└┘╚╝]*\z
+  '''] },
+  { regex = ['''
+(?imx)^[\x20\t│║|]*(?:[^│║|·•,\r\n]+[·•,|][\x20\t]*)*
+ \be\r?\n?s\r?\n?c (?:[\x20\t]+|[\x20\t]*\r?\n[\x20\t]*)(?:to[\x20\t]+)?c\r?\n?a\r?\n?n\r?\n?c\r?\n?e\r?\n?l\b
+ [\x20\t]*(?:[·•,|][^│║|·•,\r\n]+)*[\x20\t]*
+ (?:[·•,|][\x20\t]*|[\x20\t]+|[\x20\t│║|·•,]*\r?\n[\x20\t│║|·•,]*(?:[^│║|·•,\r\n]+[·•,|][\x20\t]*)*)
+ \be\r?\n?n\r?\n?t\r?\n?e\r?\n?r (?:[\x20\t]+|[\x20\t]*\r?\n[\x20\t]*)(?:to[\x20\t]+)?(?:s\r?\n?e\r?\n?l\r?\n?e\r?\n?c\r?\n?t|confirm|submit|accept)\b
+ [\x20\t]*(?:[·•,│║|].*)?[\s─═╰╯└┘╚╝]*\z
+  '''] },
 ]
 
 [[rules]]
@@ -49,9 +64,18 @@ regex = ['(?m)^[ \t]*✗ Execution failed: (?:CAPIError|Error):[^\n]*(?:\n[ \t]*
 id = "background_agents_working"
 state = "working"
 priority = 110
-region = "bottom_non_empty_lines(6)"
+region = "bottom_non_empty_lines(14)"
 visible_working = true
-line_regex = ['^\s*◎\s+Waiting for background agents(?:\s|·|$)']
+line_regex = ['(?i)^\s*(?:[a-z][a-z0-9 -]{0,20}\s*·\s*)*[◎◉●○\u2801-\u28ff]\s+Waiting for background agents(?:\s|·|$)']
+
+[[rules]]
+id = "working_interrupt_footer"
+state = "working"
+priority = 105
+region = "bottom_non_empty_lines(14)"
+visible_working = true
+# The interrupt hint can wrap onto the next visible row in a narrow pane.
+regex = ['(?im)^[ \t]*(?:[a-z][a-z0-9 -]{0,20}[ \t]*·[ \t]*)*[◎◉●○\u2801-\u28ff][ \t]+\S[^\r\n]*?(?:[ \t(]+|\r?\n[ \t]*(?:·[ \t]*)?(?:\d+(?:\.\d+)? [KMG]?i?B[ \t]+)?\(?)(?:ctrl\+c|esc esc)[ \t]+interrupt\b']
 
 [[rules]]
 id = "working_cancel_hint"

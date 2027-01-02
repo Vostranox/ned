@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The agent can replace its commands and settings while the user is choosing one.
 
@@ -43,6 +43,131 @@ fn popup(h: &Harness) -> String {
         h.buffer(name)
     } else {
         String::new()
+    }
+}
+
+/// The private PATH records the actual argument boundaries before handing ACP to the fake.
+#[test]
+fn each_bundled_adapter_starts_with_its_flags_from_the_picker() {
+    if !ned_platform::test_tools::unix_only("The adapter wrappers run directly via #!/bin/sh.") {
+        return;
+    }
+    let Some(mut h) = harness(&[]) else { return };
+    let env = &h.core().services().env;
+    env.set_user_var("PATH", Some(h.fixture().dir().as_os_str().to_owned()));
+    env.set_exec_path(Vec::new(), Vec::new());
+    env.set_user_var("NED_TEST_ACP", Some(fake().expect("adapter").into_os_string()));
+    lua(
+        &mut h,
+        "ned.opt.agents.acp_adapters = {}
+         ned.opt.append('agents.use_acp', 'claude')
+         ned.opt.agents.choose = true
+         ned.opt.prompt.layout = 'list'",
+    );
+    let shim = r#"#!/bin/sh
+printf '%s\n' "${0##*/}" "$@" > "$0.args"
+if [ "${0##*/}" = droid ]; then
+    [ "$DROID_DISABLE_AUTO_UPDATE" = true ] && [ "$FACTORY_DROID_AUTO_UPDATE_ENABLED" = false ] || exit 2
+fi
+exec "$NED_TEST_ACP"
+"#;
+    for (kind, line) in [
+        ("codex", "codex-acp"),
+        ("agy", "antigravity acp --process-per-session"),
+        ("amp", "amp-acp"),
+        ("claude", "claude-agent-acp --hide-claude-auth"),
+        ("cline", "cline --acp"),
+        ("copilot", "copilot --acp"),
+        ("cursor", "cursor-agent acp"),
+        ("devin", "devin acp"),
+        ("droid", "droid exec --output-format acp-daemon"),
+        ("gemini", "gemini --acp"),
+        ("grok", "grok agent stdio"),
+        ("kilo", "kilo acp"),
+        ("kimi", "kimi acp"),
+        ("kiro", "kiro-cli acp"),
+        ("muse", "muse acp"),
+        ("opencode", "opencode acp"),
+        ("pi", "pi-acp"),
+        ("qodercli", "qodercli --acp"),
+        ("qwen", "qwen --acp"),
+    ] {
+        let expected: Vec<_> = line.split_whitespace().collect();
+        let program = expected[0];
+        h.fixture().write(program, shim).expect("wrapper");
+        ned_platform::test_tools::set_mode(&h.path(program), 0o700).expect("executable");
+        lua(&mut h, &format!("ned.opt.agents.default = '{kind}'"));
+        run(&mut h, "agents.new_here");
+        wait(&mut h, kind, |h| h.screen().contains("Agent ("));
+        assert_eq!(
+            lua(&mut h, "return ned.picker.session().current").as_str(),
+            Some(kind)
+        );
+        h.keys("RET");
+        if kind == "codex" {
+            answer_trust(&mut h, "y");
+        }
+        let session = wait_state(&mut h, AgentState::Idle);
+        assert_eq!(&*session.kind, kind);
+        let args = h
+            .fixture()
+            .read(&format!("{program}.args"))
+            .expect("recorded arguments");
+        assert_eq!(args.lines().collect::<Vec<_>>(), expected, "{kind}");
+        h.update(|cx| ned_agents::hub::kill(cx, session.id))
+            .expect("stop");
+        wait(&mut h, "closed adapter", |h| {
+            acp(h).is_none() && jobs_of(h, &session).is_empty()
+        });
+    }
+}
+
+#[test]
+fn a_prefixed_project_start_can_choose_acp_over_a_terminal_command_in_each_placement() {
+    for (placement, attach) in [("window", true), ("popup", false), ("tab", true)] {
+        let Some((mut h, record)) = setup("ok") else {
+            return;
+        };
+        h.fixture().write("proj/.project", "").expect("project marker");
+        h.fixture().write("proj/src/a.txt", "one\ntwo\n").expect("file");
+        open_file(&mut h, "proj/src/a.txt");
+        lua(
+            &mut h,
+            &format!(
+                "ned.opt.agents.placement = '{placement}'
+                 ned.opt.agents.new_sends_region = {attach}
+                 ned.opt.agents.program = 'no-such-terminal'
+                 ned.opt.agents.executables = {{ codex = {} }}
+                 ned.keys.set('global', '<f6>', 'agents.new_project')",
+                quoted(&fake().expect("program").to_string_lossy())
+            ),
+        );
+        select_region(&mut h, 0, 4);
+        h.keys("C-u <f6>");
+        wait(&mut h, "agent picker", |h| {
+            h.screen().contains("codex in a terminal")
+        });
+        h.keys("RET");
+        answer_trust(&mut h, "y");
+        let thread = thread_of(&wait_state(&mut h, AgentState::Idle));
+        let requests = recorded(&record);
+        let new = requests
+            .iter()
+            .find(|m| m["method"] == "session/new")
+            .expect("new");
+        assert_eq!(new["params"]["cwd"], json!(h.path("proj")));
+        assert_eq!(thread_text(&mut h, thread).contains("Attached:"), attach);
+        h.update(|cx| {
+            let ed = cx.editor();
+            let frame = &ed.frames[ed.focused_frame().expect("frame")];
+            let tab = frame.tab().expect("selected tab");
+            assert_eq!(ed.views[tab.selected].buffer, thread);
+            assert_eq!(frame.tabs.len(), if placement == "tab" { 2 } else { 1 });
+            assert_eq!(
+                tab.side.as_ref().map(|s| s.view) == Some(tab.selected),
+                placement == "popup"
+            );
+        });
     }
 }
 
@@ -103,6 +228,306 @@ fn offer(h: &mut Harness, names: &str) {
 }
 
 #[test]
+fn the_local_model_command_opens_the_agents_choices_and_keeps_attachments() {
+    let Some((mut h, record)) = setup("options") else {
+        return;
+    };
+    let session = start(&mut h);
+    let name = h.update(|cx| session.name(cx.editor()));
+    let files = Context::Files(vec![(h.path("notes.txt"), "notes.txt".into())]);
+    h.update(|cx| context::deliver(cx, session.id, &files))
+        .expect("attached");
+    h.type_text("/mo");
+    wait(&mut h, "the model command", |h| popup(h).contains("/model"));
+    h.keys("RET");
+    assert!(h.buffer(&name).ends_with("\n/model"));
+    h.keys("RET");
+    wait(&mut h, "the model choices", |h| {
+        h.screen().contains("Model (Fast)")
+    });
+    h.type_text("Slow").keys("RET");
+    wait(&mut h, "effort choices for Slow", |h| {
+        h.screen().contains("Reasoning effort (Low)")
+    });
+    h.type_text("High").keys("RET");
+    wait(&mut h, "the selected model and its effort", |h| {
+        h.buffer(&name).contains("Slow · High · Ask")
+    });
+    assert!(h.buffer(&name).contains("Attached: @notes.txt"));
+    assert!(!h.buffer(&name).contains("/model"));
+    let messages = recorded(&record);
+    assert!(!messages.iter().any(|m| m["method"] == "session/prompt"));
+    let changes: Vec<_> = messages
+        .iter()
+        .filter(|m| m["method"] == "session/set_config_option")
+        .map(|m| json!([m["params"]["configId"], m["params"]["value"]]))
+        .collect();
+    assert_eq!(
+        changes,
+        [json!(["model", "slow"]), json!(["reasoning_effort", "high"])]
+    );
+}
+
+#[test]
+fn reselecting_the_current_model_can_change_just_the_effort() {
+    let Some((mut h, record)) = setup("claude-options") else {
+        return;
+    };
+    let session = start(&mut h);
+    let name = h.update(|cx| session.name(cx.editor()));
+    h.type_text("/model").keys("C-c C-c");
+    wait(&mut h, "the default model", |h| {
+        h.screen().contains("Model (Default")
+    });
+    h.keys("RET");
+    wait(&mut h, "the current effort", |h| {
+        h.screen().contains("Effort (Xhigh)")
+    });
+    h.type_text("Max").keys("RET");
+    wait(&mut h, "Max effort", |h| h.buffer(&name).contains("Max · Auto"));
+    let messages = recorded(&record);
+    assert!(!messages.iter().any(|m| m["method"] == "session/prompt"));
+    let mut changes = messages
+        .iter()
+        .filter(|m| m["method"] == "session/set_config_option");
+    let change = changes.next().expect("effort change");
+    assert_eq!(change["params"]["configId"], "effort");
+    assert_eq!(change["params"]["value"], "max");
+    assert!(changes.next().is_none());
+}
+
+#[test]
+fn cancelling_effort_keeps_the_model_and_a_model_without_effort_needs_no_second_choice() {
+    let Some((mut h, record)) = setup("options") else {
+        return;
+    };
+    let session = start(&mut h);
+    let name = h.update(|cx| session.name(cx.editor()));
+    h.type_text("/model").keys("C-c C-c");
+    wait(&mut h, "models", |h| h.screen().contains("Model (Fast)"));
+    h.type_text("Slow").keys("RET");
+    wait(&mut h, "effort", |h| {
+        h.screen().contains("Reasoning effort (Low)")
+    });
+    h.keys("C-g");
+    assert!(h.buffer(&name).contains("Slow · Low · Ask"));
+    // Slow is the second model in the adapter's list. Return keeps it.
+    h.type_text("/model").keys("C-c C-c");
+    wait(&mut h, "models", |h| h.screen().contains("Model (Slow)"));
+    h.keys("RET");
+    wait(&mut h, "effort again", |h| {
+        h.screen().contains("Reasoning effort (Low)")
+    });
+    h.keys("C-g");
+    h.type_text("/model").keys("C-c C-c");
+    wait(&mut h, "models", |h| h.screen().contains("Model (Slow)"));
+    h.type_text("Fast").keys("RET");
+    wait(&mut h, "Fast", |h| h.buffer(&name).contains("Fast · Ask"));
+    h.type_text("a new draft");
+    assert!(h.buffer(&name).ends_with("\na new draft"));
+    assert!(
+        !recorded(&record)
+            .iter()
+            .any(|m| m["method"] == "session/prompt" || m["params"]["configId"] == "reasoning_effort")
+    );
+}
+
+#[test]
+fn a_late_model_reply_offers_confirmed_effort_unless_the_user_started_a_draft() {
+    for typing in [false, true] {
+        let Some((mut h, _)) = setup("options") else {
+            return;
+        };
+        let marker = h.path("confirm-model");
+        set_adapter(
+            &mut h,
+            &fake().expect("adapter"),
+            &["--scenario", "options", "--marker", &marker.to_string_lossy()],
+        );
+        let session = start(&mut h);
+        let name = h.update(|cx| session.name(cx.editor()));
+        h.type_text("/model").keys("C-c C-c");
+        wait(&mut h, "models", |h| h.screen().contains("Model (Fast)"));
+        h.type_text("Slow").keys("RET");
+        wait(&mut h, "early model report", |h| {
+            h.buffer(&name).contains("Slow · Low · Ask")
+        });
+        assert!(!h.screen().contains("Reasoning effort (Low)"));
+        // Advance past the input gate, when typing goes to the composer again.
+        h.advance(std::time::Duration::from_millis(500));
+        if typing {
+            h.type_text("new draft");
+            assert!(h.buffer(&name).ends_with("\nnew draft"), "{}", h.screen());
+        }
+        std::fs::write(marker, "").expect("release the model response");
+        wait(&mut h, "confirmed model", |h| {
+            h.buffer(&name).contains("Slow · High · Ask")
+        });
+        if typing {
+            h.type_text(" continues");
+            assert!(
+                h.buffer(&name).ends_with("\nnew draft continues"),
+                "{}",
+                h.screen()
+            );
+        } else {
+            wait(&mut h, "the confirmed effort", |h| {
+                h.screen().contains("Reasoning effort (High)")
+            });
+            h.keys("C-g");
+        }
+    }
+}
+
+#[test]
+fn an_unavailable_or_cancelled_model_choice_leaves_the_prompt_unsent() {
+    for scenario in ["modes-only", "options"] {
+        let Some((mut h, record)) = setup(scenario) else {
+            return;
+        };
+        let thread = thread_of(&start(&mut h));
+        h.type_text("/model").keys("C-c C-c");
+        if scenario == "options" {
+            wait(&mut h, "the model choices", |h| {
+                h.screen().contains("Model (Fast)")
+            });
+            h.keys("C-g");
+        } else {
+            assert!(said(&h, "offers no models"));
+        }
+        assert!(thread_text(&mut h, thread).ends_with("\n/model"));
+        assert!(!recorded(&record).iter().any(|m| {
+            matches!(
+                m["method"].as_str(),
+                Some("session/prompt" | "session/set_config_option")
+            )
+        }));
+    }
+}
+
+#[test]
+fn the_model_command_during_a_turn_stays_in_the_prompt() {
+    let Some((mut h, _)) = setup("options") else {
+        return;
+    };
+    let thread = thread_of(&start(&mut h));
+    h.type_text("/script permission").keys("C-c C-c");
+    wait_state(&mut h, AgentState::Blocked);
+    h.type_text("/model").keys("C-c C-c");
+    assert!(said(&h, "Wait for the turn to end before changing settings"));
+    let text = thread_text(&mut h, thread);
+    assert!(text.ends_with("\n/model"));
+    assert!(!text.contains("Queued:"));
+}
+
+#[test]
+fn settings_wait_for_an_async_question_even_after_its_turn_ends() {
+    let Some((mut h, record)) = setup("options") else {
+        return;
+    };
+    let first = start(&mut h);
+    let name = h.update(|cx| first.name(cx.editor()));
+    let marker = h.path("finish");
+    h.type_text(&format!("/script elicit-async-end {}", marker.display()))
+        .keys("C-c C-c");
+    wait_state(&mut h, AgentState::Blocked);
+    std::fs::write(marker, "").expect("end the turn");
+    wait(&mut h, "the turn ended", |h| {
+        h.buffer(&name).contains("Turn complete.")
+    });
+    let message = "Answer or cancel the agent's question before changing settings";
+    run(&mut h, "agents.next_mode");
+    assert!(said(&h, message));
+    run(&mut h, "agents.change_setting");
+    assert!(!h.screen().contains("Change setting:"));
+    h.type_text("/model").keys("C-c C-c");
+    assert!(!h.screen().contains("Model (Fast)"));
+    assert!(h.buffer(&name).ends_with("\n/model"));
+    assert!(h.buffer(&name).contains("Include examples?"));
+    run(&mut h, "agents.cancel");
+    wait(&mut h, "dismissed question", |h| {
+        h.buffer(&name).contains("Form reply:")
+    });
+    assert!(!recorded(&record).iter().any(|m| matches!(
+        m["method"].as_str(),
+        Some("session/set_mode" | "session/set_config_option")
+    )));
+    run(&mut h, "agents.next_mode");
+    wait(&mut h, "mode change after dismissal", |h| {
+        h.buffer(&name).contains("· Code")
+    });
+}
+
+#[test]
+fn quitting_an_acp_agent_asks_before_ending_it_and_keeps_the_transcript() {
+    let Some((mut h, record)) = setup("options") else {
+        return;
+    };
+    let session = start(&mut h);
+    let thread = thread_of(&session);
+    h.type_text("hello").keys("RET");
+    wait_state(&mut h, AgentState::Done);
+    h.type_text("/qu");
+    wait(&mut h, "the quit command", |h| popup(h).contains("/quit"));
+    h.keys("RET");
+    for answer in ["n", "y"] {
+        assert!(thread_text(&mut h, thread).ends_with("\n/quit"));
+        h.keys("RET");
+        wait(&mut h, "confirmation", |h| h.screen().contains("Kill agent"));
+        h.keys(answer);
+    }
+    wait(&mut h, "the agent and its adapter ended", |h| {
+        acp(h).is_none() && jobs_of(h, &session).is_empty()
+    });
+    let text = thread_text(&mut h, thread);
+    assert!(text.contains("You said: hello"));
+    assert!(!text.contains("/quit"));
+    assert!(recorded(&record).iter().any(|m| m["method"] == "session/close"));
+    assert_eq!(
+        recorded(&record)
+            .iter()
+            .filter(|m| m["method"] == "session/prompt")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn the_agents_model_and_quit_commands_take_precedence() {
+    let Some((mut h, record)) = setup("options") else {
+        return;
+    };
+    start(&mut h);
+    offer(&mut h, "model quit");
+    for command in ["/model", "/quit"] {
+        h.type_text("/");
+        wait(&mut h, "the agent's command", |h| popup(h).contains(command));
+        assert_eq!(popup(&h).matches(command).count(), 1);
+        h.type_text(&command[1..]).keys("C-c C-c");
+        wait(&mut h, "the agent received its command", |_| {
+            recorded(&record)
+                .iter()
+                .any(|m| m["params"]["prompt"][0]["text"] == command)
+        });
+        wait_state(&mut h, AgentState::Done);
+    }
+}
+
+#[test]
+fn bare_command_prefixes_do_not_shadow_real_completions() {
+    let Some((mut h, _)) = setup("ok") else { return };
+    let thread = thread_of(&start(&mut h));
+    offer(&mut h, "/ /// review $ $docs");
+    for (prefix, command) in [("/", "/review"), ("$", "$docs")] {
+        h.type_text(prefix);
+        wait(&mut h, command, |h| popup(h).contains(command));
+        h.keys("RET");
+        assert!(thread_text(&mut h, thread).ends_with(command));
+        h.keys("C-c C-k");
+    }
+}
+
+#[test]
 fn a_selected_command_survives_a_repeat_and_a_reordered_list() {
     let Some((mut h, _)) = setup("ok") else {
         return;
@@ -121,6 +546,28 @@ fn a_selected_command_survives_a_repeat_and_a_reordered_list() {
     assert!(popup(&h).contains("/run"));
     h.keys("RET");
     assert!(thread_text(&mut h, thread).ends_with("/review"));
+}
+
+#[test]
+fn a_command_list_update_refreshes_the_filter_and_leaves_arguments_alone() {
+    let Some((mut h, _)) = setup("ok") else {
+        return;
+    };
+    let thread = thread_of(&start(&mut h));
+    offer(&mut h, "read review");
+    h.type_text("/ /");
+    lua(
+        &mut h,
+        "local v = ned.view.current(); local at = v.buffer:len(); v:set_selections({at - 2, at})",
+    );
+    h.type_text("r");
+    wait(&mut h, "commands", |h| popup(h).contains("/review"));
+    h.keys("M-SPC").type_text("e");
+    assert!(thread_text(&mut h, thread).ends_with("\n/r e /r e"));
+    offer(&mut h, "read review reset");
+    assert!(popup(&h).contains("/reset"));
+    h.type_text("set").keys("TAB");
+    assert!(thread_text(&mut h, thread).ends_with("\n/reset /r"));
 }
 
 #[test]
@@ -317,6 +764,49 @@ fn clear_keeps_the_conversation_settings_and_the_buffer() {
     assert!(messages.iter().any(|m| m["method"] == "session/new"));
     assert!(!h.buffer(&name).contains("old prompt"));
     assert!(h.buffer(&name).contains("Slow · High · Code"));
+}
+
+#[test]
+fn stopped_threads_offer_only_commands_that_can_start_fresh() {
+    let Some((mut h, _)) = setup("commands") else {
+        return;
+    };
+    let first = start(&mut h);
+    h.update(|cx| ned_agents::hub::kill(cx, first.id)).expect("stop");
+    wait(&mut h, "stopped", |h| acp(h).is_none());
+    h.type_text("/");
+    wait(&mut h, "local commands", |h| popup(h).contains("/clear"));
+    let choices = popup(&h);
+    assert!(choices.contains("/new"));
+    for command in ["/model", "/quit", "/review"] {
+        assert!(!choices.contains(command), "{choices}");
+    }
+    h.type_text("ne").keys("RET");
+    assert!(thread_text(&mut h, thread_of(&first)).ends_with("\n/new"));
+    assert!(acp(&h).is_none());
+    h.keys("RET");
+    let fresh = wait_state(&mut h, AgentState::Idle);
+    assert_eq!(thread_of(&fresh), thread_of(&first));
+    assert!(!thread_text(&mut h, thread_of(&fresh)).contains("/new"));
+}
+
+#[test]
+fn starting_fresh_by_name_keeps_a_slash_draft_and_its_attachments() {
+    let Some((mut h, record)) = setup("ok") else {
+        return;
+    };
+    let original = start(&mut h);
+    let thread = thread_of(&original);
+    let files = Context::Files(vec![(h.path("notes.txt"), "notes.txt".into())]);
+    h.update(|cx| context::deliver(cx, original.id, &files))
+        .expect("attached");
+    h.type_text("/new");
+    run(&mut h, "agents.new_conversation");
+    wait(&mut h, "new conversation", |h| {
+        acp(h).is_some_and(|s| s.id != original.id && s.state == AgentState::Idle)
+    });
+    assert!(thread_text(&mut h, thread).ends_with("Attached: @notes.txt\n/new"));
+    assert!(!recorded(&record).iter().any(|m| m["method"] == "session/prompt"));
 }
 
 #[test]
@@ -696,6 +1186,46 @@ fn a_restored_conversation_applies_user_choices_before_sending_and_stops_on_a_re
 }
 
 #[test]
+fn a_removed_custom_adapter_leaves_an_editable_draft_that_can_reconnect() {
+    let Some((mut h, _)) = setup("options") else {
+        return;
+    };
+    let first = start(&mut h);
+    h.type_text("keep this");
+    lua(
+        &mut h,
+        "ned.tab.new { name = 'notes', buffer = ned.buffer.get('scratch') }",
+    );
+    let mut doc = capture(&h);
+    let saved = doc.buffers.iter_mut().find(|b| b.kind == "agent").expect("agent");
+    saved.data["acp"] = json!("helper");
+
+    let (mut restored, record) = setup("options").expect("new editor");
+    restore_doc(&mut restored, &doc);
+    lua(&mut restored, "ned.tab.select(1)");
+    wait(&mut restored, "offline thread", |h| {
+        h.screen().contains("Reconnect")
+    });
+    assert!(restored.screen().contains("no entry for helper"));
+    assert!(acp(&restored).is_none() && !record.exists());
+    restored.type_text(" draft");
+    lua(
+        &mut restored,
+        "local adapters = ned.opt.agents.acp_adapters
+         adapters.helper = adapters.codex
+         ned.opt.agents.acp_adapters = adapters",
+    );
+    run(&mut restored, "agents.acp_retry");
+    answer_trust(&mut restored, "y");
+    let resumed = wait_state(&mut restored, AgentState::Idle);
+    assert_eq!(resumed.native_id, first.native_id);
+    assert!(thread_text(&mut restored, thread_of(&resumed)).ends_with("keep this draft"));
+    let requests = recorded(&record);
+    assert!(requests.iter().any(|m| m["method"] == "session/load"));
+    assert!(!requests.iter().any(|m| m["method"] == "session/new"));
+}
+
+#[test]
 fn a_missing_saved_mode_can_be_forgotten_before_sending() {
     let Some((mut h, _)) = setup("options") else {
         return;
@@ -894,6 +1424,86 @@ fn retry_applies_startup_settings_and_the_last_reported_mode_before_the_prompt()
 }
 
 #[test]
+fn a_replacement_list_retires_old_choices_only_for_that_conversation() {
+    let Some((mut h, _)) = setup("options") else {
+        return;
+    };
+    let first = start(&mut h);
+    let name = h.update(|cx| first.name(cx.editor()));
+    choose(&mut h, "Model", "Fast", "Slow");
+    wait(&mut h, "Slow", |h| h.buffer(&name).contains("Slow · Low"));
+    choose(&mut h, "Reasoning effort", "Low", "High");
+    wait(&mut h, "High", |h| h.buffer(&name).contains("Slow · High"));
+    h.type_text("/script options-ask").keys("C-c C-c");
+    wait_state(&mut h, AgentState::Done);
+    assert!(h.buffer(&name).contains("Fast · Ask"));
+    h.type_text("/script exit-mid-prompt").keys("C-c C-c");
+    wait(&mut h, "disconnect", |h| h.buffer(&name).contains("Reconnect"));
+    run(&mut h, "agents.acp_retry");
+    wait_state(&mut h, AgentState::Idle);
+    assert!(h.buffer(&name).contains("Fast · Ask"), "{}", h.buffer(&name));
+    run(&mut h, "agents.new_here");
+    wait(&mut h, "the user's defaults", |h| {
+        h.screen().contains("Slow · High · Ask")
+    });
+}
+
+#[test]
+fn starting_fresh_after_a_stop_keeps_the_models_reset_without_changing_defaults() {
+    let Some((mut h, _)) = setup("options") else {
+        return;
+    };
+    let first = start(&mut h);
+    let name = h.update(|cx| first.name(cx.editor()));
+    choose(&mut h, "Model", "Fast", "Slow");
+    wait(&mut h, "Slow", |h| h.buffer(&name).contains("Slow · Low"));
+    choose(&mut h, "Reasoning effort", "Low", "High");
+    wait(&mut h, "High", |h| h.buffer(&name).contains("Slow · High"));
+    h.type_text("/script options-ask").keys("C-c C-c");
+    wait_state(&mut h, AgentState::Done);
+    assert!(h.buffer(&name).contains("Fast · Ask"));
+    h.update(|cx| ned_agents::hub::kill(cx, first.id)).expect("stop");
+    wait(&mut h, "stopped", |h| acp(h).is_none());
+    let doc = h
+        .core()
+        .read(|r| record::capture(r.editor()).doc)
+        .expect("capture");
+    let saved = doc.buffers.iter().find(|b| b.kind == "agent").expect("agent");
+    assert_eq!(saved.data["modelAndEffort"], json!({"model": "fast"}));
+    assert!(saved.data["settings"].get("model").is_none());
+    assert!(saved.data["settings"].get("reasoning_effort").is_none());
+    run(&mut h, "agents.new_conversation");
+    wait_state(&mut h, AgentState::Idle);
+    assert!(h.buffer(&name).contains("Fast · Ask"), "{}", h.buffer(&name));
+    run(&mut h, "agents.new_here");
+    wait(&mut h, "the user's defaults", |h| {
+        h.screen().contains("Slow · High · Ask")
+    });
+}
+
+#[test]
+fn starting_fresh_from_a_stopped_conversation_leaves_its_toggles_behind() {
+    let Some((mut h, _)) = setup("claude-options") else {
+        return;
+    };
+    let first = start(&mut h);
+    let name = h.update(|cx| first.name(cx.editor()));
+    choose(&mut h, "Ultracode", "Off", "On");
+    wait(&mut h, "Ultracode", |h| {
+        h.buffer(&name).contains("Xhigh · Ultracode · Auto")
+    });
+    choose(&mut h, "Fast mode", "Off", "On");
+    wait(&mut h, "Fast mode", |h| {
+        h.buffer(&name).contains("Ultracode · Fast mode · Auto")
+    });
+    h.update(|cx| ned_agents::hub::kill(cx, first.id)).expect("stop");
+    wait(&mut h, "stopped", |h| acp(h).is_none());
+    run(&mut h, "agents.new_conversation");
+    wait_state(&mut h, AgentState::Idle);
+    assert!(h.buffer(&name).contains("Xhigh · Auto"), "{}", h.buffer(&name));
+}
+
+#[test]
 fn a_stopped_conversation_passes_on_its_confirmed_mode_after_a_refusal() {
     let Some((mut h, _)) = setup("options") else {
         return;
@@ -906,14 +1516,24 @@ fn a_stopped_conversation_passes_on_its_confirmed_mode_after_a_refusal() {
         wait(h, "stopped", |h| acp(h).is_none());
     };
     stop(&mut h, first.id);
-    set_adapter(&mut h, &adapter, &["--scenario", "refuse-mode"]);
+    let marker = h.path("refuse-now");
+    set_adapter(
+        &mut h,
+        &adapter,
+        &["--scenario", "refuse-mode", "--marker", &marker.to_string_lossy()],
+    );
     run(&mut h, "agents.acp_retry");
     let resumed = wait_state(&mut h, AgentState::Idle);
     choose(&mut h, "Mode", "Code", "Code");
     choose(&mut h, "Mode", "Code", "Ask");
+    h.type_text("next").keys("C-c C-c");
+    assert!(h.buffer(&name).contains("Queued: next"));
+    std::fs::write(marker, "").expect("release the mode response");
     wait(&mut h, "refusal", |h| {
         h.buffer(&name).contains("Could not set mode ask")
     });
+    assert!(h.buffer(&name).ends_with("next"));
+    assert_eq!(acp(&h).expect("still connected").state, AgentState::Idle);
     stop(&mut h, resumed.id);
     set_adapter(&mut h, &adapter, &["--scenario", "options"]);
     run(&mut h, "agents.new_conversation");

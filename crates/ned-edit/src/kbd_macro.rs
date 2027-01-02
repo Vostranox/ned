@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Keyboard macro commands. Merge saved definitions by name so other instances'
 //! macros and definitions skipped during startup survive a save.
@@ -27,7 +27,6 @@ use ned_core::lua_syntax::string_literal as lua_string;
 use ned_core::prompt::annotation::Field;
 use ned_core::prompt::{self, Asker};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::run_each;
 use ned_display::{Key, KeyCode, Mods};
 use ned_platform::dirs::Dirs;
 use ned_platform::fs::Bytes;
@@ -46,7 +45,7 @@ fn start(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     if macros::recording(ed) || macros::executing(ed) {
         let previous = matches!(inv.prefix, Prefix::Universal(_));
         let counter = macros::insert_counter(ed, inv.prefix.numeric(), previous)?.to_string();
-        return run_each(cx, inv, |s| s.insert(&counter).map_err(edit_error));
+        return crate::insert::at_points(cx, inv, |s| s.insert(&counter).map_err(edit_error));
     }
     match inv.prefix {
         Prefix::Universal(n) => {

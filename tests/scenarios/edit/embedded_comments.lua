@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Markdown and C both ship with the editor.
 local t = ned.test
@@ -92,3 +92,51 @@ t.lua [[
 t.keys "<f10>"
 t.expect_text("many.md", many)
 t.eq(t.lua "return ned.view.current():selections()[1000].head", 5 + 999 * 8 + 3)
+
+-- Removing the prefix collapses the first region. A backward count must
+-- still apply only to the selected line.
+t.open(t.file("shared.rs", "a\nb\n// c\n"))
+t.lua [[ned.view.current():set_selections({{head=4,mark=6},{head=7,mark=8}},{region="active"})]]
+t.keys "M-- <f9>"
+t.expect_text("shared.rs", "a\nb\nc\n")
+
+-- The second selection shares the last line of a mixed region. Toggling
+-- it separately would leave only disabled() for the first toggle.
+local mixed = "// disabled()\nrun()\n"
+for i, key in ipairs { "<f9>", "<f10>", "<f11>" } do
+  local name = "overlap" .. i .. ".rs"
+  t.open(t.file(name, mixed))
+  t.lua [[ned.view.current():set_selections({{mark=0,head=15},{mark=15,head=19}},{region="active"})]]
+  t.keys(key)
+  t.expect_text(name, "// // disabled()\n// run()\n")
+  if key == "<f11>" then
+    t.keys(key)
+    t.expect_text(name, mixed)
+  end
+end
+
+-- A bare cursor on a selected line must not add a trailing comment there.
+t.open(t.file("mixed.rs", mixed))
+t.lua [[ned.view.current():set_selections({{mark=0,head=15},17},{region="active"})]]
+t.keys "<f10>"
+t.expect_text("mixed.rs", "// // disabled()\n// run()\n")
+
+t.open(t.file("adjacent.rs", "// a\nb\n"))
+t.lua [[ned.view.current():set_selections({0,5})]]
+t.keys "<f11>"
+t.expect_text("adjacent.rs", "a\n// b\n")
+
+-- A backward count at a bare cursor on a selected line reaches above it.
+t.open(t.file("backward.rs", "a\nb\nccc\nd\n"))
+t.lua [[ned.view.current():set_selections({{mark=4,head=5},6},{region="active"})]]
+t.keys "M-- <f9>"
+t.expect_text("backward.rs", "a\n// b\n// ccc\nd\n")
+
+-- A failed toggle rolls back the shared group, leaving the next line editable.
+t.open(t.file("protected.rs", " // disabled()\n run()\nnext\n"))
+t.lua [[
+  ned.buffer.current():set_span(0, 2, {read_only=true})
+  ned.view.current():set_selections({{mark=0,head=17},{mark=17,head=21},23},{region="active"})
+]]
+t.keys "<f11>"
+t.expect_text("protected.rs", " // disabled()\n run()\n// next\n")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Only tool and thought sections use the keys of `foldable-sections`. Folding keeps their bodies searchable.
 
@@ -18,6 +18,7 @@ use ned_core::keymap::resolve::KeyCtx;
 use ned_core::mode::activate::set_minor;
 use ned_core::prompt::annotation::cut;
 use ned_core::redisplay::modeline::{self, Span};
+use ned_core::redisplay::view::KeepLineVisible;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::section::Toggled;
 use ned_core::section::apply::{FOLD_NAMESPACE, FRINGE_FACE, NAMESPACE};
@@ -33,7 +34,7 @@ use ned_text::{
 use rustc_hash::FxHashMap;
 
 use super::session::{self, Phase};
-use super::{buffer, permission};
+use super::{buffer, elicitation, permission};
 use crate::composer::COMPOSER_MODE;
 use crate::session::AgentState;
 use crate::{composer, context, hub, notify};
@@ -53,7 +54,7 @@ pub(super) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::States(&[CONVERSATION]),
         "agents.prompt_up",
-        "Go to the last permission option or recall the previous prompt in ACP.",
+        "Go to the last option of a pending ACP question. Without a question, recall the previous prompt.",
         Handler::Sync(|cx, inv, _| prompt_up(cx, inv)),
     ))?;
     reg.command(
@@ -158,7 +159,7 @@ fn at_edge(k: &KeyCtx<'_>, up: bool) -> bool {
         return false;
     };
     let text = buf.text();
-    if up && question(ed, b).is_some() {
+    if up && (question(ed, b).is_some() || elicitation::last_option(ed, b).is_some()) {
         return head == start && start == text.len();
     }
     (start..=text.len()).contains(&head)
@@ -169,10 +170,13 @@ fn at_edge(k: &KeyCtx<'_>, up: bool) -> bool {
 fn prompt_up(cx: &mut Cx<'_>, inv: &Invocation) -> CmdResult {
     let ed = cx.editor();
     ed.flush(inv.buffer);
-    let Some(question) = question(ed, inv.buffer) else {
+    let at = if let Some(question) = question(ed, inv.buffer) {
+        question.last_option(ed, inv.buffer).ok_or(CmdError::Cancelled)?
+    } else if let Some(at) = elicitation::last_option(ed, inv.buffer) {
+        at
+    } else {
         return composer::walk(cx, inv, 1);
     };
-    let at = question.last_option(ed, inv.buffer).ok_or(CmdError::Cancelled)?;
     let view = ed.views.get_mut(inv.view).ok_or(CmdError::Cancelled)?;
     view.sels = SelectionSet::new(at);
     Ok(())
@@ -195,6 +199,12 @@ pub(super) fn setup(cx: &mut Cx<'_>, b: BufferId) -> CmdResult {
     if let Some(buffer) = cx.editor().buffers.get_mut(b) {
         buffer.ext.insert(ToggleItem(toggle));
         buffer.ext.insert(OnHover(hover));
+        buffer.ext.insert(KeepLineVisible(|ed, view| {
+            permission::at_point(ed, view).is_some() || elicitation::at_point(ed, view).is_some()
+        }));
+        buffer
+            .ext
+            .insert(ned_core::view::pointer::OnClick(elicitation::click));
         buffer
             .ext
             .insert(ned_core::kill::PasteImage(super::images::paste));

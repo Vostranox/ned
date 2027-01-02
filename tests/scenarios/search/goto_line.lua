@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Line jumps preview a typed position or select a labelled row in a visible window.
 
@@ -18,6 +18,13 @@ local function line_col()
     local w = ned.window.current()
     local p = w.buffer:line_col(w:selections()[1].head)
     return p.line .. ":" .. p.col
+  ]]
+end
+
+local function highlights()
+  return t.lua [[
+    local w = ned.window.current()
+    return #ned.decor.namespace("goto-preview"):get(w.buffer, { view = w })
   ]]
 end
 
@@ -41,8 +48,21 @@ t.eq(t.lua "return ned.window.current():selections()[1].mark", 0, "the mark wher
 t.keys "M-g g"
 t.type "8"
 t.eq(line_col(), "8:0")
+t.eq(highlights(), 1)
+t.keys "DEL"
+t.eq(line_col(), "5:3", "clearing the answer restores the starting point")
+t.eq(highlights(), 0)
+t.type "7:1"
+t.eq(line_col(), "7:1")
+t.type "x"
+t.eq(line_col(), "5:3", "invalid input drops the stale preview")
+t.eq(highlights(), 0)
+t.keys "DEL"
+t.eq(line_col(), "7:1", "correcting the answer resumes the preview")
+t.eq(highlights(), 1)
 t.keys "C-g"
 t.eq(line_col(), "5:3", "back where it was")
+t.eq(highlights(), 0)
 
 t.keys "M-g g"
 t.type "x"

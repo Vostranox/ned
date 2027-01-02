@@ -57,3 +57,8 @@ end
 t.keys "M-x settings.save RET y"
 t.settle()
 t.expect_echo_match "^Saved 1 setting"
+
+t.keys "M-x pkg.status RET"
+local status = t.buffer("ned-packages: status")
+t.ok(status:find("\nned%-hello%s+loaded%s+0%.1%.0%s+"), status)
+t.ok(not status:find("No packages", 1, true), status)

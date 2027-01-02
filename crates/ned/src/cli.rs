@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ffi::OsString;
 use std::fmt;
@@ -52,13 +52,12 @@ Headless modes:
   --json                      Print the --check-config report as JSON
   --gen-meta [DIR]            Write the LuaLS stubs of the API (default
                               <data>/meta) and exit
-  --print-defaults toml|lua   Print every option with its default, as
-                              settings.toml or init.lua text
+  --print-defaults toml|lua   Print defaults for global options as settings.toml
+                              or for all options as init.lua
 
-While a ned runs, ned-editor [[+LINE[:COL]] FILE…] opens a new window of it with
-the files, as ned -c does, and exits: there is one ned, which `server.exit`
-ends. -Q and --safe start an editor of their own, which never takes the place
-of that ned and ends with its last window.";
+If ned is running, ned-editor opens a new window in it, like ned -c, then exits.
+Use `server.exit` to stop the server. Without a daemon option, -Q and --safe
+each open a separate editor that exits when you close its last window.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -326,6 +325,33 @@ mod tests {
 
     fn file(path: &str) -> StartupFile {
         PathBuf::from(path).into()
+    }
+
+    #[test]
+    fn help_fits_the_terminal_and_aligns_descriptions() {
+        let problems = ned_api_proto::usage::misalignments(USAGE);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn render_requires_an_output_and_positive_dimensions_and_scale() {
+        assert_eq!(
+            parse_str(&["--render", "scene.lua"]),
+            Err(usage("--render needs --out FILE.png"))
+        );
+        for (flag, value) in [
+            ("--size", "0x24"),
+            ("--size", "80x0"),
+            ("--size", "65536x24"),
+            ("--size", "80,24"),
+            ("--scale", "0"),
+            ("--scale", "-1"),
+            ("--scale", "NaN"),
+            ("--scale", "inf"),
+        ] {
+            let error = parse_str(&["--render", "scene.lua", "--out", "scene.png", flag, value]).unwrap_err();
+            assert!(error.0.contains(flag), "{flag} {value}: {error}");
+        }
     }
 
     #[test]

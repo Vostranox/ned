@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The in-buffer completion popup belongs to the window that started the request.
 //! Its layout follows Zed's completion menu (`docs/legal/THIRD_PARTY.d/completion.md`).
@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::{
-    BatchLimits, BufferId, CancelToken, ColumnUnit, CommandId, FrameId, Pos, StateId, SubId, UnitId, Version,
-    ViewId,
+    AnchorId, BatchLimits, BufferId, CancelToken, ColumnUnit, CommandId, FrameId, Pos, StateId, SubId,
+    UnitId, Version, ViewId,
 };
 use ned_core::command::dispatch::run_nested;
 use ned_core::command::kbd_macro;
@@ -34,7 +34,7 @@ use ned_core::syntax::snippet::SnippetFaces;
 use ned_core::value::{Callback, Value};
 use ned_core::{AsyncCx, CmdError, Cx, Editor, ReadCx};
 use ned_match::{Case, Pattern};
-use ned_text::Assoc;
+use ned_text::{Anchor, Gravity, Selection};
 use tokio::sync::oneshot;
 
 use super::doc::{self, DocFaces};
@@ -161,7 +161,10 @@ pub(crate) enum Start {
 struct Part {
     provider: Rc<dyn CompletionProvider>,
     req: CompletionRequest,
-    anchor: Pos,
+    // A prefix can update earlier cursors before its transaction commits.
+    // Buffer anchors follow each flush, including edits within one version.
+    anchor: Anchor,
+    field: Anchor,
     /// The text from the earliest provider anchor to this field, such as the directory before a name.
     context: String,
     /// The text the provider was asked to complete: an input that no longer extends it asks again.
@@ -182,6 +185,14 @@ struct Part {
     retired: Rc<Cell<bool>>,
 }
 
+struct Separators {
+    fields: Vec<std::ops::Range<Anchor>>,
+    primary: usize,
+    generation: u64,
+    /// Each extra head shares a filter until the popup knows the replacement.
+    shared: Vec<(AnchorId, Anchor)>,
+}
+
 struct Completion {
     id: u64,
     view: ViewId,
@@ -198,7 +209,7 @@ struct Completion {
     /// Unlike a row number, a candidate's slot survives reordering as batches arrive.
     chosen: Option<Chosen>,
     first: usize,
-    separator: bool,
+    separator: Option<Separators>,
     start: Start,
     /// A prompt waits for the initial insertion attempt, a replay for the first usable rows.
     /// Ending completion earlier drops the sender, which also ends the wait.
@@ -442,11 +453,22 @@ pub(crate) fn open(
     let s = state(ed);
     s.next += 1;
     let id = s.next;
-    let mut parts = parts
-        .into_iter()
-        .map(|(provider, req)| Part {
+
+    let mut from = text.len();
+    let mut prepared = Vec::with_capacity(parts.len());
+    for (provider, req) in parts {
+        let anchor = provider.anchor(ed, buffer, req.pos).unwrap_or(req.prefix.start);
+        from = from.min(anchor);
+        let anchors = ed
+            .buffers
+            .get_mut(buffer)
+            .ok_or(CmdError::Cancelled)?
+            .derived()
+            .anchors;
+        prepared.push(Part {
             asked: text.slice(req.prefix.clone()).to_cow().into_owned(),
-            anchor: provider.anchor(ed, buffer, req.pos).unwrap_or(req.prefix.start),
+            anchor: anchors.hold(anchor, Gravity::Left),
+            field: anchors.hold(req.prefix.start, Gravity::Left),
             context: String::new(),
             provider,
             req,
@@ -459,14 +481,15 @@ pub(crate) fn open(
             ended: false,
             epoch: 0,
             retired: Rc::new(Cell::new(false)),
-        })
-        .collect::<Vec<_>>();
-    // Snippets can include path candidates, so a directory change must invalidate both lists.
-    if let Some(from) = parts.iter().map(|part| part.anchor).min() {
-        for part in &mut parts {
-            part.context = text.slice(from..part.req.prefix.start).to_cow().into_owned();
-        }
+        });
     }
+
+    // Snippets can include path candidates, so a directory change must invalidate both lists.
+    for part in &mut prepared {
+        part.context = text.slice(from..part.req.prefix.start).to_cow().into_owned();
+    }
+
+    let parts = prepared;
     let count = parts.len();
     let rows = global(ed, POPUP_MAX_ROWS).max(1);
     let typing = start != Start::Ghost && global(ed, POPUP_REVEAL) == Reveal::Typing;
@@ -493,7 +516,7 @@ pub(crate) fn open(
         selected: None,
         chosen: None,
         first: 0,
-        separator: false,
+        separator: None,
         start,
         settled,
         popup: None,
@@ -685,7 +708,57 @@ fn subscribe(ed: &mut Editor) -> SubId {
     })
 }
 
+/// Put the original heads back before planning the completion. The edit
+/// merges heads it actually covers. Unrelated words keep all their cursors.
+fn restore_shared(ed: &mut Editor) {
+    let Some((buffer, generation, shared)) = ed.ext.get_mut::<State>().and_then(|state| {
+        let c = state.current.as_mut()?;
+        let s = c.separator.as_mut()?;
+        (!s.shared.is_empty()).then(|| (c.buffer, s.generation, std::mem::take(&mut s.shared)))
+    }) else {
+        return;
+    };
+
+    ed.flush(buffer);
+    let Some(b) = ed.buffers.get_mut(buffer) else {
+        return;
+    };
+    let shared: Vec<_> = shared
+        .into_iter()
+        .filter_map(|(owner, saved)| Some((b.anchors().pos(owner)?, b.anchors().pos(saved.id())?)))
+        .collect();
+
+    // Switching buffers can park this set on the buffer or move it to
+    // another view. Never add the saved heads to an unrelated split.
+    let visible = ed
+        .views
+        .iter_mut()
+        .filter(|(_, v)| v.buffer == buffer)
+        .map(|(_, v)| &mut v.sels);
+    let Some(sels) = visible
+        .chain(&mut b.last_sels)
+        .find(|s| s.generation() == generation)
+    else {
+        return;
+    };
+
+    let heads = sels.as_slice();
+    let mut restored = heads.to_vec();
+    for (end, at) in shared {
+        // A removed or moved filter cursor no longer owns the other heads.
+        if heads.binary_search_by_key(&end, |s| s.head).is_ok()
+            && heads.binary_search_by_key(&at, |s| s.head).is_err()
+        {
+            restored.push(Selection::at(at));
+        }
+    }
+    if restored.len() != heads.len() {
+        sels.assign(&restored, sels.primary_index(), sels.region, sels.rect);
+    }
+}
+
 fn close(cx: &mut Cx<'_>) {
+    restore_shared(cx.editor());
     let Some(c) = state(cx.editor()).current.take() else {
         return;
     };
@@ -776,25 +849,33 @@ fn follow(ed: &mut Editor, view: ViewId, buffer: BufferId) -> Option<Vec<usize>>
     let b = ed.buffers.get(buffer)?;
     let (version, text) = (b.version(), b.text().clone());
     let c = ed.ext.get::<State>()?.current.as_ref()?;
-    let mapped = |at: Pos| {
-        if version == c.version {
-            Some(at)
-        } else {
-            b.changes().map(c.version, at, Assoc::Before)
+
+    let mut separator = None;
+    if let Some(s) = &c.separator {
+        let field = &s.fields[s.primary];
+        // Moving past the text we inserted must not absorb the next argument.
+        if b.anchors().pos(field.end.id())? != point {
+            return None;
         }
-    };
+        let at = b.anchors().pos(field.start.id())?;
+        if at < point && text.get_slice(at..at + 1)?.to_cow() == " " {
+            separator = Some(at);
+        }
+    }
+
+    // Filters extend the query, not the provider's field. An intervening
+    // edit can still move the word away from its original start.
+    let at = separator.unwrap_or(point);
     let mut placed = Vec::with_capacity(c.parts.len());
     for part in &c.parts {
-        let (anchor, start) = (mapped(part.anchor)?, mapped(part.req.prefix.start)?);
-        let goes_on =
-            point >= anchor && (c.separator || part.provider.anchor(ed, buffer, point) == Some(anchor));
+        let anchor = b.anchors().pos(part.anchor.id())?;
+        let start = b.anchors().pos(part.field.id())?;
+        let goes_on = at >= anchor && part.provider.anchor(ed, buffer, at) == Some(anchor);
         let field = if !goes_on {
             None
-        } else if c.separator {
-            Some(start)
         } else {
             part.provider
-                .bounds(ed, buffer, point)
+                .bounds(ed, buffer, at)
                 .map(|bounds| bounds.start)
                 .filter(|&field| field >= anchor)
         };
@@ -804,16 +885,23 @@ fn follow(ed: &mut Editor, view: ViewId, buffer: BufferId) -> Option<Vec<usize>>
         .iter()
         .filter_map(|&(anchor, _, field)| field.map(|_| anchor))
         .min()?;
+
+    if separator.is_none() && c.separator.is_some() {
+        restore_shared(ed);
+    }
     let config = crate::input::pattern_config(ed);
     let c = ed.ext.get_mut::<State>()?.current.as_mut()?;
     c.version = version;
     c.seen = point;
+    if separator.is_none() {
+        c.separator = None;
+    }
+
     let mut stale = Vec::new();
     for (i, (part, placed)) in c.parts.iter_mut().zip(placed).enumerate() {
         part.req.version = version;
         part.req.pos = point;
-        let (anchor, start, field) = placed;
-        part.anchor = anchor;
+        let (_, start, field) = placed;
         let Some(field) = field else {
             part.req.prefix = start..point.max(start);
             part.req.cancel.cancel();
@@ -824,11 +912,21 @@ fn follow(ed: &mut Editor, view: ViewId, buffer: BufferId) -> Option<Vec<usize>>
             part.epoch += 1;
             continue;
         };
+
+        if field != start {
+            ed.buffers
+                .get_mut(buffer)?
+                .derived()
+                .anchors
+                .set(part.field.id(), field);
+        }
         part.req.prefix = field..point.max(field);
+        part.req.filter_len = separator.map_or(0, |at| point.saturating_sub(at.max(field)));
         let typed = text.slice(part.req.prefix.clone()).to_cow();
         let incomplete = part.req.incomplete();
+
         // Only the first word narrows the lookup. Later filters act on the rows.
-        let input = if c.separator && incomplete && !part.keys.is_empty() {
+        let input = if separator.is_some() && incomplete && !part.keys.is_empty() {
             super::first_word(&typed)
         } else {
             typed.as_ref()
@@ -922,11 +1020,17 @@ fn refresh(cx: &mut Cx<'_>) {
         if !matched.is_empty() {
             let mut rows = popup_order(&input, &part.candidates, matched);
             if c.start == Start::Ghost {
-                // Navigation, rendering and acceptance all index the same inline suggestions.
-                rows.retain(|&i| {
-                    let text = &part.candidates[i].text;
-                    text.len() > input.len() && text.starts_with(input.as_str())
-                });
+                // A word already complete around point has no suggestion to show.
+                // Exclude it before navigation and inline_unique count the rows.
+                let longest = rows
+                    .iter()
+                    .map(|&i| part.candidates[i].text.len())
+                    .max()
+                    .unwrap_or(0);
+                let Some(after) = super::insert::following(&text, c.seen, longest) else {
+                    continue;
+                };
+                rows.retain(|&i| ghost_suffix(part, &part.candidates[i], &input, &after).is_some());
             }
             if rows.is_empty() {
                 if holding && !part.ended {
@@ -993,7 +1097,7 @@ fn refresh(cx: &mut Cx<'_>) {
             let part = &c.parts[shown.part];
             matches!(shown.rows.as_slice(), [i] if *part.candidates[*i].text == *shown.input)
         });
-    let quits = (c.shown.is_none() && !running && !c.separator) || (only_typed && !running);
+    let quits = (c.shown.is_none() && !running && c.separator.is_none()) || (only_typed && !running);
     let start = c.start;
     if let Some(waiting) = c.hidden.take() {
         let field = c.parts.first().map_or_else(String::new, |part| {
@@ -1100,14 +1204,14 @@ fn folds(shown: &Shown) -> bool {
     shown.pattern.query().case() == Case::Fold
 }
 
-fn prefixed<'a>(part: &'a Part, shown: &Shown) -> Vec<(usize, &'a str)> {
+fn prefixed<'a>(part: &'a Part, shown: &Shown) -> Vec<(usize, &'a Candidate)> {
     let fold = folds(shown);
     shown
         .rows
         .iter()
         .enumerate()
-        .map(|(row, &i)| (row, &*part.candidates[i].text))
-        .filter(|(_, text)| starts_with(text, &shown.input, fold))
+        .map(|(row, &i)| (row, &part.candidates[i]))
+        .filter(|(_, candidate)| starts_with(&candidate.text, &shown.input, fold))
         .collect()
 }
 
@@ -1163,7 +1267,7 @@ fn render(cx: &mut Cx<'_>) {
     } else {
         c.first = c.first.min(total.saturating_sub(c.rows));
     }
-    if c.shown.is_none() && !c.separator {
+    if c.shown.is_none() && c.separator.is_none() {
         show_doc(cx, &mut c, None);
         if let Some(popup) = c.popup.take() {
             popup.close(cx);
@@ -1181,7 +1285,7 @@ fn render(cx: &mut Cx<'_>) {
         .as_ref()
         .and_then(|shown| c.parts.get(shown.part))
         .or_else(|| c.parts.first())
-        .map(|part| part.anchor);
+        .and_then(|part| cx.editor().buffers.get(c.buffer)?.anchors().pos(part.anchor.id()));
     let cols = start.map_or(0, |start| columns_to_point(cx.editor(), c.view, c.buffer, start));
     let look = row_look(cx.editor());
     let popup = c
@@ -1349,11 +1453,24 @@ fn doc_card(cx: &mut Cx<'_>, c: &Completion, text: &str) -> (Canvas, usize) {
     (canvas, width)
 }
 
-/// Omit server label details such as the arguments in `push_back(const T&)`.
-fn ghost_suffix<'a>(candidate: &'a str, input: &str) -> &'a str {
-    let rest = &candidate[input.len()..];
-    let end = rest.find([' ', '(', '<']).unwrap_or(rest.len());
-    &rest[..end]
+/// The offset from point and the missing text that can be shown inline.
+fn ghost_suffix<'a>(
+    part: &Part,
+    candidate: &'a Candidate,
+    input: &str,
+    after: &str,
+) -> Option<(usize, &'a str)> {
+    let rest = candidate.text.strip_prefix(input)?;
+    let delegate = part.provider.prefix_delegate(candidate);
+    let provider = delegate.as_ref().unwrap_or(&part.provider);
+    let used = provider.suffix(input, after, &candidate.text, false)?;
+    let gap = super::insert::gap(rest, after.get(..used)?)?;
+    let offset = gap.start;
+
+    // Omit server label details such as the arguments in `push_back(const T&)`.
+    let missing = &rest[gap];
+    let end = missing.find([' ', '(', '<']).unwrap_or(missing.len());
+    (end > 0).then_some((offset, &missing[..end]))
 }
 
 fn render_ghost(cx: &mut Cx<'_>, c: &mut Completion) {
@@ -1365,17 +1482,22 @@ fn render_ghost(cx: &mut Cx<'_>, c: &mut Completion) {
         if !long_enough || rows.is_empty() || (sole_only && rows.len() != 1) {
             return None;
         }
-        let at = c.selected.unwrap_or(0).min(rows.len() - 1);
-        let suffix = ghost_suffix(&c.parts[shown.part].candidates[rows[at]].text, &shown.input).to_owned();
-        (!suffix.is_empty()).then_some((suffix, rows.len() == 1))
+
+        let row = c.selected.unwrap_or(0).min(rows.len() - 1);
+        let part = &c.parts[shown.part];
+        let candidate = &part.candidates[rows[row]];
+        let at = point(ed, c.view, c.buffer)?;
+        let after = super::insert::following(ed.buffers.get(c.buffer)?.text(), at, candidate.text.len())?;
+        let (offset, missing) = ghost_suffix(part, candidate, &shown.input, &after)?;
+        Some((at + offset, missing.to_owned(), rows.len() == 1))
     });
-    let at = point(ed, c.view, c.buffer).unwrap_or_default();
+
     match (suggestion, c.ghost.take()) {
-        (Some((suffix, sole)), Some((mut ghost, keys))) => {
+        (Some((at, suffix, sole)), Some((mut ghost, keys))) => {
             ghost.update_in(cx.editor(), at, &suffix, ghost_face(sole));
             c.ghost = Some((ghost, keys));
         }
-        (Some((suffix, sole)), None) => {
+        (Some((at, suffix, sole)), None) => {
             let face = ghost_face(sole);
             if let Some(ghost) = Ghost::show_in(cx, c.view, at, &suffix, face) {
                 c.ghost = completion_keys(cx, c.view, INLINE_MAP, ghost_shows).map(|keys| (ghost, keys));
@@ -1547,11 +1669,46 @@ fn accept(cx: &mut Cx<'_>, view: ViewId) -> Result<Acceptance, CmdError> {
 
 fn sync_request(ed: &mut Editor, view: ViewId, req: &mut CompletionRequest) {
     ed.flush(req.buffer);
-    if let Some(at) = point(ed, view, req.buffer) {
+    restore_shared(ed);
+    if let Some(v) = ed.views.get(view).filter(|v| v.buffer == req.buffer) {
+        let at = v.sels.primary().head;
+        req.cursors = (v.sels.generation(), v.sels.writes());
         req.prefix.end = at.max(req.prefix.start);
         req.pos = at;
     }
     req.version = ed.buffers.get(req.buffer).map_or(req.version, |b| b.version());
+
+    if req.filter_len > 0
+        && let Some(separators) = ed
+            .ext
+            .get::<State>()
+            .and_then(|s| s.current.as_ref())
+            .and_then(|c| c.separator.as_ref())
+        && let Some(b) = ed.buffers.get(req.buffer)
+        && let Some(start) = req.pos.checked_sub(req.filter_len)
+        && let Some(filter) = b.text().get_slice(start..req.pos)
+    {
+        // Clean only text between the original anchors. A moved cursor can
+        // leave a filter behind or land on identical text somewhere else.
+        let filter = filter.to_cow();
+        let mut fields: Vec<_> = separators
+            .fields
+            .iter()
+            .filter_map(|field| Some(b.anchors().pos(field.start.id())?..b.anchors().pos(field.end.id())?))
+            .filter(|range| {
+                (range.end <= start || range.start >= req.pos)
+                    && range.len() == req.filter_len
+                    && b.text()
+                        .get_slice(range.clone())
+                        .is_some_and(|s| s.to_cow() == filter)
+            })
+            .collect();
+
+        // Heads in the same word can share one filter.
+        fields.sort_unstable_by_key(|r| r.start);
+        fields.dedup();
+        req.filters = fields.into();
+    }
 }
 
 enum Accepted {
@@ -1576,7 +1733,7 @@ fn accept_command(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture
         match accepted {
             Accepted::Taken(accepted) => accepted.finish().await,
             Accepted::Through => {
-                while let Some(command) = core.read(|r| key_below(r, &core, &inv))? {
+                while let Some(command) = core.read(|r| key_below(r, &core, &inv))?? {
                     // Until its package is loaded, a lazy key does not say what it runs.
                     if !load_lazy(&core, &inv, command).await? {
                         return run_nested(&core, &inv, command, InvokeOrigin::Key, None).await;
@@ -1589,20 +1746,27 @@ fn accept_command(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture
 }
 
 /// Resolve Return after closing the popup so key fallbacks and command remaps still apply.
-fn key_below(r: &ReadCx<'_>, core: &AsyncCx, inv: &Invocation) -> Option<CommandId> {
-    let key = inv.keys.keys().last()?;
-    match resolve::lookup(
+fn key_below(r: &ReadCx<'_>, core: &AsyncCx, inv: &Invocation) -> Result<Option<CommandId>, CmdError> {
+    // A hook can switch buffers before or while closing the popup. A nested
+    // command would otherwise take its destination from the new buffer.
+    if ned_core::view::buffer_of(r.editor(), inv.view)? != inv.buffer {
+        return Err(ned_core::edit::prepared::changed());
+    }
+    let Some(key) = inv.keys.keys().last() else {
+        return Ok(None);
+    };
+
+    let found = resolve::lookup(
         r,
         core,
         inv.view,
         std::slice::from_ref(key),
         LookupOpts::default(),
-    )
-    .outcome
-    {
+    );
+    Ok(match found.outcome {
         Outcome::Command(command) if command != inv.command => Some(command),
         _ => None,
-    }
+    })
 }
 
 fn ghost_choice(
@@ -1716,27 +1880,33 @@ fn insert_common(cx: &mut Cx<'_>, view: ViewId) -> Result<bool, CmdError> {
     };
     let part = &c.parts[shown.part];
     let fold = folds(shown);
-    let common = common_prefix(prefixed(part, shown).into_iter().map(|(_, text)| text), fold);
+    let matches = prefixed(part, shown);
+    let common = common_prefix(matches.iter().map(|(_, candidate)| &*candidate.text), fold);
     if common.chars().count() <= shown.input.chars().count() {
         return Ok(false);
     }
-    let (provider, mut req) = (Rc::clone(&part.provider), part.req.clone());
+
+    let mut req = part.req.clone();
+    req.whole_path = matches!(matches.as_slice(), [(_, candidate)] if candidate.path);
+    let provider = matches
+        .into_iter()
+        .find_map(|(_, candidate)| part.provider.prefix_delegate(candidate))
+        .unwrap_or_else(|| Rc::clone(&part.provider));
     ed.flush(req.buffer);
     req.prefix = current_range(ed, req.buffer, req.version, &req.prefix)
         .ok_or_else(|| CmdError::user("The text to complete is gone"))?;
-    req.version = ed.buffers.get(req.buffer).map_or(req.version, |b| b.version());
-    let (range, text) = provider.requote(ed, &req, &common);
-    let end = range.start + text.len();
-    cx.edit(req.buffer)
-        .and_then(|mut tx| tx.replace(range, &text))
-        .map_err(|err| CmdError::user(err.to_string()))?;
+    sync_request(ed, view, &mut req);
+    provider.insert_common(cx, &req, &common)?;
+
+    // A shell completion may need a choice to tell whether the rest of
+    // the filename matches. Without an edit, catch_up won't show the list.
     let ed = cx.editor();
     ed.flush(req.buffer);
-    if let Some(v) = ed.views.get_mut(view) {
-        let primary = v.sels.primary_index();
-        v.sels.set(primary, ned_text::Selection::at(end));
-    }
-    Ok(true)
+    Ok(point(ed, view, req.buffer) != Some(req.pos)
+        || ed
+            .buffers
+            .get(req.buffer)
+            .is_none_or(|b| b.version() != req.version))
 }
 
 fn common_prefix<'a>(mut texts: impl Iterator<Item = &'a str>, fold: bool) -> String {
@@ -1757,25 +1927,92 @@ fn common_prefix<'a>(mut texts: impl Iterator<Item = &'a str>, fold: bool) -> St
 
 /// This space splits filter components without ending symbol completion.
 fn insert_separator(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
+    // A moved head must not turn intervening text into part of the prefix.
+    catch_up(cx);
     let ed = cx.editor();
-    let Some(c) = state(ed).current.as_mut().filter(|c| c.view == inv.view) else {
-        return Err(CmdError::user("No completion here"));
-    };
-    c.separator = true;
-    let buffer = c.buffer;
-    let ed = cx.editor();
-    ed.flush(buffer);
-    let at = point(ed, inv.view, buffer).ok_or_else(|| CmdError::user("No window"))?;
-    cx.edit(buffer)
-        .and_then(|mut tx| tx.insert(at, " "))
-        .map_err(|err| CmdError::user(err.to_string()))?;
-    let ed = cx.editor();
-    ed.flush(buffer);
-    if let Some(v) = ed.views.get_mut(inv.view) {
-        let primary = v.sels.primary_index();
-        v.sels.set(primary, ned_text::Selection::at(at + 1));
+    ed.flush(inv.buffer);
+    let view = ed
+        .views
+        .get(inv.view)
+        .filter(|v| v.buffer == inv.buffer)
+        .ok_or(CmdError::Cancelled)?;
+    let primary = view.sels.primary_index();
+    let mut heads: Vec<_> = view.sels.as_slice().iter().map(|s| s.head).collect();
+
+    let c = ed
+        .ext
+        .get::<State>()
+        .and_then(|s| s.current.as_ref())
+        .filter(|c| c.view == inv.view)
+        .ok_or_else(|| CmdError::user("No completion here"))?;
+    let part = c
+        .parts
+        .get(c.shown.as_ref().map_or(0, |shown| shown.part))
+        .ok_or(CmdError::Cancelled)?;
+    let req = part.req.clone();
+
+    if c.separator.is_none() {
+        // Two filters in one word would split the query or suffix. Prefer
+        // the primary head, then a head with the same prefix (a wider
+        // server edit may require it), otherwise the first head.
+        let text = ed.buffers.get(inv.buffer).ok_or(CmdError::Cancelled)?.text();
+        let prefix = text
+            .get_slice(req.prefix.clone())
+            .ok_or(CmdError::Cancelled)?
+            .to_cow();
+        let mut first = 0;
+        for i in 1..heads.len() {
+            let pos = heads[i];
+            if let Some(field) = part.provider.filter_bounds(ed, inv.buffer, pos)
+                && field.start <= heads[i - 1]
+            {
+                if i == primary
+                    || (!(first..i).contains(&primary)
+                        && field.len() == prefix.len()
+                        && text.get_slice(field).is_some_and(|s| s.to_cow() == prefix))
+                {
+                    heads[first..i].fill(pos);
+                } else {
+                    heads[i] = heads[first];
+                }
+            } else {
+                first = i;
+            }
+        }
+
+        let b = ed.buffers.get_mut(inv.buffer).ok_or(CmdError::Cancelled)?;
+        let mut shared = Vec::new();
+        let separators = Separators {
+            primary,
+            generation: view.sels.generation(),
+            fields: heads
+                .iter()
+                .zip(view.sels.as_slice())
+                .map(|(&pos, cursor)| {
+                    let anchors = &mut b.derived().anchors;
+                    let field = anchors.hold(pos, Gravity::Left)..anchors.hold(pos, Gravity::Right);
+                    if cursor.head != pos {
+                        shared.push((field.end.id(), anchors.hold(cursor.head, Gravity::Left)));
+                    }
+                    field
+                })
+                .collect(),
+            shared,
+        };
+        state(ed).current.as_mut().ok_or(CmdError::Cancelled)?.separator = Some(separators);
     }
-    Ok(())
+
+    super::apply_completions(
+        cx,
+        &req,
+        heads.iter().enumerate().map(|(i, &pos)| {
+            // An empty insertion moves the remaining cursors to the same
+            // end without adding another space or changing the undo snapshot.
+            let space = if i > 0 && heads[i - 1] == pos { "" } else { " " };
+            (i, pos..pos, space, 0)
+        }),
+    )
+    .map(drop)
 }
 
 fn quit(cx: &mut Cx<'_>, _inv: &Invocation, _args: &Args) -> CmdResult {
@@ -1795,14 +2032,16 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let popup = CommandDef::at(
         StaticPlace::States(&["completion-popup"]),
         "completion.accept",
-        "In the completion popup (`complete.at_point`): insert the current candidate.",
+        "In the completion popup (`complete.at_point`), insert the chosen candidate at matching \
+         cursors. `completion.keys` controls when Tab and Return accept a candidate.",
         Handler::Async(accept_command),
     );
     reg.command(popup.with_flags(CmdFlags::KEEP_SELECTION))?;
     let inline = CommandDef::at(
         StaticPlace::States(&["completion-inline"]),
         "completion.inline_accept",
-        "While an inline suggestion shows (`completion.auto = \"inline\"`): insert it.",
+        "Apply the primary cursor's inline suggestion to each matching prefix. Works with \
+         `completion.auto` set to `\"inline\"` or `\"inline_unique\"`.",
         Handler::Async(inline_accept),
     );
     reg.command(inline.with_flags(CmdFlags::KEEP_SELECTION))?;
@@ -1816,8 +2055,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "completion.insert_separator",
             StaticPlace::States(&["completion-popup"]),
-            "In the completion popup (`complete.at_point`): insert a space that starts another part of \
-             the completion's pattern, the parts matching in any order.",
+            "In the completion popup (`complete.at_point`), insert a space to start another filter \
+             word. Words match in any order. Accepting a candidate removes the extra filter text \
+             even at cursors that did not match.",
             insert_separator,
         ),
         (
@@ -1907,6 +2147,10 @@ mod tests {
                     version,
                     pos,
                     prefix: 0..pos,
+                    cursors: (ed.views[view].sels.generation(), ed.views[view].sels.writes()),
+                    filter_len: 0,
+                    filters: Arc::default(),
+                    whole_path: false,
                     manual: true,
                     cancel: cancel.child(),
                     incomplete: Default::default(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Git scenarios use real processes and wall-clock waits. Isolate configuration, identities
 //! and dates so fixtures produce the same commits on every machine.
@@ -117,8 +117,10 @@ pub fn call(h: &mut Harness, call: &str, args: Vec<Value>) -> Result<Value, Stri
         }
         "open" => open(h, &args),
         "refresh" => with_repo(h, &args, |repo, _| {
-            // After a second behind a write, refresh can return the current generation and stay pending.
-            let snapshot = block_on(h, repo.refreshed(Scopes::all()))?.map_err(|err| err.to_string())?;
+            // A pending index.lock removal needs the watch debounce timer to fire
+            // before Git can answer, even when the test requests an explicit refresh.
+            let refresh = h.with_running_clock(repo.refreshed(Scopes::all()));
+            let snapshot = block_on(h, refresh)?.map_err(|err| err.to_string())?;
             Ok(Value::Int(count(snapshot.generation.0)))
         }),
         "status" => with_repo(h, &args, |repo, _| {
@@ -139,7 +141,10 @@ pub fn call(h: &mut Harness, call: &str, args: Vec<Value>) -> Result<Value, Stri
             } else {
                 WriteOp::unstage(&paths, repo.snapshot().head.unborn)
             };
-            let outcome = block_on(h, repo.write(op))?.map_err(|err| err.to_string())?;
+            // A contended lock must exhaust Git's retries before the fixture
+            // returns. Otherwise a timed-out write could run after unlock.
+            let outcome =
+                block_on(h, h.with_running_clock(repo.write(op)))?.map_err(|err| err.to_string())?;
             Ok(Value::Int(count(outcome.write)))
         }),
         "wait_idle" => with_repo(h, &args, |repo, rest| {
@@ -229,7 +234,10 @@ fn wait(h: &mut Harness, limit: Duration) -> Result<Value, String> {
                 .all(|repo| idle_within(h, repo.is_idle(), left.saturating_sub(start.elapsed())));
             let settled = h
                 .core()
-                .read(|r| ned_git_ui::sections::settled(r.editor()))
+                .read(|r| {
+                    ned_git_ui::sections::settled(r.editor())
+                        && ned_agents::review::buffer::checkpoints_idle(r.editor())
+                })
                 .unwrap_or(false);
             calm = if idle && settled { calm + 1 } else { 0 };
             calm == 2
@@ -445,13 +453,13 @@ pub fn fixture_step(h: &Harness, dir: &Path, args: &[&str]) -> Result<(), String
 }
 
 fn run_git(h: &Harness, dir: &Path, args: &[&str]) -> Result<Finished, String> {
-    let spec = job_spec(
-        "git".into(),
-        args.iter().map(OsString::from).collect(),
-        ChildContext::Git,
-        Vec::new(),
-        dir,
-    );
+    // A status poll must not take the index lock while the command under
+    // test is updating it (for example, during stash cleanup).
+    let mut argv: Vec<_> = args.iter().map(OsString::from).collect();
+    if args.first() == Some(&"status") {
+        argv.insert(0, "--no-optional-locks".into());
+    }
+    let spec = job_spec("git".into(), argv, ChildContext::Git, Vec::new(), dir);
     let _permit = fixture_slot(h)?;
     run_job(h, spec).map_err(|err| format!("git {args:?}: {err}"))
 }

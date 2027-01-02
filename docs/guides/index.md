@@ -1,18 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Guides
 
-Use `\[help.search]` to find commands, options and examples. Choose *Guides* to search these pages.
-Click a name below to open its guide.
+Open a file with `\[file.find]`. With the default Emacs keys, you can start typing immediately.
+Save with `\[file.save]`. To cancel a prompt, press `\<prompt>\[prompt.abort]`.
 
-Open a file with `\[file.find]`. With the default Emacs keys you can type right away.
-Save with `\[file.save]` and cancel a prompt with `\<prompt>\[prompt.abort]`.
+Use `\[command.execute]` to run a command by name or `\[help.search]` to look up a command,
+setting or example. The shortcuts shown here follow your key bindings.
 
-Run a command by name with `\[command.execute]`. In ned the guides show your own keys.
-
-In the source files, `\[name of a command]` stands for the key that runs the command.
-A name in `\<angle brackets>` before it tells you where that key works.
+Choose a guide below to open it.
 
 ## Get started
 

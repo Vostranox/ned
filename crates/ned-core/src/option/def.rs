@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -46,6 +46,15 @@ pub enum OptType {
 }
 
 impl OptType {
+    /// The element type of a list accepted by the Lua append and remove helpers.
+    pub fn list_item(&self) -> Option<&Self> {
+        match self {
+            Self::List(item) => Some(item),
+            Self::Optional(inner) => inner.list_item(),
+            _ => None,
+        }
+    }
+
     /// The mode names in a value of this type.
     pub fn mode_names<'v>(&self, v: &'v Value, into: &mut Vec<&'v str>) {
         match (self, v) {
@@ -373,6 +382,20 @@ pub struct OptionDef {
 }
 
 impl OptionDef {
+    /// Keep all known names in the registry for portable configurations,
+    /// but offer only choices this build can apply.
+    pub fn selectable_type(&self) -> OptType {
+        if &*self.name == crate::view::frame::RENDER_BACKEND.name {
+            let names = std::iter::once(AUTO)
+                .chain(ned_platform::gpu::BACKENDS.iter().copied())
+                .map(Arc::from)
+                .collect();
+            OptType::Enum(names)
+        } else {
+            self.ty.clone()
+        }
+    }
+
     pub fn normalize(&self, value: Value) -> Value {
         let mut value = self.ty.normalize(value);
         if self.flags.contains(OptFlags::CLAMP_MIN)

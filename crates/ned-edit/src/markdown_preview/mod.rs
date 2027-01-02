@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Live, read-only Markdown preview beside the source buffer.
 
@@ -75,6 +75,7 @@ const STRIKE: &str = "markdown-preview-strike";
 const CODE: &str = "markdown-preview-code";
 const CODE_BLOCK: &str = "markdown-preview-code-block";
 const LABEL: &str = "markdown-preview-label";
+const COPY: &str = "markdown-preview-copy";
 const LINK: &str = "markdown-preview-link";
 const IMAGE: &str = "markdown-preview-image";
 const QUOTE: &str = "markdown-preview-quote";
@@ -90,25 +91,26 @@ const HTML: &str = "markdown-preview-html";
 /// Foreground and background palette keys, or `None` for a face supplied by `built_face`.
 type FaceRow = (&'static str, Option<(Option<&'static str>, Option<&'static str>)>);
 
-const FACES: [FaceRow; 18] = [
+const FACES: [FaceRow; 19] = [
     (TEXT, None),
     (BOLD, None),
     (ITALIC, None),
     (STRIKE, None),
-    (CODE, Some((Some("quartz1"), Some("bg1")))),
+    (CODE, Some((Some("cyan"), Some("bg-alt")))),
     (CODE_BLOCK, None),
-    (LABEL, Some((Some("quartz0"), None))),
+    (LABEL, Some((Some("fg-dim"), None))),
+    (COPY, None),
     (LINK, None),
     (IMAGE, None),
-    (QUOTE, Some((Some("quartz1"), None))),
-    (QUOTE_BAR, Some((Some("niagara1"), None))),
-    (BULLET, Some((Some("quartz1"), None))),
-    (TASK, Some((Some("niagara2"), None))),
+    (QUOTE, Some((Some("cyan"), None))),
+    (QUOTE_BAR, Some((Some("bg-accent-half"), None))),
+    (BULLET, Some((Some("cyan"), None))),
+    (TASK, Some((Some("accent"), None))),
     (TASK_DONE, Some((Some("green"), None))),
-    (RULE, Some((Some("bg3"), None))),
-    (TABLE, Some((Some("bg3"), None))),
+    (RULE, Some((Some("bg-strong"), None))),
+    (TABLE, Some((Some("bg-strong"), None))),
     (TABLE_HEADER, None),
-    (HTML, Some((Some("quartz0"), None))),
+    (HTML, Some((Some("fg-dim"), None))),
 ];
 
 /// Percent of text size, in steps of 10 percentage points.
@@ -129,6 +131,10 @@ pub fn look(ed: &mut Editor) -> Look {
     };
     let heading_prose = headings.map(&mut prose_of);
     let text_prose = prose_of(text);
+    let copy = ed.reg.faces.id(COPY).and_then(|face| {
+        let (style, _) = face_style(ed, face)?;
+        Some((face, style.size_pct))
+    });
     let id = |name: &str| ed.reg.faces.id(name);
     Look {
         text,
@@ -145,6 +151,7 @@ pub fn look(ed: &mut Editor) -> Look {
         code: id(CODE),
         block: id(CODE_BLOCK),
         label: id(LABEL),
+        copy,
         link: id(LINK),
         image: id(IMAGE),
         quote: id(QUOTE),
@@ -171,11 +178,15 @@ fn built_face(ed: &mut Editor, name: &str) -> FaceSpec {
         },
         STRIKE => FaceSpec {
             strike: Some(ColorRef::Palette(Arc::from(FOREGROUND))),
-            ..palette_face(Some("quartz1"), None)
+            ..palette_face(Some("cyan"), None)
         },
         CODE_BLOCK => FaceSpec {
             extend: Some(true),
-            ..palette_face(None, Some("bg0-5"))
+            ..palette_face(None, Some("bg-subtle"))
+        },
+        COPY => FaceSpec {
+            height: Some(Height::Relative(120)),
+            ..palette_face(Some("accent"), None)
         },
         LINK => FaceSpec {
             inherit: smallvec::smallvec![ensure_face(ed, "link")],
@@ -191,7 +202,7 @@ fn built_face(ed: &mut Editor, name: &str) -> FaceSpec {
                 kind: UnderlineKind::Line,
                 color: None,
             }),
-            ..palette_face(Some("wisteria"), None)
+            ..palette_face(Some("magenta"), None)
         },
         _ => FaceSpec::default(),
     }

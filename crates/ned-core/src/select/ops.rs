@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Region and cursor rules around commands. Edits deactivate the region unless the
 //! command has `KEEP_SELECTION`. After commands and clicks, move heads out of hidden text.
@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ned_base::{BufferId, CancelToken, ColumnUnit, CommandId, InvocationId, Pos, Version, ViewId};
+use ned_lang::syntax::CharCursor;
 use ned_layout::{Doc, StoreDecor};
 use ned_text::{ChangeSet, Gravity, RegionState, SelSnapshot, Selection, SelectionSet, SpanTree, Text};
 use smallvec::SmallVec;
@@ -57,6 +58,49 @@ pub fn active_region(sels: &SelectionSet, s: &Selection) -> Option<Range<Pos>> {
         return None;
     }
     s.range().filter(|r| !r.is_empty())
+}
+
+/// A command that reads the prefix at point must see the same position
+/// where typing would insert. Keep coincident marks and heads together.
+pub fn align_insertion_heads(text: &Text, sels: &mut SelectionSet) {
+    let chars = CharCursor::new(text);
+    if sels.as_slice().iter().any(|s| chars.snap(s.head) != s.head) {
+        sels.update(|_, s| {
+            let at = chars.snap(s.head);
+            if s.mark == Some(s.head) {
+                s.mark = Some(at);
+            }
+            s.head = at;
+        });
+    }
+}
+
+/// A point between CR and LF belongs before the whole break.
+/// Resolve insertions before deleting any regions. A deletion can itself bring a CR and LF together.
+pub fn insertion_ranges<'a>(
+    text: &'a Text,
+    sels: &'a SelectionSet,
+    replaces: bool,
+) -> impl Iterator<Item = Range<Pos>> + 'a {
+    let chars = CharCursor::new(text);
+    let mut region_end = 0;
+    sels.as_slice().iter().map(move |s| {
+        if replaces && let Some(range) = active_region(sels, s) {
+            region_end = range.end;
+            return range;
+        }
+        // A preceding region may already include the CR.
+        let at = chars.snap(s.head).max(region_end);
+        at..at
+    })
+}
+
+/// Commands taking one region prefer the primary cursor, then the first with text.
+/// Callers that require an active mark must also check the region state.
+pub fn nonempty_region(sels: &SelectionSet) -> Option<(usize, Range<Pos>)> {
+    std::iter::once(sels.primary_index())
+        .chain(0..sels.len())
+        .find_map(|i| Some((i, sels.region(i).filter(|r| !r.is_empty())?)))
 }
 
 /// The range between mark and head, even when inactive (`edit.copy_region`, `edit.indent_region`).
@@ -121,10 +165,14 @@ pub fn exchange(cx: &mut Cx<'_>, inv: &Invocation) -> CmdResult {
     ed.flush(b);
     let sels = &ed.views[inv.view].sels;
     let (primary, block) = (*sels.primary(), sels.rect && sels.region.is_active());
-    let Some(mark) = primary.mark else {
+    if primary.mark.is_none() && (block || sels.as_slice().iter().all(|s| s.mark.is_none())) {
         return Err(CmdError::user(NO_MARK_SET));
-    };
-    if block && !inv.prefix.is_given() && diagonal_press(ed, inv) {
+    }
+    if block
+        && let Some(mark) = primary.mark
+        && !inv.prefix.is_given()
+        && diagonal_press(ed, inv)
+    {
         let tab = opt(ed, TAB_WIDTH, b, inv.view);
         let head = primary.head;
         let text = ed.buffers.get(b).map(|buffer| buffer.text().clone());
@@ -166,6 +214,41 @@ pub fn deactivate(ed: &mut Editor, view: ViewId) {
     if let Some(v) = ed.views.get_mut(view) {
         v.sels.set_region(RegionState::Inactive);
         v.sels.set_rect(false);
+    }
+}
+
+/// A point-based edit can cross another cursor's mark, but not its head or edit.
+pub struct SuspendedRegion {
+    state: RegionState,
+    rect: bool,
+}
+
+impl SuspendedRegion {
+    /// Save the active selections for undo before hiding marks from the
+    /// overlap check. Restore the region if the command does nothing.
+    pub fn for_heads(cx: &mut Cx<'_>, inv: &Invocation) -> Result<Option<Self>, CmdError> {
+        let ed = cx.editor();
+        if view::flushed_buffer_of(ed, inv.view)? != inv.buffer {
+            return Err(crate::edit::prepared::changed());
+        }
+        let sels = &ed.views[inv.view].sels;
+        if sels.len() == 1 || !sels.region.is_active() {
+            return Ok(None);
+        }
+        let saved = Self {
+            state: sels.region,
+            rect: sels.rect,
+        };
+        cx.edit(inv.buffer)
+            .map_err(|err| CmdError::user(err.to_string()))?;
+        deactivate(cx.editor(), inv.view);
+        Ok(Some(saved))
+    }
+
+    pub fn restore(self, ed: &mut Editor, view: ViewId) {
+        let sels = &mut ed.views[view].sels;
+        sels.set_region(self.state);
+        sels.set_rect(self.rect);
     }
 }
 
@@ -250,7 +333,8 @@ fn diagonal_press(ed: &mut Editor, inv: &Invocation) -> bool {
 pub enum Block {
     None,
     Cursors,
-    Replace(Vec<BlockEdit>),
+    /// Spaces retained on either side of each row. A zero-width block has no deletion.
+    Replace(Vec<Option<(usize, usize)>>),
     /// The block was deleted and the cursors wait at its left edge: the command is done.
     Deleted,
 }
@@ -324,20 +408,42 @@ pub(crate) struct BlockRows {
     edits: Vec<BlockEdit>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    All,
+    Delete,
+    Wrap,
+}
+
 impl BlockRows {
-    fn active(text: &Text, sels: &SelectionSet, tab: u32, delsel: DelSel) -> Self {
+    fn active(text: &Text, sels: &SelectionSet, tab: u32, reach: Reach) -> Self {
         let mut rows = Self::default();
         for (i, s) in sels.as_slice().iter().enumerate() {
             let edit = BlockEdit::of(text, s, tab);
+            let empty = edit.block.left == edit.block.right;
+            let first = rows.pieces.len();
+            let mut primary = None;
             for (row, piece) in edit.pieces(text).enumerate() {
-                if delsel == DelSel::Supersede && edit.block.left == edit.block.right && piece.short > 0 {
+                if (reach == Reach::Delete && empty && piece.short > 0)
+                    || (reach == Reach::Wrap && !empty && piece.range.is_empty())
+                {
                     continue;
                 }
-                if i == sels.primary_index() && row == edit.primary_index() {
-                    rows.primary = rows.pieces.len();
+                if row >= edit.primary_index() && primary.is_none() {
+                    primary = Some(rows.pieces.len());
                 }
                 rows.pieces.push(piece);
                 rows.edits.push(edit);
+            }
+            // Snapping past a tab can leave even a nonzero-width block with no text.
+            if reach == Reach::Wrap && rows.pieces.len() == first {
+                rows.pieces.extend(edit.pieces(text));
+                rows.edits.resize(rows.pieces.len(), edit);
+                primary = Some(first + edit.primary_index());
+            }
+            if i == sels.primary_index() {
+                // If the head's row was skipped, prefer the next eligible row in this block, then its last.
+                rows.primary = primary.unwrap_or_else(|| rows.pieces.len().saturating_sub(1));
             }
         }
         // Adjacent pairs of corners can share a row. Order and merge the actual spans.
@@ -347,14 +453,17 @@ impl BlockRows {
             .any(|w| w[0].range.end > w[1].range.start || w[0].range.start == w[1].range.start)
         {
             let mut order: Vec<_> = rows.pieces.iter().enumerate().collect();
-            order.sort_by_key(|(_, p)| p.range.start);
+            order.sort_by_key(|(i, p)| (p.range.start, rows.edits[*i].block.left));
             let mut sorted = Self::default();
             for (i, piece) in order {
                 if let (Some(last), Some(edit)) = (sorted.pieces.last_mut(), sorted.edits.last_mut())
-                    && (piece.range.start < last.range.end || piece.range.start == last.range.start)
+                    && last.overlaps(text, edit.block, piece, rows.edits[i].block.left, edit.tab)
                 {
                     edit.block.left = edit.block.left.min(rows.edits[i].block.left);
                     edit.block.right = edit.block.right.max(rows.edits[i].block.right);
+                    if reach == Reach::Wrap && i == rows.primary {
+                        edit.head_right = rows.edits[i].head_right;
+                    }
                     last.short = last.short.min(piece.short);
                     last.range.end = last.range.end.max(piece.range.end);
                 } else {
@@ -370,18 +479,64 @@ impl BlockRows {
         rows
     }
 
+    fn replacement(&self, text: &Text, i: usize) -> rect::Replacement {
+        self.pieces[i].replacement(text, self.edits.get(i).map(|e| (e.block, e.tab)))
+    }
+
+    fn selection(&self, i: usize, range: Range<Pos>) -> Selection {
+        let (head, mark) = if self.edits.get(i).is_some_and(|e| !e.head_right) {
+            (range.start, range.end)
+        } else {
+            (range.end, range.start)
+        };
+        Selection {
+            head,
+            mark: Some(mark),
+            goal: None,
+        }
+    }
+
+    fn place_cursors(&self, sels: &mut SelectionSet) {
+        let mut cursors: Vec<_> = self
+            .pieces
+            .iter()
+            .enumerate()
+            .map(|(i, piece)| self.selection(i, piece.range.clone()))
+            .collect();
+        separate_heads(&mut cursors);
+        sels.assign(&cursors, self.primary, sels.region, false);
+    }
+
+    pub(crate) fn replacements(&self, text: &Text) -> Result<Vec<rect::Replacement>, CmdError> {
+        let mut ranges: Vec<rect::Replacement> = Vec::with_capacity(self.pieces.len());
+        for i in 0..self.pieces.len() {
+            let mut row = self.replacement(text, i);
+            if let Some(prev) = ranges.last_mut()
+                && row.range.start < prev.range.end
+            {
+                // Two rectangles can split the same tab. Replace it once and keep only their gap.
+                let gap = self.edits[i]
+                    .block
+                    .left
+                    .checked_sub(self.edits[i - 1].block.right)
+                    .ok_or_else(|| CmdError::user("Cannot edit overlapping rectangles"))?;
+                prev.after = gap as usize;
+                row.range.start = prev.range.end;
+                row.before = 0;
+            }
+            ranges.push(row);
+        }
+        Ok(ranges)
+    }
+
     fn check_insert(&self, text: &Text, bytes: usize, cancel: &CancelToken) -> CmdResult {
         let mut remaining = crate::edit::MAX_REPEATED;
-        for (i, piece) in self.pieces.iter().enumerate() {
+        for i in 0..self.pieces.len() {
             cancel.check()?;
-            let mut extra = piece.short as usize;
-            if let Some(edit) = self.edits.get(i).filter(|e| e.block.left < e.block.right) {
-                let (left, right) = edit.block.tab_spaces(text, &piece.range, edit.tab);
-                extra += left + right;
-            }
+            let row = self.replacement(text, i);
             remaining = remaining
                 .checked_sub(bytes)
-                .and_then(|n| n.checked_sub(extra))
+                .and_then(|n| n.checked_sub(row.before + row.after))
                 .ok_or_else(rect::too_large)?;
         }
         Ok(())
@@ -420,11 +575,16 @@ pub(crate) fn block_rows(ed: &Editor, view: ViewId, delsel: DelSel) -> Option<Bl
     let sels = &v.sels;
     if sels.rect && sels.region.is_active() {
         let text = ed.buffers.get(v.buffer)?.text();
+        let reach = if delsel == DelSel::Supersede {
+            Reach::Delete
+        } else {
+            Reach::All
+        };
         return Some(BlockRows::active(
             text,
             sels,
             opt(ed, TAB_WIDTH, v.buffer, view),
-            delsel,
+            reach,
         ));
     }
     if delsel == DelSel::Supersede {
@@ -462,7 +622,7 @@ pub fn check_block_insert(ed: &mut Editor, inv: &Invocation, row_bytes: usize) -
     Ok(rows.pieces.len())
 }
 
-/// Keep the primary cursor on the head's line and each head on its original side.
+/// Keep the primary cursor on the head's line and distinct heads on their original sides.
 pub fn block_to_cursors(cx: &mut Cx<'_>, inv: &Invocation, delsel: DelSel) -> Result<Block, CmdError> {
     let ed = cx.editor();
     let Ok(b) = view::flushed_buffer_of(ed, inv.view) else {
@@ -491,60 +651,76 @@ pub fn block_to_cursors(cx: &mut Cx<'_>, inv: &Invocation, delsel: DelSel) -> Re
     } else {
         rows.check_insert(&text, 0, &inv.cancel)?;
     }
+    let ranges = rows.replacements(&text)?;
     ed.ext.remove::<WaitingEdge>();
     let mut pad = ChangeSet::builder(text.len());
     let mut shift = 0;
     let mut cursors = Vec::with_capacity(rows.pieces.len());
-    for (i, piece) in rows.pieces.iter().enumerate() {
+    for (i, (piece, row)) in rows.pieces.iter().zip(&ranges).enumerate() {
         if piece.short > 0 && delsel != DelSel::Supersede {
             pad.insert(piece.range.start, &" ".repeat(piece.short as usize));
             shift += piece.short as usize;
         }
-        let (start, end) = (piece.range.start + shift, piece.range.end + shift);
-        let (head, mark) = if rows.edits.get(i).is_some_and(|e| !e.head_right) {
-            (start, end)
-        } else {
-            (end, start)
-        };
-        cursors.push(Selection {
-            head,
-            mark: Some(mark),
-            goal: None,
-        });
+        cursors.push(rows.selection(i, row.range.start + shift..row.range.end + shift));
     }
+    separate_heads(&mut cursors);
     crate::kill::apply_rect(cx, b, &pad.build())?;
     let ed = cx.editor();
     ed.flush(b);
     let sels = &mut ed.views[inv.view].sels;
     let places = sels.assign(&cursors, rows.primary, sels.region, false);
     if delsel != DelSel::Yank && rows.edits.iter().any(|e| e.block.left < e.block.right) {
-        let mut edits = vec![rows.edits[0]; sels.len()];
-        for (at, edit) in places.into_iter().zip(rows.edits) {
-            edits[at] = edit;
+        let mut edits = vec![None; sels.len()];
+        for (i, at) in places.into_iter().enumerate() {
+            let block = rows.edits[i].block;
+            if block.left < block.right {
+                let row = &ranges[i];
+                edits[at] = Some((row.before - rows.pieces[i].short as usize, row.after));
+            }
         }
         return Ok(Block::Replace(edits));
     }
     Ok(Block::Cursors)
 }
 
-/// Check the selection before a worker computes display columns and walks rectangle rows.
-pub fn checked_selections<'a>(ed: &'a mut Editor, inv: &Invocation) -> Result<&'a SelectionSet, CmdError> {
+/// Equal heads would coalesce even though the ranges only touch.
+fn separate_heads(cursors: &mut [Selection]) {
+    for i in (1..cursors.len()).rev() {
+        let right = cursors[i].head;
+        let left = &mut cursors[i - 1];
+        if left.head == right
+            && let Some(mark) = &mut left.mark
+        {
+            std::mem::swap(&mut left.head, mark);
+        }
+    }
+}
+
+/// Validate selections for a command that can handle several active rectangles.
+pub fn checked_rectangles<'a>(ed: &'a mut Editor, inv: &Invocation) -> Result<&'a SelectionSet, CmdError> {
     if view::flushed_buffer_of(ed, inv.view)? != inv.buffer {
         return Err(crate::edit::prepared::changed());
     }
     let sels = &ed.views[inv.view].sels;
     if sels.rect && sels.region.is_active() {
-        if sels.len() != 1 {
-            return Err(CmdError::user("This command requires a single cursor"));
-        }
         if let Some(refusal) = view::rows::rectangle_refusal(ed, inv.view) {
             return Err(CmdError::user(refusal));
         }
-        if ed.views[inv.view].sels.primary().mark.is_none() {
+        let sels = &ed.views[inv.view].sels;
+        if sels.len() == 1 && sels.primary().mark.is_none() {
             return Err(CmdError::user(NO_MARK));
         }
     }
     Ok(&ed.views[inv.view].sels)
+}
+
+/// Check the selection before a worker computes display columns and walks rectangle rows.
+pub fn checked_selections<'a>(ed: &'a mut Editor, inv: &Invocation) -> Result<&'a SelectionSet, CmdError> {
+    let sels = checked_rectangles(ed, inv)?;
+    if sels.rect && sels.region.is_active() && sels.len() != 1 {
+        return Err(CmdError::user("This command requires a single cursor"));
+    }
+    Ok(sels)
 }
 
 /// Inspect the active rectangle without consuming it or a pending insertion edge.
@@ -553,34 +729,48 @@ pub fn selected_block(ed: &mut Editor, inv: &Invocation) -> Result<Option<BlockE
     Ok(active_block(ed, inv.view))
 }
 
-/// Row selections for transformations that never pad short lines.
-pub fn block_selections(ed: &mut Editor, inv: &Invocation) -> Result<Option<SelectionSet>, CmdError> {
-    let Some(edit) = selected_block(ed, inv)? else {
-        return Ok(None);
+fn selected_rows(ed: &mut Editor, inv: &Invocation, reach: Reach) -> Result<Option<BlockRows>, CmdError> {
+    let sels = if reach == Reach::Wrap {
+        checked_rectangles(ed, inv)?
+    } else {
+        checked_selections(ed, inv)?
     };
+    if !sels.rect || !sels.region.is_active() {
+        return Ok(None);
+    }
     let buffer = ed
         .buffers
         .get(inv.buffer)
         .ok_or_else(crate::edit::prepared::changed)?;
+    let tab = opt(ed, TAB_WIDTH, inv.buffer, inv.view);
+    Ok(Some(BlockRows::active(
+        buffer.text(),
+        &ed.views[inv.view].sels,
+        tab,
+        reach,
+    )))
+}
+
+/// Row selections for transformations that never pad short lines.
+pub fn block_selections(ed: &mut Editor, inv: &Invocation) -> Result<Option<SelectionSet>, CmdError> {
+    let Some(block) = selected_rows(ed, inv, Reach::All)? else {
+        return Ok(None);
+    };
     let mut rows = ed.views[inv.view].sels.clone();
-    place_cursors(&mut rows, buffer.text(), edit, Reach::All);
+    block.place_cursors(&mut rows);
     Ok(Some(rows))
 }
 
 /// A skipped row must not leave a cursor that the next command would edit.
 /// At zero width every row takes an empty pair.
-pub fn select_wrap_rows(ed: &mut Editor, inv: &Invocation) -> Result<bool, CmdError> {
-    let Some(edit) = selected_block(ed, inv)? else {
+pub fn select_wrap_rows(cx: &mut Cx<'_>, inv: &Invocation) -> Result<bool, CmdError> {
+    let Some(block) = selected_rows(cx.editor(), inv, Reach::Wrap)? else {
         return Ok(false);
     };
-    let buffer = ed
-        .buffers
-        .get(inv.buffer)
-        .ok_or_else(crate::edit::prepared::changed)?;
-    let rows = &mut ed.views[inv.view].sels;
-    if edit.block.left == edit.block.right || !place_cursors(rows, buffer.text(), edit, Reach::Nonempty) {
-        place_cursors(rows, buffer.text(), edit, Reach::All);
-    }
+    // Undo and rollback need the original corners, including skipped rows.
+    cx.edit(inv.buffer)
+        .map_err(|err| CmdError::user(err.to_string()))?;
+    block.place_cursors(&mut cx.editor().views[inv.view].sels);
     Ok(true)
 }
 
@@ -615,62 +805,6 @@ fn block_text(ed: &mut Editor, b: BufferId) -> Result<ned_text::Text, CmdError> 
         .get(b)
         .map(|buffer| buffer.text().clone())
         .ok_or_else(|| CmdError::user(view::WINDOW_CLOSED))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reach {
-    All,
-    Nonempty,
-}
-
-/// Prefer the head's line for the primary cursor, then the next eligible line or the last cursor.
-/// If no line qualifies, leave the original selections intact.
-fn place_cursors(sels: &mut SelectionSet, text: &Text, edit: BlockEdit, reach: Reach) -> bool {
-    let BlockEdit {
-        block,
-        tab,
-        head_line,
-        head_right,
-    } = edit;
-    let mut primary = None;
-    let cursors: Vec<Selection> = (block.top..)
-        .zip(rect::pieces(text, block, tab))
-        .filter(|(_, piece)| match reach {
-            Reach::All => true,
-            Reach::Nonempty => !piece.range.is_empty(),
-        })
-        .enumerate()
-        .map(|(i, (line, piece))| {
-            if line >= head_line && primary.is_none() {
-                primary = Some(i);
-            }
-            let (head, mark) = if head_right {
-                (piece.range.end, piece.range.start)
-            } else {
-                (piece.range.start, piece.range.end)
-            };
-            Selection {
-                head,
-                mark: Some(mark),
-                goal: None,
-            }
-        })
-        .collect();
-    if cursors.is_empty() {
-        return false;
-    }
-    let last = cursors.len() - 1;
-    sels.set_rect(false);
-    for i in (0..sels.len()).rev() {
-        sels.remove(i);
-    }
-    let mut cursors = cursors.into_iter();
-    if let Some(first) = cursors.next() {
-        sels.set(0, first);
-    }
-    sels.extend(cursors);
-    sels.set_primary(primary.unwrap_or(last));
-    true
 }
 
 /// Return whether the body should run. Only `Supersede` skips it after a deletion.

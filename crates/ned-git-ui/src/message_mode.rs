@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `git-commit-message` handles `COMMIT_EDITMSG`, `MERGE_MSG`, `TAG_EDITMSG` and other git message files.
 //! The mode takes precedence over `gitcommit` but inherits its syntax.
@@ -809,12 +809,12 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         None => reg.face(name, spec),
     };
     let faces = MessageFaces {
-        summary: face("git-commit-summary", fg("fg0")),
-        overlong: face("git-commit-overlong-summary", fg("quartz1")),
+        summary: face("git-commit-summary", fg("fg")),
+        overlong: face("git-commit-overlong-summary", fg("cyan")),
         second_line: face("git-commit-nonempty-second-line", fg("red")),
         trailer_token: face("git-commit-trailer-token", fg("yellow")),
         trailer_value: face("git-commit-trailer-value", fg("green")),
-        comment: face("git-commit-comment", fg("quartz0")),
+        comment: face("git-commit-comment", fg("fg-dim")),
     };
     reg.extension(faces);
     ned_core::decor::namespace(reg.editor(), NAMESPACE);
@@ -866,13 +866,14 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let sync: [(&str, &str, SyncRun); 2] = [
         (
             "git.commit_previous_message",
-            "In a commit message (`git.commit`): put the previous message of the ring in place of the \
-             message.",
+            "In a commit message (`git.commit`), recall an older message. Use `git.commit_next_message` \
+             to return to your draft.",
             previous_message,
         ),
         (
             "git.commit_next_message",
-            "In a commit message (`git.commit`): put the next message of the ring in place of the message.",
+            "After `git.commit_previous_message`, recall a newer message. Going past the newest message \
+             restores the draft you were editing before you started recalling messages.",
             next_message,
         ),
     ];

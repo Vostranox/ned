@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The line edits are ported from GNU Emacs's lisp/rect.el and `move-to-column` in src/indent.c
 //! (Emacs 32.0.50, GPL-3.0-or-later; docs/legal/THIRD_PARTY.d/editor-ports.md).
@@ -36,17 +36,47 @@ pub struct Piece {
     pub short: u32,
 }
 
-pub fn pieces(text: &Text, rect: Rect, tab: u32) -> impl Iterator<Item = Piece> + '_ {
-    let unit = ColumnUnit::Display { tab };
-    (rect.top..=rect.bottom).map(move |line| {
-        let start = text.from_line_col(line, rect.left, unit);
-        let end = text.from_line_col(line, rect.right, unit);
-        let reached = text.to_line_col(start, unit).1;
-        Piece {
-            range: start..end,
-            short: rect.left.saturating_sub(reached),
+/// Replace whole bytes, retaining the columns outside the selection as spaces.
+#[derive(Clone, Debug, Default)]
+pub struct Replacement {
+    pub range: Range<Pos>,
+    pub before: usize,
+    pub after: usize,
+}
+
+impl Piece {
+    pub(super) fn overlaps(&self, text: &Text, rect: Rect, next: &Self, left: u32, tab: u32) -> bool {
+        next.range.start < self.range.end
+            || next.range.start == self.range.start
+                // A partial tab can snap to the start of the next, separate selection.
+                && (rect.right > left || self.replacement(text, Some((rect, tab))).range.is_empty())
+    }
+
+    pub(super) fn replacement(&self, text: &Text, block: Option<(Rect, u32)>) -> Replacement {
+        let (left, right) = block
+            .filter(|(block, _)| block.left < block.right)
+            .map_or((0, 0), |(block, tab)| block.tab_spaces(text, &self.range, tab));
+        Replacement {
+            range: self.range.start - usize::from(left > 0)..self.range.end,
+            before: self.short as usize + left,
+            after: right,
         }
-    })
+    }
+}
+
+fn piece(text: &Text, rect: Rect, line: u32, tab: u32) -> Piece {
+    let unit = ColumnUnit::Display { tab };
+    let start = text.from_line_col(line, rect.left, unit);
+    let end = text.from_line_col(line, rect.right, unit);
+    let reached = text.to_line_col(start, unit).1;
+    Piece {
+        range: start..end,
+        short: rect.left.saturating_sub(reached),
+    }
+}
+
+pub fn pieces(text: &Text, rect: Rect, tab: u32) -> impl Iterator<Item = Piece> + '_ {
+    (rect.top..=rect.bottom).map(move |line| piece(text, rect, line, tab))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -262,6 +292,34 @@ pub(crate) struct Edited {
     pub edges: super::ops::BlockRows,
 }
 
+/// Share the paste targets' order and overlap rule. A merged span is
+/// handled at its leftmost block when cutting from right to left.
+fn row_parts(
+    text: &Text,
+    blocks: &[Rect],
+    group: &[(u32, usize)],
+    tab: u32,
+) -> smallvec::SmallVec<[(usize, Rect); 1]> {
+    let mut parts = smallvec::SmallVec::<[(usize, Rect); 1]>::new();
+    for (k, &(row, i)) in group.iter().enumerate() {
+        let block = blocks[i];
+        if let Some((_, last)) = parts.last_mut()
+            && piece(text, *last, row, tab).overlaps(
+                text,
+                *last,
+                &piece(text, block, row, tab),
+                block.left,
+                tab,
+            )
+        {
+            last.right = last.right.max(block.right);
+        } else {
+            parts.push((k, block));
+        }
+    }
+    parts
+}
+
 /// Corners and row numbers belong to the input. On a shared line the rightmost edit
 /// goes first, so it cannot change the display columns used by its neighbours.
 pub(crate) fn edit(
@@ -293,7 +351,7 @@ pub(crate) fn edit(
         }
     }
     rows.sort_unstable_by_key(|&(row, i)| (row, blocks[i].left, i));
-    let mut removed = vec![Vec::new(); selections.sels.len()];
+    let mut removed = Vec::new();
     let mut remaining = MAX_REPEATED;
     let mut cursors = super::ops::BlockRows::default();
     let mut builder = ChangeSet::builder(text.len());
@@ -317,17 +375,24 @@ pub(crate) fn edit(
                 line.markers[k][MARK] = Some(mark - start);
             }
         }
+        let first_part = removed.len();
+        let mut parts = if kill {
+            row_parts(text, &blocks, group, tab)
+        } else {
+            smallvec::SmallVec::new()
+        };
         let mut right = u32::MAX;
         for (k, &(_, i)) in group.iter().enumerate().rev() {
             cancel.check()?;
             let mut rect = blocks[i];
             rect.right = rect.right.min(right);
             right = rect.left;
-            if kill {
-                let part = kill_line(&mut line, rect, tab, false);
+            if let Some(&(_, span)) = parts.last().filter(|(index, _)| *index == k) {
+                parts.pop();
+                let part = kill_line(&mut line, span, tab, false);
                 remaining = remaining.checked_sub(part.len()).ok_or_else(too_large)?;
-                removed[i].push(part);
-            } else {
+                removed.push(part);
+            } else if !kill {
                 edit_line(&mut line, rect, indent, op);
             }
             if let Some(changes) = &mut shared {
@@ -351,6 +416,7 @@ pub(crate) fn edit(
                 line.markers[k][HEAD] = Some(line.cols.from_line_col(0, col, ColumnUnit::Char));
             }
         }
+        removed[first_part..].reverse();
         for (k, &(_, i)) in group.iter().enumerate() {
             let block = blocks[i];
             let s = &mut result[i];
@@ -398,7 +464,7 @@ pub(crate) fn edit(
     selections.rect = false;
     Ok(Edited {
         change,
-        killed: removed.into_iter().flatten().collect(),
+        killed: removed,
         edges: cursors,
     })
 }
@@ -555,12 +621,53 @@ pub fn copy_rows(
         &RectangleOp::Kill,
         cancel,
     )?;
+    let mut remaining = MAX_REPEATED;
     rect.rows(text, tab_width)
         .map(|row| {
             cancel.check()?;
+            remaining = remaining.checked_sub(row.len()).ok_or_else(too_large)?;
             Ok(row)
         })
         .collect()
+}
+
+/// Emit one clipboard part per paste destination, including when two
+/// rectangles meet in reverse column order on the same line.
+pub(crate) fn copy_blocks(
+    text: &Text,
+    ranges: &[Range<Pos>],
+    tab: u32,
+    cancel: &CancelToken,
+) -> Result<Vec<Arc<str>>, CmdError> {
+    if let [one] = ranges {
+        return copy_rows(text, one.start, one.end, tab, cancel);
+    }
+    let mut blocks = Vec::with_capacity(ranges.len());
+    let mut rows = Vec::new();
+    let indent = Indent {
+        tab_width: tab,
+        tabs: false,
+    };
+    for (i, range) in ranges.iter().enumerate() {
+        cancel.check()?;
+        let rect = Rect::of(text, range.start, range.end, tab);
+        rect.check_size(text, indent, &RectangleOp::Kill, cancel)?;
+        rows.extend((rect.top..=rect.bottom).map(|row| (row, i)));
+        blocks.push(rect);
+    }
+    rows.sort_unstable_by_key(|&(row, i)| (row, blocks[i].left, i));
+    let mut parts = Vec::with_capacity(rows.len());
+    let mut remaining = MAX_REPEATED;
+    for group in rows.chunk_by(|a, b| a.0 == b.0) {
+        cancel.check()?;
+        let line = Line::of(text, group[0].0, tab);
+        for (_, rect) in row_parts(text, &blocks, group, tab) {
+            let part = line.extract(rect);
+            remaining = remaining.checked_sub(part.len()).ok_or_else(too_large)?;
+            parts.push(part);
+        }
+    }
+    Ok(parts)
 }
 
 /// Yanking over a block inserts once at its upper-left corner, padding short lines.
@@ -573,6 +680,7 @@ pub(crate) fn clear_for_yank(
     let primary = *sels.primary();
     let mut builder = ChangeSet::builder(text.len());
     let mut at = primary.head;
+    let mut offset = 0;
     if sels.rect
         && let Some(mark) = primary.mark
     {
@@ -580,12 +688,14 @@ pub(crate) fn clear_for_yank(
         let mut remaining = MAX_REPEATED;
         for (i, piece) in pieces(text, block, tab).enumerate() {
             cancel.check()?;
+            let row = piece.replacement(text, Some((block, tab)));
             if i == 0 {
-                at = piece.range.start;
+                at = row.range.start;
+                offset = row.before;
             }
-            let short = piece.short as usize;
-            remaining = remaining.checked_sub(short).ok_or_else(too_large)?;
-            builder.replace(piece.range, &" ".repeat(short));
+            let spaces = row.before + row.after;
+            remaining = remaining.checked_sub(spaces).ok_or_else(too_large)?;
+            builder.replace(row.range, &" ".repeat(spaces));
         }
     } else {
         for selection in sels.as_slice() {
@@ -596,7 +706,7 @@ pub(crate) fn clear_for_yank(
         }
     }
     let change = builder.build();
-    let start = change.map(at, Assoc::Before);
+    let start = change.map(at, Assoc::Before) + offset;
     Ok((change, start))
 }
 
@@ -1105,6 +1215,19 @@ mod tests {
         let (edit, killed) = kill(&Text::from(source), 4, 10, 4, false);
         assert_eq!(after(source, &edit.change), "a def\nabgh\n");
         assert_eq!(killed, lines(&["  bc", "cdef"]));
+    }
+
+    #[test]
+    fn a_rectangle_paste_can_start_inside_a_tab() {
+        let t = TestCore::new();
+        t.update(|cx| {
+            let source = "\t99\nabcD\na";
+            let inv = select_block(cx, source, 1);
+            let sels = &cx.editor().views[inv.view].sels;
+            let (change, at) = clear_for_yank(&Text::from(source), sels, 4, &inv.cancel).unwrap();
+            assert_eq!(after(source, &change), " 99\na\na");
+            assert_eq!(at, 1, "paste after the retained first column");
+        });
     }
 
     #[test]

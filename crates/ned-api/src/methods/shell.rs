@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Shell access to buffers and the kill ring. Kills can contain passwords, so agents
 //! need permission to read or set them by default.
@@ -12,7 +12,7 @@ use ned_api_proto::methods::{
     BufferCreate, BufferCreateParams, BufferCreateResult, DirectoryGet, DirectoryResult, Empty, KillGet,
     KillNew, KillText,
 };
-use ned_base::{ErrorKind, FrameId, ModeId, WireId};
+use ned_base::{ErrorKind, FrameId, ModeId, ViewId, WireId};
 use ned_core::buffer::BufferSpec;
 use ned_core::clipboard;
 use ned_core::edit::open_tx::Origin;
@@ -36,7 +36,44 @@ struct NewBuffer {
     title: Option<String>,
     mode: Option<String>,
     dir: PathBuf,
-    window: Option<(FrameId, u64)>,
+    window: Option<PipeWindow>,
+}
+
+struct PipeWindow {
+    frame: FrameId,
+    attachment: u64,
+    parked: bool,
+}
+
+fn parked_workspace(ed: &Editor) -> Result<Option<FrameId>, RpcError> {
+    // Initial scratch text is unmodified. Only a stateful restart carries it
+    // to the first visible window, and an exit skips it during recovery.
+    if server::exiting(ed) {
+        return Err(refused(ErrorKind::Io, "The server is exiting"));
+    }
+    if ed.bare() {
+        return Err(refused(
+            ErrorKind::Io,
+            "A server without a display cannot keep piped text across a restart with -Q",
+        ));
+    }
+    Ok(server::display_missing(ed)
+        .and_then(|_| server::parked(ed))
+        .filter(|&f| server::quick_frame(ed) != Some(f) && ned_core::view::frame::own_class(ed, f).is_none()))
+}
+
+impl PipeWindow {
+    fn target(&self, ed: &Editor) -> Result<(FrameId, ViewId), RpcError> {
+        let available = if self.parked {
+            parked_workspace(ed)? == Some(self.frame) && ed.frames[self.frame].attachment == self.attachment
+        } else {
+            server::matches_attachment(ed, self.frame, self.attachment)
+        };
+        server::client_window(ed, self.frame)
+            .filter(|_| available)
+            .map(|view| (self.frame, view))
+            .ok_or_else(|| refused(ErrorKind::Io, "The window closed before the input arrived"))
+    }
 }
 
 fn major_mode(ed: &Editor, name: &str) -> Result<ModeId, RpcError> {
@@ -50,9 +87,9 @@ fn major_mode(ed: &Editor, name: &str) -> Result<ModeId, RpcError> {
 
 /// An attached frame can still fail to acquire a native window. Keep the input with
 /// the request until the same attachment can actually display it.
-async fn pipe_window(cx: &MethodCx, mode: Option<String>) -> Result<(FrameId, u64), RpcError> {
+async fn pipe_window(cx: &MethodCx, mode: Option<String>) -> Result<PipeWindow, RpcError> {
     let cancel = cx.cancel.clone();
-    let (frame, attachment, ready) = cx
+    let (window, ready) = cx
         .core
         .frame_request("ned-api pipe window", move |cx| {
             if cancel.is_cancelled() {
@@ -62,13 +99,23 @@ async fn pipe_window(cx: &MethodCx, mode: Option<String>) -> Result<(FrameId, u6
             if let Some(name) = mode {
                 major_mode(cx.editor(), &name)?;
             }
-            let frame = server::client_frame(cx).map_err(|why| refused(ErrorKind::Io, why.to_string()))?;
+            // A server started without a display can accept input in its parked
+            // workspace. A failed window creation must still reach the caller.
+            let (frame, parked) = match server::client_frame(cx) {
+                Ok(frame) => (frame, false),
+                Err(why) => {
+                    let frame = parked_workspace(cx.editor())?
+                        .ok_or_else(|| refused(ErrorKind::Io, why.to_string()))?;
+                    (frame, true)
+                }
+            };
             let ed = cx.editor();
-            Ok((
+            let window = PipeWindow {
                 frame,
-                ed.frames[frame].attachment,
-                server::wait_for_window(ed, frame),
-            ))
+                attachment: ed.frames[frame].attachment,
+                parked,
+            };
+            Ok((window, server::wait_for_window(ed, frame)))
         })
         .await
         .map_err(gone)??;
@@ -79,7 +126,7 @@ async fn pipe_window(cx: &MethodCx, mode: Option<String>) -> Result<(FrameId, u6
             .map_err(|_| refused(ErrorKind::Io, "Window creation ended"))?
             .map_err(|err| failure(&err))?;
     }
-    Ok((frame, attachment))
+    Ok(window)
 }
 
 fn create(cx: &mut Cx<'_>, new: NewBuffer, text: Text) -> Result<BufferCreateResult, RpcError> {
@@ -89,15 +136,7 @@ fn create(cx: &mut Cx<'_>, new: NewBuffer, text: Text) -> Result<BufferCreateRes
         None => detect::detect(ed, None, &text),
     };
     let title = new.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(STDIN);
-    let target = new
-        .window
-        .map(|(frame, attachment)| {
-            server::client_window(ed, frame)
-                .filter(|_| server::matches_attachment(ed, frame, attachment))
-                .map(|view| (frame, view))
-                .ok_or_else(|| refused(ErrorKind::Io, "The window closed before the input arrived"))
-        })
-        .transpose()?;
+    let target = new.window.map(|window| window.target(ed)).transpose()?;
     let dir = match target {
         Some((_, view)) if new.dir.as_os_str().is_empty() => ned_core::view::buffer_dir(ed, view),
         _ => new.dir,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Actions on an identified Live row. The actions menu and close confirmations retain the process
 //! generation they were opened for.
@@ -135,21 +135,43 @@ impl Action {
                 live::visit_in(cx, asker.frame, entry.buffer, within)
             })?,
             Self::Kill => {
-                let stop = entry.agent.is_some() && !core.read(|r| entry.exited(r.editor()))?;
-                if stop {
-                    if prompt::ask_about_buffer(core, asker, entry.buffer, hub::kill_question).await?
-                        != ArgValue::Bool(true)
-                    {
-                        return Ok(());
-                    }
-                } else if event::query(core, EventKind::BufferKillQuery, Some(entry.buffer), vec![])
-                    .await
-                    .is_err()
-                {
+                let activity = |ed: &Editor| ed.reg.hooks.term_router.as_ref()?.activity(ed, entry.buffer);
+                let (stop, panel_terminal, before) = core.read(|r| {
+                    let ed = r.editor();
+                    let stop = entry.agent.is_some() && !entry.exited(ed);
+                    let panel_terminal = entry.agent.is_none()
+                        && ed
+                            .views
+                            .get(source)
+                            .is_some_and(|v| Some(v.buffer) == live_panel::existing(ed))
+                        && picker(ed, asker.frame).is_none()
+                        && !ed
+                            .buffers
+                            .get(entry.buffer)
+                            .and_then(|b| live_rows::Saved::of(ed, b))
+                            .is_some_and(|s| s.agent);
+                    (stop, panel_terminal, activity(ed))
+                })?;
+                let approved = if stop {
+                    prompt::ask_about_buffer(core, asker, entry.buffer, hub::kill_question).await?
+                        == ArgValue::Bool(true)
+                } else if panel_terminal {
+                    ned_term::lifecycle::confirm_kill(core, asker, entry.buffer).await?
+                } else {
+                    event::query(core, EventKind::BufferKillQuery, Some(entry.buffer), vec![])
+                        .await
+                        .is_ok()
+                };
+                if !approved {
                     return Ok(());
                 }
                 core.update(|cx| {
                     entry.check(cx.editor())?;
+                    if panel_terminal && activity(cx.editor()) != before {
+                        return Err(CmdError::user(
+                            "The terminal's activity changed. Try closing it again",
+                        ));
+                    }
                     if stop {
                         if let Some(id) = entry.agent
                             && !entry.exited(cx.editor())
@@ -559,7 +581,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             panel_or_picker,
             "live.kill",
-            "In the Live panel or picker (`live.side`): close the selected agent or terminal.",
+            "In the Live panel or picker (`live.side`): close the selected entry, asking before closing a terminal in the panel.",
             Handler::Async(|c, i, a| Box::pin(kill(c, i, a))),
         ),
         (

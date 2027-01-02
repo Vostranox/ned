@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- The kill ring preserves clipboard changes, kill direction and separate text for each cursor.
 
@@ -79,3 +79,60 @@ t.eq(state().ring[1], "a1\nb2\nc3", "the parts, joined, as the clipboard has the
 t.keys "C-y"
 t.ext("clip", "wait")
 t.expect_text("scratch", "a1\nb2\nc3")
+
+t.ext("clip", "slow", 0)
+t.open(t.file("missed-mark.txt", "left middle right"))
+t.lua [[
+  ned.kill.new("stale")
+  ned.view.current():set_selections({0, {head=11,mark=5}, {head=12,mark=17}}, {region="active"})
+]]
+t.keys "M-w"
+t.eq(state().ring[1], "middle\nright", "an unmarked primary does not block copying other regions")
+t.ext("clip", "wait_for", "middle\nright")
+
+t.open(t.file("word-marks.txt", "one two three four"))
+t.lua [[
+  -- Use the editor commands instead of the clipboard fixture's simple word and line kills.
+  ned.keymap.set("global", "<f11>", "edit.kill_word")
+  ned.keymap.set("global", "<f12>", "edit.kill_visual_line")
+  ned.view.current():set_selections({{head=0,mark=0},{head=8,mark=1}}, {region="active"})
+]]
+t.keys "C-u 0 <f11>"
+t.ok(state().active, "an empty kill keeps the selection")
+t.keys "<f11>"
+t.expect_text("word-marks.txt", " two  four", "an unrelated mark inside the first word does not block its cut")
+t.eq(state().ring[1], "one\nthree")
+t.keys "C-/"
+t.expect_text("word-marks.txt", "one two three four")
+t.eq(t.lua("return ned.view.current():selections()[2].mark"), 1, "undo restores the original mark")
+
+t.open(t.file("row-marks.txt", "one\ntwo\nthree"))
+t.lua [[ ned.view.current():set_selections({{head=0,mark=0},{head=4,mark=1}}, {region="active"}) ]]
+t.keys "<f12>"
+t.expect_text("row-marks.txt", "\n\nthree", "visual rows use the same point targets")
+t.eq(state().ring[1], "one\ntwo")
+t.keys "C-y"
+t.ext("clip", "wait")
+t.expect_text("row-marks.txt", "one\ntwo\nthree")
+
+t.open(t.file("guarded-marks.txt", "one two three four"))
+t.lua [[
+  ned.buffer.current():set_span(8,13,{read_only=true})
+  ned.view.current():set_selections({{head=0,mark=0},{head=8,mark=1}}, {region="active"})
+]]
+t.keys "<f11>"
+t.expect_text("guarded-marks.txt", " two three four", "the protected word stays in place")
+t.eq(state().ring[1], "one")
+t.keys "C-y"
+t.ext("clip", "wait")
+t.expect_text("guarded-marks.txt", "one two three four", "only the successful cut is restored")
+
+t.open(t.file("guarded-blocks.txt", "abc\ndef\nghi\njkl"))
+t.lua [[
+  ned.buffer.current():set_span(0,15,{read_only=true})
+  ned.view.current():set_selections({{head=1,mark=0},{head=9,mark=8}}, {region="active"})
+]]
+t.keys "C-x SPC <f11>"
+t.expect_text("guarded-blocks.txt", "abc\ndef\nghi\njkl")
+t.ok(state().active and state().rect, "all refused cuts keep the rectangles")
+t.eq(state().ring[1], "one")

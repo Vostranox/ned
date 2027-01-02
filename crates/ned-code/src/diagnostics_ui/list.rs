@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Keep `line:col` in the list text for copying and searching. Display it in the gutter
 //! so wrapped messages align under their first word.
@@ -152,8 +152,8 @@ impl ListStyle {
             chips: [
                 (Severity::Error, "red", "tint-red-25"),
                 (Severity::Warning, "yellow", "tint-yellow-25"),
-                (Severity::Info, "niagara2", "tint-niagara2-25"),
-                (Severity::Hint, "niagara2", "tint-niagara2-25"),
+                (Severity::Info, "accent", "tint-accent-25"),
+                (Severity::Hint, "accent", "tint-accent-25"),
             ]
             .map(|(level, fg, bg)| {
                 let name = format!("diagnostic-count-{}", level.name());

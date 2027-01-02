@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Snapshot the server's documents and disk files when a workspace edit arrives.
 //! Recheck against that snapshot after waiting or prompting, even if a file is now open.
@@ -68,6 +68,7 @@ struct Document {
     /// The server and the serial of this opening of the document.
     attachment: (u64, u64),
     binding: Arc<FileBinding>,
+    disk_hash: Option<u128>,
     /// The text of an edit that names no version.
     base: Synced,
     sent: Vec<Synced>,
@@ -96,7 +97,8 @@ fn open_files(ed: &Editor, server: u64, asked: &Asked) -> FxHashMap<PathBuf, Ope
     }
     for (&buffer, document) in asked.documents() {
         let attachment = (server, document.serial);
-        let same = attach::attachment(ed, buffer) == Some(attachment)
+        let same = document.text.revision != attach::Revision::Unmapped
+            && attach::attachment(ed, buffer) == Some(attachment)
             && bound(ed, buffer, &document.binding)
             && attach::synced(ed, buffer).is_some_and(|now| {
                 now.connection == document.text.connection && now.uri == document.text.uri
@@ -106,6 +108,7 @@ fn open_files(ed: &Editor, server: u64, asked: &Asked) -> FxHashMap<PathBuf, Ope
                 buffer,
                 attachment,
                 binding: Arc::new(document.binding.clone()),
+                disk_hash: document.disk_hash,
                 base: document.text.clone(),
                 sent: attach::sent_texts(ed, buffer).cloned().collect(),
             }))
@@ -181,12 +184,15 @@ impl World {
         let (read, names) = reading(core, looked)
             .await?
             .map_err(|err| CmdError::user(format!("Cannot read the files to edit: {err}")))?;
-        files.extend(read.into_iter().map(|(path, hash)| {
+        files.extend(read.into_iter().map(|(path, result)| {
             let visitor = match open.remove(&path) {
                 Some(Open::Visited(buffer, binding)) => Some((buffer, binding)),
                 _ => None,
             };
-            let found = hash.map(|hash| Found::Disk { hash, visitor });
+            let found = result.map(|file| Found::Disk {
+                hash: file.map(|file| file.hash),
+                visitor,
+            });
             (path, found)
         }));
         Ok((parsed, Self { files, names }))
@@ -250,6 +256,14 @@ impl World {
                 let source = self.source(steps, &name.path, *step, &[])?;
                 checks.files.insert(name.path.clone(), (*step, source));
             }
+            if matches!(kind, Kind::Delete { .. }) {
+                let hash = checks
+                    .files
+                    .get(&name.path)
+                    .and_then(|(_, source)| source.disk_hash())
+                    .ok_or_else(|| (*step, target_changed(&name.path)))?;
+                checks.deletions.insert(name.path.clone(), hash);
+            }
             if let Some(started) = rename_started {
                 let source = checks.files.get(&name.path).map(|(_, source)| source);
                 check_rename_source(&name.path, stat, source, started).map_err(|err| (*step, err))?;
@@ -282,7 +296,10 @@ impl World {
                     // A save with text may have made the number ambiguous since the request.
                     let mut sent = document.sent.iter().chain([&document.base]);
                     let text = sent.find(|text| text.sent == version);
-                    let text = text.filter(|s| s.numbered && named.is_none_or(|named| named.sent == version));
+                    let text = text.filter(|s| {
+                        s.revision == attach::Revision::Numbered
+                            && named.is_none_or(|named| named.sent == version)
+                    });
                     named = Some(text.ok_or_else(|| another_version(i))?);
                 }
                 Source::Document {
@@ -290,6 +307,7 @@ impl World {
                     attachment: document.attachment,
                     binding: Arc::clone(&document.binding),
                     base: named.unwrap_or(&document.base).clone(),
+                    disk_hash: document.disk_hash,
                 }
             }
             Found::Disk { hash, visitor } => {
@@ -300,6 +318,15 @@ impl World {
             }
         };
         Ok(source)
+    }
+}
+
+impl Source {
+    fn disk_hash(&self) -> Option<u128> {
+        match self {
+            Self::Document { disk_hash, .. } => *disk_hash,
+            Self::Disk { hash, .. } => *hash,
+        }
     }
 }
 
@@ -337,6 +364,7 @@ fn check_rename_source(path: &Path, stat: &Stat, source: Option<&Source>, starte
 #[derive(Default)]
 pub(super) struct Checks {
     files: FxHashMap<PathBuf, (usize, Source)>,
+    deletions: FxHashMap<PathBuf, u128>,
     /// The old names of text edits that refer to a file by its new name.
     moved: Vec<(usize, PathBuf)>,
     /// The presence or absence that allowed a step to be skipped.
@@ -344,6 +372,34 @@ pub(super) struct Checks {
 }
 
 impl Checks {
+    /// Later edits to newly created files have their own guards. Keep only what
+    /// must be verified again after waiting for other operations and saves.
+    pub(super) fn keep_deletions(&mut self) {
+        self.files.clear();
+        self.moved.clear();
+        self.skipped.clear();
+    }
+
+    /// A preceding operation on a hard link can change ctime. Pass the stamp from the
+    /// last verified read to the unlink, still requiring the original file and bytes.
+    pub(super) async fn deletion(&self, core: &AsyncCx, path: &Path, known: &Stat) -> Result<Stat, CmdError> {
+        let expected = self.deletions.get(path).ok_or_else(|| target_changed(path))?;
+        let mut found = read(core, vec![path.to_path_buf()])
+            .await
+            .map_err(|err| unchecked(path, &err))?;
+        let (_, now) = found.pop().ok_or_else(|| target_changed(path))?;
+        let file = now?.ok_or_else(|| target_changed(path))?;
+        if file.hash != *expected || !file.stat.is_unchanged(known) {
+            return Err(target_changed(path));
+        }
+        // A batch lookup may lack the ID supplied by the original entry lookup.
+        Ok(Stat {
+            id: file.stat.id.or(known.id),
+            entry_time: file.stat.entry_time.or(known.entry_time),
+            ..file.stat
+        })
+    }
+
     pub(super) fn buffers(&self, ed: &Editor) -> Result<(), StepError> {
         for (path, (step, source)) in &self.files {
             if !source.is_there(ed) {
@@ -359,7 +415,9 @@ impl Checks {
         let paths: Vec<_> = self
             .files
             .iter()
-            .filter(|(_, (_, source))| matches!(source, Source::Disk { .. }))
+            .filter(|(path, (_, source))| {
+                matches!(source, Source::Disk { .. }) || self.deletions.contains_key(*path)
+            })
             .map(|(path, _)| path.clone())
             .collect();
         if let Some(first) = paths.first() {
@@ -371,7 +429,7 @@ impl Checks {
             for (path, now) in read {
                 let (step, source) = &self.files[&path];
                 let now = now.map_err(|err| (*step, err))?;
-                if !matches!(source, Source::Disk {hash, ..} if *hash == now) {
+                if source.disk_hash() != now.map(|file| file.hash) {
                     return Err((*step, target_changed(&path)));
                 }
             }
@@ -418,11 +476,16 @@ impl Checks {
     }
 }
 
+struct ReadFile {
+    stat: Stat,
+    hash: u128,
+}
+
 /// Reject files whose metadata changed during the read.
 async fn read(
     core: &AsyncCx,
     paths: Vec<PathBuf>,
-) -> io::Result<Vec<(PathBuf, Result<Option<u128>, CmdError>)>> {
+) -> io::Result<Vec<(PathBuf, Result<Option<ReadFile>, CmdError>)>> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
@@ -431,9 +494,9 @@ async fn read(
     let hashes = stream::iter(paths.iter().zip(&before)).map(|(path, stat)| async move {
         match stat {
             // The read of a pipe or a device may never end.
-            Ok(stat) if stat.kind != FileKind::File => Err(io::Error::other("not a regular file")),
-            Ok(_) => sync::fingerprint_of(core, path).await.map(Some),
-            Err(_) => Ok(None),
+            Ok(stat) if stat.kind != FileKind::File => Some(Err(io::Error::other("not a regular file"))),
+            Ok(_) => Some(sync::fingerprint_of(core, path).await),
+            Err(_) => None,
         }
     });
     let hashes: Vec<_> = hashes.buffered(AT_ONCE).collect().await;
@@ -446,10 +509,16 @@ async fn read(
         .into_iter()
         .zip(looks)
         .map(|(path, ((before, after), hash))| {
-            let read = match (if_present(before), if_present(after)) {
-                (Err(err), _) | (_, Err(err)) => Err(unchecked(&path, &err)),
-                (Ok(before), Ok(after)) if before != after => Err(target_changed(&path)),
-                _ => hash.map_err(|err| unchecked(&path, &err)),
+            let read = match (if_present(before), if_present(after), hash) {
+                (Err(err), _, _) | (_, Err(err), _) => Err(unchecked(&path, &err)),
+                (Ok(None), Ok(None), None) => Ok(None),
+                (Ok(Some(before)), Ok(Some(stat)), Some(hash))
+                    if before == stat && before.entry_time == stat.entry_time =>
+                {
+                    hash.map(|hash| Some(ReadFile { stat, hash }))
+                        .map_err(|err| unchecked(&path, &err))
+                }
+                _ => Err(target_changed(&path)),
             };
             (path, read)
         })

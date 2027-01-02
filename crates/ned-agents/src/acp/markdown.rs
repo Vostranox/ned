@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! One rendering in flight per message. Chunks arriving meanwhile extend the source for the
 //! next job. Item keys survive interleaved edits and go stale when a replay replaces the thread.
@@ -7,12 +7,12 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use ned_base::{BufferId, CancelToken, ItemKey, Pos, Prio};
+use ned_base::{BufferId, CancelToken, ItemKey, NamespaceId, Pos, Prio, WireId};
 use ned_core::decor::{self, CodeRow, Markdown, MarkdownBlock};
 use ned_core::view::ops;
 use ned_core::{AsyncCx, Cx, Editor, TaskScope};
 use ned_text::diff::word_changes;
-use ned_text::{ChangeSet, DecorFilter, Decoration, Gravity, Text};
+use ned_text::{ChangeSet, DecorFilter, DecorKind, Decoration, Gravity, Text};
 use rustc_hash::FxHashMap;
 
 use super::buffer::{self, Style};
@@ -258,6 +258,7 @@ fn gather(
                 let (input, output) = block.tail;
                 let line = source.line_of(from) + input.saturating_sub(1);
                 let tail = (source.line_range(line).start, offset + output);
+                copy_buttons(&mut block.marks, key, offset);
                 block.text.pop(); // The item already owns its final newline.
                 let before = old.slice(item.start + offset..item.end - 1).to_cow();
                 Done {
@@ -271,6 +272,28 @@ fn gather(
                 }
             }),
     )
+}
+
+/// The renderer marks code rows with a line face and the copy icon with a highlight.
+/// Address the icon relative to its message. Other messages can grow in front of it.
+fn copy_buttons(marks: &mut Vec<Decoration>, key: ItemKey, offset: usize) {
+    for i in 0..marks.len() {
+        let mark = &mut marks[i];
+        // Code body rows are anchored at a line start. Only the button spans text.
+        if mark.range.is_empty() || !mark.data.as_ref().is_some_and(|data| data.is::<CodeRow>()) {
+            continue;
+        }
+        let at = offset + mark.range.start;
+        let button = Decoration {
+            kind: DecorKind::Button {
+                command: Arc::from("agents.copy_code"),
+                args: Some(format!(r#""{}:{at}""#, key.to_wire()).into()),
+            },
+            data: mark.data.take(),
+            ..mark.clone()
+        };
+        marks.push(button);
+    }
 }
 
 fn land(cx: &mut Cx<'_>, b: BufferId, key: ItemKey, done: Done) -> Option<bool> {
@@ -333,21 +356,80 @@ fn code_offset(row: &CodeRow, column: usize) -> Option<usize> {
     Some(source.start + column.saturating_sub(*at).min(source.len()))
 }
 
+pub(super) struct Snippet {
+    pub(super) range: Range<Pos>,
+    pub(super) code: Arc<str>,
+}
+
+fn code_rows(
+    buf: &ned_core::Buffer,
+    ns: NamespaceId,
+    range: Range<Pos>,
+) -> impl Iterator<Item = (Pos, &CodeRow)> {
+    let filter = DecorFilter {
+        namespaces: Some(vec![ns]),
+        ..DecorFilter::default()
+    };
+    buf.decor().query(range, &filter).filter_map(|(r, _, d)| {
+        let row = d.data.as_ref()?.downcast_ref::<CodeRow>()?;
+        let start = if r.is_empty() {
+            r.start
+        } else {
+            buf.text().line_range(buf.text().line_of(r.start)).start
+        };
+        Some((start, row))
+    })
+}
+
+/// The label and all the rows of one block share a source allocation, even when
+/// another block in the same message has identical text.
+pub(super) fn code_at(ed: &Editor, b: BufferId, point: Pos) -> Option<Snippet> {
+    let buf = ed.buffers.get(b)?;
+    let item = buf.items.range(buf.items.at(point)?)?;
+    let ns = ed.reg.namespaces.id("agents.markdown")?;
+    let text = buf.text();
+    let mut rows = code_rows(buf, ns, item).peekable();
+    while let Some((header, row)) = rows.next() {
+        if header > point {
+            break;
+        }
+        let mut last = header;
+        while let Some((at, _)) = rows.next_if(|(_, next)| Arc::ptr_eq(&row.block, &next.block)) {
+            last = at;
+        }
+        let end = text.line_range(text.line_of(last)).end;
+        if point <= end && header != last {
+            let start = text.line_range(text.line_of(header)).end + 1;
+            return Some(Snippet {
+                range: start..end,
+                code: Arc::clone(&row.block),
+            });
+        }
+    }
+    None
+}
+
+pub(super) fn code_button(ed: &Editor, b: BufferId, arg: &str) -> Option<Snippet> {
+    let (item, offset) = arg.split_once(':')?;
+    let item = ItemKey::from_wire(item.parse().ok()?)?;
+    let range = ed.buffers.get(b)?.items.range(item)?;
+    let point = range.start.checked_add(offset.parse().ok()?)?;
+    if !range.contains(&point) {
+        return None;
+    }
+    code_at(ed, b, point).filter(|snippet| point < snippet.range.start)
+}
+
 /// Take the bytes between the two selected ends of each block. This keeps tabs and
 /// whitespace at wrap points, even when neither was drawn verbatim.
 pub(super) fn copy(ed: &Editor, b: BufferId, selection: Range<Pos>) -> Option<String> {
     let buf = ed.buffers.get(b)?;
     let text = buf.text();
-    let filter = DecorFilter {
-        namespaces: Some(vec![ed.reg.namespaces.id("agents.markdown")?]),
-        ..DecorFilter::default()
-    };
+    let ns = ed.reg.namespaces.id("agents.markdown")?;
     let from = text.line_range(text.line_of(selection.start)).start;
-    let mut rows = buf
-        .decor()
-        .query(from..selection.end + 1, &filter)
-        .filter_map(|(r, _, d)| Some((r.start, d.data.as_ref()?.downcast_ref::<CodeRow>()?)))
-        .peekable();
+    // Read the full header even when a selection stops before its right-aligned button.
+    let through = text.line_range(text.line_of(selection.end)).end;
+    let mut rows = code_rows(buf, ns, from..through + 1).peekable();
     rows.peek()?;
     let mut output = String::new();
     let mut pos = selection.start;
@@ -380,4 +462,132 @@ pub(crate) fn original(ed: &Editor, b: BufferId, selection: Range<Pos>) -> Optio
     let text = buf.text();
     let blank = |range| text.chunks(range).all(|part| part.trim().is_empty());
     (blank(item.start..selection.start) && blank(selection.end..item.end)).then_some(&message.source)
+}
+
+#[cfg(test)]
+fn rendered_answer(source: &str) -> (ned_app::headless::Harness, BufferId) {
+    use ned_app::headless::Harness;
+    use ned_core::buffer::BufferSpec;
+    use ned_core::list::{Item, ItemKind};
+
+    let mut h = Harness::new(Default::default()).expect("editor");
+    let b = h.update(|cx| {
+        let ed = cx.editor();
+        let b = ed.create_buffer(BufferSpec::scratch("answer").with_text(Text::from("\n")));
+        let buffer = ed.buffers.get_mut(b).expect("answer");
+        let key = buffer.items.push(0..1, Item::new(ItemKind::Entry));
+        append(cx, b, key, source);
+        b
+    });
+    h.settle();
+    (h, b)
+}
+
+#[cfg(test)]
+fn assert_indented_code(source: &str, expected: &str) {
+    let (mut h, b) = rendered_answer(source);
+    let answer = h.buffer("answer");
+    let icon = answer.find('\u{ebcc}').expect("copy icon");
+    h.update(|cx| {
+        let ed = cx.editor();
+        let snippet = code_at(ed, b, icon).expect("indented code block");
+        assert_eq!(&*snippet.code, expected);
+        assert_eq!(copy(ed, b, snippet.range.clone()).as_deref(), Some(expected));
+        let body = &answer[snippet.range];
+        let margin = &body[..body.len() - body.trim_start_matches(' ').len()];
+        let lines: Vec<_> = body
+            .lines()
+            .map(|line| line.strip_prefix(margin).unwrap_or(line))
+            .collect();
+        assert_eq!(lines.join("\n"), expected);
+    });
+}
+
+#[test]
+fn indented_code_keeps_nested_spaces_across_a_blank_line() {
+    assert_indented_code(
+        "    if ok:\n        print(1)\n\n        print(2)\n    done()",
+        "if ok:\n    print(1)\n\n    print(2)\ndone()",
+    );
+}
+
+#[test]
+fn indented_code_strips_one_markdown_tab_and_keeps_code_tabs() {
+    assert_indented_code("\tif ok:\n\t\tprint(1)\n  \tdone()", "if ok:\n\tprint(1)\ndone()");
+}
+
+#[test]
+fn copying_nested_fences_keeps_only_the_blank_lines_in_the_code() {
+    for (source, expected) in [
+        ("> ```rust\n> first\n>   second\n> ```", "first\n  second"),
+        ("- list\n\n  ```\n  first\n  \n  ```", "first\n"),
+    ] {
+        let (mut h, b) = rendered_answer(source);
+        let answer = h.buffer("answer");
+        let icon = answer.find('\u{ebcc}').expect("copy icon");
+        h.update(|cx| {
+            let ed = cx.editor();
+            let snippet = code_at(ed, b, icon).expect("nested block");
+            assert_eq!(&*snippet.code, expected);
+            assert_eq!(copy(ed, b, snippet.range).as_deref(), Some(expected));
+        });
+    }
+}
+
+#[test]
+fn a_partial_copy_across_wrapped_runs_keeps_tabs_and_unicode() {
+    let code = format!(
+        "\t{}λ{}\t{}界\tend  ",
+        "a\tb\t".repeat(80),
+        "中".repeat(130),
+        "x\ty\t".repeat(80)
+    );
+    let (mut h, b) = rendered_answer(&format!("```\n{code}\n```"));
+    let answer = h.buffer("answer");
+    let selected = |text: &str| text.find('λ').expect("start")..text.find('界').expect("end");
+    let range = selected(&answer);
+    assert!(answer[range.clone()].contains('\n'), "the display wrapped");
+    h.update(|cx| {
+        let ed = cx.editor();
+        let snippet = code_at(ed, b, range.start).expect("snippet");
+        assert_eq!(copy(ed, b, snippet.range).as_deref(), Some(code.as_str()));
+        assert_eq!(copy(ed, b, range).as_deref(), Some(&code[selected(&code)]));
+    });
+}
+
+#[test]
+fn copying_across_a_snippet_omits_its_header_and_preserves_its_source() {
+    let source = "Before\n\n```rust\n\tlet x = 1;  \n\n```\n\nAfter";
+    let (mut h, b) = rendered_answer(source);
+    let answer = h.buffer("answer");
+    let icon = answer.find('\u{ebcc}').expect("copy icon");
+    h.update(|cx| {
+        let ed = cx.editor();
+        let (face, pct) = ed
+            .buffers
+            .get(b)
+            .expect("answer")
+            .decor()
+            .query(icon..icon + '\u{ebcc}'.len_utf8(), &DecorFilter::default())
+            .find_map(|(_, _, d)| match d.kind {
+                DecorKind::Sized { face, height_pct, .. } => Some((face, height_pct)),
+                _ => None,
+            })
+            .expect("sized copy button");
+        assert_eq!(pct, 120);
+        let (style, _) = ned_core::face::face_style(ed, face).expect("copy face");
+        assert!(style.underline.is_none());
+        let snippet = code_at(ed, b, icon).expect("snippet");
+        assert_eq!(&*snippet.code, "\tlet x = 1;  \n");
+        assert_eq!(copy(ed, b, snippet.range).as_deref(), Some(&*snippet.code));
+        let all = 0..answer.len();
+        let copied = copy(ed, b, all.clone()).expect("answer");
+        assert!(copied.contains("Before") && copied.contains("After"));
+        assert!(copied.contains(&*snippet.code));
+        assert!(!copied.contains('\u{ebcc}') && !copied.contains("rust"));
+        let before = copy(ed, b, 0..icon - 1).expect("part of the header");
+        assert_eq!(before.trim(), "Before");
+        let quoted = original(ed, b, all).expect("quoted Markdown");
+        assert_eq!(quoted.slice(0..quoted.len()).to_cow(), source);
+    });
 }

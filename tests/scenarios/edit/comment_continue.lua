@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Continue comments in insert state, with one undo step for all cursors.
 -- A mode can opt into line comments. A single newline can skip the prefix.
@@ -78,6 +78,14 @@ expect("main.c", "/**\n * |\n */\nint x;\n", "the split")
 t.keys "C-_"
 t.expect_text("main.c", "/**  */\nint x;\n", "one undo step")
 
+fresh "/** first| | */\n"
+t.keys "RET"
+expect("main.c", "/** first\n *|\n * |\n */\n", "two cursors move the same closer only once")
+
+fresh "    |/** a| */\n"
+t.keys "RET"
+expect("main.c", "\n|/** a\n * |\n */\n", "the star and closer follow the moved opener")
+
 fresh "/*\n * a|\n */\n    /*\n     * b|\n     */\n"
 t.keys "RET"
 expect("main.c", "/*\n * a\n * |\n */\n    /*\n     * b\n     * |\n     */\n", "every cursor")
@@ -95,6 +103,11 @@ t.keys "RET"
 expect("lib.rs", "/// a\n/// |\nfn f() {}\n", "Rust's ///")
 t.keys "RET"
 expect("lib.rs", "/// a\n|\nfn f() {}\n", "the empty marker ends it")
+fresh "// | |\nfn f() {   |\n    work();\n}\n"
+t.keys "RET"
+expect("lib.rs", "|\nfn f() {\n    |\n    work();\n}\n", "merging cursors at an empty marker still indents later breaks")
+t.keys "C-_"
+t.expect_text("lib.rs", "//  \nfn f() {   \n    work();\n}\n", "one undo restores the marker and the spaces")
 t.open "main.c"
 t.lua [[ ned.modal.enter("insert") ]]
 fresh "// a|\n"
@@ -102,6 +115,16 @@ t.keys "RET"
 expect("main.c", "// a\n|\n", "the option set for Rust's mode only")
 
 t.lua [[ ned.opt.editing.comment_continue = "all" ]]
+visit "split.py"
+fresh "  |  # a|\n"
+t.keys "RET"
+expect("split.py", "\n|# a\n# |\n", "continued comments follow the new indentation")
+t.keys "C-_"
+expect("split.py", "  |  # a|\n", "one undo restores both breaks and the indentation")
+fresh "  |  # a| b|\n"
+t.keys "RET"
+expect("split.py", "\n|# a\n# |b\n# |\n", "each continued line follows the same source")
+
 visit "init.lua"
 fresh "-- a|\n"
 t.keys "RET"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Remote files over SSH and WSL, with one connection per hop chain (`/ssh:gate|ssh:inner:/srv`).
 //! Pass scripts through [`login_line`] so different login shells interpret them alike.
@@ -804,6 +804,12 @@ enum BatchLimit {
     Time(Duration),
 }
 
+#[derive(Clone, Copy)]
+enum Retry {
+    BeforeSentinel,
+    OnlyIfRefused,
+}
+
 async fn within_budget<T>(remaining: &mut Option<Duration>, run: impl Future<Output = T>) -> io::Result<T> {
     let Some(left) = remaining else {
         return Ok(run.await);
@@ -1191,6 +1197,7 @@ impl Connection {
         self.run_probed(
             |_| Ok((line.to_owned(), input.clone())),
             limit.map(BatchLimit::Bytes),
+            Retry::BeforeSentinel,
         )
         .await
         .map(|(_, out)| out)
@@ -1202,6 +1209,7 @@ impl Connection {
         &self,
         mut prepare: impl FnMut(&Probe) -> io::Result<(String, Option<Bytes>)> + Send,
         limit: Option<BatchLimit>,
+        policy: Retry,
     ) -> io::Result<(Arc<Probe>, Output)> {
         let program = self.program().is_some();
         let (bytes, mut remaining) = match limit {
@@ -1236,10 +1244,11 @@ impl Connection {
             if failed || (program && !out.success()) {
                 self.lose(&probe);
             }
-            // Only SESSION_CHANGED confirms that a program hop refused the stale command.
+            // A dropped reply can lose even the sentinel after a successful write or removal.
+            // SESSION_CHANGED is emitted before the host starts the command.
             let retry = failed
                 && !retried
-                && (!program
+                && ((!program && matches!(policy, Retry::BeforeSentinel))
                     || out
                         .stderr
                         .split(|b| *b == b'\n')
@@ -1956,6 +1965,7 @@ const KEEP_ATTRIBUTES: &str = concat!(
 /// `$1`–`$7` give the path, mkdir flag, mode, byte count, expectation, safety copy and replace flag.
 /// `$8`–`${11}` carry the revision. `${12}` counts old bytes prefixed to stdin for comparison
 /// on the host after transfer and just before publication. `${13}` forbids a final link.
+/// `${14}` limits new files before the host applies its umask.
 /// A dropped connection looks like EOF to `cat`. Verify the size before changing the target
 /// and ignore hangups once an in-place write begins.
 /// Report the safety copy before overwriting. The last `=` record supplies the metadata
@@ -1999,7 +2009,7 @@ const SAVE: &str = concat!(
     r#"rm -f -- "$room/input"; else cat > "$tmp" || exit 1; fi; size=$(nsize "$tmp") || exit 1; "#,
     r#"[ "$size" = "$4" ] || fail "the connection dropped during the save"; "#,
     r#"if [ "$how" = create ]; then "#,
-    r#"if [ "$3" = - ]; then u=$(umask); chmod -- "$(printf %o $(( 0666 & ~u )))" "$tmp"; "#,
+    r#"if [ "$3" = - ]; then u=$(umask); chmod -- "$(printf %o $(( ${14} & ~u )))" "$tmp"; "#,
     r#"else chmod -- "$3" "$tmp"; fi || exit 1; "#,
     r#"else nsame; fi; "#,
     r#"if [ "$how" = replace ]; then links=$xn; own=$xu:$xg; group=$xg; mode=$xm; nfacts "$tmp" || exit 1; "#,
@@ -2100,9 +2110,13 @@ const COPY: &str = concat!(
     r#"nstaged() { rmdir -- "$copydir" || exit 1; copydir=; }; "#,
     // Check conflicts before merging. Globbing alone makes unreadable directories look empty.
     r#"nmergeable() { find "$1" -exec /bin/sh -c "from=\${1%/}; to=\$2; shift 2; "#,
-    r#"for f do t=\$to\${f#\"\$from\"}; [ -e \"\$t\" ] || [ -L \"\$t\" ] || continue; "#,
+    r#"for f do t=\$to\${f#\"\$from\"}; "#,
+    // Reject overlapping merges before writing back into the source tree.
     r#"if [ -L \"\$f\" ]; then fd=; elif [ -d \"\$f\" ]; then fd=1; else fd=; fi; "#,
     r#"if [ -L \"\$t\" ]; then td=; elif [ -d \"\$t\" ]; then td=1; else td=; fi; "#,
+    r#"if { [ -n \"\$fd\" ] && [ \"\$f\" -ef \"\$to\" ]; } || "#,
+    r#"{ [ -n \"\$td\" ] && [ \"\$t\" -ef \"\$from\" ]; }; then echo \"cannot copy a directory into itself\" >&2; exit 1; fi; "#,
+    r#"[ -e \"\$t\" ] || [ -L \"\$t\" ] || continue; "#,
     r#"[ \"\$fd\" = \"\$td\" ] && continue; if [ -n \"\$fd\" ]; then is=\"is not\"; else is=is; fi; "#,
     r#"printf \"%s exists and %s a directory\n\" \"\$t\" \"\$is\" >&2; exit 1; done" sh "$1" "$2" {} +; }; "#,
     r#"nput() { [ "$#" -gt 0 ] || return 0; nstage "$dst"; cp "-$flags" -- "$@" "$copydir/" || exit 1; "#,
@@ -2311,6 +2325,7 @@ impl Connection {
                     Ok((exec_line(&argv, Some(&cwd.host_path(&p.home)), env), None))
                 },
                 Some(BatchLimit::Time(timeout)),
+                Retry::BeforeSentinel,
             )
             .await?;
         Ok(out.without_greeting())
@@ -2338,6 +2353,7 @@ impl Connection {
                 query
                     .follow()
                     .then_some(BatchLimit::Time(Duration::from_secs(45))),
+                Retry::BeforeSentinel,
             )
             .await?;
         if !out.success() {
@@ -2480,9 +2496,16 @@ impl std::fmt::Debug for SshVfs {
 struct Target {
     conn: Arc<Connection>,
     name: RemoteName,
+    retry: Retry,
 }
 
 impl Target {
+    /// Opt in to replay only for queries that cannot change the file.
+    fn for_read(mut self) -> Self {
+        self.retry = Retry::BeforeSentinel;
+        self
+    }
+
     async fn run(
         &self,
         script: &str,
@@ -2515,6 +2538,7 @@ impl Target {
                     Ok((line(&script, &probe.home), input.clone()))
                 },
                 limit.map(BatchLimit::Bytes),
+                self.retry,
             )
             .await?;
         Ok(out)
@@ -2557,6 +2581,7 @@ impl Target {
         let mode = request
             .new_file_mode
             .map_or_else(|| "-".to_owned(), |mode| format!("{:o}", mode & 0o7777));
+        let limit = format!("0{:o}", request.creation_limit().unwrap_or(0o666));
         let len = (data.len() - prior_len.unwrap_or(0)).to_string();
         let prior = prior_len.map(|n| n.to_string()).unwrap_or_default();
         let copy = save_copies::name(name, id);
@@ -2571,7 +2596,7 @@ impl Target {
         ]
         .into_iter()
         .chain(revision.iter().map(String::as_str))
-        .chain([prior.as_str(), flag(request.no_follow)])
+        .chain([prior.as_str(), flag(request.no_follow), &limit])
         .map(OsStr::new)
         .collect::<Vec<_>>();
         let script = format!("{RESOLVE}{KEEP_ATTRIBUTES}{SAVE}");
@@ -2600,6 +2625,12 @@ impl Target {
             ));
         }
         self.answer(&out).map_err(|err| {
+            if err.kind() == io::ErrorKind::NotConnected {
+                return io::Error::new(
+                    err.kind(),
+                    format!("The save may have finished. Check the file before retrying. {err}"),
+                );
+            }
             if err.to_string() == ChangedOnDisk.to_string() {
                 return ChangedOnDisk.into();
             }
@@ -2610,7 +2641,7 @@ impl Target {
             let (rest, sure) = split_last_field(rest)?;
             let (rest, how) = split_last_field(rest)?;
             let last = printed[..=rest.len()].windows(3).rposition(|w| w == b"\0=\0");
-            let stat = &printed[last.map_or(2, |at| at + 3)..=rest.len()];
+            let stat = printed.get(last.map_or(2, |at| at + 3)..=rest.len())?;
             let mut stat = attributes::saved_stat(stat, salt)?;
             if sure != b"1" {
                 // The metadata may belong to another writer.
@@ -2777,6 +2808,7 @@ impl SshVfs {
                         Ok((line, Some(nul_ended(&paths))))
                     },
                     Some(BatchLimit::Bytes((64 << 10) + 80 * names.len())),
+                    Retry::BeforeSentinel,
                 )
                 .await?;
             if !out.success() {
@@ -2909,7 +2941,11 @@ impl Shared {
     fn target(&self, path: &Path) -> io::Result<Target> {
         let name = RemoteName::operand(path)?;
         let conn = self.connection(&name);
-        Ok(Target { conn, name })
+        Ok(Target {
+            conn,
+            name,
+            retry: Retry::OnlyIfRefused,
+        })
     }
 
     fn pair(&self, from: &Path, to: &Path) -> io::Result<(Target, RemoteName)> {
@@ -2922,7 +2958,7 @@ impl Shared {
 
     /// The flag indicates whether more bytes were available.
     async fn read_upto(&self, path: &Path, limit: Option<u64>) -> io::Result<(Bytes, bool)> {
-        let target = self.target(path)?;
+        let target = self.target(path)?.for_read();
         let Some(limit) = limit else {
             return Ok((target.on_path(READ).await?, false));
         };
@@ -2968,6 +3004,7 @@ impl Shared {
                     Ok((line, Some(nul_ended(&paths))))
                 },
                 None,
+                Retry::BeforeSentinel,
             )
             .await?;
         if !out.success() {
@@ -3047,7 +3084,7 @@ impl Vfs for SshVfs {
     fn read_at(&self, p: &Path, offset: u64, len: u64) -> BoxFuture<'_, io::Result<Bytes>> {
         let path = p.to_path_buf();
         self.spawn(move |fs| async move {
-            let target = fs.target(&path)?;
+            let target = fs.target(&path)?.for_read();
             let block = len.clamp(1, 64 << 10);
             let prefix = offset % block;
             let count = (u128::from(prefix) + u128::from(len)).div_ceil(u128::from(block));
@@ -3164,7 +3201,7 @@ impl Vfs for SshVfs {
     fn writable(&self, p: &Path) -> BoxFuture<'_, io::Result<bool>> {
         let path = p.to_path_buf();
         self.spawn(move |fs| async move {
-            let out = fs.target(&path)?.on_path(WRITABLE).await?;
+            let out = fs.target(&path)?.for_read().on_path(WRITABLE).await?;
             Ok(out.as_ref() == b"y")
         })
     }
@@ -3172,7 +3209,7 @@ impl Vfs for SshVfs {
     fn canonicalize(&self, p: &Path) -> BoxFuture<'_, io::Result<PathBuf>> {
         let path = p.to_path_buf();
         self.spawn(move |fs| async move {
-            let target = fs.target(&path)?;
+            let target = fs.target(&path)?.for_read();
             let out = target.on_path(CANONICALIZE).await?;
             let real = out.strip_suffix(b"\n").unwrap_or(&out);
             Ok(target.name.with_path(&host_path_of_bytes(real)).to_path())
@@ -3182,7 +3219,7 @@ impl Vfs for SshVfs {
     fn free_space(&self, dir: &Path) -> BoxFuture<'_, io::Result<u64>> {
         let path = dir.to_path_buf();
         self.spawn(move |fs| async move {
-            let target = fs.target(&path)?;
+            let target = fs.target(&path)?.for_read();
             let out = target.on_path(FREE_SPACE).await?;
             let kib: u64 = String::from_utf8_lossy(&out)
                 .split_ascii_whitespace()
@@ -3317,6 +3354,7 @@ impl Vfs for SshVfs {
         self.spawn(move |fs| async move {
             let args = [OsStr::new(RENAME_ONCE)];
             fs.target(&path)?
+                .for_read()
                 .output(CAN_RENAME, None, &args, None, None)
                 .await
                 .map(drop)
@@ -3675,7 +3713,7 @@ impl RemoteMove {
             );
             let path = target.name.host_path(&probe.home);
             Ok((login_line(&script, &[path.as_os_str()]), None))
-        }, None).await?;
+        }, None, Retry::BeforeSentinel).await?;
         if !out.success() {
             return Err(ssh_error(&conn.label(), &out));
         }
@@ -5416,6 +5454,7 @@ mod tests {
 
     /// A file stands in for each master. `state/.cut` drops the connection after N input bytes.
     /// `state/.drop` disconnects on matching output but leaves the command running.
+    /// `state/.lost-reply` runs the command and a competing writer, then drops all output.
     /// `state/var` stands for `/var/tmp`.
     const FAKE_SSH: &str = r#"#!/bin/sh
 batch=no; ctl=
@@ -5445,6 +5484,11 @@ fi
 if [ -f "$master.connection" ]; then SSH_CONNECTION=$(cat "$master.connection"); export SSH_CONNECTION; fi
 echo "Welcome to $host"
 line=$(printf '%s' "$1" | sed "s|/var/tmp/ned-save|$FAKE_SSH_STATE/var/ned-save|g")
+if [ -e "$FAKE_SSH_STATE/.lost-reply" ]; then
+  /bin/sh -c "$line" >/dev/null || exit 1
+  mv "$FAKE_SSH_STATE/.lost-reply" "$HOME/notes" || exit 1
+  echo "Connection to $host closed by remote host." >&2; exit 255
+fi
 if [ -e "$FAKE_SSH_STATE/.cut" ]; then
   head -c "$(cat "$FAKE_SSH_STATE/.cut")" | /bin/sh -c "$line"
   echo "Connection to $host closed by remote host." >&2; exit 255
@@ -5753,6 +5797,33 @@ esac
     }
 
     #[test]
+    fn new_copies_respect_both_source_permissions_and_the_hosts_mask() {
+        let fake = Fake::new("copy-mode");
+        for (mask, source, expected) in [
+            ("022", 0o600, 0o600),
+            ("077", 0o644, 0o600),
+            ("022", 0o770, 0o640),
+        ] {
+            let ssh = FAKE_SSH.replacen("#!/bin/sh\n", &format!("#!/bin/sh\numask {mask}\n"), 1);
+            write_tool(&fake.dir.join("bin"), "ssh", &ssh);
+
+            let name = format!("copy-{mask}-{source:o}");
+            let request = SaveRequest {
+                new_file_most: Some(source),
+                ..SaveRequest::default()
+            };
+            let saved = fake
+                .run(
+                    fake.vfs
+                        .save(&fake.name(&name), Bytes::from_static(b"new"), &request),
+                )
+                .unwrap();
+            assert_eq!(mode_of(&fake.dir.join(&name)), expected, "{name}");
+            assert_eq!(saved.stat.mode, expected, "{name}");
+        }
+    }
+
+    #[test]
     fn a_darwin_host_saves_through_a_link_with_its_installed_mv_and_byte_sized_ls() {
         let fake = Fake::new("posix-save");
         let bin = fake.dir.join("bin");
@@ -6047,6 +6118,47 @@ exit 0
     fn set_mode(path: &Path, mode: u32) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("a mode");
+    }
+
+    #[test]
+    fn a_save_with_a_lost_reply_never_runs_again_over_a_later_write() {
+        let fake = Fake::new("lost-save-reply");
+        let path = fake.dir.join("home/notes");
+        std::fs::write(&path, "old").unwrap();
+        let name = fake.name("home/notes");
+        fake.run(fake.vfs.stat(&name)).unwrap();
+        std::fs::write(fake.dir.join("state/.lost-reply"), "theirs").unwrap();
+        let before = fake.log().lines().count();
+        let err = fake.save(&name, "mine", &SaveRequest::default()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotConnected, "{err}");
+        assert!(err.to_string().contains("save may have finished"), "{err}");
+        assert_eq!(fake.log().lines().count() - before, 1);
+        assert_eq!(std::fs::read(&path).unwrap(), b"theirs");
+    }
+
+    #[test]
+    fn a_remove_with_a_lost_reply_keeps_a_file_recreated_at_the_same_name() {
+        let fake = Fake::new("lost-remove-reply");
+        let path = fake.dir.join("home/notes");
+        std::fs::write(&path, "old").unwrap();
+        let name = fake.name("home/notes");
+        fake.run(fake.vfs.stat(&name)).unwrap();
+        std::fs::write(fake.dir.join("state/.lost-reply"), "new").unwrap();
+        let err = fake.run(fake.vfs.remove_file(&name)).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotConnected, "{err}");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+    }
+
+    #[test]
+    fn a_save_refused_before_starting_can_reconnect() {
+        let fake = Fake::new("refused-save");
+        let session = fake.dir.join("state/testhost.connection");
+        std::fs::write(&session, "127.0.0.1 50000 127.0.0.1 22").unwrap();
+        let name = fake.name("home/notes");
+        fake.run(fake.vfs.stat(&fake.name("home"))).unwrap();
+        std::fs::write(&session, "127.0.0.1 50001 127.0.0.1 22").unwrap();
+        fake.save(&name, "new", &expecting(Expect::Absent)).unwrap();
+        assert_eq!(std::fs::read(fake.dir.join("home/notes")).unwrap(), b"new");
     }
 
     #[test]
@@ -6684,16 +6796,45 @@ exec sed "$@"
             let fake = Fake::without(&format!("hop-{label}"), missing);
             let target = fake.dir.join("home/target");
             std::fs::write(&target, "kept").unwrap();
-            let link = Path::new("/tmp").join(format!("link-on-a-host-{label}-{}", std::process::id()));
-            let _ = std::fs::remove_file(&link);
-            std::os::unix::fs::symlink(&target, &link).unwrap();
-            let name = PathBuf::from(format!("/ssh:testhost:{}", link.display()));
-            let mine = fake.save(&name, "new", &SaveRequest::default());
-            write_tool(&fake.dir.join("bin"), "id", "#!/bin/sh\necho 4242\n");
-            let stranger = fake.save(&name, "newer", &SaveRequest::default());
-            std::fs::remove_file(&link).unwrap();
-            mine.expect("the user's own link");
-            assert!(stranger.is_err(), "{label}");
+            let shared = fake.dir.join("shared");
+            std::fs::create_dir(&shared).unwrap();
+            set_mode(&shared, 0o1777);
+            std::os::unix::fs::symlink(&target, shared.join("link")).unwrap();
+            let name = fake.name("shared/link");
+            fake.run(fake.vfs.stat(&name)).unwrap();
+
+            // A private /tmp can belong to the test user. Give just the link a distinct
+            // owner on the fake host, keeping the real directory mode and owner.
+            let owner = crate::dirs::user_id() + 1;
+            let bin = fake.dir.join("bin");
+            let probe = fake.vfs.probe(&RemoteName::parse(&name).unwrap()).unwrap();
+            let (tool, uid_field) = match probe.attributes {
+                AttributeSource::Find => ("find", 5),
+                AttributeSource::Ls => ("ls", 3),
+                _ => ("stat", 4),
+            };
+            write_tool(
+                &bin,
+                tool,
+                &format!(
+                    r#"#!/bin/sh
+PATH=/usr/bin:/bin
+case " $* " in
+  *" ./link "*) {tool} "$@" | awk 'NF >= 6 {{ ${uid_field} = {owner} }} {{ print }}' ;;
+  *) exec {tool} "$@" ;;
+esac
+"#
+                ),
+            );
+            let err = fake.save(&name, "newer", &SaveRequest::default()).unwrap_err();
+            assert!(
+                err.to_string().contains("a link another user owns"),
+                "{label}: {err}"
+            );
+            assert_eq!(std::fs::read(&target).unwrap(), b"kept", "{label}");
+            write_tool(&bin, "id", &format!("#!/bin/sh\necho {owner}\n"));
+            fake.save(&name, "new", &SaveRequest::default())
+                .expect("the user's own link");
             assert_eq!(std::fs::read(&target).unwrap(), b"new", "{label}");
         }
     }
@@ -7840,6 +7981,22 @@ exec "$tool" "$@"
         recursive: true,
         preserve: true,
     };
+
+    #[test]
+    fn a_remote_merge_cannot_overwrite_its_source_tree() {
+        let fake = Fake::new("merge-ancestor");
+        let source = fake.dir.join("root/notes");
+        std::fs::create_dir_all(source.join("notes")).unwrap();
+        std::fs::write(source.join("draft"), b"only copy").unwrap();
+        std::fs::write(source.join("notes/draft"), b"nested").unwrap();
+        for to in ["root", "root/notes", "root/notes/notes"] {
+            fake.run(fake.vfs.copy(&fake.name("root/notes"), &fake.name(to), REPLACE))
+                .unwrap_err();
+            assert_eq!(std::fs::read(source.join("draft")).unwrap(), b"only copy");
+            assert_eq!(std::fs::read(source.join("notes/draft")).unwrap(), b"nested");
+            assert!(!source.join("notes/notes").exists());
+        }
+    }
 
     #[test]
     fn a_failed_copy_on_a_host_keeps_what_it_would_replace() {

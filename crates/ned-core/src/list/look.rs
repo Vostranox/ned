@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Grep, occur and exported location lists group editable results by file.
 //! Decorate visible rows without changing `file:line:text` or making prefixes editable.
@@ -147,8 +147,12 @@ impl Counts {
     fn of_run(&self, file: &str, line: u32) -> u32 {
         self.files
             .get(file)
-            .and_then(|runs| runs.iter().find(|&&(first, _)| first == line))
-            .map_or(0, |&(_, rows)| rows)
+            .and_then(|runs| {
+                runs.binary_search_by_key(&line, |&(first, _)| first)
+                    .ok()
+                    .map(|i| runs[i].1)
+            })
+            .unwrap_or(0)
     }
 }
 
@@ -156,14 +160,19 @@ impl Counts {
 #[derive(Debug, Default)]
 pub(crate) struct Tally {
     rows: usize,
+    last_file_line: Option<u32>,
     files: Vec<(Box<str>, u32, bool, u32)>,
     headers: usize,
     digits: u32,
 }
 
 impl Tally {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.rows == 0 && self.digits == 0
+    }
+
     /// Context rows affect the number column's width but don't count as results.
-    pub(crate) fn count(&mut self, reader: &Reader<'_>, row: &Row<'_>) {
+    pub(crate) fn count(&mut self, reader: &Reader<'_>, line: u32, row: &Row<'_>) {
         self.digits = self
             .digits
             .max(u32::try_from(row.number().len()).unwrap_or(u32::MAX));
@@ -172,8 +181,12 @@ impl Tally {
         }
         self.rows += 1;
         if let Some(file) = row.file() {
-            let line = reader.text.line_of(row.start);
-            let starts = starts_file(reader, line, file);
+            // Consecutive matches already tell us what file the previous row named.
+            let starts = match self.files.last() {
+                Some((last, ..)) if self.last_file_line == line.checked_sub(1) => **last != *file,
+                _ => starts_file(reader, line, file),
+            };
+            self.last_file_line = Some(line);
             match self.files.last_mut() {
                 Some((last, .., n)) if **last == *file && !starts => *n += 1,
                 _ => self.files.push((Box::from(file), line, starts, 1)),
@@ -1328,26 +1341,26 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     // The list already shows where the matches are. A faint background keeps the syntax colours visible.
     let matched = palette_face(None, Some("bg-yellow-muted"));
     let faces = Faces {
-        number: reg.face(NUMBER_FACE, palette_face(Some("quartz0"), None)),
-        dir: reg.face(DIR_FACE, palette_face(Some("quartz0"), None)),
-        name: reg.face(NAME_FACE, weighted("fg0", 700)),
-        count: reg.face(COUNT_FACE, palette_face(Some("quartz0"), None)),
-        context: reg.face(CONTEXT_FACE, palette_face(Some("quartz0"), None)),
+        number: reg.face(NUMBER_FACE, palette_face(Some("fg-dim"), None)),
+        dir: reg.face(DIR_FACE, palette_face(Some("fg-dim"), None)),
+        name: reg.face(NAME_FACE, weighted("fg", 700)),
+        count: reg.face(COUNT_FACE, palette_face(Some("fg-dim"), None)),
+        context: reg.face(CONTEXT_FACE, palette_face(Some("fg-dim"), None)),
         matched: reg.face(MATCH_FACE, matched),
         lines: [
             reg.face(ERROR_LINE_FACE, palette_face(None, Some("bg-red"))),
             reg.face(WARNING_LINE_FACE, palette_face(None, Some("bg-yellow"))),
-            reg.face(INFO_LINE_FACE, palette_face(None, Some("bg-quartz"))),
+            reg.face(INFO_LINE_FACE, palette_face(None, Some("bg-cyan"))),
         ],
         marks: [
             reg.face("list-error-mark", palette_face(Some("red"), None)),
             reg.face("list-warning-mark", palette_face(Some("yellow"), None)),
-            reg.face("list-info-mark", palette_face(Some("quartz1"), None)),
+            reg.face("list-info-mark", palette_face(Some("cyan"), None)),
         ],
         locus: reg.face(
             LOCUS_LINE_FACE,
             FaceSpec {
-                bg: Some(ColorRef::Palette(Arc::from("bg3"))),
+                bg: Some(ColorRef::Palette(Arc::from("bg-strong"))),
                 ..FaceSpec::default()
             },
         ),
@@ -1407,6 +1420,38 @@ mod tests {
         );
         cache.finish_read(new, None);
         assert_eq!(cache.files["a"].len(), 4);
+    }
+
+    #[test]
+    fn file_headers_count_each_run_across_alignment_batches() {
+        let hits = [1, 2, 4, 5, 6, 7, 8];
+        for width in [1, 2, 3, hits.len()] {
+            let mut ed = Editor::new(RouteEpoch::new());
+            let text = Text::from(
+                "rg x\na.rs:1:x\na.rs:2:x\na.rs-10000-context\na.rs:3:x\nb.rs:1:x\nb.rs:2:x\na.rs:4:x\na.rs:5:x\n",
+            );
+            let b = ed.create_buffer(BufferSpec::scratch("grep").with_text(text));
+            let buffer = ed.buffers.get_mut(b).unwrap();
+            align::enable(buffer, RowShape::Grep);
+            for batch in hits.chunks(width) {
+                let first = buffer.text().line_range(batch[0]).start;
+                let last = buffer.text().line_range(*batch.last().unwrap()).end;
+                for &line in batch {
+                    let range = buffer.text().line_range(line);
+                    buffer.items.push(range, Item::new(ItemKind::Match));
+                }
+                align::widen_rows(buffer, first..last);
+            }
+            let counts = &buffer.ext.get::<RowAlign>().unwrap().counts;
+            assert_eq!(counts.rows, hits.len());
+            assert_eq!(counts.files.len(), 2);
+            assert_eq!(counts.of_run("a.rs", 1), 3);
+            assert_eq!(counts.of_run("a.rs", 4), 0, "context continues the first run");
+            assert_eq!(counts.of_run("b.rs", 5), 2);
+            assert_eq!(counts.of_run("a.rs", 7), 2);
+            assert_eq!(counts.headers, 5, "three headers with two intervening blank rows");
+            assert_eq!(counts.digits, 5, "the unindexed context line still affects width");
+        }
     }
 
     #[test]

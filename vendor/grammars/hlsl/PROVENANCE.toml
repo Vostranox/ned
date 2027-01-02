@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 #
 # Provenance of the vendored tree-sitter grammar tree `hlsl`. Only the
 # generated C sources and headers a build needs are kept; everything else upstream is left out.
@@ -12,7 +12,7 @@ licence_file = "LICENSE"
 fetched = "2026-10-15"
 fetched_with = "curl https://codeload.github.com/tree-sitter-grammars/tree-sitter-hlsl/tar.gz/bab9111922d53d43668fabb61869bec51bbcb915"
 modified = false
-link = "dynamic"
+link = "static"
 
 [[grammar]]
 name = "hlsl"

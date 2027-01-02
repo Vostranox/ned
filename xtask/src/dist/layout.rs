@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each archive holds one top directory. The Linux layout doubles as an installation prefix.
 //! Ship source trees only for grammars built on first use. The editor embeds the static core.
@@ -13,6 +13,7 @@ use anyhow::{Context, Result, ensure};
 use crate::{icons, license, tree};
 
 pub const DESKTOP: &str = "xtask/dist/linux/ned.desktop";
+pub(super) const INSTALLER: &str = "xtask/dist/linux/install.sh";
 
 pub const DESKTOP_ENTRY: &str = "share/applications/ned.desktop";
 
@@ -132,6 +133,7 @@ impl Item {
 pub fn items(inputs: &Inputs) -> Result<Vec<Item>> {
     let root = &inputs.root;
     let mut items = programs(inputs);
+    items.push(Item::file("install.sh", input_file(root, INSTALLER)?, false));
     items.push(Item::file(DESKTOP_ENTRY, input_file(root, DESKTOP)?, false));
     let icons = root.join(ICONS);
     if icons.try_exists()? {
@@ -183,7 +185,7 @@ pub(super) fn data_files(root: &Path) -> Result<Vec<(String, PathBuf)>> {
     Ok(files)
 }
 
-/// On macOS the grammar trees go inside `ned.app` and the notices go beside it.
+/// On macOS the runtime data goes inside `ned.app` and the notices go beside it.
 pub(super) fn licences(inputs: &Inputs, items: &mut Vec<Item>) -> Result<()> {
     let root = &inputs.root;
     items.extend([
@@ -303,10 +305,30 @@ mod tests {
     use crate::testdir::TestDir;
 
     #[test]
+    fn embedding_every_grammar_keeps_the_adapter_manifests_without_parser_sources() {
+        let dir = TestDir::new("dist-static-grammars");
+        let inputs = fake_inputs(&dir);
+        dir.write(
+            &inputs.root.join(GRAMMARS).join("regex/PROVENANCE.toml"),
+            "link = \"static\"\n",
+        );
+
+        let files = data_files(&inputs.root).unwrap();
+        assert!(!files.iter().any(|(path, _)| path.starts_with(GRAMMARS_ENTRY)));
+        for agent in ["claude", "codex"] {
+            for name in ["package.json", "package-lock.json"] {
+                let manifest = format!("share/ned/agents/adapters/{agent}/{name}");
+                assert!(files.iter().any(|(path, _)| path == &manifest), "{manifest}");
+            }
+        }
+    }
+
+    #[test]
     fn local_files_never_join_the_release_inputs() {
         let dir = TestDir::new("dist-local");
         let inputs = fake_inputs(&dir);
         let clean = items(&inputs).unwrap();
+        assert!(clean.contains(&Item::file("install.sh", inputs.root.join(INSTALLER), false)));
         for file in [
             "vendor/grammars/regex/src/parser.o",
             "vendor/grammars/regex/src/parser.c~",

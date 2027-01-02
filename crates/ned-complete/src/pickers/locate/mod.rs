@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Search the system file index and stream absolute paths to the picker.
 
@@ -44,12 +44,16 @@ const STAT_ROWS: usize = 200;
 const STAT_TIME: Duration = Duration::from_millis(250);
 
 ned_core::declare_options! {
-    /// The program `file.locate` (`\[file.locate]`) searches the system's index of file names with: a path
-    /// (`~` is your home directory) or a name looked up in `PATH` (`env.path_prepend` included). Empty, the
-    /// first found of the system's own: Everything's command line `es` on Windows (Everything must be
-    /// running), `mdfind` on macOS, `plocate` then `locate` elsewhere. The program's name says how it reads
-    /// the words: `es` as Everything's search box, `mdfind` as Spotlight's names, any other as `locate -i
-    /// --regex`. A change applies to the searches started from then on.
+    /// Choose the program that `\[file.locate]` uses to search the system's file index.
+    /// Enter a path (`~` means home) or a name on `PATH`, including `env.path_prepend`.
+    /// Leave it empty to use the system default.
+    ///
+    /// - Windows uses `es` with Everything's search syntax. Everything must be running.
+    /// - macOS uses `mdfind` to search names with Spotlight.
+    /// - Other systems try `plocate`, then `locate`.
+    ///
+    /// The executable name determines the search syntax. Programs other than `es` and `mdfind`
+    /// receive `locate -i --regex` arguments. Changes apply to new searches.
     pub PROGRAM: Arc<str> = "locate.program", default Arc::from(""), scopes GLOBAL,
         example Arc::from("C:/Program Files/Everything/es.exe");
     /// Arguments `file.locate` gives `locate.program` before the words, as if typed first after ` -`:

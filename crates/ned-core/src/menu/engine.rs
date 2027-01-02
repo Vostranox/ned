@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The menu stack shares an unselected card so commands still act on the original window.
 
@@ -458,6 +458,14 @@ fn bind_keys(
 
 pub(super) fn base(ed: &Editor, name: &str) -> Option<Rc<MenuSpec>> {
     ed.ext.get::<Menus>()?.specs.get(name)?.base.clone()
+}
+
+pub(super) fn bases(ed: &Editor) -> impl Iterator<Item = &Rc<MenuSpec>> {
+    ed.ext
+        .get::<Menus>()
+        .into_iter()
+        .flat_map(|menus| menus.specs.values())
+        .filter_map(|definition| definition.base.as_ref())
 }
 
 pub(super) fn reapply(cx: &mut Cx<'_>, name: &str) {
@@ -2602,17 +2610,17 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         callback: Callback::Rust(Rc::new(on_layout)),
         owner,
     });
-    reg.face(KEY_FACE, palette("niagara2", false));
-    reg.face(INACTIVE_FACE, palette("quartz0", false));
-    reg.face(TITLE_FACE, palette("fg0", true));
+    reg.face(KEY_FACE, palette("accent", false));
+    reg.face(INACTIVE_FACE, palette("fg-dim", false));
+    reg.face(TITLE_FACE, palette("fg", true));
     reg.face(
         GROUP_FACE,
         FaceSpec {
             weight: Some(Weight(400)),
-            ..palette_face(Some("quartz1"), None)
+            ..palette_face(Some("cyan"), None)
         },
     );
-    reg.face(FLAG_FACE, palette("fg0", false));
+    reg.face(FLAG_FACE, palette("fg", false));
     for (name, parent) in [(TOGGLE_FACE, KEY_FACE), (HINT_FACE, INACTIVE_FACE)] {
         let parent = ensure_face(reg.editor(), parent);
         reg.face(

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A refresh must preserve the command's target when nothing changed and
 -- refuse staging when the files, marks or hunk contents have changed.
@@ -65,6 +65,15 @@ local function stage_while_held(contents, cursor, check)
   for _, line in ipairs(held) do
     t.ok(line:find(cursor, 1, true), line)
   end
+  -- Keep type-ahead in the picker. Otherwise the s in settings.reload
+  -- can stage a different file as the refresh finishes.
+  t.keys "M-x"
+  t.ok(t.lua "return ned.picker.session() ~= nil", t.echo())
+  t.type "settings.reload"
+  t.eq(t.lua "return ned.picker.session().input", "settings.reload")
+  t.keys "C-g"
+  t.keys "M-x git.stage RET"
+  t.expect_echo_match "The section is changing"
   t.ok(t.git.wait_idle(repo, 20000))
   t.eq(git("diff", "--cached"), index, "the index stays unchanged while the old rows are displayed")
   t.record_cursor()

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Pair insertion, subword motion and repeated commands work across multiple cursors.
 
@@ -74,9 +74,45 @@ t.expect_text("scratch", "((x))", "no skip where the closer typed balances an op
 fresh("(x  )", "{ 2 }")
 t.type ")"
 t.eq(head(), 5, "the closer typed moves over blanks and the closer there")
+fresh("abc\n\nxyz", "{ 3, 4, 5 }")
+t.type ")"
+t.expect_text("scratch", "abc)\n)\n)xyz", "a newly typed closer cannot swallow the preceding cursors")
+t.eq(t.lua("return #ned.view.current():selections()"), 3)
+t.keys "C-_"
+t.expect_text("scratch", "abc\n\nxyz", "undo all three closers")
+fresh("(x  ) ", "{ 2, 6 }")
+t.type ")"
+t.expect_text("scratch", "(x  ) )", "a pre-existing closer before the next insertion is still skipped")
+t.eq(head(), 5)
+fresh("  )", "{ 0, 2 }")
+t.type ")"
+t.expect_text("scratch", "  )", "two cursors can skip the same original closer")
+t.eq(t.lua("return #ned.view.current():selections()"), 1)
 fresh("()", "{ 1 }")
 t.keys(t.documented_key("auto-pairs", "pairs.delete_backward"))
 t.expect_text("scratch", "", "DEL between a pair deletes both")
+fresh("x ()", "{ { mark = 0, head = 1 }, 3 }", "active")
+t.keys "DEL"
+t.expect_text("scratch", " ", "delete the selection and the empty pair together")
+t.keys "C-_"
+t.expect_text("scratch", "x ()", "one undo restores the selection and pair")
+fresh("() x", "{ 1, { mark = 3, head = 4 } }", "active")
+t.keys "<backspace>"
+t.expect_text("scratch", " ", "order does not matter")
+fresh("abc ()", "{ 3, 5 }")
+t.keys "C-u 0 DEL"
+t.expect_text("scratch", "abc ()", "zero skips deletion even inside a pair")
+t.keys "C-u 2 DEL"
+t.expect_text("scratch", "a)", "an explicit count deletes that many characters at each cursor")
+fresh("a(())b", "{ 2, 3 }")
+t.keys "DEL"
+t.expect_text("scratch", "a)b", "removing the inner pair must not delete a newly exposed closer")
+fresh("a(())b", "{ 3, 4 }")
+t.keys "DEL"
+t.expect_text("scratch", "a()b", "two cursors deleting the same closer remove it once")
+fresh("a()b", "{ { head = 1, mark = 2 }, 2 }", "active")
+t.keys "DEL"
+t.expect_text("scratch", "ab", "the pair included the entire selection")
 fresh("ab", "{ 1 }")
 t.keys "DEL"
 t.expect_text("scratch", "b", "elsewhere DEL deletes the character before")
@@ -102,6 +138,11 @@ t.expect_text("scratch", "a() b()", "every cursor")
 t.keys "C-_"
 t.expect_text("scratch", "a b", "one undo step")
 t.lua [[ ned.opt.editing.auto_pairs = false ]]
+fresh("abc", "{ { head = 1, mark = 2 }, 2 }", "active")
+t.keys "DEL"
+t.expect_text("scratch", "ac", "an already deleted selection cannot take the previous character too")
+t.keys "C-_"
+t.expect_text("scratch", "abc")
 fresh("", "{ 0 }")
 t.type "("
 t.expect_text("scratch", "(", "off again")

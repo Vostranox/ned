@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each check has its own `NED_APPNAME`, home and sockets. Signal only processes that
 //! [`Private::owns`]. On Windows, [`Sway`] represents the desktop and [`Keyboard`] uses
@@ -876,6 +876,21 @@ pub fn recovery_sessions(state: &Path) -> Vec<PathBuf> {
                 .path()
         })
         .collect()
+}
+
+pub fn recovered(private: &Private) -> Vec<String> {
+    let mut texts = Vec::new();
+    for session in recovery_sessions(&private.state()) {
+        let manifest = read_text(&session.join("MANIFEST"));
+        for copy in ned_platform::fs::rescue_format::parse_manifest(&manifest) {
+            let path = session.join(copy.name);
+            if path.is_file() {
+                texts.push(read_text(&path));
+            }
+        }
+    }
+    texts.sort();
+    texts
 }
 
 pub fn read_text(path: &Path) -> String {

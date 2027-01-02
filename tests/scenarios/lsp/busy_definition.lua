@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- ext: proc
 -- A late definition reply cannot override an index jump after timeout or cancellation.
@@ -21,5 +21,5 @@ t.advance(100)
 t.eq(t.lua "return ned.view.current():selections()[1].head", 3, "late success cannot replace the index jump")
 server.check()
 t.lua "ned.opt.lsp.request_timeout_ms = 3000"
-server.cancel_definition()
+server.cancel_definition(after)
 server.wait(function() return server.stats().cancelled > after.cancelled end, "quit cancelled the definition")

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Commands and steps that unified and side-by-side diffs share while they are edited.
 
 use ned_base::{BufferId, ViewId};
 use ned_core::command::Args;
 use ned_core::command::StaticPlace;
+use ned_core::files::save::EditedFile;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::view::view::ViewRole;
 use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Cx, Handler, Invocation};
@@ -34,15 +35,23 @@ pub(crate) fn in_window(
 }
 
 /// Restore each buffer's text and modified flag even if another fails. Return the first error.
-pub(crate) fn restore(cx: &mut Cx<'_>, origins: &[(BufferId, NodeIx)]) -> CmdResult {
+pub(crate) fn restore(cx: &mut Cx<'_>, origins: &[(EditedFile, NodeIx)]) -> CmdResult {
     let mut failed = Ok(());
-    for &(b, origin) in origins {
+    for (file, origin) in origins {
+        let origin = *origin;
+        let b = file.buffer;
         let ed = cx.editor();
         ed.flush(b);
         let Some(buffer) = ed.buffers.get(b) else {
             continue;
         };
-        let restored = if buffer.history().contains(origin) {
+        // The list can take several turns to close after the initial abort check.
+        let restored = if !file.at_commit(buffer) {
+            Err(CmdError::user(format!(
+                "{} changed while leaving the diff. Its edits are still in the buffer",
+                buffer.name()
+            )))
+        } else if buffer.history().contains(origin) {
             let plan = buffer.history().plan_goto(origin);
             in_window(cx, b, |cx, view| {
                 ned_core::edit::commit::apply_undo_plan(cx, view, plan)
@@ -72,15 +81,16 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::Modes(&["git-diff", "git-status"]),
         "diff.edit_toggle",
-        "In a git diff or the status buffer (`git.status_dwim`): edit the work tree's side of the diff in \
-         place; or leave editing, saving what the edits changed.",
+        "In a Git diff or status buffer (`git.status_dwim`), edit working tree lines in place. \
+         Edits also change the files' buffers. Run again to save the edited files and leave, \
+         or use `diff.edit_abort` to undo the edits.",
         Handler::Async(|core, inv, args| Box::pin(toggle(core, inv, args))),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::States(&["git-diff-edit"]),
         "diff.edit_abort",
-        "While editing a diff in place (`diff.edit_toggle`): leave editing, every edit taken back in the \
-         files' buffers.",
+        "Undo edits made with `diff.edit_toggle` in the files' buffers and leave diff editing. \
+         If a file buffer has changed independently, Ned refuses to overwrite those changes.",
         Handler::Async(|core, inv, args| Box::pin(abort(core, inv, args))),
     ))?;
     Ok(())

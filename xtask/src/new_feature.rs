@@ -171,8 +171,13 @@ impl Names {
         let anchor = "    CrateInfo {\n        name: \"ned-ui\",";
         let at = text.find(anchor)?;
         let row = format!(
-            "    feature(\n        \"{}\",\n        \"The {} feature.\",\n        \"`{}`\",\n    ),\n",
-            self.krate, self.name, self.feature
+            r#"    feature(
+        "{}",
+        "Count lines, words and characters in the current buffer.",
+        "`{}`",
+    ),
+"#,
+            self.krate, self.feature
         );
         let mut text = format!("{}{row}{}", &text[..at], &text[at..]);
         for assertion in [
@@ -236,7 +241,8 @@ mod tests {
         assert!(features.contains("    &ned_tally::feature::TallyFeature,\n];"));
         let rows = read("xtask/src/workspace.rs");
         let count = crate::workspace::CRATES.len();
-        assert!(rows.contains("        \"ned-tally\",\n        \"The tally feature.\",\n"));
+        assert!(rows.contains("    feature(\n        \"ned-tally\",\n"));
+        assert!(rows.contains("        \"`TallyFeature`\",\n    ),"));
         assert!(rows.contains(&format!("assert_eq!(CRATES.len(), {});", count + 1)));
         let features = crate::workspace::CRATES.iter().filter(|c| c.feature).count();
         assert!(rows.contains(&format!("filter(|c| c.feature).count(), {});", features + 1)));

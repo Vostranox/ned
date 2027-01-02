@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Picker and completion popup styles. Border and shadow use their faces'
 //! backgrounds, falling back to foregrounds.
@@ -31,14 +31,15 @@ use super::canvas::{Surface, set_float};
 use crate::session;
 
 ned_core::declare_options! {
-    /// Where the `float` layout's picker shows its preview: `right` of the list or `below` it, the card's
-    /// part past a divider either way (below, as wide as the list), or not at all (`off`, the default: the
-    /// list alone until asked), for the sources that preview (files, buffers, locations, grep's lines);
-    /// `picker.preview_toggle` (`\<picker>\[picker.preview_toggle]`) shows or hides it while a picker is open (in the `inline` and `list`
-    /// layouts it previews in the window the picker came from).
-    /// `picker.command_previews` gives single commands their own; help pages (the help commands' pickers show
-    /// the page of the current name) show only where it puts them, never by this option. A spec's `picker`
-    /// layer keeps its preview right.
+    /// Choose where a floating picker previews files, buffers and search results.
+    /// Use `right` for a pane beside the list or `below` for a full-width pane underneath.
+    /// The default, `off`, hides previews until you request one.
+    ///
+    /// Use `\<picker>\[picker.preview_toggle]` to show or hide the preview.
+    /// The `inline` and `list` layouts preview in the original window.
+    ///
+    /// Set `picker.command_previews` to override individual commands or enable Help previews.
+    /// A picker defined by a spec keeps its preview on the right.
     pub PREVIEW: PreviewAt = "picker.preview", default PreviewAt::Off, scopes GLOBAL, flags PERSIST,
         example PreviewAt::Right;
 }
@@ -248,7 +249,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::States(&["picker"]),
         "picker.preview_toggle",
-        "In a picker (such as `\\[buffer.switch]`): show the preview right of the card's list, or in the window in the `inline` and `list` layouts, or hide it.",
+        "Show or hide the preview. Floating pickers use a pane. Other layouts preview in the original window.",
         Handler::Sync(preview_toggle),
     ))?;
     reg.on(Subscription {
@@ -277,12 +278,12 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.face(TAG_FACE, tag);
     let chip = FaceSpec {
         inherit: smallvec![ned_core::face::ensure_face(reg.editor(), PLACEHOLDER_FACE)],
-        bg: Some(ColorRef::Palette(Arc::from("bg2"))),
+        bg: Some(ColorRef::Palette(Arc::from("bg-highlight"))),
         ..FaceSpec::default()
     };
     reg.face(CHIP_FACE, chip);
     let rule = FaceSpec {
-        overline: Some(ColorRef::Palette(Arc::from("bg3"))),
+        overline: Some(ColorRef::Palette(Arc::from("bg-strong"))),
         ..FaceSpec::default()
     };
     reg.face(LIST_RULE_FACE, rule);

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
--- ext: proc
+-- Copyright (C) 2026-2027 Vostranox
+-- ext: proc, watch
 -- Exported grep rows preserve paths with spaces and byte columns after multibyte characters.
 
 local t = ned.test
@@ -12,7 +12,7 @@ t.file("graphics/api/main file.c", "  éneedle\n  needle again\n")
 t.file("notes.txt", "")
 t.lua [[ ned.opt.prompt.layout = "list" ]]
 
-local function export(input)
+local function export(input, before_export)
   t.keys "M-x grep.project RET"
   t.settle()
   t.type(input)
@@ -20,6 +20,7 @@ local function export(input)
   t.settle()
   t.proc.wait_idle(5000)
   t.settle()
+  if before_export then before_export() end
   t.keys "<f7>"
   t.settle()
 end
@@ -129,3 +130,79 @@ end
 export("TODO")
 t.lua [[ ned.buffer.get("two.txt"):insert(#"heading\nTODO\n", "note\n") ]]
 edit_line_two("Applied 1 edits", "heading\nedited TODO\nnote\nTODO\n")
+
+-- The picker read the original file. Retaining the matched line in a
+-- replacement does not authorize edits, even if it arrived before export.
+t.open "notes.txt"
+local original = t.file("before.rs", "keepword\nold\n")
+local replacement = t.file("after.rs", "keepword\nnew\n")
+export("keepword", function()
+  t.ok(t.screen():find("before.rs", 1, true), t.screen())
+  assert(os.rename(original, original .. ".old"))
+  assert(os.rename(replacement, original))
+end)
+t.keys "M-a"
+t.lua [[
+  local b = ned.buffer.current()
+  local at = assert(b:text():find("before.rs:1:keepword", 1, true))
+  b:insert(at + #"before.rs:1:" - 1, "edited ")
+]]
+t.keys "C-c C-c"
+t.settle()
+t.expect_echo "Applied 0 edits, 1 refused"
+t.expect_messages "before.rs changed since the search"
+local f = assert(io.open(original, "rb"))
+t.eq(f:read("a"), "keepword\nnew\n")
+f:close()
+
+-- A conflicting disk revision can have the same hit under a different section.
+-- Search and navigation still use the draft, even though its rows cannot be
+-- applied to the replacement after taking the disk version in the same buffer.
+local conflict = t.file("conflict.txt", "[old]\ndraftkey=false\n")
+t.open(conflict)
+t.lua [[ ned.buffer.current():insert(1, "my ") ]]
+local changed = "[other]\ndraftkey=false\n"
+t.file("conflict.txt", changed)
+t.ext("watch", "inject", conflict, "modified")
+t.settle()
+t.ok(t.screen():find("changed on disk", 1, true), t.screen())
+export("draftkey")
+t.keys "RET"
+t.settle()
+t.eq(t.lua [[ return ned.buffer.current():text() ]], "[my old]\ndraftkey=false\n")
+t.eq(t.lua [[ return ned.view.current():selections()[1].head ]], #"[my old]\n")
+t.keys "C-c m l"
+t.settle()
+t.expect_text("conflict.txt", changed)
+t.keys "M-x popup.select RET"
+t.settle()
+t.keys "M-a"
+t.lua [[
+  local b = ned.buffer.current()
+  local at = assert(b:text():find("conflict.txt:2:draftkey=false", 1, true))
+  b:insert(at + #"conflict.txt:2:" - 1, "edited ")
+]]
+t.keys "C-c C-c"
+t.settle()
+t.expect_echo "Applied 0 edits, 1 refused"
+t.expect_messages "conflict.txt changed since the search"
+t.expect_text("conflict.txt", changed)
+local saved = assert(io.open(conflict, "rb"))
+t.eq(saved:read("a"), changed)
+saved:close()
+
+-- The last batch must track the original hit even when all 600 lines match.
+local row = "rowhit\n"
+t.file("many.txt", row:rep(600))
+t.open "many.txt"
+export("rowhit")
+t.lua [[
+  local b = ned.buffer.current()
+  local at = assert(b:text():find("many.txt:600:rowhit", 1, true))
+  ned.view.current():set_selections({at - 1})
+  ned.buffer.get("many.txt"):insert(0, "new heading\n")
+]]
+t.keys "RET"
+t.settle()
+t.eq(t.lua "return ned.buffer.current().name", "many.txt")
+t.eq(t.lua "return ned.view.current():selections()[1].head", #"new heading\n" + 599 * #row)

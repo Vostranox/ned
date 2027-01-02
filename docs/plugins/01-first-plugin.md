@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # 1. A first plugin
 
-To greet the current buffer by name, create `lua/hello/init.lua` in your configuration directory.
-Keep the module's commands, options, faces and new keymaps under its own name.
-It can also bind keys in ned's own places, such as `global`.
+Create `lua/hello/init.lua` in your configuration directory. This module greets
+the current buffer by name. It uses `hello.` for its command, option and face.
+Reserve `ned.` for built-in modules.
 
 ```lua
 -- ~/.config/ned/lua/hello/init.lua
@@ -39,7 +39,7 @@ return M
 
 ## Run the command
 
-Call the module from `init.lua`.
+Open your main `init.lua` with `\[settings.open_init]` and add this line.
 
 ```lua
 require("hello").setup { greeting = "Hi" }
@@ -57,12 +57,12 @@ After editing the module, reload and try the command again.
 Add these lines after the setup call in `init.lua` and reload.
 
 ```lua
-ned.opt.hello.greeting = "Good morning"               -- everywhere
-ned.option.set("hello.greeting", "Moin", { mode = "markdown" })   -- in Markdown buffers
+ned.opt.hello.greeting = "Good morning"  -- default
+ned.option.set("hello.greeting", "Moin", { mode = "markdown" })
 ```
 
-Run the command in a Markdown file, then a Rust file.
-The mode's value wins over the global one. A buffer value wins over both.
+Try `hello.greet` in a Markdown file and a Rust file. Expect `Moin` in Markdown
+and `Good morning` in Rust. A buffer setting overrides both.
 
 ## Try the face
 

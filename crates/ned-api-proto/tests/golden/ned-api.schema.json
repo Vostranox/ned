@@ -3059,7 +3059,7 @@
   },
   "methods": {
     "agent.cancel": {
-      "doc": "Interrupt the current turn, ACP startup or login and drop any queued ACP prompt.",
+      "doc": "Interrupt the current turn, ACP startup, login or a setting change, or dismiss pending ACP questions. Queued prompts stay unsent. The editor keeps drafts and attachments.",
       "params": {
         "$ref": "#/$defs/AgentTarget"
       },

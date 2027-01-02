@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: api, proc
 
 -- An ACP agent's thread under the user's scheme, with the fake agent `ned-test-acp`: `agents.new_here` asks
@@ -55,6 +55,60 @@ wait_for(function() return state() == "idle" end, "ready")
 t.eq(t.lua "return ned.buffer.current().name", "proj/codex", "the thread is selected")
 t.eq(thread(), "\n")
 
+-- A primary cursor in the transcript must not discard the rest of the selection.
+t.type "αx βy"
+t.lua [[ local v = ned.view.current()
+         v:set_selections({ 0, v.buffer:len() }, { primary = 1 }) ]]
+t.keys "@"
+t.expect_echo "Select text within the prompt"
+t.eq(t.lua "return #ned.view.current():selections()", 2)
+t.lua [[ local v = ned.view.current()
+         v:set_selections({ { mark = v.buffer:len(), head = 0 } }, { region = "active" }) ]]
+t.keys "@"
+t.expect_echo "Select text within the prompt"
+t.eq(t.lua "return ned.view.current():selections()[1].head", 0)
+t.eq(thread(), "\nαx βy")
+
+-- A single file picker serves both selections, even when one goes backwards.
+t.lua [[
+  local v = ned.view.current()
+  local at = v.buffer:len()
+  v:set_selections({
+    { mark = at - #"x βy", head = at - #" βy" },
+    { mark = at, head = at - 1 },
+  }, { region = "active" })
+]]
+local function mention()
+  t.keys "@"
+  wait_for(function() return (t.buffer("Minibuf-1") or ""):find("^Mention file: ") end, "the file prompt")
+end
+mention()
+t.type "a.txt"
+t.keys "RET"
+t.eq(thread(), "\nα@a.txt  β@a.txt ")
+mention()
+t.keys "C-g"
+t.eq(thread(), "\nα@a.txt @ β@a.txt @")
+t.eq(t.lua "return #ned.view.current():selections()", 2)
+t.lua [[ local v = ned.view.current(); v:set_selections({ v.buffer:len() }) ]]
+t.keys "C-c C-k"
+t.eq(thread(), "\n")
+
+-- A completion filter can split a command before a multibyte suffix.
+-- The second cursor only loses its filter because it is in an argument.
+t.type "/mo光 /mo"
+t.lua [[ local v = ned.view.current()
+         v:set_selections({ v.buffer:len() - #"光 /mo", v.buffer:len() }) ]]
+t.keys "C-f"
+wait_for(function() return (t.buffer("completion-popup") or ""):find("/model", 1, true) end, "/model")
+t.keys "M-SPC e"
+t.eq(thread(), "\n/mo e光 /mo e")
+t.keys "TAB"
+t.eq(thread(), "\n/model /mo")
+t.lua [[ local v = ned.view.current(); v:set_selections({ v.buffer:len() }) ]]
+t.keys "C-c C-k"
+t.eq(thread(), "\n")
+
 -- Ready to type at once, whatever the scheme's states are.
 t.type "/script permission"
 t.eq(thread():match("[^\n]*$"), "/script permission")
@@ -100,6 +154,20 @@ t.advance(500)
 t.keys "RET"
 shows "You chose: Reject"
 wait_for(function() return state() == "done" end, "the refusal")
+
+-- An async Codex question stays selectable when the working timer ticks.
+t.keys "M-x agents.ask RET"
+t.type "/script elicit-async"
+t.keys "C-c C-c"
+shows "Codex asks: Include examples?"
+t.advance(1000)
+t.settle()
+t.eq(state(), "blocked")
+t.ok(not thread():find("Codex is working", 1, true), thread())
+t.keys "<up> <up> <up> <down> RET"
+shows "Include examples? — No"
+shows '"question_0":"No"'
+wait_for(function() return state() == "done" end, "the form reply")
 
 -- From the draft, agents.answer visits the first option without answering.
 for _, scheme in ipairs { "emacs", "ned-adv360" } do

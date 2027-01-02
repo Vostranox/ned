@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Drive the window with the virtual keyboard and read back editor state through the CLI.
 
@@ -658,6 +658,12 @@ fn reload_and_eval(day: &mut Day) {
     day.type_text("daily_eval = 6 * 7");
     day.keys("RET");
     day.until("M-: evaluates the chunk", "return daily_eval", &json!(42));
+    let staged = git(&day.private.project(), &["diff", "--cached", "--name-only"]);
+    assert_eq!(
+        String::from_utf8_lossy(&staged.stdout),
+        "main.c\n",
+        "typing the command name must not stage notes.txt during the status refresh"
+    );
 }
 
 #[test]

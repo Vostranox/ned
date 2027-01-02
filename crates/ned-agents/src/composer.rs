@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `agents.ask` uses Claude Code's `$EDITOR` bridge, a per-session composer for other
 //! terminal agents, and the session buffer for structured agents.
@@ -35,6 +35,7 @@ use ned_core::redisplay::modeline::RunningActivity;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::TaskScope;
 use ned_core::runtime::waits::{self, EntryGuard};
+use ned_core::select::{each::run_each_replacing, ops};
 use ned_core::value::Value;
 use ned_core::view::{DisplayAction, DisplayParams, Fit, display_buffer};
 use ned_core::{AsyncCx, CmdError, Cx, Editor};
@@ -243,6 +244,11 @@ fn quoted_region(ed: &Editor, inv: &Invocation) -> Result<Option<String>, CmdErr
     let Some(region) = context::Region::of(&view.sels, inv.view) else {
         return Ok(None);
     };
+    if ed.buffers.get(inv.buffer).is_some_and(|b| b.is_decrypted()) {
+        return Err(CmdError::user(
+            "Decrypted buffers are excluded from agent context",
+        ));
+    }
     if manager::terminal(ed, inv.buffer).is_some() {
         return context::terminal_region(ed, inv.buffer, region.range).map(|text| Some(quote(&text)));
     }
@@ -856,17 +862,18 @@ async fn mention_path(core: &AsyncCx, inv: &Invocation, base: &Path) -> Result<P
 
 /// Quitting the file prompt inserts a literal `@`.
 async fn mention_command(core: AsyncCx, inv: Invocation) -> CmdResult {
-    let (session, base, node, target) = core.update(|cx| {
+    // Transcript and status updates map the selections while the picker is open.
+    // Explicit cursor motion or a different selection invalidates the destination.
+    let cursors = |sels: &SelectionSet| (sels.generation(), sels.writes(), sels.region, sels.rect);
+    let (session, base, node, targets) = core.update(|cx| {
         commit_buffer(cx, inv.buffer);
         let ed = cx.editor();
         ned_core::kill::destination(ed, &inv)?;
         let session = if let Some(start) = acp::buffer::prompt_start(ed, inv.buffer) {
-            if ed
-                .views
-                .get(inv.view)
-                .is_some_and(|v| v.sels.primary().head < start)
-            {
-                acp::prompt::go_to(cx, inv.buffer)?;
+            // Jump from the transcript only for a lone cursor. Keep every selection for validation.
+            let sels = &ed.views[inv.view].sels;
+            if sels.len() == 1 && !sels.region.is_active() && sels.primary().head < start {
+                acp::prompt::go_to_in(cx, inv.buffer, [inv.view])?;
             }
             hub::session_in(cx.editor(), inv.buffer)
         } else {
@@ -874,17 +881,19 @@ async fn mention_command(core: AsyncCx, inv: Invocation) -> CmdResult {
         };
         let ed = cx.editor();
         let (prompt, _) = writing(ed, inv.buffer)?;
-        let sels = &ed.views[inv.view].sels;
-        let head = sels.primary().head;
-        if head < prompt.start {
-            return Err(CmdError::Cancelled);
+        let sels = ops::checked_rectangles(ed, &inv)?;
+        let targets = cursors(sels);
+        let ranges: SmallVec<[_; 1]> = sels
+            .as_slice()
+            .iter()
+            .map(|s| ops::active_region(sels, s).unwrap_or(s.head..s.head))
+            .collect();
+        for range in ranges {
+            if range.start < prompt.start {
+                return Err(CmdError::user("Select text within the prompt"));
+            }
+            readonly::user_range(ed, inv.buffer, &range).map_err(|err| CmdError::user(err.to_string()))?;
         }
-        let range = ned_core::select::ops::active_region(sels, sels.primary())
-            .filter(|r| r.start >= prompt.start && !sels.rect && sels.as_slice().len() == 1)
-            .unwrap_or(head..head);
-        readonly::user_range(ed, inv.buffer, &range).map_err(|err| CmdError::user(err.to_string()))?;
-        // Status and transcript updates can move the whole prompt while the picker is open.
-        let target = range.start - prompt.start..range.end - prompt.start;
         let node = ed
             .buffers
             .get(inv.buffer)
@@ -895,17 +904,17 @@ async fn mention_command(core: AsyncCx, inv: Invocation) -> CmdResult {
             .and_then(|id| hub::cwd(ed, id))
             .or_else(|| ned_core::view::directory_of(ed, inv.view, inv.buffer))
             .ok_or_else(hub::gone)?;
-        Ok::<_, CmdError>((session, base.to_owned(), node, target))
+        Ok::<_, CmdError>((session, base.to_owned(), node, targets))
     })??;
     let path = match mention_path(&core, &inv, &base).await {
         Ok(path) => Some(path),
         Err(CmdError::Quit) => None,
         Err(err) => return Err(err),
     };
-    let range = core.update(|cx| {
+    core.update(|cx| {
         let ed = cx.editor();
         ned_core::kill::destination(ed, &inv)?;
-        let (prompt, _) = writing(ed, inv.buffer)?;
+        writing(ed, inv.buffer)?;
         if ed
             .buffers
             .get(inv.buffer)
@@ -914,11 +923,11 @@ async fn mention_command(core: AsyncCx, inv: Invocation) -> CmdResult {
             .current()
             != node
             || ned_core::edit::open_tx::has_text_edits(ed, inv.buffer)
-            || target.end > prompt.len()
+            || cursors(&ed.views[inv.view].sels) != targets
         {
             return Err(CmdError::Cancelled);
         }
-        Ok(prompt.start + target.start..prompt.start + target.end)
+        Ok(())
     })??;
     if let (Some(id), Some(path)) = (session, &path)
         && acp::images::picture(path)
@@ -941,15 +950,13 @@ async fn mention_command(core: AsyncCx, inv: Invocation) -> CmdResult {
             }
             None => "@".to_owned(),
         };
-        let head = range.start;
-        cx.edit(inv.buffer)
-            .and_then(|mut tx| tx.replace(range, &text))
-            .map_err(|err| CmdError::user(err.to_string()))?;
-        let ed = cx.editor();
-        ed.flush(inv.buffer);
-        if let Some(v) = ed.views.get_mut(inv.view).filter(|v| v.buffer == inv.buffer) {
-            v.sels = SelectionSet::new(head + text.len());
-        }
+        let text = ned_core::edit::repeat::replacement(cx, &inv, &text, 1)?;
+        run_each_replacing(cx, &inv, |s| {
+            s.insert(&text).map_err(|err| CmdError::user(err.to_string()))?;
+            s.set_mark(None);
+            Ok(())
+        })?;
+        ops::deactivate(cx.editor(), inv.view);
         Ok(())
     })?
 }
@@ -1245,7 +1252,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "composer.send",
             StaticPlace::Modes(&["agent-composer"]),
-            "Send the prompt in an agent's composer or ACP conversation. A terminal composer closes and focuses its agent. In ACP, an empty prompt does nothing and \\<agent-conversation>\\[edit.newline] inserts a line break.",
+            "Send the prompt in an agent's composer or ACP conversation. A terminal composer closes and focuses its agent. In ACP, you can send a picture without text. Use \\<agent-conversation>\\[edit.newline] for a line break.",
             Handler::Async(|core, inv, _| Box::pin(send_command(core, inv))),
         ),
         (
@@ -1257,7 +1264,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "composer.previous",
             StaticPlace::Modes(&["agent-composer"]),
-            "Recall the previous prompt for this kind of agent in its composer or ACP conversation. In ACP, \\<agent-conversation>\\[agents.prompt_up] also works on the first line of an empty or unchanged recalled prompt unless a permission question is open.",
+            "Recall the previous prompt for this kind of agent in its composer or ACP conversation. In ACP, \\<agent-conversation>\\[agents.prompt_up] also works on the first line of an empty or unchanged recalled prompt unless a question is open.",
             Handler::Sync(|cx, inv, _| walk(cx, inv, 1)),
         ),
         (
@@ -1269,7 +1276,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "composer.mention",
             StaticPlace::Modes(&["agent-composer"]),
-            "In an agent's composer or thread buffer, mention a file with @path. Search the whole project when there is one. An ACP thread attaches pictures. Quitting inserts @.",
+            "In an agent's prompt, insert @path at each cursor or replace the selected text. Search the whole project when there is one. An ACP thread attaches pictures once. Quitting inserts @.",
             Handler::Async(|core, inv, _| Box::pin(mention_command(core, inv))),
         ),
     ];
@@ -1282,6 +1289,34 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decrypted_selections_do_not_prefill_prompts_or_agent_drafts() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let inv = first_prompt::tests::invocation(cx);
+            let ed = cx.editor();
+            let id = ed.create_buffer(
+                BufferSpec::new("secret", BufferKind::Special)
+                    .with_text(ned_text::Text::from("private"))
+                    .with_flags(ned_core::buffer::BufferFlags::DECRYPTED),
+            );
+            ed.show_buffer(inv.view, id);
+            let sels = &mut ed.views[inv.view].sels;
+            sels.set(
+                0,
+                ned_text::Selection {
+                    head: 7,
+                    mark: Some(0),
+                    goal: None,
+                },
+            );
+            sels.set_region(ned_text::RegionState::Active);
+            let inv = Invocation { buffer: id, ..inv };
+            assert!(prompt::region_text(ed, inv.view).is_none());
+            assert!(quoted_region(ed, &inv).is_err());
+        });
+    }
 
     #[test]
     fn a_prompt_cannot_quote_a_buffer_that_replaced_its_source() {

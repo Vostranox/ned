@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `project.find_file` lists project files as project.el does.
 //! Wide mode bypasses Git to include ignored files.
@@ -598,7 +598,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     command(
         reg,
         "project.find_file",
-        "Visit a file of the current project, listed as git lists it.\nUse `PATH:N` for line N, `PATH:N:C` for column C, or `PATH:N-M` to select whole lines.",
+        "Open a file in the current project.\n\n\
+         In a Git repository, the list includes tracked files and untracked files that Git doesn't ignore. \
+         Other projects use the standard ignore rules. Use `\\[prefix.universal]` to include ignored files.\n\n\
+         Use `PATH:N` for line N, `PATH:N:C` for column C, or `PATH:N-M` to select whole lines.",
         find_file,
     )
 }

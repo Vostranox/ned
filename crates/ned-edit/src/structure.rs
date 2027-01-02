@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Structural motion and selection.
 //! Expression motions and kills scan the syntax table in every mode without waiting for a parse.
@@ -13,13 +13,12 @@ use ned_base::{BufferId, Pos};
 use ned_core::command::{ArgValue, Args, CmdError, CmdFlags, CmdResult, CommandDef, Handler, Invocation};
 use ned_core::cx::{AsyncCx, Cx};
 use ned_core::editor::Editor;
-use ned_core::kill::kill_each;
 use ned_core::mode::def::derived_p;
 use ned_core::prompt::keys::{char_of, delimiter};
 use ned_core::prompt::{self, Asker};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::select::ops::push_mark;
-use ned_core::select::{SelCx, ops, run_each};
+use ned_core::select::{SelCx, each::run_each_selecting, ops, run_each};
 use ned_core::syntax::barrier::await_fresh;
 use ned_core::syntax::state::{SyntaxState, indent_spec, things_or_build, with_syntax};
 use ned_lang::syntax::{Class, ScanError, Syntax};
@@ -117,7 +116,7 @@ fn select_expression(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResu
     let repeated = inv.last == Some(inv.command);
     let given = inv.prefix.is_given().then(|| inv.prefix.numeric());
     let old = primary_mark(cx.editor(), inv);
-    run_each(cx, inv, |s| {
+    run_each_selecting(cx, inv, |s| {
         let sel = s.selection();
         let extend = sel.mark.filter(|_| active || repeated);
         let (from, count) = match extend {
@@ -153,11 +152,13 @@ pub(crate) fn activate(ed: &mut Editor, inv: &Invocation) {
 }
 
 fn kill_expression(cx: &mut Cx<'_>, inv: &Invocation, count: i64) -> CmdResult {
-    let b = inv.buffer;
     let floor = Floor::of(cx.editor(), inv.view);
-    kill_each(cx, inv, count < 0, |s| {
-        let head = s.selection().head;
-        let to = expression(s.cx().editor(), b, head, count)?;
+    crate::kill::kill_from_point(cx, inv, count < 0, |ed, b, head| {
+        let Some(buf) = ed.buffers.get(b) else {
+            return Ok(None);
+        };
+        let head = crate::delete::deletion_head(buf.text(), head, count);
+        let to = expression(ed, b, head, count)?;
         Ok(floor.cut(head.min(to)..head.max(to)))
     })
 }
@@ -262,7 +263,7 @@ fn mark_inside(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let b = inv.buffer;
     cx.editor().flush(b);
     let old = primary_mark(cx.editor(), inv);
-    run_each(cx, inv, |s| {
+    run_each_selecting(cx, inv, |s| {
         let head = s.selection().head;
         let found = inside_bounds(s.cx().editor(), b, head).ok_or_else(|| CmdError::user(NO_INSIDE))?;
         s.set_mark(Some(found.end));
@@ -451,10 +452,9 @@ pub(crate) fn wrap_rows(
     inv: &Invocation,
     mut wrap: impl FnMut(&mut SelCx<'_, '_>, Option<Range<Pos>>) -> CmdResult,
 ) -> CmdResult {
-    let ed = cx.editor();
-    let block = ops::select_wrap_rows(ed, inv)?;
-    let active = ed.views[inv.view].sels.region.is_active();
-    run_each(cx, inv, |s| {
+    let block = ops::select_wrap_rows(cx, inv)?;
+    let active = cx.editor().views[inv.view].sels.region.is_active();
+    run_each_selecting(cx, inv, |s| {
         let range = s
             .selection()
             .range()

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Follow the direct parent buttons from directory actions to file actions to general actions.
 local t = ned.test
@@ -30,7 +30,7 @@ t.settle()
 t.keys "RET"
 t.settle()
 local directory = t.buffer "Help" or ""
-local doc = "The actions on a directory act.at_point acts on: a file's and the searches in it."
+local doc = "Find files or search their contents in the selected directory."
 t.ok(directory:find(doc, 1, true), directory)
 t.eq(select(2, directory:gsub("\n  RET +", "")), 0, "inherited bindings stay on the parent page")
 t.ok(directory:find("\n  C f +act%.find_here "), directory)

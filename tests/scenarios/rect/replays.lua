@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 -- Block edits pad short lines and follow the corner positions in tests/scenarios/rect/oracle/.
@@ -125,8 +125,100 @@ t.eq(state().count, 1, "the short row at the left corner is skipped")
 at(2, 5, "the remaining row leads")
 
 t.scheme "emacs"
+
+-- The second block extends left from the shared row. Its columns
+-- precede the first block's there even though its corner comes later.
+local source = "ABCD\nefgh\nIJKL"
+for i, case in ipairs {
+  { "{head=4,mark=7},{head=7,mark=10}", "CD\nef\ngh\nIJ", "AB\n\nKL", 4 },
+  { "{head=4,mark=6},{head=7,mark=10}", "BCD\nefgh\nIJ", "A\n\nKL", 3 },
+} do
+  local name = ("row-order%d.txt"):format(i)
+  t.open(t.file(name, source))
+  local function blocks()
+    t.lua(('ned.view.current():set_selections({%s}, {region="active", primary=2})'):format(case[1]))
+    t.keys "C-x SPC"
+  end
+  for _, key in ipairs { "M-w", "C-w" } do
+    blocks()
+    t.keys(key)
+    t.settle()
+    t.eq(state().ring[1], case[2], "parts follow the paste destinations")
+    if key == "C-w" then
+      t.expect_text(name, case[3])
+      t.keys "C-_"
+      t.expect_text(name, source, "undo the cut before pasting")
+    end
+    blocks()
+    t.keys "C-y"
+    t.settle()
+    t.expect_text(name, source, "the shared row round-trips")
+    t.eq(state().count, case[4], "touching columns stay separate and overlapping columns merge")
+  end
+end
+
 t.lua [[ ned.opt.editing.auto_pairs = true ]]
+
+-- Undo restores the corners even when no row needs padding before typing.
+for i, case in ipairs {
+  { "X", "ABX\nXX\nXKL", 5 },
+  { "(", "AB(CD)\n(ef)(gh)\n(IJ)KL", 8 },
+} do
+  local name = ("undo-blocks%d.py"):format(i)
+  t.open(t.file(name, source))
+  t.lua [[
+    ned.view.current():set_selections({{head=4,mark=7},{head=7,mark=10}}, {region="active",primary=2})
+  ]]
+  t.keys "C-x SPC"
+  t.type(case[1])
+  t.expect_text(name, case[2])
+  t.keys "M-x undo.buffer RET"
+  t.settle()
+  t.expect_text(name, source)
+  local restored = state()
+  t.ok(restored.active and restored.rect, "undo restores rectangle mode")
+  t.eq(restored.count, 2)
+  at(7, 10, "the primary block")
+  local first = t.lua "return ned.view.current():selections()[1]"
+  t.eq(first.head, 4)
+  t.eq(first.mark, 7)
+  t.keys "M-x undo.redo_buffer RET"
+  t.settle()
+  t.expect_text(name, case[2])
+  t.eq(state().count, 4)
+  t.eq(state().head, case[3], "redo restores the primary row")
+end
+
 t.open(t.file("pairs.py", "ab1c\nq\nde2f\n"))
 t.keys "C-f C-f C-x SPC C-n C-n C-f ("
 t.type "X"
 t.expect_text("pairs.py", "ab(X1)c\nq\nde(X2)f\n")
+
+-- Rectangle corners can project to disjoint, touching or overlapping spans on the shared row.
+local shared = "abcde\nabcde\nabcde\n"
+for i, case in ipairs {
+  { "{head=0,mark=7},{head=9,mark=16}", "(", "(a)bcde\n(a)bc(d)e\nabc(d)e\n", 4, 14 },
+  { "{head=1,mark=6},{head=13,mark=8}", "(", "(a)bcde\n(a)(b)cde\na(b)cde\n", 4, 20 },
+  { "{head=4,mark=6},{head=7,mark=16}", '"', '"abcd"e\n"abcd"e\na"bcd"e\n', 3, 9 },
+} do
+  local name = ("shared-pairs%d.py"):format(i)
+  t.open(t.file(name, shared))
+  t.lua(('ned.view.current():set_selections({%s}, {region="active", primary=2})'):format(case[1]))
+  t.keys "C-x SPC"
+  t.type(case[2])
+  t.expect_text(name, case[3])
+  t.eq(state().count, case[4], "one cursor per wrapped span")
+  t.eq(state().head, case[5], "the primary keeps its direction")
+  t.keys "C-_"
+  t.expect_text(name, shared)
+end
+
+t.open(t.file("mixed-wrap.txt", original))
+t.lua [[
+  ned.view.current():set_selections({ {head=2, mark=10}, {head=13, mark=16} }, {region="active", primary=2})
+]]
+t.keys "C-x SPC M-x edit.wrap_pair RET ("
+t.settle()
+t.expect_text("mixed-wrap.txt", "ab(1)c\nq\nde(2)f\nh()i\nj()k\n")
+t.eq(state().count, 4, "skip the short row and wrap both zero-width rows")
+t.ok(t.lua "return ned.view.current():selections()[3].primary", "the zero-width block still leads")

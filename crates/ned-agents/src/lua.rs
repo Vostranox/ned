@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Lua bindings for `ned.agents`, `ned.review` and `ned.checkpoint`.
 //! Waits suspend the calling coroutine.
@@ -42,7 +42,7 @@ afn ned.Agent:prompt(text: string, opts?: {wait?: boolean, until_state?: string|
 afn ned.Agent:wait(opts?: {until_state?: string|string[], timeout_ms?: integer}): string -- Waits for the session to reach a requested state (idle, done, error or blocked by default), across turns.
 afn ned.Agent:read(opts?: {source?: "visible"|"recent"|"recent-unwrapped"|"detection", lines?: integer}): string -- Reads the terminal or ACP transcript without the draft. For ACP both recent sources read logical lines (last 80 by default), `visible` requires an open window and `detection` requires a terminal.
 fn ned.Agent:send_keys(keys: string|string[]) -- Sends checked keys to a terminal agent.
-fn ned.Agent:cancel() -- Interrupts the turn. In ACP this also stops a pending start or login and drops any queued prompt.
+fn ned.Agent:cancel() -- Interrupts the turn. In ACP this can also stop startup, login or a setting change, or dismiss pending questions. Queued prompts stay unsent. The editor keeps drafts and attachments.
 fn ned.Agent:kill() -- Ends the agent and any terminal ned started for it. An ACP conversation buffer stays open.
 fn ned.Agent:report(spec: {state: string, source?: "hooks"|"registry", reason?: string, wait_for?: "permission"|"input", request_id?: string}) -- Reports its state as a source would.
 afn ned.Agent:explain(): table -- Explains screen detection for a terminal agent.

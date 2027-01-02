@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 -- Staged hunks and saved patches use the original bytes even with a textconv driver configured.
@@ -32,14 +32,18 @@ g.wait(function() return t.git.git(g.dir, "show", ":case.txt").stdout ~= "old\n"
 t.eq(t.git.git(g.dir, "show", ":case.txt").stdout, "UPPER\n", "the index holds the file's text")
 g.git("diff", "--quiet", "--", "case.txt")
 
+-- The index can change before the status view finishes replacing the staged section.
+t.ok(t.git.wait(20000), "the status refresh after staging")
 g.git("commit", "-qm", "Shout", "--", "case.txt")
 write("old\n")
 g.git("commit", "-qam", "Whisper")
+t.ok(t.git.wait(20000), "the repository after both commits")
 g.command("git.show_commit")
 g.wait(function() return t.lua("return ned.buffer.current().name"):find("Minibuf", 1, true) end, "the revision prompt")
 t.type(g.git("rev-parse", "HEAD~1"))
 t.keys "RET"
-g.point("revision: demo", "UPPER")
+g.point("revision: demo", "Shout")
+g.point("revision: demo", "+UPPER")
 g.git("config", "--unset", "diff.lower.textconv")
 t.file(g.dir .. "/.gitattributes", "case.txt diff=plain\n")
 g.command("git.apply")

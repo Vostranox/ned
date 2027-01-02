@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- The undo tree shows both branches when editing resumes from an earlier state.
 
@@ -56,3 +56,25 @@ t.eq(text(), "xA", "I: the end of the stem, where it branches")
 t.keys "I"
 t.eq(text(), "xAC", "I again: the end of the newest branch")
 t.keys "RET"
+
+-- Quit must respect the choice made in the source window, even if the
+-- external undo and redo leave the popup's graph looking exactly the same.
+local function select_window(name)
+  t.lua(([[
+    for _, w in ipairs(ned.window.list()) do
+      if w.buffer.name == %q then w:select() end
+    end
+  ]]):format(name))
+end
+t.keys "C-x u h"
+t.eq(text(), "xA")
+select_window "u.txt"
+t.keys "M-x undo.buffer RET"
+t.settle()
+t.eq(text(), "x")
+t.keys "M-x undo.redo_buffer RET"
+t.settle()
+t.eq(text(), "xA")
+select_window "undo-tree u.txt"
+t.keys "q"
+t.eq(text(), "xA", "quit keeps the externally chosen state")

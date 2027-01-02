@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ffi::{OsStr, OsString};
 use std::io::BufRead as _;
@@ -13,7 +13,7 @@ use ned_api_proto::methods::{
     FileOpen, LocationItem, LocationsParams, LocationsShow, LuaEval, LuaEvalParams, Method, NotifyParams,
     NotifyShow, Ping, SelectionGet, wire_path,
 };
-use ned_api_proto::schema;
+use ned_api_proto::{methods, schema, usage};
 use ned_rpc::RawJson;
 use serde::Serialize;
 
@@ -118,10 +118,7 @@ pub(crate) fn misuse(message: &str) -> Outcome {
 
 fn print_json(value: &impl Serialize) -> i32 {
     match serde_json::to_string(value) {
-        Ok(text) => {
-            println!("{text}");
-            exit::OK
-        }
+        Ok(text) => crate::report(format_args!("{text}\n")),
         Err(err) => {
             eprintln!("ned: {err}");
             exit::FAILED
@@ -168,6 +165,46 @@ async fn simple(command: &str, args: &[OsString], socket: Option<&Path>) -> Outc
     }
 }
 
+/// Use the same catalogue as `ned api schema`, even without a running editor.
+fn call_help() -> String {
+    use std::fmt::Write as _;
+
+    struct Methods(Vec<(&'static str, &'static str)>);
+    impl methods::Visit for Methods {
+        fn method<M: Method>(&mut self) {
+            self.0.push((M::NAME, M::DOC));
+        }
+    }
+    let mut methods = Methods(Vec::new());
+    methods::catalogue(&mut methods);
+    methods.0.sort_unstable();
+    let width = methods.0.iter().map(|(name, _)| name.len()).max().unwrap_or(0);
+    let indent = " ".repeat(width + 4);
+    let mut help = String::from(
+        "Usage: ned [--socket PATH] call METHOD [JSON|-]\n\n\
+         Pass parameters as JSON or use - to read them from standard input.\n\
+         Run ned api schema for parameter and result types.\n\nMethods:",
+    );
+    for (name, doc) in methods.0 {
+        let _ = write!(help, "\n  {name:width$}  ");
+        let mut column = indent.len();
+        for word in doc.split_whitespace() {
+            let len = word.chars().count();
+            if column > indent.len() && column + 1 + len > usage::WIDTH {
+                help.push('\n');
+                help.push_str(&indent);
+                column = indent.len();
+            } else if column > indent.len() {
+                help.push(' ');
+                column += 1;
+            }
+            help.push_str(word);
+            column += len;
+        }
+    }
+    help
+}
+
 async fn call(args: &[OsString], socket: Option<&Path>) -> Outcome {
     let words: Result<Vec<&str>, String> = args.iter().map(|arg| unicode(arg)).collect();
     let words = match words {
@@ -175,6 +212,7 @@ async fn call(args: &[OsString], socket: Option<&Path>) -> Outcome {
         Err(err) => return misuse(&err),
     };
     let (method, params) = match words[..] {
+        ["-h" | "--help"] => return Ok(crate::report(format_args!("{}\n", call_help()))),
         [method] => (method, None),
         [method, params] => (method, Some(params.to_owned())),
         _ => return misuse("call takes a method and its parameters"),
@@ -204,8 +242,7 @@ async fn call(args: &[OsString], socket: Option<&Path>) -> Outcome {
     };
     let client = probe::connect(socket).await?;
     let result = client.call(method, params).await?;
-    println!("{result}");
-    Ok(exit::OK)
+    Ok(crate::report(format_args!("{result}\n")))
 }
 
 async fn eval(args: &[OsString], socket: Option<&Path>) -> Outcome {
@@ -471,14 +508,7 @@ async fn events(args: &[OsString], socket: Option<&Path>) -> Outcome {
 }
 
 fn write_event(out: &mut impl std::io::Write, line: &str) -> Result<(), i32> {
-    writeln!(out, "{line}").and_then(|()| out.flush()).map_err(|err| {
-        if err.kind() == std::io::ErrorKind::BrokenPipe {
-            exit::OK
-        } else {
-            eprintln!("ned: standard output: {err}");
-            exit::FAILED
-        }
-    })
+    crate::write_output(out, "ned", format_args!("{line}\n"))
 }
 
 pub fn api(args: &[OsString]) -> i32 {
@@ -488,8 +518,7 @@ pub fn api(args: &[OsString]) -> i32 {
         Err(err) => return crate::usage(&err),
     };
     let Some(old) = parsed.value("--breaking") else {
-        print!("{}", schema::text());
-        return exit::OK;
+        return crate::report(schema::text());
     };
     let old = match std::fs::read_to_string(old).map(|text| serde_json::from_str(&text)) {
         Ok(Ok(old)) => old,
@@ -504,7 +533,9 @@ pub fn api(args: &[OsString]) -> i32 {
     };
     let problems = schema::breaking_changes(&old, &schema::document());
     for problem in &problems {
-        println!("{problem}");
+        if crate::report(format_args!("{problem}\n")) != exit::OK {
+            return exit::FAILED;
+        }
     }
     if problems.is_empty() {
         exit::OK
@@ -516,6 +547,17 @@ pub fn api(args: &[OsString]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn call_help_lists_every_method_in_the_protocol() {
+        let help = call_help();
+        let problems = usage::misalignments(&help);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+        for name in methods::NAMES {
+            let prefix = format!("  {name}  ");
+            assert!(help.lines().any(|line| line.starts_with(&prefix)), "{name}");
+        }
+    }
 
     #[test]
     fn location_numbers_belong_next_to_the_message() {

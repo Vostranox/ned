@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Register the Windows zip for the current user without admin rights.
 
@@ -46,10 +46,7 @@ fn run(action: Action, cli: &Path, dry_run: bool, scope: &Scope) -> i32 {
         (Action::Unregister, false) => register::unregister(cli, scope).map(|()| confirmation(cli, None)),
     };
     match done {
-        Ok(message) => {
-            println!("{message}");
-            exit::OK
-        }
+        Ok(message) => crate::report(format_args!("{message}\n")),
         Err(err) => {
             eprintln!("ned --{}: {err}", name(action));
             exit::FAILED

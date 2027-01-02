@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ffi::OsString;
 use std::io;
@@ -635,6 +635,7 @@ pub(crate) async fn change_mode(tools: &Tools, arg: &str, file: &Path) -> io::Re
     let stat = tools.vfs.stat(file).await?;
     let is_dir = stat.kind == ned_platform::fs::FileKind::Dir;
     let after = spec.apply(stat.mode, is_dir, ned_platform::umask()) & 0o7777;
+    tools.cancel.check().map_err(|_| io::ErrorKind::Interrupted)?;
     tools.vfs.set_permissions(file, after).await?;
     Ok(ModeChange {
         before: stat.mode,

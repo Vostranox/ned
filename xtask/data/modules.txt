@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 # Indent subdirectories by two spaces and continuations by more.
 # a/{b,c} expands to a/mod.rs, a/b.rs and a/c.rs.
@@ -99,7 +99,7 @@ ned-complete/src/  lib session input history preview preview_image pivot act env
                    presenter/{inline,list,picker,popup,ghost,canvas,render,style,chips,wheel}
                    pickers/{files,fd,rg,help,buffers,recent,mx,kill_ring,dirs,pins,symbols,lines,zoxide,locate,tabs,projects,
                    references,prompt,visit,external,outline,marks,process,spaces}
-                   inbuffer/{popup,providers,shell,trigger,item,menu}
+                   inbuffer/{popup,providers,insert,shell,trigger,item,menu}
                    inbuffer/{doc} pickers/{encodings,hosts,distros,fonts} presenter/{text_card} inbuffer/{settings}
 ned-edit/src/      lib motion insert delete mark kill undo undo_view cursors rect case lines modal isearch jump replace results
                    vregex goto labels window buffer file file_extra structure textobj indent format comment whitespace paren
@@ -122,7 +122,7 @@ ned-compile/src/   lib feature request run worker buffer nav prompt input rich c
 ned-dir/src/     lib feature host_search jobs listing/{owners} listing_format natural_sort buffer marks ops edit subtree size
                    attrs compress find regexp omit
                    preview shell browse/{collapse,export,find,layout,narrow,yank} lua
-                   session paths git archive/{index,listing,member}
+                   session paths git gpg archive/{index,listing,member}
                  index look side
 ned-git-ui/src/     lib feature sections point status staging apply commit message_mode diff_buffer revision log blame
                    process_buffer menus listing branch remote stash stash_cleanup rebase merge sequencer refs worktree submodule gutter_ui
@@ -140,7 +140,7 @@ ned-agents/src/    lib feature session arbiter hub api lua list_buffer live live
                    notify context composer resume worktree git
                    detect/{manifest,gates,regions,identify,hysteresis,explain,reply} claude/{ide_server,mcp,lockfile,
                    bundle,hooks,registry} review/{proposal,checkpoint,buffer,api,apply,decor,model,udiff}
-                   list/ first_prompt acp/{launch,installer,session,sessions,auth,trust,confirm,prompt,permission,fs,
+                   list/ first_prompt acp/{launch,installer,session,sessions,auth,trust,confirm,prompt,permission,elicitation,form,fs,
                    buffer,render,markdown,draft,input,status,log_buffer,checkpoint,reply,commands,options,preferences,images,visit}
 ned-ui/src/        lib app/{draw,events,feed,handle} startup window input bypass ime clipboard terminals anim
                    rescue link stats overlay test_support early_cache

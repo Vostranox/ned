@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Wire types shared by the server, client and schema. Paths default to absolute.
 //! Lines and UTF-16 columns are zero-based. Revisions advance once per committed transaction.
@@ -195,7 +195,9 @@ methods! {
     AgentSendKeys = "agent.send_keys", "Send keys to an agent's terminal (all checked first).",
         AgentSendKeysParams => Empty;
     AgentRename = "agent.rename", "Rename an agent buffer. An empty name restores automatic naming.", AgentRenameParams => AgentInfo;
-    AgentCancel = "agent.cancel", "Interrupt the current turn, ACP startup or login and drop any queued ACP prompt.", AgentTarget => Empty;
+    AgentCancel = "agent.cancel",
+        "Interrupt the current turn, ACP startup, login or a setting change, or dismiss pending ACP questions. Queued prompts stay unsent. The editor keeps drafts and attachments.",
+        AgentTarget => Empty;
     AgentExplain = "agent.explain", "Explain a terminal agent's screen detection.",
         AgentTarget => AgentExplainResult;
     AgentReport = "agent.report",

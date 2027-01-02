@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::sync::Arc;
 
@@ -10,8 +10,8 @@ use crate::editor::Editor;
 use crate::face::spec::{ColorRef, FaceSpec, Weight};
 use crate::registry::{RegisterError, Registrar};
 
-pub const FG0: Rgba = Rgba::rgb(0xc8, 0xc8, 0xd5);
-pub const BG0: Rgba = Rgba::rgb(0x18, 0x18, 0x18);
+pub const DEFAULT_FG: Rgba = Rgba::rgb(0xc8, 0xc8, 0xd5);
+pub const DEFAULT_BG: Rgba = Rgba::rgb(0x18, 0x18, 0x18);
 
 /// The built-in faces, in registration order (`FaceId(i)` is `StyleId(i)`), with their specs.
 pub fn base_faces() -> [(&'static str, FaceSpec); 10] {
@@ -23,30 +23,30 @@ pub fn base_faces() -> [(&'static str, FaceSpec); 10] {
         bg: Some(ColorRef::Rgba(c)),
         ..FaceSpec::default()
     };
-    let quartz0 = Rgba::rgb(0x6b, 0x75, 0x70);
+    let fg_dim = Rgba::rgb(0x6b, 0x75, 0x70);
     let yellow = Rgba::rgb(0xf0, 0xca, 0x54);
     [
         (
             "default",
             FaceSpec {
-                fg: Some(ColorRef::Rgba(FG0)),
-                bg: Some(ColorRef::Rgba(BG0)),
+                fg: Some(ColorRef::Rgba(DEFAULT_FG)),
+                bg: Some(ColorRef::Rgba(DEFAULT_BG)),
                 ..FaceSpec::default()
             },
         ),
-        ("mode-line", fg(quartz0)),
-        ("mode-line-buffer-id", fg(FG0)),
+        ("mode-line", fg(fg_dim)),
+        ("mode-line-buffer-id", fg(DEFAULT_FG)),
         ("region", bg(Rgba::rgb(0x3e, 0x3b, 0x3c))),
         (
             "cursor",
             FaceSpec {
-                fg: Some(ColorRef::Rgba(BG0)),
+                fg: Some(ColorRef::Rgba(DEFAULT_BG)),
                 bg: Some(ColorRef::Rgba(yellow)),
                 ..FaceSpec::default()
             },
         ),
         ("line-number", fg(Rgba::rgb(0x52, 0x49, 0x4e))),
-        ("line-number-current-line", fg(FG0)),
+        ("line-number-current-line", fg(DEFAULT_FG)),
         (
             "prompt-label",
             FaceSpec {
@@ -56,7 +56,7 @@ pub fn base_faces() -> [(&'static str, FaceSpec); 10] {
             },
         ),
         ("escape-glyph", fg(Rgba::rgb(0x95, 0xa9, 0x9f))),
-        ("fringe", fg(FG0)),
+        ("fringe", fg(DEFAULT_FG)),
     ]
 }
 

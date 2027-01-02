@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each session owns one adapter job at a time. Its connection runs on the services runtime.
 //! The core submits commands without waiting and applies deltas in order.
@@ -43,8 +43,8 @@ use super::launch::Adapter;
 use super::permission::Question;
 use super::prompt::Queued;
 use super::{
-    auth, buffer, checkpoint, commands, fs, launch, options, permission, preferences, prompt, sessions,
-    status, trust,
+    auth, buffer, checkpoint, commands, elicitation, fs, launch, options, permission, preferences, prompt,
+    sessions, status, trust,
 };
 use crate::context;
 use crate::git::Place;
@@ -52,7 +52,7 @@ use crate::hub::{self, AgentSpec, StateReport};
 use crate::review::proposal::withdraw;
 use crate::session::{AgentState, StateSource, Surface, WaitFor};
 
-/// Give `session/close` time to finish before killing the session's jobs.
+/// Give the adapter time to close its session and exit after stdin closes.
 const CLOSE_WAIT: Duration = Duration::from_millis(1500);
 
 const SERVER_WAIT: Duration = Duration::from_secs(2);
@@ -94,6 +94,9 @@ pub(crate) struct Link {
     pub(crate) turn: Option<Turn>,
     pub(crate) next: Option<Queued>,
     pub(crate) asked: VecDeque<Question>,
+    pub(super) forms: VecDeque<elicitation::Pending>,
+    /// An asynchronous question can stay open across the end of a turn.
+    pub(super) after_forms: Option<(AgentState, Option<String>)>,
     /// Keep the time of a withdrawal too, since it can leave a different banner alone.
     pub(super) question_changed: Option<Instant>,
     pub(crate) reviews: Vec<Review>,
@@ -172,6 +175,7 @@ fn caps() -> ClientCaps {
         terminal_auth: true,
         plan: true,
         boolean_options: true,
+        form_elicitation: true,
         terminal_output: true,
     }
 }
@@ -430,6 +434,8 @@ fn connect(
         // A prompt queued during startup must survive a login.
         next: hub::acp_link(cx.editor(), id).and_then(|before| before.next.take()),
         asked: VecDeque::new(),
+        forms: VecDeque::new(),
+        after_forms: None,
         question_changed: None,
         reviews: Vec::new(),
         asked_so_far: 0,
@@ -522,7 +528,23 @@ fn apply_one(cx: &mut Cx<'_>, id: SessionId, delta: Delta, replay: &mut Option<s
         Delta::ConfigOptions(list) => options::replace(cx, id, list),
         Delta::Mode(mode) => options::mode_changed(cx, id, mode),
         Delta::SettingApplied => options::applied(cx, id),
-        Delta::TurnStarted { .. } => {
+        Delta::TurnStarted {
+            continuation: true, ..
+        } => {
+            // Codex started work from the answer alone. A draft racing this
+            // notification has no delivery receipt and must stay recoverable.
+            if let Some(next) = checkpoint::withdraw(cx, id) {
+                prompt::dropped(cx, id, next, "the agent resumed from your answer");
+            }
+            hub::begin_acp_turn(cx.editor(), id);
+            if let Some(link) = hub::acp_link(cx.editor(), id) {
+                link.turn.get_or_insert_default();
+            }
+            report_turn(cx, id);
+        }
+        Delta::TurnStarted {
+            continuation: false, ..
+        } => {
             if let Some(link) = hub::acp_link(cx.editor(), id)
                 && let Some(next) = link.turn.get_or_insert_default().undelivered.take()
             {
@@ -562,14 +584,21 @@ pub(super) fn ready(cx: &mut Cx<'_>, id: SessionId) {
 }
 
 /// Retire both kinds of request before another prompt can see them.
-fn clear_requests(cx: &mut Cx<'_>, id: SessionId) {
+fn clear_requests(cx: &mut Cx<'_>, id: SessionId, keep_async: bool) {
     fs::withdraw_all(cx.editor(), id);
     permission::clear(cx, id);
+    if let Some(link) = hub::acp_link(cx.editor(), id) {
+        link.forms
+            .retain(|request| keep_async && request.form.asynchronous);
+        if link.forms.is_empty() {
+            link.after_forms = None;
+        }
+    }
 }
 
 /// A successful turn can hand off to the next prompt without showing a finished state in between.
 fn turn_ended(cx: &mut Cx<'_>, id: SessionId, end: TurnEnd) {
-    clear_requests(cx, id);
+    clear_requests(cx, id, matches!(end, TurnEnd::Stopped(Stop::EndTurn)));
     let mut turn = hub::acp_link(cx.editor(), id).and_then(|link| link.turn.take());
     if hub::was_killed(cx.editor(), id) {
         return;
@@ -648,7 +677,7 @@ pub(super) fn failed(cx: &mut Cx<'_>, id: SessionId, label: &str, why: String) {
 fn over(cx: &mut Cx<'_>, id: SessionId, failure: Option<String>) {
     // A signal after a user stop is expected.
     let failure = failure.filter(|_| !hub::was_killed(cx.editor(), id));
-    clear_requests(cx, id);
+    clear_requests(cx, id, false);
     let Some(link) = hub::acp_link(cx.editor(), id) else {
         return;
     };
@@ -708,10 +737,15 @@ pub(crate) fn shut_down(cx: &mut Cx<'_>, id: SessionId, link: Link) {
     }
     // Jobs can outlive a closed connection, even when the close command fails.
     let _ = link.handle.send(Command::Close);
-    let handle = link.handle.clone();
+    let handle = link.handle;
+    let job = link.job;
     let jobs = cx.services().jobs.clone();
     cx.services().rt.spawn(async move {
-        let _ = tokio::time::timeout(CLOSE_WAIT, handle.ended()).await;
+        let _ = tokio::time::timeout(CLOSE_WAIT, async {
+            handle.ended().await;
+            job.exited().await;
+        })
+        .await;
         jobs.kill_owned_by(&Owner::Session(id));
     });
 }
@@ -725,8 +759,22 @@ fn stopping(cx: &mut Cx<'_>, id: SessionId) {
         prompt::dropped(cx, id, next, "the session ended");
     }
     prompt::drop_next(cx, id, "the session ended");
-    clear_requests(cx, id);
+    clear_requests(cx, id, false);
     status::refresh(cx, id);
+}
+
+/// Let an idle adapter close its session and children on `/quit`. A busy or
+/// unresponsive agent can still be stopped immediately with `agents.kill`.
+pub(super) fn quit(cx: &mut Cx<'_>, id: SessionId) {
+    if hub::acp_ref(cx.editor(), id).is_some_and(|link| link.phase == Phase::Ready)
+        && !sessions::busy(cx.editor(), id)
+        && send(cx.editor(), id, Command::Close).is_ok()
+    {
+        stop(cx.editor(), id);
+        stopping(cx, id);
+    } else {
+        kill(cx, id);
+    }
 }
 
 /// A live connection reports its own end. During terminal login there is no connection to do so.
@@ -800,7 +848,11 @@ pub(crate) fn cancel(cx: &mut Cx<'_>, id: SessionId) -> Result<(), CmdError> {
             Ok(())
         }
         Phase::Ready if link.turn.is_none() => {
-            if link.changing.is_some() {
+            if !link.forms.is_empty() {
+                // Include requests still being decoded on the connection task.
+                send(cx.editor(), id, Command::Cancel)?;
+                elicitation::cancel(cx, id);
+            } else if link.changing.is_some() {
                 // The agent may have changed permissions without confirming them.
                 send(cx.editor(), id, Command::Close)?;
                 prompt::cancel_next(cx, id, "the session ended");
@@ -830,7 +882,7 @@ pub(crate) fn cancel(cx: &mut Cx<'_>, id: SessionId) -> Result<(), CmdError> {
             if let Some(turn) = hub::acp_link(cx.editor(), id).and_then(|link| link.turn.as_mut()) {
                 turn.cancelled = true;
             }
-            clear_requests(cx, id);
+            clear_requests(cx, id, false);
             prompt::cancel_next(cx, id, "you stopped the turn before it");
             report_turn(cx, id);
             if !timed_out {
@@ -960,6 +1012,13 @@ pub(super) fn note(cx: &mut Cx<'_>, id: SessionId, text: &str) {
 }
 
 pub(super) fn report(cx: &mut Cx<'_>, id: SessionId, state: AgentState, reason: Option<String>) {
+    if let Some(link) = hub::acp_link(cx.editor(), id)
+        && !link.forms.is_empty()
+        && link.phase == Phase::Ready
+    {
+        link.after_forms = Some((state, reason));
+        return report_turn(cx, id);
+    }
     let _ = hub::report(
         cx,
         StateReport {
@@ -974,24 +1033,37 @@ pub(super) fn report(cx: &mut Cx<'_>, id: SessionId, state: AgentState, reason: 
 /// Permission requests travel separately from deltas and may reach the core after their turn ends.
 pub(crate) fn report_turn(cx: &mut Cx<'_>, id: SessionId) {
     let ed = cx.editor();
-    let Some(link) = hub::acp_ref(ed, id).filter(|link| link.turn.is_some()) else {
+    let Some(link) = hub::acp_ref(ed, id) else {
         return;
     };
-    let question =
-        permission::open(ed, id).map(|question| (question.number, WaitFor::Permission, question.summary()));
-    let review = link
-        .reviews
-        .first()
-        .map(|review| (review.number, WaitFor::Input, format!("review {}", review.name)));
-    let Some(turn) = hub::acp_link(ed, id).and_then(|link| link.turn.as_mut()) else {
+    let wait = if link.turn.is_some()
+        && let Some(q) = permission::open(ed, id)
+    {
+        Some((q.number, WaitFor::Permission, q.summary()))
+    } else if link.turn.is_some()
+        && let Some(review) = link.reviews.first()
+    {
+        Some((review.number, WaitFor::Input, format!("review {}", review.name)))
+    } else {
+        link.forms
+            .front()
+            .map(|q| (q.number, WaitFor::Input, q.summary()))
+    };
+    let Some(link) = hub::acp_link(ed, id) else { return };
+    let Some((number, wait_for, what)) = wait else {
+        let deferred = link.after_forms.take();
+        if let Some(turn) = &mut link.turn {
+            turn.notify(AgentState::Working);
+            let reason = turn.stop_timed_out.then(|| "unresponsive".to_owned());
+            report(cx, id, AgentState::Working, reason);
+        } else if let Some((state, reason)) = deferred {
+            report(cx, id, state, reason);
+        }
         return;
     };
-    let Some((number, wait_for, what)) = question.or(review) else {
-        turn.notify(AgentState::Working);
-        let reason = turn.stop_timed_out.then(|| "unresponsive".to_owned());
-        return report(cx, id, AgentState::Working, reason);
-    };
-    turn.notify(AgentState::Blocked);
+    if let Some(turn) = &mut link.turn {
+        turn.notify(AgentState::Blocked);
+    }
     let _ = hub::report_request(
         cx,
         StateReport {
@@ -1013,6 +1085,20 @@ struct Client {
 }
 
 impl AcpClient for Client {
+    fn elicit(
+        &self,
+        request: serde_json::Value,
+        cancel: CancelToken,
+    ) -> BoxFuture<'static, Result<serde_json::Value, RpcError>> {
+        Box::pin(elicitation::ask(
+            self.core.clone(),
+            self.session,
+            self.conn,
+            request,
+            cancel,
+        ))
+    }
+
     fn permission(&self, ask: PermissionAsk) {
         let (id, conn) = (self.session, self.conn);
         self.core
@@ -1251,7 +1337,10 @@ pub(crate) mod tests {
         let Some((mut h, id, conn, ask)) = asking() else {
             return;
         };
-        let start = || Delta::TurnStarted { label: String::new() };
+        let start = || Delta::TurnStarted {
+            label: String::new(),
+            continuation: false,
+        };
         let end = || Delta::TurnEnded(TurnEnd::Stopped(Stop::EndTurn));
         h.update(|cx| {
             let state = |cx: &mut Cx<'_>| hub::state_of(cx.editor(), id).expect("the session");
@@ -1601,7 +1690,10 @@ pub(crate) mod tests {
                 id,
                 conn,
                 [
-                    Delta::TurnStarted { label: String::new() },
+                    Delta::TurnStarted {
+                        label: String::new(),
+                        continuation: false,
+                    },
                     Delta::Thread(Change::Added(entry, message)),
                     Delta::TurnEnded(TurnEnd::Stopped(Stop::EndTurn)),
                 ],
@@ -1710,6 +1802,7 @@ pub(crate) mod tests {
                 mode: false,
                 preference: Some(preferences::Preference::Model),
                 implicit: false,
+                model_applied: None,
             });
             let cancel = CancelToken::detached();
             prompt::send(cx, id, "next", cancel.clone(), None).expect("queued");

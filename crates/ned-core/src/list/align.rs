@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Align result rows at display time so edits, copies and match offsets still use `file:line:text`.
 //! Count rows when placed and reset the counts when the buffer is emptied.
@@ -97,17 +97,17 @@ pub fn widen_rows(buffer: &mut Buffer, range: Range<Pos>) {
     let (first, last) = (*touched.start(), *touched.end());
     let before = (0..first).rev().take(MAX_CONTEXT);
     let after = (last + 1..reader.text.line_count()).take(MAX_CONTEXT);
-    let rows: Vec<Row<'_>> = touched
-        .filter_map(|line| reader.row(line))
-        .chain(before.map_while(|line| reader.context_row(line)))
-        .chain(after.map_while(|line| reader.context_row(line)))
-        .collect();
-    if rows.is_empty() {
-        return;
-    }
+    let context = |line| reader.context_row(line).map(|row| (line, row));
+    let rows = touched
+        .filter_map(|line| reader.row(line).map(|row| (line, row)))
+        .chain(before.map_while(context))
+        .chain(after.map_while(context));
     let mut tally = Tally::default();
-    for row in &rows {
-        tally.count(&reader, row);
+    for (line, row) in rows {
+        tally.count(&reader, line, &row);
+    }
+    if tally.is_empty() {
+        return;
     }
     if let Some(align) = buffer.ext.get_mut::<RowAlign>() {
         align.placed = align.placed.wrapping_add(1);

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- An exact keymap name in the full search selects its row and opens the same page as describe.
 local t = ned.test
@@ -10,7 +10,7 @@ t.type "actions:file"
 t.settle()
 local card = t.buffer "picker" or ""
 t.eq(t.lua "return ned.picker.session().current", "actions:file", card)
-t.ok(card:find(" keymap +actions:file +After C%-%. on a file; actions:dir adds to it%."), card)
+t.ok(card:find(" keymap +actions:file +File actions inherited by actions:dir%."), card)
 t.keys "RET"
 t.settle()
 local page = t.buffer "Help" or ""

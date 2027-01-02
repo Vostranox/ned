@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! After the first kill, consecutive kills share a pending write. Flush it before a read,
 //! on focus changes, when the run ends and before handing off the clipboard on exit.
@@ -505,12 +505,13 @@ struct FocusWatch;
 impl PostInvocationHook for FocusWatch {
     fn after(&self, cx: &mut Cx<'_>, ended: &CommandEnd<'_>) {
         let inv = ended.inv;
-        let kill = cx
-            .editor()
-            .reg
-            .commands
-            .get(inv.command)
-            .is_some_and(|def| def.flags.contains(CmdFlags::KILL));
+        let kill = crate::kill::ended_cut(cx.editor(), inv)
+            || cx
+                .editor()
+                .reg
+                .commands
+                .get(inv.command)
+                .is_some_and(|def| def.flags.contains(CmdFlags::KILL));
         if !kill {
             flush(cx);
         }

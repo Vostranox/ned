@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Watch Claude Code's session registry. A rejected diff or interrupt can end a turn
 //! without a `Stop` hook. Keep the last report while a live process's file is half written.
@@ -187,15 +187,29 @@ fn apply(cx: &mut Cx<'_>, scan: Scan) -> bool {
                 continue;
             }
         }
-        let previous = seen.remove(&live.entry.pid).and_then(|old| {
-            if old.native_id == live.entry.session_id {
-                Some(old)
-            } else {
-                lost_entry(cx, old.session);
-                None
+        // Rebinding the same terminal retires all of its old reports together.
+        // Withdrawing just the registry first could publish a stale screen.
+        let (previous, switching) = match seen.remove(&live.entry.pid) {
+            Some(old) if old.native_id != live.entry.session_id => {
+                if matches!(
+                    hub::surface_of(cx.editor(), old.session),
+                    Some(Surface::Terminal(_))
+                ) {
+                    (None, Some(old.session))
+                } else {
+                    lost_entry(cx, old.session);
+                    (None, None)
+                }
             }
-        });
-        let Some(id) = place(cx, &live, previous.as_ref().map(|old| old.session)) else {
+            old => (old, None),
+        };
+        let placed = place(cx, &live, previous.as_ref().map(|old| old.session));
+        if let Some(old) = switching
+            && placed != Some(old)
+        {
+            lost_entry(cx, old);
+        }
+        let Some(id) = placed else {
             pending = true;
             if let Some(old) = previous {
                 now.insert(live.entry.pid, old);
@@ -420,6 +434,40 @@ mod tests {
                 apply(cx, one(2, None));
                 assert!(hub::find_native(cx.editor(), "claude", &native).is_none());
             }
+        });
+    }
+
+    #[test]
+    fn switching_conversations_does_not_publish_the_old_screen_between_registry_reports() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let b = cx.editor().buffers.by_name("scratch").expect("scratch");
+            let id = hub::attach(cx, b, "claude".into());
+            let idle = |native: &str| {
+                let mut scan = one(1, None);
+                let live = &mut scan.live[0];
+                live.session = Some(id);
+                live.entry.session_id = native.to_owned();
+                live.entry.status = "idle".to_owned();
+                live.entry.waiting_for = None;
+                scan
+            };
+            apply(cx, idle("first"));
+            hub::report(
+                cx,
+                StateReport {
+                    session: id,
+                    state: AgentState::Working,
+                    source: StateSource::Screen,
+                    reason: None,
+                },
+            )
+            .expect("screen");
+            apply(cx, idle("second"));
+            let session = hub::session_ref(cx.editor(), id).expect("terminal");
+            assert_eq!(session.native_id.as_deref(), Some("second"));
+            assert_eq!(session.state, AgentState::Idle);
+            assert_eq!(session.turn, 0);
         });
     }
 

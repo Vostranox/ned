@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each archive has one listing buffer. Marks belong to the current directory.
 //! Renders run one at a time and only visible rows and their margins get decorations.
@@ -9,7 +9,6 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::{BufferId, CancelToken, Cancelled, FaceId, ItemKey, Pos, Prio, SubId, UnitId, ViewId};
@@ -40,7 +39,7 @@ use ned_text::{CursorRel, DecorKind, Decoration, Selection, Side, StyledText, Te
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 
 use super::index::{Format, Index, Member, parent_of};
-use super::member::{self, Directory, Extract, ReadError};
+use super::member::{self, Directory, Extract, ReadError, Reserved};
 use crate::browse::collapse::{self, NameFaces, chain_text};
 use crate::buffer::{HEADER_KEY, Spot, Tag, entry_at, face, tag_of};
 use crate::listing::{self, Entry, Listed, Sort};
@@ -63,9 +62,6 @@ const MAX_LINKS: usize = 8;
 
 const RAW_PART: usize = 64 << 10;
 
-/// Size and modification time at indexing, used to detect changes on revisit.
-type DiskStamp = (u64, Option<SystemTime>);
-
 #[derive(Debug)]
 pub(crate) struct Listing {
     pub archive: PathBuf,
@@ -77,7 +73,6 @@ pub(crate) struct Listing {
     pub marks: Arc<FxHashMap<Arc<str>, char>>,
     pub listed: Arc<Listed>,
     dirs: usize,
-    disk: Option<DiskStamp>,
     /// (Render in progress, another requested).
     rendering: (bool, bool),
     /// Where to place point once the next render finishes.
@@ -136,11 +131,6 @@ async fn list_dir(
     Ok(listed.await?)
 }
 
-async fn disk_stamp(core: &AsyncCx, path: &Path) -> Option<DiskStamp> {
-    let stat = core.services().vfs.stat(path).await.ok()?;
-    Some((stat.len, stat.mtime))
-}
-
 fn entry_of(archive: &Path, member: &Member) -> Entry {
     let name = member.name().to_owned();
     Entry {
@@ -184,23 +174,22 @@ pub async fn visit_in(
         if let Some(view) = view {
             ed.show_buffer(view, buf);
         }
-        Some((buf, state(ed, buf)?.disk))
+        Some((buf, state(ed, buf)?.index.disk))
     })?;
     let cancel = core.work_cancel().unwrap_or_else(CancelToken::detached);
     if let Some((buf, disk)) = open {
-        let now = disk_stamp(core, path).await;
+        let now = ned_core::command::cancellable(&cancel, member::disk_stamp(core, path)).await?;
         if now != disk {
             reread(core, buf, &cancel).await?;
         }
         return Ok((buf, false));
     }
-    let disk = disk_stamp(core, path).await;
     let index = Arc::new(member::read_index(core, path, format, &cancel).await?);
     let (listed, dirs) = list_dir(core, path, Arc::clone(&index), String::new(), Sort::Name).await?;
     cancel.check()?;
     let path = path.to_path_buf();
     let buf = core.update(move |cx| {
-        let buf = create(cx, path, format, index, (listed, dirs), disk)?;
+        let buf = create(cx, path, format, index, (listed, dirs))?;
         let view = view.map(|view| cx.editor().show_buffer(view, buf));
         ask_render(cx, buf, view.map(|view| (view, None)));
         Ok::<_, CmdError>(buf)
@@ -236,7 +225,6 @@ fn create(
     format: Format,
     index: Arc<Index>,
     (listed, dirs): (Arc<Listed>, usize),
-    disk: Option<DiskStamp>,
 ) -> Result<BufferId, CmdError> {
     let mode = ned_core::mode::named(cx.editor(), ARCHIVE_MODE)
         .ok_or_else(|| CmdError::user("Archives are not set up"))?;
@@ -259,7 +247,6 @@ fn create(
             marks: Arc::default(),
             listed,
             dirs,
-            disk,
             rendering: (false, false),
             spot: None,
         });
@@ -729,7 +716,7 @@ async fn reread(core: &AsyncCx, buf: BufferId, cancel: &CancelToken) -> CmdResul
     let (archive, format, mut dir, sort) = core
         .read(|r| state(r.editor(), buf).map(|l| (l.archive.clone(), l.format, l.dir.clone(), l.sort)))?
         .ok_or_else(not_a_listing)?;
-    let disk = disk_stamp(core, &archive).await;
+    let format = super::format_for_visit(core, &archive).await.unwrap_or(format);
     let index = Arc::new(member::read_index(core, &archive, format, cancel).await?);
     while !index.has_dir(&dir) {
         dir = parent_of(&dir).to_owned();
@@ -755,10 +742,10 @@ async fn reread(core: &AsyncCx, buf: BufferId, cancel: &CancelToken) -> CmdResul
             .collect();
         l.marks = Arc::new(marks);
         l.index = index;
+        l.format = format;
         l.dir = dir;
         l.listed = listed;
         l.dirs = dirs;
-        l.disk = disk;
         let spot = spots.into_iter().next();
         ask_render(cx, buf, spot);
         Ok(())
@@ -1191,7 +1178,10 @@ pub(crate) fn extract(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFu
                 format!("Extracting {what} to {}", abbreviate_dir(&into)),
             )?;
             activity
-                .wait(&inv, member::existing(&*core.services().vfs, root, &items, &job))
+                .wait(
+                    &inv,
+                    member::existing(&*core.services().vfs, &archive, root, &items, None, &job),
+                )
                 .await??
         };
         let kept = confirm_extraction(&core, &job, &into, &mut items, &mut approved).await?;
@@ -1258,15 +1248,17 @@ pub(super) fn extract_here(
     inv: Invocation,
     archive: PathBuf,
 ) -> Option<LocalBoxFuture<'static, CmdResult>> {
-    let format = Format::of(Path::new(archive.file_name()?.to_string_lossy().as_ref()))?;
+    let format = Format::of(&archive)?;
     let into = ned_platform::fs::ssh::parent(&archive)?;
     Some(Box::pin(async move {
         let what = abbreviate(&archive);
         let _activity = RunningActivity::begin(&core, "act", format!("Extracting {what}"))?;
         let cancel = inv.cancel.child();
+        let format = super::format_for_visit(&core, &archive).await.unwrap_or(format);
         let _writing =
             core.update(|cx| crate::ops::track(cx.editor(), format!("Extract {what}"), &cancel))?;
-        let (written, kept) = unpack(&core, &archive, format, Directory::Chosen(&into), &cancel).await?;
+        let (written, kept) =
+            unpack(&core, &archive, format, Directory::Chosen(&into), None, &cancel).await?;
         if written > 0 || kept > 0 {
             report_extraction(&core, &what, &into, written, kept)?;
         }
@@ -1280,14 +1272,15 @@ pub(crate) async fn unpack(
     archive: &Path,
     format: Format,
     root: Directory<'_>,
+    reserved: Option<&Reserved>,
     cancel: &CancelToken,
 ) -> Result<(usize, usize), CmdError> {
     if crate::jobs::same_host(archive, root.path())
-        && let Some(result) = unpack_on_host(core, archive, format, root, cancel).await?
+        && let Some(result) = unpack_on_host(core, archive, format, root, reserved, cancel).await?
     {
         return Ok(result);
     }
-    unpack_members(core, archive, format, root, cancel).await
+    unpack_members(core, archive, format, root, reserved, cancel).await
 }
 
 async fn unpack_members(
@@ -1295,6 +1288,7 @@ async fn unpack_members(
     archive: &Path,
     format: Format,
     root: Directory<'_>,
+    reserved: Option<&Reserved>,
     cancel: &CancelToken,
 ) -> Result<(usize, usize), CmdError> {
     let into = root.path();
@@ -1302,7 +1296,8 @@ async fn unpack_members(
         ned_core::command::cancellable(cancel, member::read_index(core, archive, format, cancel)).await??;
     let names: Vec<Arc<str>> = index.children("").map(|m| Arc::from(m.name())).collect();
     let mut items = targets(&index, "", &names, into)?;
-    let mut approved = member::existing(&*core.services().vfs, root, &items, cancel).await?;
+    let mut approved =
+        member::existing(&*core.services().vfs, archive, root, &items, reserved, cancel).await?;
     let kept = confirm_extraction(core, cancel, into, &mut items, &mut approved).await?;
     let written = member::extract(core, (archive, format), (root, &index), items, &approved, cancel).await?;
     Ok((written, kept))
@@ -1318,7 +1313,7 @@ async fn stage_zip(
     stage: &Path,
 ) -> Result<PathBuf, CmdError> {
     let index = member::read_index(core, archive, Format::Zip, &tools.cancel).await?;
-    if !index.repeated_paths
+    if index.repeated_paths.is_empty()
         && let Some(out) = member::stage_archive(core, tools, archive, Format::Zip, stage).await?
         && member::matches_zip(tools, &out, &index).await?
     {
@@ -1354,6 +1349,7 @@ async fn unpack_on_host(
     archive: &Path,
     format: Format,
     root: Directory<'_>,
+    reserved: Option<&Reserved>,
     cancel: &CancelToken,
 ) -> Result<Option<(usize, usize)>, CmdError> {
     let tools = crate::attrs::Tools::of(core, cancel);
@@ -1382,7 +1378,7 @@ async fn unpack_on_host(
             return Ok(None);
         };
         let mut items = member::staged_targets(vfs, &contents, into, cancel).await?;
-        let mut approved = member::existing(vfs, root, &items, cancel).await?;
+        let mut approved = member::existing(vfs, archive, root, &items, reserved, cancel).await?;
         let kept = confirm_extraction(core, cancel, into, &mut items, &mut approved).await?;
         let written = member::publish_staged(vfs, &contents, root, &items, &approved, cancel).await?;
         Ok(Some((written, kept)))
@@ -1476,6 +1472,40 @@ mod tests {
     }
 
     #[test]
+    fn fallback_unpack_respects_another_batch_output_through_a_directory_alias() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).unwrap();
+        let archive = h.path("pack.zip");
+        let files = crate::archive::index::tests::zip_of(&[("old", b"replace"), ("new", b"new")]);
+        h.fixture().write("pack/old", "keep").unwrap();
+        let into = h.path("pack");
+        let alias = h.path("alias");
+        let result = h.run("unpack members", move |core| async move {
+            let vfs = &*core.services().vfs;
+            vfs.write_new(&archive, files.into(), 0o600).await.unwrap();
+            if ned_platform::RUNNING_ON_WINDOWS {
+                vfs.junction(&into, &alias, false).await.unwrap();
+            } else {
+                vfs.symlink(&into, &alias).await.unwrap();
+            }
+            let mut reserved = Reserved::default();
+            reserved.reserve(&vfs.canonicalize(&into).await.unwrap(), &into.join("old"));
+            unpack_members(
+                &core,
+                &archive,
+                Format::Zip,
+                Directory::Chosen(&alias),
+                Some(&reserved),
+                &CancelToken::detached(),
+            )
+            .await
+        });
+        let err = result.unwrap().unwrap_err();
+        assert!(err.to_string().contains("another input or output"), "{err}");
+        assert_eq!(h.fixture().read("pack/old").as_deref(), Some("keep"));
+        assert!(h.fixture().read("pack/new").is_none());
+    }
+
+    #[test]
     fn fallback_unpack_rechecks_the_output_folder_after_consent() {
         use std::cell::RefCell;
         use std::time::Duration;
@@ -1495,6 +1525,7 @@ mod tests {
                 &archive,
                 Format::Zip,
                 Directory::Derived(&into),
+                None,
                 &CancelToken::detached(),
             )
             .await;

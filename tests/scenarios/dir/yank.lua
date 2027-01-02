@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Yanking marked files into a second listing copies them or creates links.
 
@@ -106,6 +106,29 @@ end
 t.lua(([[ ned.dir.open(%q) ]]):format(from))
 t.settle()
 t.eq(#t.lua "return ned.dir.marked()", refused and 1 or 0, "only a successful yank unmarks its file")
+
+if not t.windows then
+  for _, operation in ipairs({ { "y", "relative" }, { "h", "hard" } }) do
+    local dst = t.file(operation[2] .. "/keep.txt", ""):match("^(.*)/keep%.txt$")
+    goto_name "one.txt"
+    t.keys "m"
+    t.lua(([[ ned.dir.open(%q) ]]):format(dst))
+    t.settle()
+    t.keys("y " .. operation[1])
+    t.settle()
+    local link = dst .. "/one.txt"
+    t.eq(read(link), "1\n", operation[2])
+    if operation[1] == "y" then
+      t.eq(t.readlink(link), "../from/one.txt", "the target is relative to the destination")
+    else
+      t.eq(t.proc.run("test", link, "-ef", from .. "/one.txt").code, 0, "the same inode")
+      t.eq(t.proc.run("test", "-L", link).code, 1, "a hard link")
+    end
+    t.lua(([[ ned.dir.open(%q) ]]):format(from))
+    t.settle()
+    t.eq(#t.lua "return ned.dir.marked()", 0)
+  end
+end
 
 t.file("from/folder/child.txt", "through the link\n")
 if refused then t.file("from/other/child.txt", "other child\n") end

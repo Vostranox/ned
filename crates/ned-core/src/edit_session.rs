@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Edit sessions for `ned-edit` and `ned --wait`. A disconnect cancels the session
 //! but preserves edits. Cancellation discards a session-created buffer still visiting the same file.
@@ -903,6 +903,7 @@ fn saved_original(ed: &Editor, running: &Running) -> bool {
 /// Only an approved close can finish a saved edit. Internal replacements and redirects
 /// leave the session for BufferKilled, which always cancels it.
 pub fn kill_confirmed(cx: &mut Cx<'_>, buffer: BufferId) {
+    crate::files::recover::release(cx, buffer);
     let ed = cx.editor();
     let finished = session_ref(ed, buffer).is_some_and(|r| saved_original(ed, r));
     ed.kill_buffer(buffer);
@@ -1059,14 +1060,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::Modes(&["opened-by-program"]),
         FINISH,
-        "In a buffer a program waits on (`ned --wait FILE`): finish editing it: save it and end the session.",
+        "Save the file and tell the program waiting on `ned --wait FILE` that editing is complete.",
         Handler::Async(finish_command),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::Modes(&["opened-by-program"]),
         CANCEL,
-        "In a buffer a program waits on (`ned --wait FILE`): cancel editing it: end the session without \
-         saving.",
+        "End the `ned --wait FILE` session without saving. The waiting program receives exit status 1.",
         Handler::Sync(cancel_command),
     ))?;
     reg.on(Subscription {

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 [package]
 name = "ned-platform"
@@ -18,8 +18,25 @@ workspace = true
 default = ["sys"]
 # Distribution binaries never look up files in the builder's checkout.
 dist = []
-sys = ["dep:etcetera", "dep:notify-rust", "dep:ignore", "dep:portable-pty", "dep:process-wrap", "dep:shell-words", "dep:trash"]
-gui = ["sys", "dep:ned-display", "dep:winit", "dep:raw-window-handle", "dep:arboard", "dep:png", "dep:fontconfig", "dep:yeslogic-fontconfig-sys", "dep:objc2-core-text", "dep:objc2-core-foundation", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:block2", "dep:objc2-metal", "dep:objc2-quartz-core", "dep:raw-window-metal", "dep:dwrote", "dep:winapi", "dep:wio", "dep:smithay-clipboard", "dep:wl-clipboard-rs", "dep:wayland-client", "dep:wayland-backend", "dep:wayland-protocols", "dep:wayland-protocols-plasma", "dep:x11rb", "dep:wgpu-hal", "dep:windows", "dep:windows-core", "dep:windows-numerics"]
+sys = [
+    "dep:etcetera", "dep:notify-rust", "dep:ignore", "dep:portable-pty", "dep:process-wrap",
+    "dep:shell-words", "dep:trash", "dep:windows",
+]
+gui = [
+    "sys", "dep:ned-display", "dep:winit", "dep:raw-window-handle", "dep:arboard", "dep:png",
+    "dep:fontconfig", "dep:yeslogic-fontconfig-sys", "dep:objc2-core-text", "dep:objc2-core-foundation",
+    "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:block2", "dep:objc2-metal",
+    "dep:objc2-quartz-core", "dep:raw-window-metal", "dep:dwrote", "dep:winapi", "dep:wio",
+    "dep:smithay-clipboard", "dep:wl-clipboard-rs", "dep:wayland-client", "dep:wayland-backend",
+    "dep:wayland-protocols", "dep:wayland-protocols-plasma", "dep:x11rb", "dep:wgpu-hal",
+    "dep:windows-core", "dep:windows-numerics",
+    "windows/Graphics_DirectX", "windows/Graphics_Effects", "windows/System",
+    "windows/UI_Composition_Core", "windows/UI_Composition_Desktop",
+    "windows/Win32_Graphics_Direct2D_Common", "windows/Win32_Graphics_Direct3D",
+    "windows/Win32_Graphics_Direct3D11", "windows/Win32_Graphics_Dwm",
+    "windows/Win32_Graphics_Dxgi", "windows/Win32_Graphics_Dxgi_Common",
+    "windows/Win32_System_WinRT_Composition", "windows/Win32_System_WinRT_Graphics_Direct2D",
+]
 test-hooks = ["sys", "dep:objc2-core-graphics"]
 
 [dependencies]
@@ -99,10 +116,7 @@ windows-sys = { workspace = true, features = ["Wdk_System_SystemInformation", "W
 notify-rust = { workspace = true, optional = true }
 wgpu-hal = { workspace = true, optional = true, features = ["dx12"] }
 windows = { workspace = true, optional = true, features = [
-    "Graphics_DirectX", "Graphics_Effects", "System", "UI_Composition_Core", "UI_Composition_Desktop",
-    "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
-    "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
-    "Win32_System_WinRT_Composition", "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_System_Com", "Win32_UI_Shell",
 ] }
 windows-core = { workspace = true, optional = true }
 windows-numerics = { workspace = true, optional = true }

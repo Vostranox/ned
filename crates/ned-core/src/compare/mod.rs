@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A comparison joins a buffer (B) to a base (A). Each keeps its own edits and undo history.
 //! The compare commands open read-only snapshots. Staging can open an editable index.
@@ -53,13 +53,15 @@ fn layouts() -> OptType {
 }
 
 crate::declare_options! {
-    /// How a comparison shows: `side_by_side`, A's window left of B's, aligned and scrolled together, or
-    /// `inline`, B's window alone with A's differing lines woven in. `\<comparison>\[compare.layout_toggle]`
-    /// in a comparison switches it.
+    /// The initial layout for comparing two buffers. `side_by_side` puts the old version on the left
+    /// and scrolls the two windows together. `inline` shows the old lines above their replacements
+    /// in the new buffer. Use `\<comparison>\[compare.layout_toggle]` to switch layouts.
+    /// Git status and diff buffers use `git.side_by_side`.
     pub LAYOUT: Arc<str> = "compare.layout", default Arc::from(SIDE_BY_SIDE),
         scopes GLOBAL | MODE | PROJECT | BUFFER, type layouts(), example Arc::from(INLINE);
-    /// Whether every file git holds shows inline against `HEAD` in whichever window shows it.
-    /// `compare.end` or `compare.with_head` turns it off for one file, `compare.with_head` on again.
+    /// Automatically compare tracked text files with `HEAD` inline, regardless of `compare.layout`.
+    /// Use `compare.end` or `compare.with_head` to stop comparing the current buffer.
+    /// Run `compare.with_head` again to resume.
     pub INLINE_HEAD: bool = "compare.inline_head", default false, scopes GLOBAL | PROJECT,
         example true, apply inline_head_changed;
 }
@@ -97,13 +99,16 @@ type AsyncRun = fn(
 const ASYNC: [(&str, &str, AsyncRun); 5] = [
     (
         "compare.with_head",
-        "Compare the buffer with its file at git's `HEAD`, in the layout `compare.layout` gives, or end the \
-         buffer's comparison.",
+        "Compare the buffer, including unsaved edits, with its file at Git's `HEAD`. Use `compare.layout` \
+         unless `compare.inline_head` is on, which always starts inline. If the buffer already has a \
+         comparison, end it.",
         commands::with_head,
     ),
     (
         "compare.with_index",
-        "Compare the buffer with its file in git's index (the staged text), or end the buffer's comparison.",
+        "Compare the buffer with a read-only copy of its staged text in Git's index. This replaces an \
+         automatic comparison with `HEAD`. If a manual comparison is open, end it. To stage edits from a \
+         comparison, use `git.compare_stage`.",
         commands::with_index,
     ),
     (
@@ -134,16 +139,14 @@ const IN_COMPARISON: StaticPlace = StaticPlace::States(&[MODE, MAP]);
 const STEPS: [(&str, &str, AsyncRun); 2] = [
     (
         "compare.undo",
-        "In a compared window (`compare.with_head`, `compare.files`) or a pane of a conflict's merge view \
-         (`conflict.merge_view`), on the undo key: undo what was done last from this window, its own edit \
-         or a hunk it copied to the other side.",
+        "In a comparison or a pane of a conflict's merge view (`conflict.merge_view`), undo the last \
+         change made from this window. This includes edits here and hunks copied to the other side.",
         undo::undo,
     ),
     (
         "compare.redo",
-        "In a compared window (`compare.with_head`, `compare.files`) or a pane of a conflict's merge view \
-         (`conflict.merge_view`), on the redo key: redo what this window's last undo took back, its own \
-         edit or a hunk it copied to the other side.",
+        "In a comparison or a pane of a conflict's merge view (`conflict.merge_view`), redo the last \
+         edit or hunk copy undone from this window with `compare.undo`.",
         undo::redo,
     ),
 ];
@@ -311,7 +314,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         filler: reg.face(
             "compare-filler",
             FaceSpec {
-                fg: palette("bg2"),
+                fg: palette("bg-highlight"),
                 hatch: Some(true),
                 ..FaceSpec::default()
             },

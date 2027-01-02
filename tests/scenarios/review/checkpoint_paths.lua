@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Rejecting or restoring checkpoint changes preserves unrelated hunks and unsaved edits.
 -- ext: api, git, proc, watch
@@ -252,6 +252,15 @@ t.eq(statuses["new-dir/child.txt"], "renamed")
 t.eq(statuses["src/hidden.txt"], "modified")
 t.api.call(user, "review.open", rules)
 settled()
+-- A pure rename has no text for git apply to match against a later replacement.
+go("renamed", "renamed")
+t.keys "k"
+write("new-dir/child.txt", "my replacement\n")
+t.keys "y"
+t.ok(t.api.wait_screen("new-dir/child.txt changed on disk", 20000), t.screen())
+t.eq(read("new-dir/child.txt"), "my replacement\n")
+t.eq(read("old-dir/child.txt"), nil)
+write("new-dir/child.txt", "child of a moved directory\n")
 t.keys "K y"
 until_counted("0 pending, 0 kept, 3 rejected")
 t.eq(read("src/hidden.txt"), "personal notes\n")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Editable line results keep the source row and the match separately.
 //! Item keys survive renumbering, but a file, line and column can be reused.
@@ -233,9 +233,15 @@ impl LineTargets {
 /// Only open files need anchors. Group by printed path so repeated rows do not
 /// resolve a path or scan the set of open buffers for every match.
 pub fn anchor_open_files(ed: &mut Editor, list: BufferId) {
+    anchor_rows(ed, list, 0..usize::MAX);
+}
+
+/// Streaming exports call this in position order after the last insertion.
+/// Keep the search snapshots until all rows have their anchors.
+pub fn anchor_rows(ed: &mut Editor, list: BufferId, rows: Range<usize>) -> bool {
     ed.flush(list);
     let Some(buffer) = ed.buffers.get(list) else {
-        return;
+        return true;
     };
     let mut open = FxHashMap::default();
     for (id, source) in ed.buffers.iter() {
@@ -248,9 +254,11 @@ pub fn anchor_open_files(ed: &mut Editor, list: BufferId) {
             }
         }
     }
+    let end = rows.end.min(buffer.items.len());
+    let done = open.is_empty() || end == buffer.items.len();
     let mut files = FxHashMap::default();
     if !open.is_empty() {
-        for (key, target) in buffer.items.targets() {
+        for (key, target) in buffer.items.targets_in(rows.start.min(end)..end) {
             let Target::Location {
                 file: FileRef::Path(path),
                 ..
@@ -274,7 +282,7 @@ pub fn anchor_open_files(ed: &mut Editor, list: BufferId) {
             continue;
         };
         let Some(lines) = buffer.ext.get_mut::<LineTargets>() else {
-            return;
+            return true;
         };
         for key in wanted {
             if let Some((at, end)) = super::target::location(&buffer.items, key) {
@@ -282,11 +290,13 @@ pub fn anchor_open_files(ed: &mut Editor, list: BufferId) {
             }
         }
     }
-    if let Some(lines) = ed
-        .buffers
-        .get_mut(list)
-        .and_then(|b| b.ext.get_mut::<LineTargets>())
+    if done
+        && let Some(lines) = ed
+            .buffers
+            .get_mut(list)
+            .and_then(|b| b.ext.get_mut::<LineTargets>())
     {
         lines.searched = Searched::default();
     }
+    done
 }

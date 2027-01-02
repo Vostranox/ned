@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Repository buffers built by [`GitView`]. All renders share the buffer provider's generation
 //! counter so an older render can't overwrite a newer one. Stage from the snapshot installed
@@ -195,6 +195,8 @@ pub struct SectionValue {
 pub enum Readiness {
     Waiting,
     Ready,
+    /// The first files are available, but the patch is still arriving.
+    Streaming,
     /// This part must still be current when the prepared document is installed.
     Snapshot(Scopes),
     Cancelled,
@@ -383,17 +385,17 @@ impl Faces {
             ..spec
         };
         let hunk_heading = FaceSpec {
-            bg: Some(ColorRef::Palette(Arc::from("bg1"))),
+            bg: Some(ColorRef::Palette(Arc::from("bg-alt"))),
             ..FaceSpec::default()
         };
         Faces {
             heading: reg.face("git-section-heading", bold(fg("yellow"))),
             child_count: reg.face("git-section-child-count", FaceSpec::default()),
-            branch_local: reg.face("git-branch-local", fg("niagara2")),
+            branch_local: reg.face("git-branch-local", fg("accent")),
             branch_remote: reg.face("git-branch-remote", fg("green")),
-            tag: reg.face("git-tag", fg("wisteria")),
-            hash: reg.face("git-hash", fg("niagara2")),
-            keyword: reg.face("git-keyword", fg("wisteria")),
+            tag: reg.face("git-tag", fg("magenta")),
+            hash: reg.face("git-hash", fg("accent")),
+            keyword: reg.face("git-keyword", fg("magenta")),
             file_heading: reg.face("git-diff-file-heading", bold(FaceSpec::default())),
             hunk_heading: reg.face("git-diff-hunk-heading", hunk_heading),
             added: reg.face("git-diff-added", fg("green")),
@@ -401,10 +403,10 @@ impl Faces {
             context: reg.face("git-diff-context", FaceSpec::default()),
             error: shared(reg, "error", fg("red")),
             warning: shared(reg, "warning", fg("yellow")),
-            dimmed: reg.face("git-dimmed", fg("bg3")),
+            dimmed: reg.face("git-dimmed", fg("bg-strong")),
             process_ok: reg.face("git-process-ok", fg("green")),
             process_ng: reg.face("git-process-ng", fg("red")),
-            mode_line: reg.face("git-mode-line-process", fg("wisteria")),
+            mode_line: reg.face("git-mode-line-process", fg("magenta")),
             mode_line_error: reg.face("git-mode-line-process-error", fg("red")),
         }
     }
@@ -1414,7 +1416,11 @@ pub(crate) fn show_report(
         }
     };
     bind_tool(cx.editor(), b, dir);
+    let caller = target::selected_window(cx.editor());
     let view = show_other(cx, b, select)?;
+    if select && let Some(caller) = caller {
+        ops::remember_popup_caller(cx.editor(), view, caller);
+    }
     Ok((b, view))
 }
 
@@ -1832,7 +1838,12 @@ async fn render(core: &AsyncCx, buf: BufferId) -> CmdResult {
             let required = match view.readiness(&repo, snapshot) {
                 Readiness::Waiting => return Ok(Render::Waiting(None)),
                 Readiness::Cancelled => return Ok(Render::Abandoned(None)),
-                Readiness::Ready => Scopes::empty(),
+                // Replacing an open patch with just its first files would move
+                // point off a later file, even if it reappears in the next batch.
+                Readiness::Streaming if previous.is_some() && opening.is_none() && replacing => {
+                    return Ok(Render::Waiting(None));
+                }
+                Readiness::Streaming | Readiness::Ready => Scopes::empty(),
                 // A refresh of the installed scope can still show provisional
                 // rows from a save or a write before the full scan finishes.
                 Readiness::Snapshot(scope) if !replacing && snapshot.live_answers().contains(scope) => {

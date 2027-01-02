@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) the herdr contributors (https://github.com/herdrdev/herdr), commit dec3156a6f795450d1b1b634f0a0d5cefd056ee3.
-// Modifications Copyright (C) 2026 Vostranox: offline builds from the vendored Zig packages, a prebuild cache keyed by the vendored tree and the zig binary, Zig 0.16.0 enforced and downloaded when no usable zig is installed, the windows-gnu archive linked under the GNU name.
+// Modifications Copyright (C) 2026-2027 Vostranox: offline builds from the vendored Zig packages, a prebuild cache keyed by the vendored tree and the zig binary, Zig 0.16.0 enforced and downloaded when no usable zig is installed, the windows-gnu archive linked under the GNU name.
 
 //! Builds and statically links the vendored libghostty-vt. Cold builds are slow,
 //! so all worktrees share a cache of archives.
@@ -62,24 +62,29 @@ fn main() -> BuildResult<()> {
     let target = env::var("TARGET")?;
     announce_inputs(&vendor);
 
-    let provenance = fs::read_to_string(vendor.join("PROVENANCE.toml"))?;
+    let provenance_path = vendor.join("PROVENANCE.toml");
+    let provenance = fs::read_to_string(&provenance_path)
+        .map_err(|e| format!("cannot read {}: {e}", provenance_path.display()))?;
     let zig = Zig::locate(&provenance)?;
     let key = cache_key(&vendor, &provenance, &zig, &target)?;
     let (name, archive) = library_name(&target);
     let out_dir = PathBuf::from(env::var("OUT_DIR")?);
     let build = |prefix: &Path| zig.build(&vendor, &target, prefix, &out_dir);
-    let built = match Cache::open(&key, archive) {
-        Some(cache) => cache.get_or_build(build)?,
+
+    // A private copy survives cache eviction. Apple's linker would prefer a sibling dylib.
+    let lib_dir = out_dir.join("lib");
+    let output = lib_dir.join(linked_archive(&target, name));
+    fs::create_dir_all(&lib_dir).map_err(|e| format!("cannot create {}: {e}", lib_dir.display()))?;
+
+    match Cache::open(&key, archive) {
+        Some(cache) => cache.get_or_build(&output, build)?,
         None => {
             let prefix = out_dir.join("zig-out");
             build(&prefix)?;
-            prefix.join("lib")
+            copy_archive(&prefix.join("lib").join(archive), &output)?;
         }
-    };
-    // A private copy survives cache eviction. Apple's linker would prefer a sibling dylib.
-    let lib_dir = out_dir.join("lib");
-    fs::create_dir_all(&lib_dir)?;
-    fs::copy(built.join(archive), lib_dir.join(linked_archive(&target, name)))?;
+    }
+
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
     println!("cargo:rustc-link-lib=static={name}");
     Ok(())
@@ -120,6 +125,47 @@ fn cache_dir(variable: &str, name: &str) -> Option<PathBuf> {
     std::path::absolute(toolchain::shared_cache()?.join(name)).ok()
 }
 
+// Windows may briefly keep Zig's build executable or its outputs open after Zig exits.
+fn retry_locked<T>(mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    if !cfg!(windows) {
+        return operation();
+    }
+    retry_windows_locks(&[25, 50, 100, 200, 400, 800], operation)
+}
+
+fn retry_windows_locks<T>(delays_ms: &[u64], mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for &ms in delays_ms {
+        match operation() {
+            // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
+            result => return result,
+        }
+    }
+    operation()
+}
+
+fn copy_archive(source: &Path, output: &Path) -> BuildResult<()> {
+    retry_locked(|| fs::copy(source, output))
+        .map_err(|e| format!("cannot copy {} to {}: {e}", source.display(), output.display()))?;
+    Ok(())
+}
+
+fn remove_tree(path: &Path) -> BuildResult<()> {
+    match retry_locked(|| fs::remove_dir_all(path)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("cannot remove {}: {e}", path.display()).into()),
+    }
+}
+
+fn discard(path: &Path) {
+    if let Err(e) = remove_tree(path) {
+        println!("cargo:warning={e}");
+    }
+}
+
 struct Cache {
     root: PathBuf,
     key: String,
@@ -141,32 +187,39 @@ impl Cache {
     }
 
     /// Readers can skip the lock because a single rename publishes the complete archive.
-    fn get_or_build(&self, build: impl FnOnce(&Path) -> BuildResult<()>) -> BuildResult<PathBuf> {
+    fn get_or_build(&self, output: &Path, build: impl FnOnce(&Path) -> BuildResult<()>) -> BuildResult<()> {
         let entry = self.root.join(&self.key);
-        if entry.join(self.archive).is_file() {
-            return Ok(entry);
+        let cached = entry.join(self.archive);
+        if cached.is_file() {
+            return copy_archive(&cached, output);
         }
-        self.lock.lock()?;
-        if entry.join(self.archive).is_file() {
-            return Ok(entry);
+        self.lock
+            .lock()
+            .map_err(|e| format!("cannot lock cache entry {}: {e}", entry.display()))?;
+        if cached.is_file() {
+            return copy_archive(&cached, output);
         }
+
+        // A previous interrupted build must never supply this build's archive.
         let staging = self.root.join(format!("{}.staging", self.key));
-        if staging.exists() {
-            fs::remove_dir_all(&staging)?;
-        }
+        remove_tree(&staging)?;
         build(&staging)?;
-        let published = self.root.join(format!("{}.new", self.key));
-        if published.exists() {
-            fs::remove_dir_all(&published)?;
+        let archive = staging.join("lib").join(self.archive);
+        copy_archive(&archive, output)?;
+
+        // Cargo has its copy. A locked file can cost us a cache hit, but never the build.
+        let publish =
+            fs::create_dir_all(&entry).and_then(|()| retry_locked(|| fs::rename(&archive, &cached)));
+        if let Err(e) = publish {
+            println!(
+                "cargo:warning=cannot cache {} as {}: {e}",
+                archive.display(),
+                cached.display()
+            );
         }
-        fs::create_dir_all(&published)?;
-        fs::rename(
-            staging.join("lib").join(self.archive),
-            published.join(self.archive),
-        )?;
-        fs::remove_dir_all(&staging)?;
-        fs::rename(&published, &entry)?;
-        Ok(entry)
+
+        discard(&staging);
+        Ok(())
     }
 }
 
@@ -202,7 +255,7 @@ fn cache_key(vendor: &Path, provenance: &str, zig: &Zig, target: &str) -> BuildR
 
 fn hash_tree(hasher: &mut Sha256, base: &Path, path: &Path) -> BuildResult<()> {
     if path.is_dir() {
-        for entry in sorted_entries(path)? {
+        for entry in sorted_entries(path).map_err(|e| format!("cannot list {}: {e}", path.display()))? {
             hash_tree(hasher, base, &entry)?;
         }
         return Ok(());
@@ -210,7 +263,7 @@ fn hash_tree(hasher: &mut Sha256, base: &Path, path: &Path) -> BuildResult<()> {
     let relative = path.strip_prefix(base)?;
     hasher.update(relative.as_os_str().as_encoded_bytes());
     hasher.update(&[0]);
-    hash_file(hasher, path)?;
+    hash_file(hasher, path).map_err(|e| format!("cannot hash {}: {e}", path.display()))?;
     Ok(())
 }
 
@@ -234,9 +287,9 @@ fn hash_file(hasher: &mut Sha256, path: &Path) -> io::Result<()> {
     }
 }
 
-fn file_sha256(path: &Path) -> io::Result<String> {
+fn file_sha256(path: &Path) -> BuildResult<String> {
     let mut hasher = Sha256::default();
-    hash_file(&mut hasher, path)?;
+    hash_file(&mut hasher, path).map_err(|e| format!("cannot hash {}: {e}", path.display()))?;
     Ok(hex(&hasher.finish()))
 }
 
@@ -302,7 +355,9 @@ impl Zig {
     }
 
     fn build(&self, vendor: &Path, target: &str, prefix: &Path, out_dir: &Path) -> BuildResult<()> {
-        let version = fs::read_to_string(vendor.join("VERSION"))?;
+        let version_path = vendor.join("VERSION");
+        let version = fs::read_to_string(&version_path)
+            .map_err(|e| format!("cannot read {}: {e}", version_path.display()))?;
         let local_cache = out_dir.join("zig-local-cache");
         let mut command = Command::new(&self.path);
         command
@@ -332,13 +387,21 @@ impl Zig {
         {
             command.env("ZIG_GLOBAL_CACHE_DIR", dir.join("zig"));
         }
-        let status = command.status()?;
+        let mut child = retry_locked(|| command.spawn()).map_err(|e| {
+            format!(
+                "cannot run {} build in {} for {target}: {e}",
+                self.path.display(),
+                vendor.display()
+            )
+        })?;
+        let status = child
+            .wait()
+            .map_err(|e| format!("cannot wait for Zig building {target}: {e}"))?;
+
         // The shared archive makes keeping Zig's 400 MB local cache unnecessary.
-        if local_cache.exists() {
-            fs::remove_dir_all(&local_cache)?;
-        }
+        discard(&local_cache);
         if !status.success() {
-            return Err(format!("zig build of vendor/libghostty-vt failed: {status}").into());
+            return Err(format!("zig build of vendor/libghostty-vt for {target} failed: {status}").into());
         }
         Ok(())
     }
@@ -347,9 +410,7 @@ impl Zig {
 /// Publish the whole release at once. Other builds skip installation if the executable exists.
 fn install_release(release: &Release, root: &Path) -> BuildResult<()> {
     let staging = root.join(format!("{}.staging", release.dir_name()));
-    if staging.exists() {
-        fs::remove_dir_all(&staging)?;
-    }
+    remove_tree(&staging)?;
     fs::create_dir_all(&staging)?;
     let unpacked = unpack_release(release, &staging);
     finish_install(release, root, &staging, unpacked)
@@ -362,10 +423,19 @@ fn finish_install(
     unpacked: BuildResult<()>,
 ) -> BuildResult<()> {
     let installed = unpacked.and_then(|()| {
-        fs::rename(staging.join(release.dir_name()), root.join(release.dir_name()))?;
+        let source = staging.join(release.dir_name());
+        let destination = root.join(release.dir_name());
+        retry_locked(|| fs::rename(&source, &destination)).map_err(|e| {
+            format!(
+                "cannot install {} as {}: {e}",
+                source.display(),
+                destination.display()
+            )
+        })?;
         Ok(())
     });
-    installed.and(fs::remove_dir_all(staging).map_err(Into::into))
+    discard(staging);
+    installed
 }
 
 fn unpack_release(release: &Release, staging: &Path) -> BuildResult<()> {
@@ -600,6 +670,86 @@ mod tests {
             zig_target("aarch64-pc-windows-msvc").unwrap(),
             "aarch64-windows-msvc"
         );
+    }
+
+    #[test]
+    fn only_transient_windows_locks_are_retried_within_the_limit() {
+        let run = |codes: &[i32]| {
+            let mut errors = codes.iter();
+            retry_windows_locks(&[0, 0, 0], || match errors.next() {
+                Some(&code) => Err(io::Error::from_raw_os_error(code)),
+                None => Ok(()),
+            })
+        };
+
+        run(&[5, 32, 33]).unwrap();
+        assert_eq!(run(&[5, 5, 5, 5]).unwrap_err().raw_os_error(), Some(5));
+        assert_eq!(run(&[2]).unwrap_err().raw_os_error(), Some(2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_cleanup_error_cannot_change_the_compiler_result() {
+        let dir = Scratch::new("zig-cleanup").unwrap();
+        fs::write(dir.join("VERSION"), "1.0.0").unwrap();
+        // A file in place of the directory makes remove_dir_all fail even as root.
+        let cache = dir.join("zig-local-cache");
+        fs::write(&cache, "busy").unwrap();
+        let run = |program: &str| {
+            let zig = Zig {
+                path: program.into(),
+                sha256: String::new(),
+            };
+            zig.build(&dir, "aarch64-pc-windows-msvc", &dir, &dir)
+        };
+
+        run("/usr/bin/true").unwrap();
+        let error = run("/usr/bin/false").unwrap_err();
+        assert!(error.to_string().contains("zig build of vendor/libghostty-vt"));
+        assert!(cache.is_file());
+    }
+
+    fn test_cache(dir: &Path) -> Cache {
+        Cache {
+            root: dir.to_owned(),
+            key: "test".to_owned(),
+            archive: "ghostty-vt-static.lib",
+            lock: File::create(dir.join("test.lock")).unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_failed_cache_publication_preserves_cargos_copy() {
+        let dir = Scratch::new("zig-publish").unwrap();
+        let cache = test_cache(&dir);
+        let output = dir.join("output.lib");
+        fs::write(dir.join("test"), "blocks the cache directory").unwrap();
+
+        cache
+            .get_or_build(&output, |prefix| {
+                fs::create_dir_all(prefix.join("lib"))?;
+                fs::write(prefix.join("lib").join(cache.archive), "built")?;
+                Ok(())
+            })
+            .unwrap();
+
+        assert_eq!(fs::read(&output).unwrap(), b"built");
+        assert!(!dir.join("test.staging").exists());
+    }
+
+    #[test]
+    fn a_missing_archive_cannot_reuse_an_interrupted_build() {
+        let dir = Scratch::new("zig-interrupted").unwrap();
+        let cache = test_cache(&dir);
+        let output = dir.join("output.lib");
+        let stale = dir.join("test.staging/lib");
+        fs::create_dir_all(&stale).unwrap();
+        fs::write(stale.join(cache.archive), "incomplete").unwrap();
+
+        let error = cache.get_or_build(&output, |_| Ok(())).unwrap_err();
+        assert!(error.to_string().contains(cache.archive));
+        assert!(!output.exists());
+        assert!(!dir.join("test").join(cache.archive).exists());
     }
 
     #[test]

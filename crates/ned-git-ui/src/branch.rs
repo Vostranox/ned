@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -973,8 +973,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.branch_reset",
-            "Reset a branch to a revision. The branch and revision prompts default to the branch, ref or \
-             commit at point.",
+            "Reset a branch to a revision. For the current branch this runs a hard reset, changing the \
+             index and working tree too. For another branch it moves only the branch ref.\n\nThe prompts \
+             prefer the local branch and revision at point, falling back to the current branch and the \
+             selected branch's upstream when available.",
             |core, inv, args| Box::pin(branch_reset(core, inv, args)),
         ),
         (

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Browse archives as directories without unpacking them. Members open read-only.
 
@@ -23,9 +23,26 @@ pub use self::index::Format;
 pub use self::listing::{ARCHIVE_MODE, KIND};
 use self::member::ReadError;
 
+/// Some compressors write a compressed stream under a plain `.tar` name.
+/// For a file too large for a text buffer and without an archive suffix,
+/// require a valid tar header before treating it as an archive.
+async fn format_for_visit(core: &AsyncCx, path: &Path) -> Option<Format> {
+    let named = Format::of(path);
+    if matches!(named, None | Some(Format::Tar))
+        && let Ok(head) = core.services().vfs.read_at(path, 0, 512).await
+        && let Some(format) = Format::tar_header(&head)
+        && (named.is_some() || format == Format::Tar)
+    {
+        return Some(format);
+    }
+    named
+}
+
 /// `None` tells the caller to visit the file normally, including when `bsdtar` is missing.
 pub async fn visit(core: &AsyncCx, path: &Path, how: Visit) -> Option<Result<(), CmdError>> {
-    let format = Format::of(path)?;
+    // The file visitor handles large files with an unknown suffix after its stat.
+    Format::of(path)?;
+    let format = format_for_visit(core, path).await?;
     match listing::visit(core, path, format, how).await {
         Ok(()) => Some(Ok(())),
         Err(ReadError::Missing) => None,
@@ -41,7 +58,7 @@ pub async fn visit(core: &AsyncCx, path: &Path, how: Visit) -> Option<Result<(),
 /// [`ErrorKind::Unsupported`] tells the file visitor to fall back to an ordinary file.
 pub async fn visit_listed(core: &AsyncCx, path: &Path, view: Option<ViewId>) -> Result<BufferId, CmdError> {
     let not_listed = || CmdError::failed(ErrorKind::Unsupported, &"not an archive these readers list");
-    let format = Format::of(path).ok_or_else(not_listed)?;
+    let format = format_for_visit(core, path).await.ok_or_else(not_listed)?;
     match listing::visit_in(core, path, format, view).await {
         Ok((buf, _)) => Ok(buf),
         Err(ReadError::Missing) => Err(not_listed()),
@@ -56,7 +73,7 @@ pub async fn visit_listed(core: &AsyncCx, path: &Path, view: Option<ViewId>) -> 
 
 type SyncHandler = fn(&mut Cx<'_>, &Invocation, &Args) -> CmdResult;
 
-const PLACE: &str = "In an archive listing (visiting an archive from a directory listing)";
+const PLACE: &str = "In an archive listing";
 
 const SYNC_COMMANDS: [(&str, &str, SyncHandler); 3] = [
     (
@@ -100,8 +117,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         globalize: None,
         owner,
         doc: Arc::from(
-            "An archive's members listed as a directory listing lists its files: members open \
-             read-only, `C` extracts them.",
+            "Browse an archive without unpacking it. Files open read-only. Use `\\<archive>\\[archive.extract]` \
+             to extract members. Changing directories clears the marks.",
         ),
     })?;
     ned_core::decor::namespace(reg.editor(), listing::COLLAPSE);
@@ -125,8 +142,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         StaticPlace::Modes(&["archive"]),
         "archive.extract",
         &format!(
-            "{PLACE}: write the marked members, or the one at point, into the prompted directory, directories \
-             with their contents."
+            "{PLACE}: extract the marked members or the member at point to a directory you choose. \
+             Directories include their contents. Declining an overwrite keeps existing files \
+             and extracts the rest."
         ),
         Handler::Async(listing::extract),
     ))?;

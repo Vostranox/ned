@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Realize face stacks from bottom to top, blending translucent colours in sRGB.
 //! The style table is append-only within an epoch. A single face's style index must
@@ -574,9 +574,9 @@ mod tests {
 
     fn palette() -> FxHashMap<Arc<str>, Rgba> {
         [
-            ("fg0", "#c8c8d5"),
-            ("bg0", "#181818"),
-            ("bg2", "#3e3b3c"),
+            ("fg", "#c8c8d5"),
+            ("bg", "#181818"),
+            ("bg-highlight", "#3e3b3c"),
             ("green", "#87bc61"),
         ]
         .into_iter()

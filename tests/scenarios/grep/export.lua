@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 
 -- Exported grep results support navigation and refresh while large result sets stream in.
@@ -225,6 +225,7 @@ t.type "line"
 t.keys "M-a"
 t.settle()
 t.eq(t.lua [[return ned.list.items(ned.buffer.get("grep: line")):count()]], 20000)
+t.eq(t.buffer("grep: line"):find(header("line", "20000 matches in 1 file"), 1, true), 1, "the summary counts every batch")
 t.eq(t.lua "return ned.perf.report().core.stall_count", stalls, "no update of the export stalled")
 
 t.lua [[ned.list.show(ned.list.create { name = "grep", mode = "results", text = "a.rs:1:alpha\n" }, "here")]]

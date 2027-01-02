@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Manage terminal buffers and their PTY jobs. A restart keeps the buffer and terminal IDs
 //! but replaces the program's shared record. During a write sequence, withdraw the UI route
@@ -388,7 +388,7 @@ pub fn observed_foreground(
             } => {
                 let same = *previous == identity;
                 if same && (fg.job.argv.is_empty() || *argv == fg.job.argv) {
-                    profiles::check_reader(cx, b, &fg.job);
+                    profiles::observe_program(cx, b, &fg.job, sampled);
                     return true;
                 }
                 (*reported, same)
@@ -412,8 +412,12 @@ pub fn observed_foreground(
         };
     }
     let pending = entry.activity.as_ref().is_some_and(|c| c.finished.is_none());
-    if !shell_back {
-        profiles::check_reader(cx, b, &fg.job);
+    if shell_back {
+        // A shell with an empty prompt can return without another PTY event.
+        // This is the last sample. Recheck even if a read of the old job is pending.
+        profiles::read_foreground(cx, b);
+    } else {
+        profiles::observe_program(cx, b, &fg.job, sampled);
     }
     crate::osc133::exit_note(cx.editor(), b, None);
     ned_core::buffer::state::state_changed(cx);

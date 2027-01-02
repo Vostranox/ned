@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Segment commits can share an undo node. Rollback restores positions without advancing the version.
 
@@ -332,9 +332,9 @@ pub(crate) fn rollback(ed: &mut Editor, b: BufferId) {
     if let (Some(v), Some(mut sels)) = (issuing, aside) {
         restore_selections(&mut sels, &rolled.sels_before);
         ed.views[v].sels = sels;
-    } else if rolled.view.is_none()
-        && let Some(sels) = ed.buffers.get_mut(b).and_then(|buffer| buffer.last_sels.as_mut())
-    {
+    } else if let Some(sels) = ed.buffers.get_mut(b).and_then(|buffer| buffer.last_sels.as_mut()) {
+        // Switching buffers parks the issuing view's selections here.
+        // During an each command they may be just a temporary primary.
         restore_selections(sels, &rolled.sels_before);
     }
     put_back(ed, b, &rolled.places_before);

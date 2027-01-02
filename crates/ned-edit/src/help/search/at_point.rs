@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Show help for the name at point, falling back to diagnostics.
 
@@ -58,24 +58,26 @@ fn run_at(line: &str, at: usize, part: impl Fn(char) -> bool) -> &str {
 }
 
 fn quoted_at(line: &str, at: usize) -> Option<&str> {
-    let quotes: Vec<usize> = line
-        .match_indices('"')
-        .map(|(i, _)| i)
-        .filter(|&i| {
-            line[..i]
-                .bytes()
-                .rev()
-                .take_while(|&c| c == b'\\')
-                .count()
-                .is_multiple_of(2)
-        })
-        .collect();
-    quotes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .find(|&&[open, close]| open < at && at <= close)
-        .map(|&[open, close]| &line[open + 1..close])
+    let mut chars = line.char_indices();
+    let mut open = None;
+    while let Some((i, c)) = chars.next() {
+        match open {
+            Some(_) if c == '\\' => {
+                chars.next();
+            }
+            Some((start, delimiter)) if c == delimiter => {
+                if start < at && at <= i {
+                    return Some(&line[start + 1..i]);
+                }
+                open = None;
+            }
+            None if c == '"' || (c == '\'' && !line[..i].ends_with(char::is_alphanumeric)) => {
+                open = Some((i, c));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 const MODIFIERS: [&str; 6] = ["C-", "M-", "s-", "S-", "H-", "A-"];
@@ -127,17 +129,13 @@ fn named(ed: &Editor, view: ViewId, word: &str, quoted: bool) -> Option<HelpTarg
 
 fn toml_table(ed: &Editor, buffer: BufferId, line_no: u32) -> Option<String> {
     let text = ed.buffers.get(buffer)?.text();
-    (line_no.saturating_sub(TABLE_REACH)..line_no)
-        .rev()
-        .find_map(|n| {
-            let line = text.slice(text.line_range(n)).to_cow().into_owned();
-            let header = line
-                .trim()
-                .strip_prefix('[')?
-                .strip_suffix(']')?
-                .trim_matches(['[', ']']);
-            Some(header.trim().trim_matches('"').to_owned())
-        })
+    for n in (line_no.saturating_sub(TABLE_REACH)..line_no).rev() {
+        let line = text.slice(text.line_range(n)).to_cow();
+        if line.trim_start().starts_with('[') {
+            return ned_store::settings_toml::option_group(&line);
+        }
+    }
+    None
 }
 
 pub(crate) fn name_at(ed: &Editor, view: ViewId) -> Option<HelpTarget> {

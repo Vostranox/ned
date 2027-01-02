@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Stage, unstage, discard and reverse use marks first, then the region or the section at point.
 //! Bulk operations ignore the selection. Dispatch and confirmation follow Magit.
@@ -1805,7 +1805,11 @@ async fn bind_write(
     }
     // Forced cached removal can discard the last copy if the file changes during a lock wait.
     let removing = op.invocation().args().first().is_some_and(|arg| arg == "rm");
-    if !matches!(expect, Expect::Staged | Expect::Rename) || removing {
+    if op.invocation().classes().contains(Classes::WORKTREE)
+        && op.invocation().args().first().is_some_and(|arg| arg == "restore")
+    {
+        plan = plan.restore_files(core, repo, paths).await?;
+    } else if !matches!(expect, Expect::Staged | Expect::Rename) || removing {
         plan = plan.working_files(core, repo, paths).await?;
     }
     let entries = match expect {
@@ -2705,10 +2709,11 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.discard",
-            "In a git buffer (`git.status_dwim`): discard the change at point from the work tree (and the \
-             index); untracked files are deleted.\n\nOn a stash row, use `git.stash_drop` even if files are \
-             marked. Elsewhere, marked files and hunks take priority over marked stashes. With no marks, \
-             use the region or the section at point.",
+            "In a Git buffer (`git.status_dwim`), discard changes from the work tree and, for staged \
+             changes, the index. This deletes untracked files.\n\nOn a stash row, use `git.stash_drop` \
+             even if files are marked. Elsewhere, marked files and hunks take priority over marked stashes. \
+             With no marks, use the region or the section at point. On the Stashes heading with no marks \
+             or selection, ask before dropping all stashes.",
             |core, inv, args| Box::pin(discard_at_point(core, inv, args)),
         ),
         (

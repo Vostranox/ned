@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Line edits and paragraph filling. Drop cloned text before editing to avoid copying rope nodes.
 
@@ -30,20 +30,9 @@ ned_core::declare_options! {
 }
 
 pub(crate) fn block(text: &Text, s: &Selection, shown: bool) -> Range<u32> {
-    match s.range().filter(|r| shown && !r.is_empty()) {
-        Some(r) => {
-            let last = if text.line_range(text.line_of(r.end)).start == r.end {
-                text.line_of(r.end - 1)
-            } else {
-                text.line_of(r.end)
-            };
-            text.line_of(r.start)..last + 1
-        }
-        None => {
-            let line = text.line_of(s.head);
-            line..line + 1
-        }
-    }
+    let range = s.range().filter(|_| shown).unwrap_or(s.head..s.head);
+    let (first, last) = region_lines(text, &range);
+    first..last + 1
 }
 
 /// The text of lines `lines`, without the last line's break.
@@ -105,16 +94,21 @@ impl Duplication {
         out
     }
 
-    fn selection(&self, head: Pos, region: bool) -> Selection {
+    fn selection(&self, sel: &Selection, shown: bool) -> Selection {
         let last = self.last();
-        if region {
+        if shown && sel.mark.is_some_and(|mark| mark != sel.head) {
             Selection {
                 head: last + self.copy_len(),
                 mark: Some(last),
                 goal: None,
             }
         } else {
-            Selection::at(last + (head - self.lines.start))
+            let mut after = Selection::at(last + (sel.head - self.lines.start));
+            // An empty active region must not grow to include the original line.
+            if shown && sel.mark.is_some() {
+                after.mark = Some(after.head);
+            }
+            after
         }
     }
 }
@@ -226,10 +220,9 @@ fn bulk_duplicate(cx: &mut Cx<'_>, inv: &Invocation, n: usize) -> Result<Option<
     if plan.inserted_len() <= PASTE_ON_POOL {
         return Ok(None);
     }
-    let region = sel.range().is_some_and(|r| shown && !r.is_empty());
-    let mut after = plan.selection(sel.head, region);
+    let mut after = plan.selection(&sel, shown);
     let at = plan.at();
-    if !region {
+    if !shown {
         after.mark = sel.mark.map(|p| if p > at { p + plan.inserted_len() } else { p });
     }
     Ok(Some(Bulk {
@@ -280,21 +273,21 @@ fn duplicate_each(cx: &mut Cx<'_>, inv: &Invocation, n: usize) -> CmdResult {
     let eol = line_break(ed, inv.buffer);
     let text = ed.buffers.get(inv.buffer).ok_or_else(prepared::changed)?.text();
     check_duplicates(text, sels, n, eol)?;
+    // Every cursor copies the original lines at their original boundary.
+    // Adding a missing final break must not move the next insertion past it.
+    let text = text.clone();
     run_each(cx, inv, |s| {
         let sel = s.selection();
-        let region = sel.range().is_some_and(|r| shown && !r.is_empty());
-        let (plan, copies) = {
-            let Some(text) = text_of(s) else {
-                return Ok(());
-            };
-            let plan = duplicate_plan(&text, &block(&text, &sel, shown), n, eol)?;
-            let copies = plan.text(&text);
-            (plan, copies)
-        };
+        let plan = duplicate_plan(&text, &block(&text, &sel, shown), n, eol)?;
+        let mut copies = plan.text(&text);
+        if !plan.missing.is_empty() && s.last_edit_index().is_some() {
+            // The previous insertion at EOF already begins with this break.
+            copies.truncate(copies.len() - plan.missing.len());
+        }
         s.replace(plan.at()..plan.at(), &copies).map_err(edit_error)?;
-        let after = plan.selection(sel.head, region);
+        let after = plan.selection(&sel, shown);
         s.set_head(after.head);
-        if region {
+        if shown {
             s.set_mark(after.mark);
         }
         Ok(())
@@ -366,6 +359,113 @@ fn swap_block(
     });
 }
 
+struct LineMove {
+    lines: Range<u32>,
+    target: u32,
+}
+
+impl LineMove {
+    fn height(&self) -> u32 {
+        self.lines.end - self.lines.start
+    }
+
+    fn extent(&self) -> Range<u32> {
+        self.lines.start.min(self.target)..self.lines.end.max(self.target + self.height())
+    }
+}
+
+/// Each selected block passes up to `count` unselected lines. Place the leading
+/// block first, then stop each following block where its neighbour will land.
+fn move_blocks(
+    edits: &mut ned_text::ChangeSetBuilder,
+    text: &Text,
+    mut moves: Vec<LineMove>,
+    count: i64,
+    eol: &'static str,
+    cursors: &mut [Selection],
+    active: bool,
+) {
+    let distance = u32::try_from(count.unsigned_abs()).unwrap_or(u32::MAX);
+    if count > 0 {
+        // A cursor after a final newline occupies an extra, empty row.
+        let mut limit = text.line_count().max(moves.last().map_or(0, |m| m.lines.end));
+        for m in moves.iter_mut().rev() {
+            m.target = m.lines.start.saturating_add(distance).min(limit - m.height());
+            limit = m.target;
+        }
+    } else {
+        let mut limit = 0;
+        for m in &mut moves {
+            m.target = m.lines.start.saturating_sub(distance).max(limit);
+            limit = m.target + m.height();
+        }
+    }
+    moves.retain(|m| m.target != m.lines.start);
+    // Overlapping paths form one replacement. Interleave selected blocks at
+    // their destinations with runs of unselected lines in their original order.
+    let last_row = text.line_of(text.len());
+    let mut pieces = Vec::new();
+    for group in moves.chunk_by(|a, b| a.extent().end > b.extent().start) {
+        let first = group[0].extent().start;
+        let end = group[group.len() - 1].extent().end;
+        let (start, next, _) = whole_lines(text, &(first..end), eol);
+        let mut replacement = String::with_capacity(next - start);
+        let mut sources = group.iter().peekable();
+        let mut targets = group.iter().peekable();
+        let (mut source, mut row) = (first, first);
+        while row < end {
+            let lines = if let Some(m) = targets.next_if(|m| m.target == row) {
+                m.lines.clone()
+            } else {
+                if let Some(m) = sources.next_if(|m| m.lines.start == source) {
+                    source = m.lines.end;
+                }
+                let available = sources.peek().map_or(end, |m| m.lines.start) - source;
+                let needed = targets.peek().map_or(end, |m| m.target) - row;
+                let from = source;
+                source += available.min(needed);
+                from..source
+            };
+            row += lines.end - lines.start;
+            let (from, to, missing) = whole_lines(text, &lines, eol);
+            // EOF belongs to the final caret row, which can be a separate empty row.
+            let limit = to + usize::from(lines.end > last_row);
+            pieces.push((from..limit, start + replacement.len()));
+            for chunk in text.chunks(from..to) {
+                replacement.push_str(chunk);
+            }
+            replacement.push_str(missing);
+        }
+        edits.replace(start..next, &replacement);
+    }
+    // An inactive mark may belong to a different block or a line it passed.
+    // Active regions travel together, including an endpoint at the next line start.
+    pieces.sort_unstable_by_key(|(range, _)| range.start);
+    let follow = |p: Pos| {
+        let i = pieces.partition_point(|(range, _)| range.start <= p);
+        if let Some((range, at)) = pieces[..i].last()
+            && range.contains(&p)
+        {
+            *at + (p - range.start)
+        } else {
+            p
+        }
+    };
+    for sel in cursors {
+        let anchor = if active {
+            sel.head.min(sel.mark.unwrap_or(sel.head))
+        } else {
+            sel.head
+        };
+        let at = follow(anchor);
+        sel.head = at + (sel.head - anchor);
+        sel.mark = sel
+            .mark
+            .map(|p| if active { at + (p - anchor) } else { follow(p) });
+        sel.goal = None;
+    }
+}
+
 /// Edit each contiguous set of selected lines once, even when several cursors share a line.
 /// Insert the copy before the block in either direction: only which copy takes the cursors differs.
 fn edit_blocks(
@@ -378,8 +478,6 @@ fn edit_blocks(
     let mut edits = ChangeSet::builder(text.len());
     let active = sels.region.is_active();
     let cursors = std::sync::Arc::make_mut(&mut sels.sels);
-    let inactive_marks =
-        matches!(action, LineEdit::Move(_)) && !active && cursors.iter().any(|s| s.mark.is_some());
     let mut moves = Vec::new();
     let mut offset = 0isize;
     let mut i = 0;
@@ -416,22 +514,7 @@ fn edit_blocks(
                 let down = matches!(action, LineEdit::SwapDown);
                 swap_block(&mut edits, text, &lines, down, group, active);
             }
-            LineEdit::Move(step) => {
-                if let Some(moved) = moved_lines(text, &lines, step, eol) {
-                    edits.replace(moved.replaced(), &moved.text(text));
-                    for sel in group {
-                        if inactive_marks {
-                            sel.head = moved.follow(sel.head);
-                            sel.goal = None;
-                        } else {
-                            *sel = moved.selection(sel);
-                        }
-                    }
-                    if inactive_marks {
-                        moves.push(moved);
-                    }
-                }
-            }
+            LineEdit::Move(_) => moves.push(LineMove { lines, target: 0 }),
             LineEdit::Delete => {
                 let (start, end, _) = whole_lines(text, &lines, eol);
                 // After a final newline the caret can be on an unnumbered empty row.
@@ -461,15 +544,8 @@ fn edit_blocks(
             }
         }
     }
-    // An inactive mark may lie in another cursor's block. One-step moves are disjoint
-    // and only the last can add a missing line break.
-    if !moves.is_empty() {
-        for mark in cursors.iter_mut().filter_map(|s| s.mark.as_mut()) {
-            let next = moves.partition_point(|m| m.replaced().start <= *mark);
-            if let Some(moved) = moves[..next].last() {
-                *mark = moved.follow(*mark);
-            }
-        }
+    if let LineEdit::Move(count) = action {
+        move_blocks(&mut edits, text, moves, count, eol, cursors, active);
     }
     (PreparedChange::from_edits(text, version, edits.build()), sels)
 }
@@ -659,7 +735,10 @@ fn bulk_move(cx: &mut Cx<'_>, inv: &Invocation, n: i64) -> Option<Bulk> {
 }
 
 async fn move_lines(core: AsyncCx, inv: Invocation, n: i64) -> CmdResult {
-    if matches!(n, -1 | 1) && core.update(|cx| cursors(cx, &inv))? > 1 {
+    if n == 0 {
+        return Ok(());
+    }
+    if core.update(|cx| cursors(cx, &inv))? > 1 {
         return edit_selected_lines(core, inv, LineEdit::Move(n)).await;
     }
     if let Some(bulk) = core.update(|cx| bulk_move(cx, &inv, n))? {
@@ -718,50 +797,62 @@ fn join(s: &mut SelCx<'_, '_>, line: u32) -> Result<Option<Pos>, CmdError> {
     Ok(Some(join.point))
 }
 
-/// Join from the bottom up so removing a break leaves the remaining line numbers valid.
 fn join_previous(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
-    cx.editor().flush(inv.buffer);
-    let shown = shown(cx, inv);
-    let following = inv.prefix.is_given();
-    run_each(cx, inv, |s| {
-        let sel = s.selection();
-        let (joins, unjoined) = {
-            let Some(text) = text_of(s) else {
-                return Ok(());
-            };
-            let line = text.line_of(sel.head);
-            match sel.range().filter(|r| shown && !r.is_empty()) {
-                Some(r) => {
-                    let lines = block(&text, &sel, shown);
-                    if lines.len() < 2 {
-                        return Ok(());
-                    }
-                    (lines.start + 1..lines.end, r.start)
-                }
-                None if following => (line + 1..line + 2, text.line_range(line + 1).start),
-                None => (line..line + 1, text.line_range(line).start),
-            }
-        };
-        let mut at = None;
-        for line in joins.rev() {
-            at = join(s, line)?.or(at);
-        }
-        s.set_head(at.unwrap_or(unjoined));
-        Ok(())
-    })
+    join_lines(cx, inv, true)
 }
 
 fn join_next(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
+    join_lines(cx, inv, false)
+}
+
+/// Resolve breaks before editing. Otherwise merging a line moves other
+/// cursors on it up a row and a second join takes an unrelated line.
+fn join_lines(cx: &mut Cx<'_>, inv: &Invocation, previous: bool) -> CmdResult {
+    let ed = cx.editor();
+    ed.flush(inv.buffer);
+    crate::stale::check_view(ed, inv)?;
+    let sels = &ed.views[inv.view].sels;
+    let text = ed.buffers.get(inv.buffer).ok_or_else(prepared::changed)?.text();
+    let following = !previous || inv.prefix.is_given();
+    let targets: Vec<_> = sels
+        .as_slice()
+        .iter()
+        .map(|sel| {
+            if previous && sels.region.is_active() && sel.range().is_some_and(|r| !r.is_empty()) {
+                let lines = block(text, sel, true);
+                lines.start + 1..lines.end
+            } else {
+                let line = text.line_of(sel.head) + u32::from(following);
+                line..line + 1
+            }
+        })
+        .collect();
+
+    // Visits and joins both run bottom-up. Only the last break can be
+    // shared with the next selection, which should land at the same point.
+    let mut last = None;
     run_each(cx, inv, |s| {
-        let (line, unjoined) = {
-            let Some(text) = text_of(s) else {
-                return Ok(());
+        let lines = targets[s.index()].clone();
+        if lines.is_empty() {
+            return Ok(());
+        }
+        let first = lines.start;
+        let mut at = None;
+        for line in lines.rev() {
+            let point = match last {
+                Some((done, pos, owner)) if line == done && s.last_edit_index() == Some(owner) => {
+                    Some((pos, owner))
+                }
+                _ => join(s, line)?.map(|pos| (pos, s.index())),
             };
-            let line = text.line_of(s.selection().head) + 1;
-            (line, text.line_range(line).start)
-        };
-        let at = join(s, line)?;
-        s.set_head(at.unwrap_or(unjoined));
+            at = point.or(at);
+        }
+        if let Some((pos, owner)) = at {
+            last = Some((first, pos, owner));
+            s.set_head(pos);
+        } else if let Some(text) = text_of(s) {
+            s.set_head(text.line_range(first).start);
+        }
         Ok(())
     })
 }
@@ -786,27 +877,77 @@ fn sorted_lines(text: &str, unique: bool, eol: &str) -> String {
     lines.join(eol)
 }
 
+/// Walk left through selections that touch a common line. An endpoint at
+/// the next line's start includes the break, but leaves that line separate.
+fn sort_group(text: &Text, cursors: &[Selection], last: usize) -> (usize, Range<u32>, Option<Pos>) {
+    let mut first = last;
+    let mut lines = block(text, &cursors[last], true);
+    while first > 0 {
+        let previous = block(text, &cursors[first - 1], true);
+        if previous.end <= lines.start {
+            break;
+        }
+        lines.start = previous.start;
+        first -= 1;
+    }
+    let end = cursors[first..=last]
+        .iter()
+        .rev()
+        .filter_map(Selection::range)
+        .find(|r| !r.is_empty())
+        .map(|r| r.end);
+    (first, lines, end)
+}
+
+fn select_sorted(s: &mut SelCx<'_, '_>, before: Selection, range: Range<Pos>) {
+    if let Some(mark) = before.mark.filter(|&m| m != before.head) {
+        let (head, mark) = if before.head > mark {
+            (range.end, range.start)
+        } else {
+            (range.start, range.end)
+        };
+        s.set_head(head);
+        s.set_mark(Some(mark));
+    }
+}
+
 /// Sort the whole buffer on the first visit, before any cursor limits the editable range.
 fn sort_lines(cx: &mut Cx<'_>, inv: &Invocation, unique: bool) -> CmdResult {
     cx.editor().flush(inv.buffer);
     let shown = crate::mark::has_active_region(cx.editor(), inv.view);
     let mut whole = !shown;
-    let cursors = &cx.editor().views[inv.view].sels;
-    let mut restore = (whole && cursors.len() > 1).then(|| cursors.clone());
+    let mut cursors = cx.editor().views[inv.view].sels.clone();
+    let restore = whole && cursors.len() > 1;
+    // A replacement maps other endpoints inside it to its start. Remember
+    // the result for the rest of the group, including a read-only refusal.
+    let mut first = cursors.len();
+    let mut shared: Result<Option<Range<Pos>>, CmdError> = Ok(None);
     let eol = line_break(cx.editor(), inv.buffer);
     run_each(cx, inv, |s| {
-        let sel = s.selection();
+        let i = s.index();
+        if i >= first {
+            if let Some(range) = shared.clone()? {
+                select_sorted(s, cursors.as_slice()[i], range);
+            }
+            return Ok(());
+        }
         let Some(text) = text_of(s) else {
             return Ok(());
         };
-        let selected = sel.range().filter(|r| shown && !r.is_empty());
-        let mut range = if selected.is_some() {
-            span(&text, &block(&text, &sel, shown))
+        let (rows, selected_end) = if shown {
+            let (from, rows, end) = sort_group(&text, cursors.as_slice(), i);
+            first = from;
+            if end.is_none() {
+                shared = Ok(None);
+                return Ok(());
+            }
+            (rows, end)
         } else if std::mem::take(&mut whole) {
-            span(&text, &(0..text.line_count().max(1)))
+            (0..text.line_count().max(1), None)
         } else {
             return Ok(());
         };
+        let mut range = span(&text, &rows);
         // In a mixed file the CR travels with its row, including the last row of the sort.
         if eol == "\n" && range.end < text.len() && text.rope().byte(range.end) == b'\r' {
             range.end += 1;
@@ -815,36 +956,34 @@ fn sort_lines(cx: &mut Cx<'_>, inv: &Invocation, unique: bool) -> CmdResult {
         let lines = text.slice(range.clone()).to_cow().into_owned();
         let sorted = sorted_lines(&lines, unique, eol);
         if sorted != lines {
-            s.replace(range.clone(), &sorted).map_err(edit_error)?;
-            if let Some(sels) = &mut restore {
+            if let Err(err) = s.replace(range.clone(), &sorted).map_err(edit_error) {
+                shared = Err(err.clone());
+                return Err(err);
+            }
+            if restore {
                 s.cx().editor().flush(inv.buffer);
                 let after = text_of(s).ok_or_else(prepared::changed)?;
-                sels.map_with(ned_text::Assoc::Before, |p, _| {
+                cursors.map_with(ned_text::Assoc::Before, |p, _| {
                     let (line, col) = text.to_line_col(p, ColumnUnit::Char);
                     after.from_line_col(line, col, ColumnUnit::Char)
                 });
             }
         }
-        if let Some(selection) = selected {
+        if let Some(selected_end) = selected_end {
             let start = range.start;
             let mut end = start + sorted.len();
-            if selection.end > range.end {
-                end += selection.end - range.end;
+            if selected_end > range.end {
+                end += selected_end - range.end;
             } else if has_break && sorted.ends_with('\r') && eol == "\n" {
                 end -= 1;
             }
-            let (head, mark) = if sel.head == selection.end {
-                (end, start)
-            } else {
-                (start, end)
-            };
-            s.set_head(head);
-            s.set_mark(Some(mark));
+            select_sorted(s, cursors.as_slice()[i], start..end);
+            shared = Ok(Some(start..end));
         }
         Ok(())
     })?;
-    if let Some(sels) = restore {
-        cx.editor().views[inv.view].sels = sels;
+    if restore {
+        cx.editor().views[inv.view].sels = cursors;
     }
     Ok(())
 }
@@ -1631,22 +1770,33 @@ fn fill_paragraph(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult 
     // A prefix argument requests full justification. Without a fill column nothing stretches.
     let justify = inv.prefix.is_given() && width != usize::MAX;
     let width = (width, opt(ed, ned_core::option::TAB_WIDTH, inv.buffer, inv.view));
-    // A replacement maps the other heads inside it to its start. Follow their original words.
+    // Only the leftmost filled run can reach an earlier selection. A replacement
+    // maps both ends inside that run to its start, losing their original words.
     let before = ed.views[inv.view].sels.clone();
-    let mut paragraph: Option<Filled> = None;
+    let mut shared: Option<(usize, Filled)> = None;
     run_each(cx, inv, |s| {
-        if let Some(f) = &paragraph
-            && let Some(original) = before.as_slice().get(s.index())
-            && (f.range.start..=f.range.end).contains(&original.head)
-        {
-            s.set_head(f.follow(original.head));
-            if let Some(mark) = original.mark.filter(|m| f.range.contains(m)) {
-                s.set_mark(Some(f.follow(mark)));
-            }
-            return Ok(());
-        }
         let sel = s.selection();
-        let mut fills: Vec<Filled> = {
+        let (mut head, mut mark) = (sel.head, sel.mark);
+        if let Some((owner, filled)) = &shared
+            && Some(*owner) == s.last_edit_index()
+        {
+            let original = before.as_slice()[s.index()];
+            let inside = |p: Pos| (filled.range.start..=filled.range.end).contains(&p);
+            if let Some(m) = original.mark.filter(|&m| inside(m)) {
+                mark = Some(filled.follow(m));
+            }
+            if inside(original.head) {
+                head = filled.follow(original.head);
+                if !region || original.mark.is_none_or(inside) {
+                    s.set_head(head);
+                    s.set_mark(mark);
+                    return Ok(());
+                }
+            }
+        }
+        // Plan from the mapped selection, which stops before the shared run.
+        // Its other endpoint may still select several earlier paragraphs.
+        let fills: Vec<Filled> = {
             let Some(syntax) = text_syntax(s) else {
                 return Ok(());
             };
@@ -1661,19 +1811,16 @@ fn fill_paragraph(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult 
                 })
                 .collect()
         };
-        let (mut head, mut mark) = (sel.head, sel.mark);
         for filled in fills.iter().rev() {
             s.replace(filled.range.clone(), &filled.text)
                 .map_err(edit_error)?;
             head = filled.follow(head);
             mark = mark.map(|m| filled.follow(m));
         }
-        if !fills.is_empty() {
-            s.set_head(head);
-            s.set_mark(mark);
-            if !region {
-                paragraph = fills.pop();
-            }
+        s.set_head(head);
+        s.set_mark(mark);
+        if let Some(first) = fills.into_iter().next() {
+            shared = Some((s.index(), first));
         }
         Ok(())
     })
@@ -1686,7 +1833,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let commands: [LineCommand; 13] = [
         (
             "edit.duplicate",
-            "Duplicate the cursor's line, or the lines the region touches, N times below; go to the copy.",
+            "At each cursor, duplicate the current or selected lines N times below and move to the last copy. \
+             Cursors on the same line each make their own copies.",
             Handler::Async(duplicate),
             true,
         ),
@@ -1722,13 +1870,17 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "edit.move_lines_up",
-            "Move the cursor's line, or the region's lines, N lines up, keeping columns and the region.",
+            "Move each block of current or selected lines up N lines, keeping cursor columns and selections. \
+             Adjacent lines move together. Blocks stop at the buffer edge or another block. \
+             A negative count reverses direction.",
             Handler::Async(move_lines_up),
             true,
         ),
         (
             "edit.move_lines_down",
-            "Move the cursor's line, or the region's lines, N lines down, keeping columns and the region.",
+            "Move each block of current or selected lines down N lines, keeping cursor columns and selections. \
+             Adjacent lines move together. Blocks stop at the buffer edge or another block. \
+             A negative count reverses direction.",
             Handler::Async(move_lines_down),
             true,
         ),

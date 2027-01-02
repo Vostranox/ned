@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Display and match paths with `/` on every platform. On Unix `\` is part of a name.
 //! Verbatim Windows paths without a drive or share spelling stay native.
@@ -10,6 +10,16 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+/// Budget a generated filename in UTF-16 units on Windows and macOS and
+/// bytes elsewhere. The filesystem still decides whether the name fits.
+pub fn name_units(c: char) -> usize {
+    if cfg!(any(windows, target_os = "macos")) {
+        c.len_utf16()
+    } else {
+        c.len_utf8()
+    }
+}
 
 /// Keep undecodable parts distinct during text operations such as regexp
 /// capture and replacement. Each occupies one otherwise unused character.

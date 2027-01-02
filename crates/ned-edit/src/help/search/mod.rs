@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Build the index where the invoking window's keymaps are available.
 //! The completer matches and ranks entries as the input changes.
@@ -66,29 +66,29 @@ fn load_index(
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::anywhere(
         SEARCH,
-        "Search commands, options, keys, faces, modes, the Lua API, guides, examples and keymaps at \
-         once. Click a chip or use `\\<picker:help-search>\\[picker.chip_next]` to narrow \
-         by kind. `\\<prompt>\\[prompt.submit]` opens the chosen page. With a kind's name as its argument \
-         (`commands`, `options`, `guides`, `keymaps`, …) it opens on that kind.",
+        "Search Help for commands, options, keys, faces, modes, Lua functions, guides, examples and keymaps.\n\n\
+         Click a category or use `\\<picker:help-search>\\[picker.chip_next]` to narrow the results. \
+         Press `\\<prompt>\\[prompt.submit]` to open a page.\n\n\
+         Pass a category name such as `commands`, `options` or `guides` to start in that category.",
         Handler::Async(search),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::Internal,
         page::SHOW,
-        "In a help page, from its buttons (a related name, a guide's paragraph, `init.lua` or \
-         `settings.toml`): show the page of a kind and a name, an option's in the form given.",
+        "Follow a Help link to a topic, a guide excerpt or an option example in Lua or TOML.",
         Handler::Async(page::show),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::Internal,
         page::COPY_EXAMPLE,
-        "In a help page, from an example's `Copy` button: copy the example's code, as a kill.",
+        "Copy the example to the kill ring. Paste it with `\\[edit.yank]`.",
         Handler::Sync(page::copy_example),
     ))?;
     reg.command(CommandDef::anywhere(
         "help.at_point",
-        "Show the help of what is at point: the page of a command, option, face, mode, key or Lua \
-         function named there (in a Lua or TOML file too), else the diagnostics' messages.",
+        "Look up the name at point or show diagnostics there.\n\n\
+         Help recognises command, option, face, mode, key and Lua function names, \
+         including those in Lua and TOML files.",
         Handler::Async(at_point::at_point),
     ))?;
     at_point::install(reg)

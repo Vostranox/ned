@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Use the adapter's record to distinguish what was sent from what is still queued in the editor.
 
@@ -528,6 +528,113 @@ fn a_prompt_wait_ends_while_the_queued_turn_is_still_working() {
 }
 
 #[test]
+fn cancelling_a_scripted_follow_up_returns_only_the_users_attachment() {
+    let Some(mut r) = running_with("ok", &[("a.txt", "one\ntwo\n")]) else {
+        return;
+    };
+    r.prompt("/script cancel-ok");
+    r.wait_text("\n  working\n");
+    with_first_line(&mut r.h, "a.txt", "agents.send");
+    r.wait_text("Attached: @a.txt#L1");
+    r.show();
+    r.api_prompt("follow up");
+    r.wait_text("Queued: follow up (attached: @a.txt");
+    let doc = capture(&r.h);
+    let thread = doc.buffers.iter().find(|b| b.kind == "agent").expect("thread");
+    assert_eq!(thread.data["draft"], "");
+    assert_eq!(thread.data["attached"].as_array().unwrap().len(), 1);
+    run(&mut r.h, "agents.cancel");
+    r.wait_state(AgentState::Done);
+    assert!(!r.text().contains("follow up"));
+    assert!(r.text().contains("Attached: @a.txt#L1"));
+    r.h.advance(Duration::from_millis(500));
+    r.prompt("retry");
+    let sent = r.wait_prompts(2);
+    assert_eq!(sent[1][0]["resource"]["text"], "one\n");
+    assert_eq!(sent[1][1]["text"], "retry");
+}
+
+#[test]
+fn cancelling_a_lua_follow_up_keeps_its_attachment_apart_from_the_newer_draft() {
+    let Some(mut r) = running_with("ok", &[("a.txt", "one\n"), ("b.txt", "two\n")]) else {
+        return;
+    };
+    r.prompt("/script cancel-ok");
+    r.wait_text("\n  working\n");
+    with_first_line(&mut r.h, "a.txt", "agents.send");
+    r.wait_text("Attached: @a.txt#L1");
+    r.show();
+    lua(
+        &mut r.h,
+        "local agent = assert(ned.agents.current())
+         sending = ned.spawn(function() agent:prompt('withdraw', { wait = true }) end)",
+    );
+    r.wait_text("Queued: withdraw (attached: @a.txt");
+    r.type_prompt("later");
+    with_first_line(&mut r.h, "b.txt", "agents.send");
+    r.wait_text("Attached: @b.txt#L1");
+    r.show();
+    lua(&mut r.h, "sending:cancel()");
+    r.wait_text("recalls unsent attachments.");
+    assert_eq!(r.state(), AgentState::Working);
+    assert!(!r.text().contains("withdraw"));
+    assert!(r.text().ends_with("Attached: @b.txt#L1\nlater"));
+    let doc = capture(&r.h);
+    let thread = doc.buffers.iter().find(|b| b.kind == "agent").expect("thread");
+    let recovered = thread.data["recovered"].as_array().expect("unsent attachment");
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0]["draft"], "");
+    assert_eq!(recovered[0]["attached"].as_array().map(Vec::len), Some(1));
+
+    run(&mut r.h, "agents.cancel");
+    r.wait_state(AgentState::Done);
+    r.h.keys("M-p");
+    assert!(r.text().ends_with("Attached: @a.txt#L1\n"));
+    r.prompt("retry");
+    r.wait_prompts(2);
+    r.wait_state(AgentState::Done);
+    assert!(r.text().ends_with("Attached: @b.txt#L1\nlater"));
+    r.h.advance(Duration::from_millis(500)).keys("C-c C-c");
+    let sent = r.wait_prompts(3);
+    for (prompt, line, text) in [(&sent[1], "one\n", "retry"), (&sent[2], "two\n", "later")] {
+        assert_eq!(prompt.as_array().map(Vec::len), Some(2));
+        assert_eq!(prompt[0]["resource"]["text"], line);
+        assert_eq!(prompt[1]["text"], text);
+    }
+}
+
+#[test]
+fn a_script_requeuing_a_recalled_attachment_saves_it_once() {
+    let Some(mut r) = running_with("ok", &[("a.txt", "one\n")]) else {
+        return;
+    };
+    r.prompt("/script cancel-ok");
+    r.wait_text("\n  working\n");
+    with_first_line(&mut r.h, "a.txt", "agents.send");
+    r.wait_text("Attached: @a.txt#L1");
+    r.show();
+    r.api_prompt("first try");
+    r.type_prompt("my draft");
+    run(&mut r.h, "agents.cancel");
+    r.wait_state(AgentState::Done);
+
+    r.api_prompt("/script cancel-ok");
+    r.h.keys("M-p");
+    assert!(r.text().ends_with("Attached: @a.txt#L1\n"));
+    r.api_prompt("second try");
+    r.wait_text("Queued: second try (attached: @a.txt");
+    let doc = capture(&r.h);
+    let thread = doc.buffers.iter().find(|b| b.kind == "agent").expect("thread");
+    assert_eq!(thread.data["draft"], "my draft");
+    let recovered = thread.data["recovered"].as_array().expect("unsent attachment");
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0]["draft"], "");
+    assert_eq!(recovered[0]["attached"].as_array().map(Vec::len), Some(1));
+    run(&mut r.h, "agents.cancel");
+    r.wait_state(AgentState::Done);
+}
+
+#[test]
 fn cancelling_the_turn_restores_the_waiting_text_and_attachments() {
     let Some(mut r) = running_with("ok", &[("a.txt", "one\nmore\n"), ("b.txt", "two\nmore\n")]) else {
         return;
@@ -806,6 +913,27 @@ fn paste_picture(r: &mut Running) -> PathBuf {
         .path();
     assert_eq!(std::fs::read(&path).expect("pasted image"), pixel());
     path
+}
+
+#[test]
+fn restored_clipboard_links_belong_to_the_restored_thread() {
+    let Some(mut r) = running_with("load-replay", &[("notes.txt", "alpha\nbeta\n")]) else {
+        return;
+    };
+    let old = paste_picture(&mut r);
+    let doc = capture(&r.h);
+    r.h.update(|cx| cx.editor().kill_buffer(r.thread));
+    wait(&mut r.h, "removed the pasted file", |_| !old.exists());
+    restore_doc(&mut r.h, &doc);
+    let restored = wait_state(&mut r.h, AgentState::Idle);
+    r.h.keys("C-c C-c");
+    let sent = r.wait_prompts(1);
+    let path = ned_platform::file_uri::to_path(sent[0][0]["uri"].as_str().unwrap()).unwrap();
+    assert_ne!(path, old);
+    assert_eq!(std::fs::read(&path).expect("restored clipboard image"), pixel());
+    wait_state(&mut r.h, AgentState::Done);
+    r.h.update(|cx| cx.editor().kill_buffer(thread_of(&restored)));
+    wait(&mut r.h, "removed the restored image", |_| !path.exists());
 }
 
 #[test]
@@ -1312,6 +1440,35 @@ fn a_mention_finds_a_nested_file_by_name_and_quitting_keeps_the_at_sign() {
 }
 
 #[test]
+fn a_mention_tracks_a_reply_but_cancels_if_the_cursor_moves() {
+    let Some(mut r) = running_with("ok", &[(".project", ""), ("notes.txt", "")]) else {
+        return;
+    };
+    r.type_prompt("see this");
+    lua(
+        &mut r.h,
+        "draft = ned.view.current(); draft:set_selections({ draft.buffer:len() - 4 })",
+    );
+    r.h.keys("@").type_text("notes");
+    wait(&mut r.h, "the file picker", |h| h.screen().contains("notes.txt"));
+    r.api_prompt("earlier");
+    r.wait_state(AgentState::Done);
+    r.h.keys("RET");
+    r.wait_text("see @notes.txt this");
+
+    r.h.keys("@").type_text("notes");
+    wait(&mut r.h, "the file picker", |h| {
+        h.screen().contains("Mention file")
+    });
+    lua(&mut r.h, "draft:set_selections({ draft.buffer:len() })");
+    r.h.keys("RET");
+    wait(&mut r.h, "the picker to close", |h| {
+        !h.screen().contains("Mention file")
+    });
+    assert!(r.text().ends_with("see @notes.txt this"));
+}
+
+#[test]
 fn output_during_the_picker_keeps_the_new_agent_visible_and_its_checkpoints_separate() {
     use ned_agents::review::checkpoint::session_key;
 
@@ -1730,6 +1887,311 @@ fn up_from_an_empty_prompt_reaches_the_options_until_the_question_is_answered() 
     assert_eq!(r.chosen(), ["cancel"]);
     r.h.keys("<up>");
     assert!(r.text().ends_with("\n/script codex-permission"));
+}
+
+fn with_live_panel() -> Option<Running> {
+    let mut r = running()?;
+    let frame = r.h.update(|cx| cx.editor().focused_frame()).expect("frame");
+    r.h.send(ned_display::UiMsg::Resize {
+        frame,
+        size_px: (160 * 8, 32 * 20),
+        scale: 1.0,
+    });
+    // The dot only appears when ned classifies the agent as waiting.
+    lua(
+        &mut r.h,
+        "ned.opt.side.width = 46; ned.opt.modeline.agent_states = { 'waiting' }",
+    );
+    run(&mut r.h, "live.side_focus");
+    run(&mut r.h, "live.side_focus");
+    Some(r)
+}
+
+fn check_indicators(r: &mut Running, state: &str) {
+    let name = r.name();
+    let label = format!("Codex {state}");
+    wait(&mut r.h, &format!("{state} in Live"), |h| {
+        h.screen()
+            .lines()
+            .any(|row| row.contains(&name) && !row.contains(&label) && row.trim_end().ends_with(state))
+    });
+    let bar = lua(&mut r.h, "return ned.modeline.format()");
+    let bar = bar.as_str().expect("the thread's mode line");
+    assert!(bar.contains(&label), "{bar}");
+    assert_eq!(bar.contains('●'), state == "waiting", "{bar}");
+}
+
+#[test]
+fn a_late_codex_permission_changes_live_and_the_mode_line_to_waiting() {
+    let Some(mut r) = with_live_panel() else { return };
+    let marker = r.h.path("ask");
+    r.prompt(&format!(
+        "/script codex-permission-after-work {}",
+        marker.display()
+    ));
+    r.wait_text("Checking the project.");
+    check_indicators(&mut r, "working");
+    std::fs::write(marker, "").expect("let the adapter ask");
+    r.wait_state(AgentState::Blocked);
+    assert_eq!(acp(&r.h).expect("session").wait_for, Some(WaitFor::Permission));
+    check_indicators(&mut r, "waiting");
+    r.h.advance(Duration::from_secs(2));
+    check_indicators(&mut r, "waiting");
+    r.h.keys("<up> RET");
+    r.wait_state(AgentState::Done);
+    assert_eq!(r.chosen(), ["cancel"]);
+}
+
+#[test]
+fn codex_form_answers_use_the_cursor_and_reach_the_agent_with_their_original_types() {
+    for (script, keys, value) in [
+        ("elicit", "<up> <up>", json!("Yes")),
+        ("elicit-boolean", "<up>", json!(false)),
+        ("elicit-async", "<up> <up> <up>", json!("Yes")),
+    ] {
+        let Some(mut r) = with_live_panel() else { return };
+        r.prompt(&format!("/script {script}"));
+        r.wait_text("Include examples?");
+        r.wait_state(AgentState::Blocked);
+        assert_eq!(acp(&r.h).expect("session").wait_for, Some(WaitFor::Input));
+        check_indicators(&mut r, "waiting");
+        r.h.keys(keys);
+        assert!(r.answers().is_empty(), "moving the cursor sent an answer");
+        read_question(&mut r.h).keys("RET");
+        r.wait_state(AgentState::Done);
+        let answers = r.answers();
+        assert_eq!(answers.len(), 1, "{answers:?}");
+        let result = &answers[0]["result"];
+        assert_eq!(result["action"], "accept");
+        assert_eq!(result["content"], json!({"question_0": value}));
+        assert_eq!(r.prompts().len(), 1, "the answer is not a new chat turn");
+    }
+}
+
+#[test]
+fn queuing_a_follow_up_in_another_window_keeps_the_selected_answer() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("Include examples?");
+    read_question(&mut r.h).keys("<up> <up>");
+    assert_option(&mut r, "Yes");
+
+    lua(
+        &mut r.h,
+        "first = ned.view.current()
+         local other = first:split('below')
+         other:select()
+         other:set_selections({other.buffer:len()})",
+    );
+    r.prompt("続き\nnext prompt");
+    r.wait_text("Queued: 続き …");
+    lua(&mut r.h, "first:select()");
+    assert_option(&mut r, "Yes");
+
+    r.h.keys("RET");
+    r.wait_state(AgentState::Done);
+    assert_eq!(r.answers()[0]["result"]["content"], json!({"question_0": "Yes"}));
+    assert_eq!(r.prompts()[1][0]["text"], "続き\nnext prompt");
+}
+
+#[test]
+fn return_at_the_end_of_the_last_answer_line_preserves_the_draft_boundary() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("Include examples?");
+    r.h.type_text("unfinished");
+    let at = r
+        .text()
+        .rfind("\nunfinished")
+        .expect("the end of the last option");
+    point(&mut r.h, at);
+    read_question(&mut r.h).keys("RET");
+    r.wait_state(AgentState::Done);
+    assert_eq!(r.answers()[0]["result"]["content"], json!({"question_0": "No"}));
+    assert!(r.text().ends_with("\nunfinished"));
+    read_question(&mut r.h).type_text(" draft").keys("RET");
+    assert_eq!(r.wait_prompts(2)[1][0]["text"], "unfinished draft");
+}
+
+#[test]
+fn an_async_codex_form_stays_blocked_past_the_end_of_the_turn() {
+    let Some(mut r) = with_live_panel() else { return };
+    let marker = r.h.path("finish");
+    r.prompt(&format!("/script elicit-async-end {}", marker.display()));
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("Include examples?");
+    std::fs::write(marker, "").expect("let the adapter finish the turn");
+    r.wait_text("Turn complete.");
+    assert_eq!(r.state(), AgentState::Blocked);
+    assert_eq!(acp(&r.h).expect("session").wait_for, Some(WaitFor::Input));
+    check_indicators(&mut r, "waiting");
+    assert!(r.answers().is_empty());
+    answer_form_at(&mut r, "Yes");
+    r.wait_text("Form reply:");
+    r.wait_state(AgentState::Done);
+    assert_eq!(
+        r.answers()[0]["result"],
+        json!({"action": "accept", "content": {"question_0": "Yes"}})
+    );
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn cancelling_an_idle_codex_question_dismisses_it_without_sending_a_prompt() {
+    let Some(mut r) = with_live_panel() else { return };
+    let marker = r.h.path("finish");
+    r.prompt(&format!("/script elicit-async-end {}", marker.display()));
+    r.wait_state(AgentState::Blocked);
+    std::fs::write(marker, "").expect("let the adapter finish the turn");
+    r.wait_text("Turn complete.");
+    check_indicators(&mut r, "waiting");
+    run(&mut r.h, "agents.cancel");
+    r.wait_text("Form reply:");
+    r.wait_state(AgentState::Done);
+    assert_eq!(r.answers()[0]["result"], json!({"action": "cancel"}));
+    assert_eq!(r.prompts().len(), 1);
+    assert!(!r.text().contains("Include examples?"));
+}
+
+fn answer_form_at(r: &mut Running, label: &str) {
+    let at = r.text().find(label).expect("the option is in the thread");
+    point(&mut r.h, at);
+    read_question(&mut r.h).keys("RET");
+}
+
+#[test]
+fn a_codex_form_asks_in_order_and_returns_one_answer_without_sending_the_draft() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit-many");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("Include examples?");
+    r.h.type_text("unfinished draft");
+    answer_form_at(&mut r, "Yes");
+    r.wait_text("Which format?");
+    assert_eq!(r.state(), AgentState::Blocked);
+    assert!(r.answers().is_empty());
+    assert!(r.text().ends_with("\nunfinished draft"));
+    answer_form_at(&mut r, "Plain text");
+    r.wait_state(AgentState::Done);
+    let answers = r.answers();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert_eq!(
+        answers[0]["result"],
+        json!({"action": "accept", "content": {"question_0": "Yes", "format": "txt"}})
+    );
+    assert!(r.text().ends_with("\nunfinished draft"));
+    assert_eq!(r.prompts().len(), 1);
+}
+
+fn answer_in_minibuffer(r: &mut Running, text: &str) {
+    wait(&mut r.h, "the answer prompt", |h| {
+        h.core()
+            .read(|r| {
+                let ed = r.editor();
+                ned_core::prompt::buffer::innermost(ed, ed.focused_frame()?)
+            })
+            .expect("read the prompt")
+            .is_some()
+    });
+    assert!(r.answers().is_empty());
+    r.h.type_text(text).keys("RET");
+    r.wait_state(AgentState::Done);
+}
+
+#[test]
+fn a_free_text_codex_question_uses_the_minibuffer() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit-text");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("What is the project called?");
+    read_question(&mut r.h).keys("<up> RET");
+    answer_in_minibuffer(&mut r, "Example project");
+    assert_eq!(
+        r.answers()[0]["result"],
+        json!({"action": "accept", "content": {"question_0": "Example project"}})
+    );
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn an_async_codex_form_sends_a_custom_answer_in_the_note_field() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit-async");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("None of the above");
+    read_question(&mut r.h).keys("<up> RET");
+    answer_in_minibuffer(&mut r, "Only in the appendix");
+    let answers = r.answers();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert_eq!(
+        answers[0]["result"],
+        json!({"action": "accept", "content": {
+            "question_0": "None of the above", "question_0_note": "Only in the appendix"
+        }})
+    );
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn a_codex_form_ignores_early_returns_and_permission_keys_but_accepts_a_double_click() {
+    use ned_core::value::Value;
+    use std::rc::Rc;
+
+    let Some(mut r) = running() else { return };
+    r.prompt("/script elicit");
+    r.wait_state(AgentState::Blocked);
+    r.wait_text("Include examples?");
+    r.h.keys("<up> RET RET");
+    assert_option(&mut r, "No");
+    assert_eq!(r.state(), AgentState::Blocked);
+    assert!(r.answers().is_empty());
+    run(read_question(&mut r.h), "agents.allow");
+    assert_eq!(r.state(), AgentState::Blocked);
+    assert!(r.answers().is_empty());
+
+    let (row, col) =
+        r.h.screen()
+            .lines()
+            .enumerate()
+            .find_map(|(row, line)| line.find("Yes").map(|col| (row, col)))
+            .expect("the Yes option is visible");
+    for clicks in [1, 2] {
+        let spec = Value::Map(Rc::new(
+            [
+                ("row".into(), Value::Int(i64::try_from(row).expect("row"))),
+                ("col".into(), Value::Int(i64::try_from(col).expect("column"))),
+                ("clicks".into(), Value::Int(clicks)),
+            ]
+            .into(),
+        ));
+        ext::pointer::call(&mut r.h, "click", vec![spec]).expect("click Yes");
+        if clicks == 1 {
+            assert_option(&mut r, "Yes");
+            assert_eq!(r.state(), AgentState::Blocked);
+            assert!(r.answers().is_empty());
+        }
+    }
+    r.wait_state(AgentState::Done);
+    let answers = r.answers();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert_eq!(answers[0]["result"]["content"], json!({"question_0": "Yes"}));
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn withdrawing_a_codex_form_leaves_the_users_draft_alone() {
+    let Some(mut r) = running() else { return };
+    let marker = r.h.path("withdraw");
+    r.prompt(&format!("/script elicit-cancel {}", marker.display()));
+    r.wait_state(AgentState::Blocked);
+    r.h.type_text("unfinished draft");
+    std::fs::write(marker, "").expect("let the adapter withdraw the question");
+    r.wait_state(AgentState::Done);
+    assert!(r.text().ends_with("\nunfinished draft"));
+    assert_eq!(r.answers()[0]["error"]["code"], -32800);
+    assert_eq!(r.prompts().len(), 1);
 }
 
 #[test]
@@ -2739,6 +3201,147 @@ fn stopping_the_turn_closes_the_review_of_a_write() {
 }
 
 #[test]
+fn the_code_button_copies_its_own_block_and_leaves_the_cursor_in_the_draft() {
+    use ned_core::value::Value;
+    use std::rc::Rc;
+
+    let Some(mut r) = running() else { return };
+    let first = "fn first() {\n\tcall();\n}";
+    r.api_prompt(&format!("Examples\n\n```rust\n{first}\n```\n\n```\nsecond\n```"));
+    r.wait_state(AgentState::Done);
+    r.wait_text("    second\n");
+    r.h.type_text("my draft");
+    let screen = r.h.screen();
+    assert!(!screen.contains("Copy"), "{screen}");
+    let buttons: Vec<_> = screen
+        .lines()
+        .enumerate()
+        .filter_map(|(row, line)| {
+            line.split_once('\u{ebcc}')
+                .map(|(before, _)| (row, before.chars().count()))
+        })
+        .collect();
+    assert_eq!(buttons.len(), 2, "{screen}");
+    let (row, col) = buttons[0];
+    assert!(col > 40, "{screen}");
+    let spec = Value::Map(Rc::new(
+        [
+            ("row".into(), Value::Int(i64::try_from(row).expect("row"))),
+            ("col".into(), Value::Int(i64::try_from(col).expect("column"))),
+        ]
+        .into(),
+    ));
+    ext::pointer::call(&mut r.h, "click", vec![spec]).expect("click the copy icon");
+    ext::call(&mut r.h, "clip", "wait_for", vec![first.into()]).expect("the first block's source");
+    r.h.type_text(" stays here");
+    let text = r.text();
+    assert!(text.ends_with("\nmy draft stays here"));
+    point(&mut r.h, text.rfind('\u{ebcc}').expect("second button"));
+    r.h.keys("RET");
+    ext::call(&mut r.h, "clip", "wait_for", vec!["second".into()]).expect("second block");
+    assert_eq!(r.text(), text);
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn the_code_commands_select_and_copy_the_original_wrapped_block_at_point() {
+    let Some(mut r) = running() else { return };
+    let token = "0123456789abcdef".repeat(7);
+    let code = format!("first line  \n\t{token}\n\nlast line");
+    r.api_prompt(&format!(
+        "Examples\n\n```\nother\n```\n\n```\n{code}\n```\n\nAfter."
+    ));
+    r.wait_state(AgentState::Done);
+    r.wait_text("  After.");
+    r.h.type_text("keep this");
+    let text = r.text();
+    let (_, reply) = text.split_once("You said:").expect("answer");
+    assert!(!reply.contains(&token), "the token should wrap");
+    run(&mut r.h, "agents.copy_code");
+    assert!(said(&r.h, "No code block at point"));
+    point(&mut r.h, text.rfind("last line").expect("rendered code"));
+    r.h.keys("C-c C-l");
+    ext::call(&mut r.h, "clip", "wait_for", vec![code.as_str().into()]).expect("original source");
+    run(&mut r.h, "agents.select_code");
+    r.h.update(|cx| {
+        let ed = cx.editor();
+        ed.flush(r.thread);
+        let view = ed.view_showing(r.thread).expect("thread");
+        assert_eq!(
+            ned_core::prompt::region_text(ed, view).as_deref(),
+            Some(code.as_str())
+        );
+    });
+    assert_eq!(r.text(), text);
+    assert_eq!(r.prompts().len(), 1);
+}
+
+#[test]
+fn copying_several_code_blocks_keeps_each_source_and_plain_selections_separate() {
+    let Some(mut r) = running() else { return };
+    let first = "first line\n\tindented";
+    let token = "0123456789abcdef".repeat(7);
+    let second = format!("second line\n\t{token}\nlast line");
+    r.api_prompt(&format!(
+        "Examples\n\n```\n{first}\n```\n\nBetween.\n\n```\n{second}\n```\n\nAfter."
+    ));
+    r.wait_state(AgentState::Done);
+    r.wait_text("  After.");
+    r.h.type_text("my draft");
+    let text = r.text();
+    let (_, answer) = text.split_once("You said:").expect("answer");
+    assert!(!answer.contains(&token), "the second block should wrap");
+    let one = text.rfind("first line").expect("first block");
+    let two = text.rfind("second line").expect("second block");
+    lua(
+        &mut r.h,
+        &format!("ned.window.current():set_selections({{ {one}, {two} }}, {{ primary = 2 }})"),
+    );
+    run(&mut r.h, "agents.select_code");
+    r.h.update(|cx| {
+        let ed = cx.editor();
+        let view = ed.view_showing(r.thread).expect("thread");
+        assert_eq!(ed.views[view].sels.len(), 2);
+        assert_eq!(
+            ned_core::prompt::region_text(ed, view).as_deref(),
+            Some(second.as_str())
+        );
+    });
+    r.h.keys("M-w");
+    let copied = r.h.update(|cx| cx.editor().kill.current().expect("copy").clone());
+    assert_eq!(copied.parts.len(), 2);
+    assert_eq!(&*copied.parts[0], first);
+    assert_eq!(&*copied.parts[1], second);
+    let joined = format!("{first}\n{second}");
+    ext::call(&mut r.h, "clip", "wait_for", vec![joined.as_str().into()]).expect("joined sources");
+
+    // Plain text on either side must still come from its own buffer range.
+    let prose = text.rfind("Between.").expect("prose");
+    let end = text.rfind("last line").expect("last line") + "last line".len();
+    let draft = text.rfind("my draft").expect("draft");
+    lua(
+        &mut r.h,
+        &format!(
+            "ned.window.current():set_selections({{ {{mark={prose},head={}}}, {{mark={end},head={two}}}, \
+             {{mark={draft},head={}}} }}, {{region='active'}})",
+            prose + "Between.".len(),
+            text.len()
+        ),
+    );
+    r.h.keys("M-w");
+    let copied =
+        r.h.update(|cx| cx.editor().kill.current().expect("mixed copy").clone());
+    assert_eq!(copied.parts.len(), 3);
+    assert_eq!(&*copied.parts[0], "Between.");
+    assert_eq!(&*copied.parts[1], second);
+    assert_eq!(&*copied.parts[2], "my draft");
+    assert_eq!(r.text(), text);
+    point(&mut r.h, text.len());
+    r.h.type_text("!");
+    assert_eq!(r.text(), format!("{text}!"));
+}
+
+#[test]
 fn a_line_of_a_markdown_answer_can_be_quoted_in_the_next_prompt() {
     let Some(mut r) = running() else { return };
     let example = "Example\n\n```rust\nfn main() {}\n```";
@@ -2889,6 +3492,15 @@ fn step_paths_are_short_only_on_screen() {
         r.text()
             .contains(&format!("Read file '{}' and '{other}'", file.display()))
     );
+}
+
+#[test]
+fn a_completed_tool_can_report_a_nonzero_exit_in_its_last_output_chunk() {
+    let Some(mut r) = running() else { return };
+    r.prompt("/script terminal-error");
+    r.wait_state(AgentState::Done);
+    let text = r.text();
+    assert!(text.contains("✓ Run the tests  exit 7\ntest failed\n"), "{text}");
 }
 
 #[test]
@@ -3142,6 +3754,51 @@ fn a_selection_inside_a_long_code_token_survives_narrowing_and_widening() {
                 Some(&value[32..40])
             );
         });
+    }
+}
+
+#[test]
+fn a_cursor_and_both_selection_edges_follow_a_code_tab_across_reflow() {
+    use ned_app::headless::harness::CELL;
+    use ned_display::UiMsg;
+
+    let Some(mut r) = running() else { return };
+    let code = format!("alpha\tbeta {}", "0123456789".repeat(4));
+    r.api_prompt(&format!("Token\n\n```\n{code}\n```"));
+    r.wait_state(AgentState::Done);
+    r.wait_text(&format!("    {code}\n"));
+    let frame = r.h.update(|cx| cx.editor().focused_frame().expect("frame"));
+    for expected in [None, Some("alpha\t"), Some("beta")] {
+        let text = r.text();
+        let beta = text.rfind("beta").expect("wide code");
+        match expected {
+            None => point(&mut r.h, beta),
+            Some("beta") => select_region(&mut r.h, beta + "beta".len(), beta),
+            Some(_) => select_region(&mut r.h, text.rfind("alpha").expect("start"), beta),
+        }
+        for cols in [26, 80] {
+            r.h.send(UiMsg::Resize {
+                frame,
+                size_px: (cols * u32::from(CELL.0), 24 * u32::from(CELL.1)),
+                scale: 1.0,
+            })
+            .settle();
+            let text = r.text();
+            let (_, answer) = text.split_once("You said:").expect("answer");
+            assert_eq!(answer.contains("alpha\tbeta"), cols == 80, "{answer}");
+            r.h.update(|cx| {
+                let ed = cx.editor();
+                ed.flush(r.thread);
+                let view = ed.view_showing(r.thread).expect("thread");
+                assert_eq!(
+                    ed.views[view].sels.primary().head,
+                    text.rfind("beta").expect("beta")
+                );
+                if expected.is_some() {
+                    assert_eq!(ned_core::prompt::region_text(ed, view).as_deref(), expected);
+                }
+            });
+        }
     }
 }
 

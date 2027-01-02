@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # ned
 
@@ -9,26 +9,35 @@ GPU and keeps responding while it searches, parses code or runs Git.
 Multiple cursors, a Git interface like Magit, a terminal and support for language servers and coding agents are built
 in. You configure it in Lua.
 
-## Build
+## Install
+
+Download a [release](https://github.com/Vostranox/ned/releases) for your system and
+[unpack and run ned](.github/INSTALL.md).
+
+### Build from source
 
 Install [rustup](https://rustup.rs), Git and the C and C++ tools of your system. On Linux, also install `pkg-config`
 and the development files of fontconfig (`libfontconfig-dev` on Debian and Ubuntu).
-Then, in the folder of this repository:
+Run the following command from the repository root.
 
 ```sh
 cargo install --locked --path crates/ned
 ```
 
-This installs `ned` into `~/.cargo/bin`. The build downloads Zig 0.16.0 if needed.
+This installs the `ned` launcher and `ned-editor` in `~/.cargo/bin`. The build downloads Zig 0.16.0 if needed.
 
-## Explore
+## First steps
 
-`M-x` runs a command by name.
-You can use `help.search` to explore existing commands, options, keys and more.
+Run `ned` or `ned path/to/file`. With the default Emacs bindings, `C-` means Control
+and `M-` means Meta (usually Alt).
+
+- Open a file with `C-x C-f` and save with `C-x C-s`.
+- Press `M-x` to run a command by name. Use `C-g` to cancel a prompt.
+- Press `C-h C-h` to search Help or `C-h i` to browse the built-in guides.
 
 ## Your init.lua
 
-`M-x settings.open_init` opens it. It is `~/.config/ned/init.lua`, or `%APPDATA%\ned\init.lua` on Windows. For example:
+`M-x settings.open_init` opens it. It is `~/.config/ned/init.lua`, or `%APPDATA%\ned\init.lua` on Windows. Try this configuration.
 
 ```lua
 ned.opt.keys.scheme     = "ned-adv360"
@@ -45,12 +54,12 @@ Save it and run `M-x settings.reload` or `M-x lua.eval_buffer`.
 
 `M-x keys.reference` lists every key, what it runs and where it is set.
 
-To change a few, set them in `init.lua`:
+Set individual shortcuts in `init.lua`.
 
 ```lua
 ned.keymap.set("dir", "<f5>", "buffer.revert")          -- in directories only
 ned.keymap.set("global", "C-c f", "project.find_file")  -- C-c, then f
-ned.keymap.set("global", "C-z", false)                  -- off
+ned.keymap.set("global", "C-z", false)                  -- remove this global binding
 ```
 
 To change many, run `M-x keys.export` and type a name, such as `mine`. It writes all keys to
@@ -60,7 +69,7 @@ To change many, run `M-x keys.export` and type a name, such as `mine`. It writes
 
 ## Examples
 
-[examples/](examples/) has more [key schemes](examples/keys/), [settings](examples/settings/),
-[modes](examples/modes/) and a small [plugin](examples/plugins/hello/).
+[Browse the examples](examples/README.md) to change settings and keys, write a Lua
+plugin, or add a Rust extension or built-in feature.
 
 [GPL, version 3 or later](LICENSE) · [Credits](docs/legal/CREDITS.md)

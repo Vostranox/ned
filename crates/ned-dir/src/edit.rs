@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Resolve overwrite questions before writing. Retarget links last so edits below a link reach its old target.
 
@@ -139,7 +139,7 @@ pub(crate) struct Rename {
     pub(crate) to: PathBuf,
     /// The source or first destination that names the same entry as `to`.
     place: PathBuf,
-    approval: Option<EntryId>,
+    approval: Option<ops::Approval>,
 }
 
 impl Rename {
@@ -294,34 +294,27 @@ async fn commit(core: AsyncCx, fields: Vec<Field>, edits: Vec<FieldEdit>) -> Com
     let mut flags = Vec::new();
     for (field, change) in attributes {
         let listed = &fields[field].entry;
-        if stopped || rejected.contains(&listed.path) {
+        // Cancellation can arrive while a swap is finishing. Still replay its moves
+        // below so visits and deletion marks follow the files that actually moved.
+        if stopped || cancel.is_cancelled() || rejected.contains(&listed.path) {
             record(&mut report, field, Err(CmdError::Cancelled.to_string()));
             continue;
-        }
-        if cancel.is_cancelled() {
-            return report;
         }
         let Some(path) = buffer::surviving(&listed.path, &moves) else {
             record(&mut report, field, Err(REPLACED.to_owned()));
             continue;
         };
         let entry = copies.get(&listed.path).unwrap_or(listed);
-        // Retargeting checks the old link immediately before replacing it.
-        if !matches!(change, Attribute::Link(_))
-            && let Err(err) = entry.check_at(&*vfs, &path).await
-        {
-            record(&mut report, field, Err(err.to_string()));
-            continue;
-        }
         let result = match change {
-            Attribute::Link(target) => relink(&*vfs, &path, entry, &target)
+            Attribute::Link(target) => relink(&*vfs, &path, entry, &target, &cancel)
                 .await
                 .map(|()| relinked.push(path)),
-            Attribute::Mode(mode) => vfs
-                .set_permissions(&path, mode)
-                .await
-                .map_err(|err| err.to_string()),
+            Attribute::Mode(mode) => change_mode(&*vfs, &path, entry, mode, &cancel).await,
             Attribute::Flag => {
+                if let Err(err) = entry.check_at(&*vfs, &path).await {
+                    record(&mut report, field, Err(err.to_string()));
+                    continue;
+                }
                 // A file list can use an absolute key outside the listing root.
                 let key = (path == listed.path).then(|| Arc::clone(&listed.key));
                 flags.push((field, fields[field].buf, path, key));
@@ -387,27 +380,57 @@ fn record(report: &mut CommitReport, field: usize, result: Result<(), String>) {
     }
 }
 
+/// Editing one permission rewrites all nine positions. Do not restore permissions
+/// that changed elsewhere while the listing was open.
+async fn change_mode(
+    vfs: &dyn Vfs,
+    path: &Path,
+    entry: &Entry,
+    mode: u32,
+    cancel: &CancelToken,
+) -> Result<(), String> {
+    let now = vfs.lstat_many(vec![path.to_owned()]).await.pop().flatten();
+    let current = now.as_ref().map(|e| e.stat.mode);
+    entry.check(path, now).map_err(|err| err.to_string())?;
+    if current == Some(mode) {
+        return Ok(());
+    }
+    if current != Some(entry.ls.mode) {
+        return Err("Permissions changed since the directory was listed".to_owned());
+    }
+    cancel.check().map_err(|err| err.to_string())?;
+    vfs.set_permissions(path, mode)
+        .await
+        .map_err(|err| err.to_string())
+}
+
 /// Replace the listed link only after the new link exists, so failure leaves the old one intact.
-async fn relink(vfs: &dyn Vfs, link: &Path, entry: &Entry, target: &str) -> Result<(), String> {
+async fn relink(
+    vfs: &dyn Vfs,
+    link: &Path,
+    entry: &Entry,
+    target: &str,
+    cancel: &CancelToken,
+) -> Result<(), String> {
     let target = Path::new(if target.is_empty() {
         ned_platform::path::NULL_DEVICE
     } else {
         target
     });
-    ops::replace_link(
-        vfs,
-        target,
-        link,
-        ops::Link::Retarget(entry),
-        &CancelToken::never(),
-    )
-    .await
-    .map_err(|err| err.to_string())
+    ops::replace_link(vfs, target, link, ops::Link::Retarget(entry), cancel)
+        .await
+        .map_err(|err| err.to_string())
 }
 
 fn temporary_name(path: &Path, n: u32) -> PathBuf {
     let name = path.file_name().map(|f| f.to_string_lossy()).unwrap_or_default();
-    path.with_file_name(format!(".#wdired-{name}-{n}"))
+    // A valid source component can already occupy all 255 bytes.
+    let candidate = format!(".#wdired-{name}-{n}");
+    if candidate.len() > 255 {
+        path.with_file_name(format!(".#wdired-{n}"))
+    } else {
+        path.with_file_name(candidate)
+    }
 }
 
 #[derive(Default)]
@@ -463,6 +486,7 @@ async fn rename_all(
         }
         record(report, r.field, result);
     }
+    stopped |= cancel.is_cancelled();
     if stopped {
         for (rename, pending) in batch.plan.renames.iter().zip(&batch.plan.pending) {
             if *pending {
@@ -587,21 +611,19 @@ impl<'a> Batch<'a> {
                     return Some(self.plan.renames[i].clone());
                 }
                 Next::Aside(i) => {
-                    self.circular = true;
-                    match aside(self.vfs, &self.plan.renames[i], cancel).await {
+                    let cycle = self.plan.cycle(i);
+                    match aside(self.vfs, &self.plan.renames, &cycle, cancel).await {
                         Ok(tmp) => {
+                            self.circular = true;
                             self.moves.push((self.plan.renames[i].from.clone(), tmp.clone()));
                             self.plan.set_aside(i, tmp);
                             self.staged = Some(i);
                         }
                         Err(_) if cancel.is_cancelled() => return None,
                         Err(why) => {
-                            // Nothing in the cycle can move safely if we cannot reserve a spare name.
-                            let mut blocked = Some(i);
-                            while let Some(j) = blocked {
+                            for j in cycle {
                                 self.plan.renamed(j, false);
                                 self.settled.push((self.plan.renames[j].field, Err(why.clone())));
-                                blocked = self.plan.by_to.get(&self.plan.renames[j].from).copied();
                             }
                         }
                     }
@@ -775,6 +797,18 @@ impl Plan {
             .is_some_and(|&other| other != i)
     }
 
+    /// Follow the rename waiting for each source until the first name comes around again.
+    fn cycle(&self, first: usize) -> Vec<usize> {
+        std::iter::successors(Some(first), |&i| {
+            self.by_to
+                .get(&self.renames[i].from)
+                .copied()
+                .filter(|&j| j != first)
+        })
+        .take(self.left)
+        .collect()
+    }
+
     fn next(&mut self) -> Next {
         while let Some(i) = self.ready.pop() {
             if self.pending[i] && !self.blocked(i) {
@@ -831,11 +865,21 @@ impl Plan {
     }
 
     fn carry(&mut self, i: usize, from: &Path, to: &Path) {
-        let Some(inside) = self.inside.get(&i).cloned() else {
+        let Some(mut inside) = self.inside.get(&i).cloned() else {
             return;
         };
-        for j in inside.into_iter().filter(|&j| self.pending[j]) {
-            let moved = |path: &Path| path.strip_prefix(from).ok().map(|rest| to.join(rest));
+        // A rename may now be inside its parent at both ends. Process it once,
+        // in listing order, and carry only children, never the vacated name itself.
+        inside.sort_unstable();
+        inside.dedup();
+        inside.retain(|&j| self.pending[j] && j != i);
+        let moved = |path: &Path| {
+            path.strip_prefix(from)
+                .ok()
+                .filter(|rest| !rest.as_os_str().is_empty())
+                .map(|rest| to.join(rest))
+        };
+        for &j in &inside {
             if let Some(new) = moved(&self.renames[j].from) {
                 let old = std::mem::replace(&mut self.renames[j].from, new.clone());
                 self.by_from.remove(&old);
@@ -853,12 +897,39 @@ impl Plan {
             }
             self.ready.push(j);
         }
+        // A directory can move into another one mid-cycle. When the new parent
+        // leaves its temporary name, its new children must follow it too.
+        for parent in to.ancestors().skip(1).take_while(|p| !from.starts_with(p)) {
+            if let Some(&holder) = self.by_from.get(parent)
+                && self.renames[holder].entry.is_dir
+            {
+                self.inside.entry(holder).or_default().extend(&inside);
+            }
+        }
     }
 }
 
-async fn aside(vfs: &dyn Vfs, r: &Rename, cancel: &CancelToken) -> Result<PathBuf, String> {
-    r.entry.check_at(vfs, &r.from).await.map_err(|e| e.to_string())?;
+async fn aside(
+    vfs: &dyn Vfs,
+    renames: &[Rename],
+    cycle: &[usize],
+    cancel: &CancelToken,
+) -> Result<PathBuf, String> {
+    let r = &renames[cycle[0]];
     for n in 0..ops::TEMPORARY_NAMES {
+        cancel.check().map_err(|err| err.to_string())?;
+        // A stale row can strand the first file once another takes its name.
+        // Check the entire cycle on each attempt, with the file to move last.
+        let paths = cycle.iter().rev().map(|&i| renames[i].from.clone()).collect();
+        let mut found = vfs.lstat_many(paths).await.into_iter();
+        for &i in cycle.iter().rev() {
+            let source = &renames[i];
+            source
+                .entry
+                .check(&source.from, found.next().flatten())
+                .map_err(|err| err.to_string())?;
+        }
+
         cancel.check().map_err(|err| err.to_string())?;
         let tmp = temporary_name(&r.from, n);
         match vfs.move_new(&r.from, &tmp).await {
@@ -910,7 +981,7 @@ async fn rename_one(
         visits.check(core, &r.from, &r.to, step).await?;
     }
     if let Some(before) = approved
-        && ops::entry_id(vfs, &r.to).await.ok() != Some(before)
+        && ops::approval(vfs, &r.to).await.ok() != Some(before)
     {
         return Err(CmdError::user(REPLACED));
     }
@@ -929,9 +1000,9 @@ async fn confirm_overwrite(
     r: &Rename,
     visits: &mut MoveVisits,
     cancel: &CancelToken,
-) -> Result<EntryId, CmdError> {
+) -> Result<ops::Approval, CmdError> {
     visits.check(core, &r.from, &r.to, cancel).await?;
-    let before = ops::entry_id(vfs, &r.to).await;
+    let before = ops::approval(vfs, &r.to).await;
     let Ok(Some(asker)) = Asker::for_task(core, cancel.clone()) else {
         return Err(CmdError::Quit);
     };
@@ -973,7 +1044,7 @@ pub(crate) fn target() -> Rc<dyn EditTarget> {
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let editing = reg.keymap(grammar::EDIT_MAP);
-    let doc = "The keys of a listing's name edit: list-edit's, a name keeping its line.";
+    let doc = "Edit names, link targets and permissions in a directory listing. Each entry keeps its line.";
     map::define(reg, EDIT_MAP, Some(Arc::from(doc)), Some(&[editing]))?;
     Ok(())
 }
@@ -1083,6 +1154,46 @@ mod tests {
             plan.renamed(i, true);
         }
         assert_eq!(order, [1, 0, 2], "b leaves first, and x waits for nothing");
+    }
+
+    #[test]
+    fn a_child_can_take_the_name_vacated_by_its_parent() {
+        let (after, tmps) = simulate(
+            &["/a", "/a/first", "/b", "/b/keep"],
+            &[("/a", "/b"), ("/a/first", "/a"), ("/b", "/a/first")],
+            true,
+        );
+        assert_eq!(after, ["/a", "/b", "/b/first", "/b/first/keep"]);
+        assert_eq!(tmps, 1);
+    }
+
+    #[test]
+    fn a_second_swap_follows_a_directory_moved_into_the_first_swap() {
+        let (after, tmps) = simulate(
+            &["/a", "/a/first", "/aa", "/aa/keep", "/b", "/b/next", "/b/other"],
+            &[
+                ("/a", "/b"),
+                ("/a/first", "/b/other"),
+                ("/aa", "/b/next"),
+                ("/b", "/a/first"),
+                ("/b/next", "/aa"),
+                ("/b/other", "/a"),
+            ],
+            true,
+        );
+        assert_eq!(
+            after,
+            [
+                "/a",
+                "/aa",
+                "/b",
+                "/b/first",
+                "/b/first/next",
+                "/b/first/next/keep",
+                "/b/first/other"
+            ]
+        );
+        assert_eq!(tmps, 2);
     }
 
     #[test]

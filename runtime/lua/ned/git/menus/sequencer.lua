@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- `sequencing` covers both cherry-pick and revert.
 
-local strategy = { "resolve", "recursive", "octopus", "ours", "subtree" }
+local strategy = { "resolve", "recursive", "ort", "subtree" }
 
 return {
   ["git.cherry_pick"] = {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply edits to the unexpanded definition. Check generated menus when next built
 //! so loading a scheme doesn't build every menu. Each layer belongs to its unit or scheme.
@@ -160,16 +160,21 @@ impl Stack {
         let Some(base) = &self.base else { return };
         let mut before = (**base).clone();
         let mut sources = FxHashMap::default();
-        for layer in &mut self.layers {
+        let count = self.layers.len();
+        for (i, layer) in self.layers.iter_mut().enumerate() {
             let mut edit = (*layer.requested).clone();
-            let count = warnings.len();
+            let prior = warnings.len();
             edit.drop_problems(&before, base, commands, owners, warnings);
             edit.refuse_clashes(&before, &sources, warnings);
-            layer.accepted = if count == warnings.len() {
+            layer.accepted = if prior == warnings.len() {
                 Rc::clone(&layer.requested)
             } else {
                 Rc::new(edit)
             };
+            // Only subsequent layers need the intermediate menu and its key sources.
+            if i + 1 == count {
+                break;
+            }
             layer.accepted.apply(&mut before);
             for (id, change) in &layer.accepted.entries {
                 if change.as_ref().is_some_and(|c| c.key.is_some()) {
@@ -202,11 +207,9 @@ impl Owners {
                     .collect()
             })
             .unwrap_or_default();
-        for name in engine::names(ed) {
-            if let Some(base) = engine::base(ed, &name)
-                && has_switches(&base)
-            {
-                menus.insert(name, base);
+        for base in engine::bases(ed) {
+            if has_switches(base) {
+                menus.insert(Arc::clone(&base.name), Rc::clone(base));
             }
         }
         Self(menus)
@@ -367,19 +370,19 @@ pub fn prepare(ed: &mut Editor, base: &Rc<MenuSpec>) {
         return;
     }
     stack.base = Some(Rc::clone(base));
-    let owners = Owners::of(ed);
-    let Some(stack) = ed
-        .ext
-        .get_mut::<Edits>()
-        .and_then(|e| e.menus.get_mut(&base.name))
-    else {
-        return;
-    };
     let mut warnings = Vec::new();
-    stack.resolve(&ed.reg.commands, &owners, &mut warnings);
+    resolve_stack(ed, &base.name, &mut warnings);
     for warning in warnings {
         ed.message(warning);
     }
+}
+
+fn resolve_stack(ed: &mut Editor, name: &str, warnings: &mut Vec<String>) {
+    let owners = Owners::of(ed);
+    let Some(stack) = ed.ext.get_mut::<Edits>().and_then(|e| e.menus.get_mut(name)) else {
+        return;
+    };
+    stack.resolve(&ed.reg.commands, &owners, warnings);
 }
 
 pub fn prepare_generated(ed: &mut Editor, name: &str, template: impl FnOnce(&Editor) -> MenuSpec) {
@@ -518,7 +521,6 @@ impl Registration {
         for (name, edit) in self.0.take() {
             let ed = cx.editor();
             let defined = engine::base(ed, &name);
-            let owners = Owners::of(ed);
             let edits = ed.ext.get_or_default::<Edits>();
             let Some(stack) = edits.menus.get_mut(&name) else {
                 continue;
@@ -530,7 +532,7 @@ impl Registration {
                 if defined.is_some() {
                     stack.base = defined;
                 }
-                stack.resolve(&ed.reg.commands, &owners, &mut warnings);
+                resolve_stack(ed, &name, &mut warnings);
             }
             changed(cx, &name);
         }
@@ -594,11 +596,7 @@ pub fn install_edits(
                 accepted: Rc::clone(edit),
             },
         );
-        let ed = cx.editor();
-        let owners = Owners::of(ed);
-        if let Some(stack) = ed.ext.get_mut::<Edits>().and_then(|e| e.menus.get_mut(name)) {
-            stack.resolve(&ed.reg.commands, &owners, &mut warnings);
-        }
+        resolve_stack(ed, name, &mut warnings);
         changed(cx, name);
     }
     let registered = Registration(Rc::new(RefCell::new(checked)));

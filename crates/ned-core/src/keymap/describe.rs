@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Key bindings as help and hints see them. Verify candidate keys against dispatch in the invoking view.
 
@@ -466,6 +466,11 @@ impl Placement {
 
     /// Prefer `usual` among the built-ins that still work, after user bindings.
     pub fn preferred_for_hint<'a>(placements: &'a [Self], usual: &[&str]) -> Option<&'a KeySeq> {
+        // Most commands in the palette have just one placement. Ranking
+        // would format the key again and scan it for tie breakers.
+        if let [only] = placements {
+            return only.for_hint().then_some(&only.keys);
+        }
         placements
             .iter()
             .filter(|p| p.for_hint())
@@ -749,7 +754,7 @@ impl<'e> KeyNames<'e> {
                             out.push('`');
                         }
                     } else {
-                        write_key(&mut out, &self.command_in(map, command, name));
+                        write_key(&mut out, &self.documented_key(map, command, name));
                     }
                 })
             } else {
@@ -762,6 +767,49 @@ impl<'e> KeyNames<'e> {
         }
         out.push_str(rest);
         Cow::Owned(out)
+    }
+
+    // A guide can describe a picker action while the reader is in a file.
+    // Only assume a named condition for a key in an explicitly scoped, inactive map.
+    fn documented_key(&mut self, map: Option<KeymapId>, command: CommandId, name: &str) -> String {
+        if let Some(map) = map
+            && self.bound(Some(map), command).is_none()
+            && let Some(key) = self.conditional_key(map, command, name)
+        {
+            return key.to_string();
+        }
+        self.command_in(map, command, name)
+    }
+
+    fn conditional_key(&self, map: KeymapId, command: CommandId, name: &str) -> Option<KeySeq> {
+        let base = self.resolver.as_ref()?;
+        if base
+            .layers()
+            .iter()
+            .any(|layer| walk(self.ed, &[layer.keymap]).contains(&map))
+        {
+            return None;
+        }
+
+        // Keep the mode's initial state and overrides ahead of the documented map.
+        let layers = self.documented.get(&map)?.layers();
+        let maps: SmallVec<[_; 4]> = layers.iter().map(|layer| layer.keymap).collect();
+
+        for entry in bindings(self.ed, map) {
+            if let SlotKey::Keys(seq) = entry.at
+                && let [key] = seq.keys()
+                && let Binding::When(inner, condition) = entry.binding
+                && condition.predicate.name().is_some()
+                && let Binding::Command(call) = *inner
+                && &*call.name == name
+                && call.args.is_none()
+                && call.prefix.is_none()
+                && resolve::command_in_maps(self.ed, &maps, *key) == Some(command)
+            {
+                return Some(seq);
+            }
+        }
+        None
     }
 
     /// The effective key, a palette invocation, or the bare command name.

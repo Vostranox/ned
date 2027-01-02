@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The palette lists commands available at the invocation site with their effective keys.
 //! Show all and help include commands for other contexts on the current system.
@@ -50,7 +50,7 @@ ned_core::declare_options! {
 /// Holding the original `Arc` lets the palette check for unchanged documentation by pointer.
 /// Resolve keys in documentation on each open because bindings depend on buffer state.
 #[derive(Default)]
-struct Summaries(FxHashMap<Arc<str>, Summary>);
+struct Summaries(FxHashMap<CommandId, Summary>);
 
 struct Summary {
     doc: Arc<str>,
@@ -101,28 +101,29 @@ fn command_candidates(
     ed: &Editor,
     here: Option<&CommandContext>,
     named: &mut KeyNames<'_>,
-    kept: &mut FxHashMap<Arc<str>, Summary>,
-) -> (Vec<Candidate>, Summaries) {
-    let mut made = FxHashMap::with_capacity_and_hasher(kept.len(), Default::default());
-    let mut candidates = Vec::new();
+    summaries: &mut Summaries,
+) -> Vec<Candidate> {
+    let mut candidates = Vec::with_capacity(summaries.0.len() + ed.reg.modes.len());
     // Skip unavailable commands before resolving live predicates and the keymaps in their docs.
     // The feed still filters aliases and commands supplied by other sources.
-    for (_, def) in ed.reg.commands.iter().filter(|(_, def)| match here {
-        Some(here) => here.accepts(def),
-        None => def.offered(),
-    }) {
-        let mut entry = kept
-            .remove(&def.name)
-            .filter(|entry| Arc::ptr_eq(&entry.doc, &def.doc))
-            .unwrap_or_else(|| Summary::of(&def.doc));
-        let candidate = entry.candidate(&def.name, named.bound_key(&def.name), named);
-        made.insert(Arc::clone(&def.name), entry);
-        candidates.push(candidate);
+    for (id, def) in ed.reg.commands.iter() {
+        // Removal leaves a placeholder at the same ID. Keep summaries across changes of context only.
+        if !def.offered() {
+            summaries.0.remove(&id);
+            continue;
+        }
+        if here.is_some_and(|here| !here.accepts(def)) {
+            continue;
+        }
+        let entry = summaries.0.entry(id).or_insert_with(|| Summary::of(&def.doc));
+        if !Arc::ptr_eq(&entry.doc, &def.doc) {
+            *entry = Summary::of(&def.doc);
+        }
+        candidates.push(entry.candidate(&def.name, named.bound_key(&def.name), named));
     }
-    made.extend(kept.drain());
     let modes = modes::mode_rows(ed, &candidates);
     candidates.extend(modes);
-    (candidates, Summaries(made))
+    candidates
 }
 
 struct Commands {
@@ -145,13 +146,14 @@ impl Source for Commands {
             if req.cancel.is_cancelled() {
                 return Ok(());
             }
-            let mut kept = core.update(|cx| std::mem::take(cx.editor().ext.get_or_default::<Summaries>()))?;
-            let (commands, summaries) = core.read(|r| {
+            let mut summaries =
+                core.update(|cx| std::mem::take(cx.editor().ext.get_or_default::<Summaries>()))?;
+            let commands = core.read(|r| {
                 let ed = r.editor();
                 let here = req
                     .picker
                     .and_then(|id| session::by_id(ed, id)?.command_context(ed));
-                command_candidates(ed, here, &mut KeyNames::live(r, core, view), &mut kept.0)
+                command_candidates(ed, here, &mut KeyNames::live(r, core, view), &mut summaries)
             })?;
             core.update(|cx| {
                 *cx.editor().ext.get_or_default::<Summaries>() = summaries;

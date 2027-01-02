@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Comment toggling and continuation. Prefer the fresh tree for Lua's `--[[`, which the
 //! syntax table reads as a line comment. Fall back to the table for unclosed `/*`.
@@ -20,7 +20,7 @@ use ned_core::syntax::state::{SyntaxState, indent_spec, with_syntax};
 use ned_lang::syntax::newcomment::{CommentPlan, CommentSpec};
 use ned_lang::syntax::{Class, CommentStyle, Flags, Overrides, PpssCache, Syntax, lang};
 use ned_lang::{InjectionLayer, LanguageDef, Parsed, SyntaxTree};
-use ned_text::Text;
+use ned_text::{Selection, SelectionSet, Text};
 use tree_sitter::Node;
 
 use crate::indent::{indentation, sel_text, text_of};
@@ -44,7 +44,6 @@ fn comment_override(def: &LanguageDef) -> Option<&'static lang::LangSyntax> {
 struct Comments {
     parsed: Option<Parsed>,
     cache: PpssCache,
-    first_done: u32,
     tab: u32,
 }
 
@@ -63,7 +62,6 @@ impl Comments {
         Self {
             parsed,
             cache: PpssCache::new(),
-            first_done: u32::MAX,
             tab: indent_spec(ed, inv.buffer, inv.view).tab_width,
         }
     }
@@ -106,19 +104,12 @@ impl Comments {
         Ok(plan(&state.syntax(buffer.text()), host, None))
     }
 
-    /// Toggle only the lines that later cursors have not already covered.
-    fn toggle(&mut self, s: &mut SelCx<'_, '_>, first: u32, last: u32) -> CmdResult {
-        if first >= self.first_done {
-            return Ok(());
-        }
-        let last = last.min(self.first_done - 1);
+    fn toggle(&self, s: &mut SelCx<'_, '_>, first: u32, last: u32) -> CmdResult {
         let edits = self.with_rule(s, first..last + 1, |syntax, spec, layer| match layer {
             Some(layer) => layer.toggle(syntax, spec, first, last, self.tab),
             None => spec.comment_lines(syntax, first, last, self.tab),
         })?;
-        apply(s, edits)?;
-        self.first_done = first;
-        Ok(())
+        apply(s, edits)
     }
 }
 
@@ -219,13 +210,83 @@ fn apply(s: &mut SelCx<'_, '_>, plan: CommentPlan) -> CmdResult {
     Ok(())
 }
 
-fn toggle_line_comment(cx: &mut Cx<'_>, inv: &Invocation, _: &Args) -> CmdResult {
+#[derive(Clone, Copy)]
+enum CommentAction {
+    Toggle,
+    Advance(u32),
+    EndOfLine,
+}
+
+struct CommentGroup {
+    start: usize,
+    first: u32,
+    last: u32,
+    toggle: bool,
+}
+
+/// Choose whether to add or remove markers once for every set of overlapping
+/// lines. Clipping a mixed selection to its already commented prefix would
+/// uncomment code. Keep each cursor's destination from the original text.
+fn comment_groups(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    mut target: impl FnMut(&Text, &SelectionSet, &Selection) -> Option<((u32, u32), CommentAction)>,
+) -> CmdResult {
     let ed = cx.editor();
-    let mut comments = Comments::new(ed, inv);
-    let active = ed.views.get(inv.view).is_some_and(|v| v.sels.region.is_active());
+    let comments = Comments::new(ed, inv);
+    let text = ed.buffers.get(inv.buffer).ok_or(CmdError::Cancelled)?.text();
+    let sels = &ed.views.get(inv.view).ok_or(CmdError::Cancelled)?.sels;
+    let mut actions = Vec::with_capacity(sels.len());
+    let mut groups: Vec<CommentGroup> = Vec::new();
+    for (i, sel) in sels.as_slice().iter().enumerate() {
+        let Some(((first, last), action)) = target(text, sels, sel) else {
+            actions.push(None);
+            continue;
+        };
+        actions.push(Some(action));
+        let mut group = CommentGroup {
+            start: i,
+            first,
+            last,
+            toggle: !matches!(action, CommentAction::EndOfLine),
+        };
+        // A backward count can reach across several earlier selections.
+        while let Some(previous) = groups.pop_if(|g| g.last >= group.first) {
+            group.start = previous.start;
+            group.first = group.first.min(previous.first);
+            group.last = group.last.max(previous.last);
+            group.toggle |= previous.toggle;
+        }
+        groups.push(group);
+    }
+    let mut start = actions.len();
+    let mut result = Ok(None);
     run_each(cx, inv, |s| {
-        let lines = crate::lines::block(&sel_text(s), &s.selection(), active);
-        comments.toggle(s, lines.start, lines.end - 1)
+        let i = s.index();
+        let action = actions[i].ok_or_else(|| CmdError::user("Nothing to comment"))?;
+        if i < start {
+            let group = groups.pop().ok_or(CmdError::Cancelled)?;
+            start = group.start;
+            result = if group.toggle {
+                comments.toggle(s, group.first, group.last).map(|()| None)
+            } else {
+                end_of_line_comment(s, group.first, &comments).map(|()| Some(s.selection().head))
+            };
+        }
+        if let Some(head) = result.clone()? {
+            s.set_head(head);
+        } else if let CommentAction::Advance(next) = action {
+            let text = sel_text(s);
+            s.set_head(indentation(&text, next).end);
+        }
+        Ok(())
+    })
+}
+
+fn toggle_line_comment(cx: &mut Cx<'_>, inv: &Invocation, _: &Args) -> CmdResult {
+    comment_groups(cx, inv, |text, sels, sel| {
+        let lines = crate::lines::block(text, sel, sels.region.is_active());
+        Some(((lines.start, lines.end - 1), CommentAction::Toggle))
     })
 }
 
@@ -258,28 +319,16 @@ fn comment_line(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     if count >= 0 && inv.last == Some(inv.command) && backward_last(cx.editor()) {
         count = -count;
     }
-    let mut comments = Comments::new(cx.editor(), inv);
-    let sels = cx.editor().views.get(inv.view).map(|v| v.sels.clone());
-    let region = sels.as_ref().is_some_and(|sels| {
-        sels.as_slice()
-            .iter()
-            .any(|sel| active_region(sels, sel).is_some())
-    });
-    let outcome = run_each(cx, inv, |s| {
-        let sel = s.selection();
-        let text = sel_text(s);
-        let ((first, last), next) =
-            if let Some(region) = sels.as_ref().and_then(|sels| active_region(sels, &sel)) {
-                let lines = region_lines(&text, &region);
-                (lines, (lines.1 + 1).min(text.line_count().saturating_sub(1)))
-            } else {
-                comment_line_range(&text, text.line_of(sel.head), count)
-                    .ok_or_else(|| CmdError::user("Nothing to comment"))?
-            };
-        comments.toggle(s, first, last)?;
-        let text = sel_text(s);
-        s.set_head(indentation(&text, next).end);
-        Ok(())
+    let mut region = false;
+    let outcome = comment_groups(cx, inv, |text, sels, sel| {
+        let (lines, next) = if let Some(range) = active_region(sels, sel) {
+            region = true;
+            let lines = region_lines(text, &range);
+            (lines, (lines.1 + 1).min(text.line_count().saturating_sub(1)))
+        } else {
+            comment_line_range(text, text.line_of(sel.head), count)?
+        };
+        Some((lines, CommentAction::Advance(next)))
     });
     cx.editor().ext.get_or_default::<CommentedBackward>().0 = !region && count < 0;
     outcome
@@ -290,29 +339,14 @@ fn backward_last(ed: &Editor) -> bool {
 }
 
 fn comment_dwim(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
-    let mut comments = Comments::new(cx.editor(), inv);
-    let mut previous = None;
-    let sels = cx.editor().views.get(inv.view).map(|v| v.sels.clone());
-    run_each(cx, inv, |s| {
-        let sel = s.selection();
-        let text = sel_text(s);
-        if let Some(region) = sels.as_ref().and_then(|sels| active_region(sels, &sel)) {
-            let region = trimmed(&text, &region).ok_or_else(|| CmdError::user("Nothing to comment"))?;
-            let (first, last) = region_lines(&text, &region);
-            return comments.toggle(s, first, last);
+    comment_groups(cx, inv, |text, sels, sel| {
+        if let Some(region) = active_region(sels, sel) {
+            let region = trimmed(text, &region)?;
+            Some((region_lines(text, &region), CommentAction::Toggle))
+        } else {
+            let line = text.line_of(sel.head);
+            Some(((line, line), CommentAction::EndOfLine))
         }
-        let line = text.line_of(sel.head);
-        // Cursors sharing a line visit the same comment, including one just inserted.
-        if let Some((done, head)) = previous
-            && line == done
-        {
-            s.set_head(head);
-        } else if line < comments.first_done {
-            end_of_line_comment(s, line, &comments)?;
-            previous = Some((line, s.selection().head));
-            comments.first_done = line;
-        }
-        Ok(())
     })
 }
 
@@ -782,7 +816,10 @@ pub(crate) fn plan_edit(
             let blanks = rest.len() - rest.trim_start_matches(BLANKS).len();
             let mut inserted = format!("{eol}{prefix}");
             let cursor = inserted.len();
-            if let Some(closer) = closer {
+            // Another cursor may already have moved the closer to its own line.
+            if let Some(closer) = closer
+                && blanks < rest.len()
+            {
                 inserted.push_str(eol);
                 inserted.push_str(closer);
             }
@@ -822,13 +859,26 @@ pub(crate) fn continuations(
     .unwrap_or_default()
 }
 
-pub(crate) fn continue_comment(s: &mut SelCx<'_, '_>, plan: &Continuation, eol: &str) -> CmdResult {
+/// Return the number of leading indentation bytes copied from the original
+/// line, and whether this break actually moved a closer to a second line.
+pub(crate) fn continue_comment(
+    s: &mut SelCx<'_, '_>,
+    plan: &Continuation,
+    eol: &str,
+) -> Result<Option<(usize, bool)>, CmdError> {
     let text = sel_text(s);
     let (range, inserted, cursor) = plan_edit(&text, s.selection().head, plan, eol);
     let at = range.start;
+    let copied = matches!(plan, Continuation::Break { .. }).then(|| {
+        (
+            indentation(&text, text.line_of(at)).len(),
+            cursor < inserted.len(),
+        )
+    });
+    drop(text);
     s.replace(range, &inserted).map_err(edit_error)?;
     s.set_head(at + cursor);
-    Ok(())
+    Ok(copied)
 }
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
@@ -836,7 +886,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.toggle_line_comment",
-            "Comment or uncomment the current or selected lines, keeping the cursor on its line.",
+            "Comment or uncomment the current or selected lines, keeping each cursor on its line. \
+             Toggle shared lines only once.",
             Handler::Sync(toggle_line_comment),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE | CmdFlags::KEEP_SELECTION)
@@ -845,7 +896,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.comment_line",
-            "Comment or uncomment the line (the count's lines, or the region's), then go to the next line.",
+            "Comment or uncomment each selection's lines or N lines from each other cursor, then advance \
+             when possible. A negative count works backward at cursors without a selection. \
+             Toggle shared lines only once.",
             Handler::Sync(comment_line),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)
@@ -854,7 +907,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.comment_dwim",
-            "Comment or uncomment the region, or go to (or add) the line's comment.",
+            "Comment or uncomment selected lines once. On other lines, move each cursor to the existing \
+             comment or add one.",
             Handler::Sync(comment_dwim),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)

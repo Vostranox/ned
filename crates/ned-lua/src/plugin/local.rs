@@ -40,7 +40,7 @@ pub(crate) enum State {
 }
 
 impl State {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             State::Pending => "pending",
             State::Lazy => "lazy",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Keep only protocol names and numbers in bug reports. Messages, errors and stderr can all
 //! contain credentials.
@@ -71,6 +71,7 @@ fn summary(direction: Direction, bytes: &[u8]) -> String {
             "_auth/status_update" | "auth/status_update" | "quota/status_update" => return method,
             "session/update"
             | "session/request_permission"
+            | "elicitation/create"
             | "fs/read_text_file"
             | "fs/write_text_file"
             | "$/cancel_request" => method,

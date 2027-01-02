@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply updates in wire order so the core sees the last reply chunk before the turn ends.
 //! Serve commands first so a slow core or a blocked pipe cannot delay cancellation or close.
@@ -14,14 +14,14 @@ use std::task::{Context, Poll, Waker, ready};
 use std::time::Duration;
 
 use agent_client_protocol_schema::v1::{
-    AGENT_METHOD_NAMES, AgentCapabilities, AuthMethod, AuthMethodId, AuthenticateRequest, AvailableCommand,
-    CLIENT_METHOD_NAMES, CancelNotification, CloseSessionRequest, ContentBlock, Implementation,
-    InitializeRequest, ListSessionsRequest, ListSessionsResponse, LoadSessionRequest, McpServer,
-    NewSessionRequest, PermissionOptionId, PromptRequest, ReadTextFileRequest, RequestPermissionOutcome,
-    RequestPermissionResponse, ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId,
-    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigOptionValue,
-    SessionConfigValueId, SessionId, SessionInfo, SessionInfoUpdate, SessionModeId, SessionModeState,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeRequest,
+    AGENT_METHOD_NAMES, AgentCapabilities, AuthMethod, AuthMethodId, AuthState, AuthStatusUpdateNotification,
+    AuthenticateRequest, AvailableCommand, CLIENT_METHOD_NAMES, CancelNotification, CloseSessionRequest,
+    ContentBlock, Implementation, InitializeRequest, ListSessionsRequest, ListSessionsResponse,
+    LoadSessionRequest, McpServer, NewSessionRequest, PermissionOptionId, PromptRequest, ReadTextFileRequest,
+    RequestPermissionOutcome, RequestPermissionResponse, ResumeSessionRequest, SelectedPermissionOutcome,
+    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SessionConfigOptionValue, SessionConfigValueId, SessionId, SessionInfo, SessionInfoUpdate, SessionModeId,
+    SessionModeState, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeRequest,
     SetSessionModeResponse, UsageUpdate, WriteTextFileRequest,
 };
 use futures_util::future::{self, BoxFuture};
@@ -62,6 +62,15 @@ const OUTBOUND: usize = 32;
 /// Permission requests bypass intake limits. Bound their parameters here, allowing one oversized request.
 const QUEUED_QUESTIONS: usize = 64;
 const QUEUED_QUESTION_BYTES: usize = 16 << 20;
+
+/// Unlike a file edit a form only carries questions. Bound it before JSON expansion.
+/// The RPC peer also limits the number awaiting answers to ACP_LIMITS.max_in_flight.
+const FORM_BYTES: usize = 64 << 10;
+
+/// Codex may start a turn itself after receiving a late answer. Never leave a
+/// window for an unrelated future status report to start work on ned's behalf.
+const CONTINUATION_WAIT: Duration = Duration::from_secs(5);
+const CODEX_ADAPTER: &str = "@agentclientprotocol/codex-acp";
 
 const CLOSE_WAIT: Duration = Duration::from_secs(1);
 
@@ -187,25 +196,52 @@ pub struct Ready {
 
 /// Some agents omit the category but use familiar option ids.
 pub fn option_category(option: &SessionConfigOption) -> Option<SessionConfigOptionCategory> {
-    option.category.clone().or_else(|| {
-        let key: String = option.id.0.chars().filter(char::is_ascii_alphanumeric).collect();
-        match key.to_ascii_lowercase().as_str() {
-            "model" | "modelid" => Some(SessionConfigOptionCategory::Model),
-            "effort" | "reasoningeffort" | "thoughtlevel" | "thinkinglevel" => {
-                Some(SessionConfigOptionCategory::ThoughtLevel)
-            }
-            "mode" | "sessionmode" | "permissionmode" | "approvalmode" => {
-                Some(SessionConfigOptionCategory::Mode)
-            }
-            _ => None,
+    option.category.clone().or_else(|| category_for_id(&option.id.0))
+}
+
+/// Infer a missing category from the option id, including ids saved by older clients.
+pub fn category_for_id(id: &str) -> Option<SessionConfigOptionCategory> {
+    let key: String = id.chars().filter(char::is_ascii_alphanumeric).collect();
+    match key.to_ascii_lowercase().as_str() {
+        "model" | "modelid" => Some(SessionConfigOptionCategory::Model),
+        "effort" | "reasoningeffort" | "thoughtlevel" | "thinkinglevel" => {
+            Some(SessionConfigOptionCategory::ThoughtLevel)
         }
-    })
+        "mode" | "sessionmode" | "permissionmode" | "approvalmode" => Some(SessionConfigOptionCategory::Mode),
+        _ => None,
+    }
+}
+
+/// Only one selector can mirror the legacy mode. Other mode settings have independent choices.
+pub fn mode_option(options: &[SessionConfigOption]) -> Option<&SessionConfigOption> {
+    options.get(mode_index(options)?)
+}
+
+fn mode_index(options: &[SessionConfigOption]) -> Option<usize> {
+    let selectors = options
+        .iter()
+        .enumerate()
+        .filter(|(_, option)| matches!(option.kind, SessionConfigKind::Select(_)));
+    // The canonical id wins even when an approval selector also declares itself a mode.
+    let mode = Some(SessionConfigOptionCategory::Mode);
+    if let Some((index, _)) = selectors
+        .clone()
+        .find(|(_, option)| &*option.id.0 == "mode" && option_category(option) == mode)
+    {
+        return Some(index);
+    }
+    // Only infer from aliases if the agent did not declare a mode selector.
+    let mut declared = selectors.clone().filter(|(_, option)| option.category == mode);
+    if let Some((index, _)) = declared.next() {
+        return declared.next().is_none().then_some(index);
+    }
+    let mut inferred = selectors.filter(|(_, option)| option_category(option) == mode);
+    let (index, _) = inferred.next()?;
+    inferred.next().is_none().then_some(index)
 }
 
 fn config_mode(options: &[SessionConfigOption]) -> Option<SessionModeId> {
-    let option = options
-        .iter()
-        .find(|option| option_category(option) == Some(SessionConfigOptionCategory::Mode))?;
+    let option = mode_option(options)?;
     let SessionConfigKind::Select(select) = &option.kind else {
         return None;
     };
@@ -218,12 +254,11 @@ impl Ready {
         if let Some(modes) = &mut self.modes {
             modes.current_mode_id = mode.clone();
         }
-        for option in self.config_options.iter_mut().flatten() {
-            if option_category(option) == Some(SessionConfigOptionCategory::Mode)
-                && let SessionConfigKind::Select(select) = &mut option.kind
-            {
-                select.current_value = SessionConfigValueId::new(Arc::clone(&mode.0));
-            }
+        if let Some(options) = &mut self.config_options
+            && let Some(index) = mode_index(options)
+            && let SessionConfigKind::Select(select) = &mut options[index].kind
+        {
+            select.current_value = SessionConfigValueId::new(Arc::clone(&mode.0));
         }
     }
 }
@@ -343,6 +378,8 @@ pub enum Delta {
     Thread(thread::Delta),
     TurnStarted {
         label: String,
+        /// A reply to an asynchronous question started this turn, with no new draft.
+        continuation: bool,
     },
     /// Each started turn ends once, even on disconnect.
     TurnEnded(TurnEnd),
@@ -542,6 +579,9 @@ where
         phase: Phase::Initializing,
         turn: None,
         turns: 0,
+        codex: false,
+        follow_up: None,
+        async_forms: CancelToken::detached(),
         session: None,
         opening: Opening::default(),
         pending_mode: None,
@@ -857,9 +897,15 @@ impl Calls {
         *sending = None;
         match sent {
             Sent::Request(kind, Ok(pending)) => {
-                if matches!(kind, CallKind::Prompt) {
-                    // The reader takes this same lock before queuing the agent's requests.
-                    let _ = events.push_now(Event::PromptSent, 0);
+                // The reader takes this same lock before queuing the agent's requests and replies.
+                match &kind {
+                    CallKind::Prompt => {
+                        let _ = events.push_now(Event::PromptSent, 0);
+                    }
+                    CallKind::SetMode(mode) => {
+                        let _ = events.push_now(Event::ModeSent(mode.clone()), 0);
+                    }
+                    _ => {}
                 }
                 list.add(kind, pending);
             }
@@ -870,29 +916,18 @@ impl Calls {
         Poll::Ready(())
     }
 
-    fn arrived(&self, waker: Option<&Waker>, events: &IntakeSender<Event>) -> bool {
+    /// Keep the update or request next to the replies that preceded it. A send
+    /// on the connection task must not insert a new turn or mode between them.
+    fn incoming(&self, events: &IntakeSender<Event>, event: Event, weight: usize) -> bool {
         let mut list = self.0.lock();
-        if let Some(waker) = waker {
-            list.keep_waker(waker);
-        }
-        // The first send installs the waker.
-        let Some(waker) = list.waker.clone() else {
-            return false;
-        };
-        let mut cx = Context::from_waker(&waker);
-        let mut moved = false;
-        let mut at = 0;
-        while at < list.waiting.len() {
-            match list.waiting[at].answer.as_mut().poll(&mut cx) {
-                Poll::Ready(answer) => {
-                    let call = list.waiting.remove(at);
-                    list.answered(call.kind, answer, events);
-                    moved = true;
-                }
-                Poll::Pending => at += 1,
-            }
-        }
-        moved
+        list.arrived(events);
+        events.push_now(event, weight).is_ok()
+    }
+
+    fn arrived(&self, waker: &Waker, events: &IntakeSender<Event>) -> bool {
+        let mut list = self.0.lock();
+        list.keep_waker(waker);
+        list.arrived(events)
     }
 
     fn len(&self) -> usize {
@@ -900,19 +935,52 @@ impl Calls {
     }
 }
 
+impl CallList {
+    fn arrived(&mut self, events: &IntakeSender<Event>) -> bool {
+        // The first send installs the waker.
+        let Some(waker) = self.waker.clone() else {
+            return false;
+        };
+        let mut cx = Context::from_waker(&waker);
+        let mut moved = false;
+        let mut at = 0;
+        while at < self.waiting.len() {
+            match self.waiting[at].answer.as_mut().poll(&mut cx) {
+                Poll::Ready(answer) => {
+                    let call = self.waiting.remove(at);
+                    self.answered(call.kind, answer, events);
+                    moved = true;
+                }
+                Poll::Pending => at += 1,
+            }
+        }
+        moved
+    }
+}
+
 enum Event {
-    /// Requests before this point cannot belong to the new prompt.
+    /// Earlier updates and requests still belong to the previous turn.
     PromptSent,
+    /// Only later reports can contradict the requested mode.
+    ModeSent(SessionModeId),
     Update(RawJson),
+    AuthStatus(RawJson),
+    AsyncAnswer {
+        prompt: u64,
+        by: Instant,
+    },
     Permission(u64),
     PermissionGone(u64),
-    File(oneshot::Sender<FileScope>),
+    Scope(oneshot::Sender<RequestScope>),
     Answered(CallKind, Result<Response, PeerError>),
 }
 
-struct FileScope {
+struct RequestScope {
     session: SessionId,
     turn: Option<CancelToken>,
+    async_forms: CancelToken,
+    /// Which explicit prompt could still be continued by an accepted answer.
+    prompt: Option<u64>,
 }
 
 struct Handler {
@@ -930,17 +998,32 @@ impl Incoming for Handler {
         }
         let read = method == CLIENT_METHOD_NAMES.fs_read_text_file && self.caps.read_text_file;
         let write = method == CLIENT_METHOD_NAMES.fs_write_text_file && self.caps.write_text_file;
-        if !read && !write {
+        let form = method == CLIENT_METHOD_NAMES.elicitation_create && self.caps.form_elicitation;
+        if !read && !write && !form {
             return Box::pin(future::ready(Err(RpcError::method_not_found(method))));
         }
+        if form
+            && request
+                .params
+                .as_ref()
+                .is_some_and(|params| params.len() > FORM_BYTES)
+        {
+            return Box::pin(future::ready(Err(RpcError::invalid_params("form too large"))));
+        }
         // Tie the request to its turn before decoding can outlast the turn.
-        self.shared.calls.arrived(None, &self.events);
         let (send, scope) = oneshot::channel();
-        let _ = self.events.push_now(Event::File(send), 0);
+        self.shared.calls.incoming(&self.events, Event::Scope(send), 0);
         let offload = peer.offload().clone();
         let client = Arc::clone(&self.client);
+        let answering = form.then(|| (Arc::clone(&self.shared), self.events.clone()));
         Box::pin(async move {
             let scope = scope.await.map_err(|_| RpcError::invalid_params("no session"))?;
+            if let Some((shared, events)) = answering {
+                let form = offload.params(request.params, &cancel).await?;
+                return scope
+                    .elicit(client.as_ref(), form, cancel, &shared.calls, &events)
+                    .await;
+            }
             // ACP reserves -32000 for authentication. Preserve the file error's kind in data.
             let file_error = |mut err: RpcError| {
                 if err.code == code::APPLICATION_ERROR {
@@ -974,17 +1057,90 @@ impl Incoming for Handler {
     }
 
     fn notification(&self, _peer: &Peer, notification: Notification) -> BoxFuture<'static, ()> {
-        if notification.method != CLIENT_METHOD_NAMES.session_update {
+        let auth =
+            self.caps.form_elicitation && notification.method == CLIENT_METHOD_NAMES.auth_status_update;
+        if !auth && notification.method != CLIENT_METHOD_NAMES.session_update {
             return Box::pin(future::ready(()));
         }
-        self.shared.calls.arrived(None, &self.events);
+        // The reader awaits each notification before reading the next one.
+        // Queue the one message already in hand so a new send cannot overtake it.
+        let params = notification.params.unwrap_or_else(RawJson::null);
+        let weight = params.len();
+        let event = if auth {
+            Event::AuthStatus(params)
+        } else {
+            Event::Update(params)
+        };
+        self.shared.calls.incoming(&self.events, event, weight);
         let events = self.events.clone();
-        Box::pin(async move {
-            let params = notification.params.unwrap_or_else(RawJson::null);
-            let weight = params.len();
-            // Waiting here slows the reader and eventually blocks the adapter's stdout.
-            let _ = events.push(Event::Update(params), weight).await;
-        })
+        Box::pin(async move { events.wait_for_room().await })
+    }
+}
+
+impl RequestScope {
+    async fn elicit(
+        &self,
+        client: &dyn AcpClient,
+        form: serde_json::Value,
+        cancel: CancelToken,
+        calls: &Calls,
+        events: &IntakeSender<Event>,
+    ) -> Reply {
+        if form["sessionId"].as_str() != Some(&*self.session.0) || !form["requestId"].is_null() {
+            return Err(RpcError::invalid_params("expected a form for this session"));
+        }
+        if form["mode"] != "form"
+            || !form["url"].is_null()
+            || !form["message"].is_string()
+            || form["requestedSchema"]["type"] != "object"
+        {
+            return Err(RpcError::invalid_params("expected a form"));
+        }
+        let asynchronous = crate::client::async_question(&form);
+        let over = if asynchronous {
+            self.async_forms.clone()
+        } else {
+            self.turn.clone().ok_or_else(RpcError::cancelled)?
+        };
+        if cancel.is_cancelled() || over.is_cancelled() {
+            return Err(RpcError::cancelled());
+        }
+        // The RPC peer cancels the parent token on withdrawal or disconnect. Closing a
+        // turn must also dismiss a pending form, without cancelling the RPC reply.
+        let dismiss = cancel.child();
+        let response = tokio::select! {
+            biased;
+            () = over.cancelled() => {
+                dismiss.cancel();
+                return encode(&serde_json::json!({"action": "cancel"}));
+            }
+            response = client.elicit(form, dismiss.clone()) => response?,
+        };
+        let reply = encode(&response)?;
+        if asynchronous
+            && let Some(prompt) = self.prompt
+            && !cancel.is_cancelled()
+            && response["action"] == "accept"
+            && response["content"].as_object().is_some_and(|fields| {
+                fields.values().any(|v| {
+                    v.is_boolean()
+                        || v.as_str()
+                            .is_some_and(|s| !s.trim().is_empty() && s != "None of the above")
+                })
+            })
+        {
+            // Order the answer after any preceding prompt result and before the
+            // adapter can react to our reply. Do not retain the user's input.
+            calls.incoming(
+                events,
+                Event::AsyncAnswer {
+                    prompt,
+                    by: Instant::now() + CONTINUATION_WAIT,
+                },
+                0,
+            );
+        }
+        Ok(reply)
     }
 }
 
@@ -1013,8 +1169,11 @@ impl Handler {
             answered,
             settled: false,
         };
-        self.shared.calls.arrived(None, &self.events);
-        if self.events.push_now(Event::Permission(serial), 0).is_err() {
+        if !self
+            .shared
+            .calls
+            .incoming(&self.events, Event::Permission(serial), 0)
+        {
             // The intake will never count this event down. Dropping `waiting` removes the question.
             self.shared.questions.lock().queued -= 1;
             return Box::pin(future::ready(Err(RpcError::new(
@@ -1111,10 +1270,25 @@ enum Phase {
 #[derive(Debug)]
 struct Turn {
     serial: u64,
-    /// True once the intake reaches `PromptSent`.
-    sent: bool,
+    continuation: bool,
+    /// Reserve the turn for cancellation but publish it only when the intake reaches `PromptSent`.
+    pending: Option<PendingPrompt>,
     over: CancelToken,
     cancel_by: Option<Instant>,
+}
+
+struct FollowUp {
+    /// A new prompt invalidates answers still in transit from a previous one.
+    prompt: u64,
+    /// Set only by an accepted answer while idle. Consumed by the first active report.
+    by: Option<Instant>,
+}
+
+#[derive(Debug)]
+struct PendingPrompt {
+    blocks: Vec<ContentBlock>,
+    label: String,
+    bytes: usize,
 }
 
 enum Outgoing {
@@ -1156,6 +1330,11 @@ struct Conn {
     phase: Phase,
     turn: Option<Turn>,
     turns: u64,
+    codex: bool,
+    follow_up: Option<FollowUp>,
+    /// Async forms outlive a successful turn, including while their RPCs are
+    /// still decoding. A stop must invalidate those requests before they appear.
+    async_forms: CancelToken,
     /// A saved session has an id before it opens.
     session: Option<SessionId>,
     opening: Opening,
@@ -1246,7 +1425,7 @@ impl Conn {
                     shared.calls.poll_send(&mut self.sending, &self.events, &shared.log, cx)
                 }) => {}
                 () = poll_fn(|cx| {
-                    if shared.calls.arrived(Some(cx.waker()), &self.events) {
+                    if shared.calls.arrived(cx.waker(), &self.events) {
                         Poll::Ready(())
                     } else {
                         Poll::Pending
@@ -1430,19 +1609,38 @@ impl Conn {
 
     async fn on_event(&mut self, event: Event) {
         match event {
-            Event::PromptSent => {
-                if let Some(turn) = &mut self.turn {
-                    turn.sent = true;
+            Event::PromptSent => self.prompt_sent(),
+            Event::ModeSent(mode) => self.pending_mode = Some(mode),
+            Event::Update(params) => self.on_update(params).await,
+            Event::AuthStatus(params) => {
+                if self.codex
+                    && self
+                        .config
+                        .offload
+                        .decode::<AuthStatusUpdateNotification>(params, &CancelToken::never())
+                        .await
+                        .is_ok_and(|update| update.state == AuthState::Unauthenticated)
+                {
+                    self.lost_follow_up("Codex signed out");
                 }
             }
-            Event::Update(params) => self.on_update(params).await,
+            Event::AsyncAnswer { prompt, by } => {
+                if let Some(follow_up) = &mut self.follow_up
+                    && prompt == follow_up.prompt
+                    && self.turn.is_none()
+                {
+                    follow_up.by = Some(by);
+                }
+            }
             Event::Permission(serial) => self.on_permission(serial).await,
             Event::PermissionGone(serial) => self.on_permission_gone(serial),
-            Event::File(send) => {
+            Event::Scope(send) => {
                 if let Some(session) = &self.session {
-                    let _ = send.send(FileScope {
+                    let _ = send.send(RequestScope {
                         session: session.clone(),
                         turn: self.active_turn().cloned(),
+                        async_forms: self.async_forms.clone(),
+                        prompt: self.follow_up.as_ref().map(|follow| follow.prompt),
                     });
                 }
             }
@@ -1572,8 +1770,13 @@ impl Conn {
                 }
                 Delta::ConfigOptions(options)
             }
-            Update::Info(info) if info.title.is_undefined() && info.updated_at.is_undefined() => return,
-            Update::Info(info) => Delta::Info(info),
+            Update::Info(info) => {
+                self.codex_status(&info);
+                if info.title.is_undefined() && info.updated_at.is_undefined() {
+                    return;
+                }
+                Delta::Info(info)
+            }
             Update::Usage(usage) => Delta::Usage(usage),
             Update::Unused(kind) => {
                 return self
@@ -1613,11 +1816,72 @@ impl Conn {
         self.out.push(delta, len);
     }
 
-    /// Writes and permission requests are valid only between sending the prompt and stopping its turn.
+    /// Codex v1 can start a new turn internally when a user answers an async
+    /// question after the prompt has ended. There is no session/prompt RPC in
+    /// this case. Only this turn uses threadStatus to determine when it ends.
+    fn codex_status(&mut self, info: &SessionInfoUpdate) {
+        let Some(codex) = info.meta.as_ref().and_then(|meta| meta.get("codex")) else {
+            return;
+        };
+        if !self.codex || self.phase != Phase::Ready {
+            return;
+        }
+        let status = &codex["threadStatus"];
+        if codex["closed"] == true || codex["archived"] == true {
+            return self.lost_follow_up("Codex closed the session");
+        }
+        match status["type"].as_str() {
+            Some("active") if status["activeFlags"].is_array() && self.turn.is_none() && !self.changing => {
+                let Some(by) = self.follow_up.as_mut().and_then(|follow| follow.by.take()) else {
+                    return;
+                };
+                if Instant::now() >= by {
+                    return;
+                }
+                self.turns += 1;
+                self.turn = Some(Turn {
+                    serial: self.turns,
+                    continuation: true,
+                    pending: None,
+                    over: CancelToken::detached(),
+                    cancel_by: None,
+                });
+                self.thread.begin_continuation();
+                self.emit(Delta::TurnStarted {
+                    label: String::new(),
+                    continuation: true,
+                });
+            }
+            Some("idle") => {
+                if let Some(turn) = &self.turn
+                    && turn.continuation
+                {
+                    let stop = if turn.over.is_cancelled() {
+                        Stop::Cancelled
+                    } else {
+                        Stop::EndTurn
+                    };
+                    self.end_turn(TurnEnd::Stopped(stop));
+                }
+            }
+            Some("notLoaded" | "systemError") => self.lost_follow_up("Codex could not continue the session"),
+            _ => {}
+        }
+    }
+
+    fn lost_follow_up(&mut self, reason: &str) {
+        self.follow_up = None;
+        self.async_forms.cancel();
+        if self.turn.as_ref().is_some_and(|turn| turn.continuation) {
+            self.end_turn(TurnEnd::Failed(reason.into()));
+        }
+    }
+
+    /// Only a sent prompt or a confirmed continuation can admit writes and permission requests.
     fn active_turn(&self) -> Option<&CancelToken> {
         self.turn
             .as_ref()
-            .filter(|turn| turn.sent && !turn.over.is_cancelled())
+            .filter(|turn| turn.pending.is_none() && !turn.over.is_cancelled())
             .map(|turn| &turn.over)
     }
 
@@ -1715,6 +1979,11 @@ impl Conn {
             Err(error) => return self.end(EndReason::Refused(error.to_string())),
         };
         self.auth = response.auth_methods.iter().filter_map(auth_choice).collect();
+        self.codex = self.config.caps.form_elicitation
+            && response
+                .agent_info
+                .as_ref()
+                .is_some_and(|info| info.name == CODEX_ADAPTER);
         self.agent = response.agent_capabilities.clone();
         self.shared.log.event("initialized");
         self.emit(Delta::Started(Box::new(Started {
@@ -1969,6 +2238,10 @@ impl Conn {
         let Some(turn) = self.turn.take() else {
             return;
         };
+        if !matches!(end, TurnEnd::Stopped(Stop::EndTurn)) {
+            self.follow_up = None;
+            self.async_forms.cancel();
+        }
         turn.over.cancel();
         self.outbox
             .retain(|outgoing| !matches!(outgoing, Outgoing::Cancel { turn: of, .. } if *of == turn.serial));
@@ -1978,6 +2251,13 @@ impl Conn {
             .is_some_and(|sending| sending.cancels == Some(turn.serial))
         {
             self.sending = None;
+        }
+        if turn.pending.is_some() {
+            // The core can recover the draft until it sees TurnStarted.
+            if let TurnEnd::Failed(why) = end {
+                self.emit(Delta::Refused(format!("the prompt could not be sent: {why}")));
+            }
+            return;
         }
         self.retire_questions(Withdrawn::TurnEnded, true);
         let deltas = match &end {
@@ -1989,6 +2269,7 @@ impl Conn {
     }
 
     fn on_command(&mut self, command: Command) {
+        self.follow_up = None;
         match command {
             Command::Prompt { blocks, label } => self.prompt(blocks, label),
             Command::Cancel => self.cancel(),
@@ -1997,7 +2278,6 @@ impl Conn {
                 let Some(session) = self.begin_setting("the mode") else {
                     return;
                 };
-                self.pending_mode = Some(mode.clone());
                 let request = SetSessionModeRequest::new(session, mode.clone());
                 self.request(
                     AGENT_METHOD_NAMES.session_set_mode,
@@ -2072,13 +2352,15 @@ impl Conn {
             Ok(params) => params,
             Err(error) => return self.emit(Delta::Failed(format!("the prompt cannot be sent: {error}"))),
         };
-        let deltas = self.thread.begin_turn(request.prompt);
-        self.thread_deltas(deltas, params.len());
-        self.emit(Delta::TurnStarted { label });
         self.turns += 1;
         self.turn = Some(Turn {
             serial: self.turns,
-            sent: false,
+            continuation: false,
+            pending: Some(PendingPrompt {
+                blocks: request.prompt,
+                label,
+                bytes: params.len(),
+            }),
             over: CancelToken::detached(),
             cancel_by: None,
         });
@@ -2089,7 +2371,31 @@ impl Conn {
         });
     }
 
+    fn prompt_sent(&mut self) {
+        let Some(prompt) = self.turn.as_mut().and_then(|turn| turn.pending.take()) else {
+            return;
+        };
+        let deltas = self.thread.begin_turn(prompt.blocks);
+        self.thread_deltas(deltas, prompt.bytes);
+        if self.active_turn().is_some() {
+            if self.async_forms.is_cancelled() {
+                self.async_forms = CancelToken::detached();
+            }
+            if self.codex {
+                self.follow_up = Some(FollowUp {
+                    prompt: self.turns,
+                    by: None,
+                });
+            }
+        }
+        self.emit(Delta::TurnStarted {
+            label: prompt.label,
+            continuation: false,
+        });
+    }
+
     fn cancel(&mut self) {
+        self.async_forms.cancel();
         match &self.turn {
             Some(turn) => {
                 if turn.over.is_cancelled() && self.outbound_full() {
@@ -2119,9 +2425,12 @@ impl Conn {
         }
         turn.over.cancel();
         turn.cancel_by = Some(Instant::now() + CANCEL_WAIT);
+        let started = turn.pending.is_none();
         self.retire_questions(Withdrawn::TurnCancelled, true);
-        let deltas = self.thread.cancel();
-        self.thread_deltas(deltas, 0);
+        if started {
+            let deltas = self.thread.cancel();
+            self.thread_deltas(deltas, 0);
+        }
     }
 
     fn authenticate(&mut self, id: AuthMethodId) {
@@ -2146,6 +2455,7 @@ impl Conn {
     }
 
     fn close(&mut self) {
+        self.async_forms.cancel();
         self.waiting = None;
         let advertised = self.agent.session_capabilities.close.is_some();
         match &self.session {
@@ -2164,6 +2474,12 @@ impl Conn {
     async fn finish(mut self, reason: EndReason) {
         self.peer.close();
         self.retire_questions(Withdrawn::ConnectionLost, false);
+        // An explicit close can overtake an enqueued prompt when the core stops reading.
+        if self.turn.as_ref().is_some_and(|turn| turn.pending.is_some())
+            && std::iter::from_fn(|| self.intake.try_recv()).any(|event| matches!(event, Event::PromptSent))
+        {
+            self.prompt_sent();
+        }
         self.end_turn(TurnEnd::Failed(reason.to_string()));
         self.shared.log.ended(&reason);
         self.emit(Delta::Ended(reason));
@@ -2381,10 +2697,14 @@ mod tests {
         }
 
         async fn start(&mut self, capabilities: Value) {
+            self.start_as("fake", capabilities).await;
+        }
+
+        async fn start_as(&mut self, name: &str, capabilities: Value) {
             let (id, _) = self.request("initialize").await;
             let result = json!({
                 "protocolVersion": 1,
-                "agentInfo": {"name": "fake", "version": "1.0"},
+                "agentInfo": {"name": name, "version": "1.0"},
                 "agentCapabilities": capabilities
             });
             self.reply(&id, result).await;
@@ -2393,10 +2713,17 @@ mod tests {
         }
     }
 
+    struct Form {
+        request: Value,
+        dismiss: CancelToken,
+        answer: oneshot::Sender<Value>,
+    }
+
     #[derive(Default)]
     struct Recorder {
         asks: Mutex<Vec<PermissionAsk>>,
         withdrawn: Mutex<Vec<(PermissionKey, Withdrawn)>>,
+        form: Mutex<Option<oneshot::Sender<Form>>>,
         files: Mutex<FxHashMap<PathBuf, String>>,
         /// Blocks the connection task inside the permission callback.
         held: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
@@ -2416,6 +2743,21 @@ mod tests {
         fn permission_withdrawn(&self, key: &PermissionKey, why: Withdrawn) {
             assert!(!self.panics.load(Ordering::SeqCst), "the client breaks");
             self.withdrawn.lock().push((key.clone(), why));
+        }
+
+        fn elicit(
+            &self,
+            request: Value,
+            dismiss: CancelToken,
+        ) -> BoxFuture<'static, Result<Value, RpcError>> {
+            let (answer, result) = oneshot::channel();
+            let form = self.form.lock().take().expect("expected a form request");
+            let _ = form.send(Form {
+                request,
+                dismiss,
+                answer,
+            });
+            Box::pin(async move { result.await.map_err(|_| RpcError::cancelled()) })
         }
 
         fn read_text_file(
@@ -2516,6 +2858,27 @@ mod tests {
             self.agent.sync_reader().await;
         }
 
+        async fn block_writer(&mut self) {
+            // The agent stops reading while a file reply occupies the entire outgoing queue.
+            self.client
+                .files
+                .lock()
+                .insert("/big".into(), "x".repeat(ACP_LIMITS.queue_bytes));
+            let read = json!({"sessionId": "s1", "path": "/big"});
+            self.agent.ask(1, "fs/read_text_file", read).await;
+            let deadline = Instant::now() + PATIENCE;
+            while !self
+                .handle
+                .log()
+                .after(0)
+                .iter()
+                .any(|e| e.text.starts_with("message ("))
+            {
+                assert!(Instant::now() < deadline, "the writer started the file reply");
+                tokio::task::yield_now().await;
+            }
+        }
+
         async fn until(&mut self, test: impl Fn(&Delta) -> bool) -> Delta {
             let deadline = Instant::now() + PATIENCE;
             loop {
@@ -2542,6 +2905,15 @@ mod tests {
                 label: text.into(),
             });
             self.agent.request("session/prompt").await
+        }
+
+        async fn ask_form(&mut self, id: i64, request: Value) -> Form {
+            let (send, receive) = oneshot::channel();
+            *self.client.form.lock() = Some(send);
+            self.agent.ask(id, "elicitation/create", request.clone()).await;
+            let form = tokio::time::timeout(PATIENCE, receive).await.unwrap().unwrap();
+            assert_eq!(form.request, request);
+            form
         }
     }
 
@@ -2578,6 +2950,7 @@ mod tests {
             read_text_file: true,
             write_text_file: true,
             terminal_auth: true,
+            form_elicitation: true,
             ..ClientCaps::default()
         }
     }
@@ -2707,6 +3080,54 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_prompt_still_waiting_for_queue_space_is_recoverable_on_disconnect() {
+        let mut fixture = Fixture::with_buffer(caps(), 64 << 10).started(json!({})).await;
+        fixture.block_writer().await;
+        fixture.send(Command::Prompt {
+            blocks: vec![ContentBlock::from("draft")],
+            label: "draft".into(),
+        });
+        // The reserved turn already excludes a second command.
+        fixture.send(Command::SetMode(SessionModeId::new("plan")));
+        let refused = fixture.until(|delta| matches!(delta, Delta::Refused(_))).await;
+        assert_eq!(
+            refused,
+            Delta::Refused("the agent is still working on the last prompt".into())
+        );
+        fixture.agent.out.shutdown().await.unwrap();
+        fixture.until(|delta| matches!(delta, Delta::Ended(_))).await;
+        assert!(
+            fixture
+                .seen
+                .iter()
+                .any(|delta| matches!(delta, Delta::Refused(_)))
+        );
+        assert!(!fixture.seen.iter().any(|delta| matches!(
+            delta,
+            Delta::TurnStarted { .. } | Delta::TurnEnded(_) | Delta::Thread(_)
+        )));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_enqueued_prompt_is_still_delivered_if_close_overtakes_its_start() {
+        let mut fixture = Fixture::ready(ClientCaps::default(), json!({})).await;
+        fixture.hold_back(80).await;
+        fixture.prompt("go").await;
+        fixture.send(Command::Close);
+        tokio::time::timeout(PATIENCE, fixture.handle.ended())
+            .await
+            .unwrap();
+        fixture.until(|delta| matches!(delta, Delta::Ended(_))).await;
+        assert!(
+            fixture
+                .seen
+                .iter()
+                .any(|delta| matches!(delta, Delta::TurnStarted { label, .. } if label == "go"))
+        );
+        assert!(matches!(turn_ends(&fixture.seen)[..], [TurnEnd::Failed(_)]));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_cancel_right_after_a_prompt_reaches_the_agent_after_it() {
         let mut fixture = Fixture::ready(ClientCaps::default(), json!({})).await;
         for _ in 0..20 {
@@ -2750,6 +3171,341 @@ mod tests {
         assert_eq!(
             ended,
             Delta::TurnEnded(TurnEnd::Stopped(Stop::Other("paused_for_lunch".into())))
+        );
+    }
+
+    fn form() -> Value {
+        json!({
+            "sessionId": "s1", "mode": "form", "message": "Choose a name",
+            "requestedSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
+        })
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn forms_require_consent_a_matching_session_and_a_supported_scope() {
+        let mut disabled = Fixture::ready(ClientCaps::default(), json!({})).await;
+        disabled.agent.ask(1, "elicitation/create", form()).await;
+        assert_eq!(disabled.agent.answer_to(1).await["error"]["code"], -32601);
+
+        let mut fixture = Fixture::ready(caps(), json!({})).await;
+        fixture.agent.ask(2, "elicitation/create", form()).await;
+        assert_eq!(fixture.agent.answer_to(2).await["error"]["code"], -32800);
+        fixture.prompt("go").await;
+        for (key, value) in [
+            ("sessionId", json!("other")),
+            ("requestId", json!(3)),
+            ("mode", json!("url")),
+            ("message", json!("x".repeat(FORM_BYTES))),
+        ] {
+            let mut request = form();
+            request[key] = value;
+            fixture.agent.ask(3, "elicitation/create", request).await;
+            assert_eq!(fixture.agent.answer_to(3).await["error"]["code"], -32602);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn only_the_async_form_survives_the_turn_and_can_be_answered_while_idle() {
+        let mut fixture = Fixture::ready(caps(), json!({})).await;
+        let (prompt, _) = fixture.prompt("go").await;
+        let mut request = form();
+        request["_meta"] = json!({"codex": {"delivery": "async"}});
+        let ongoing = fixture.ask_form(3, request).await;
+        let current = fixture.ask_form(4, form()).await;
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason": "end_turn"}))
+            .await;
+        fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
+        assert_eq!(
+            fixture.agent.answer_to(4).await["result"],
+            json!({"action": "cancel"})
+        );
+        assert!(current.dismiss.is_cancelled());
+        assert!(!ongoing.dismiss.is_cancelled());
+        let answer = json!({"action": "accept", "content": {"name": "ned"}});
+        ongoing.answer.send(answer.clone()).unwrap();
+        assert_eq!(fixture.agent.answer_to(3).await["result"], answer);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_aborted_turn_dismisses_async_forms_and_the_next_prompt_can_ask_again() {
+        let mut fixture = Fixture::ready(caps(), json!({})).await;
+        let (prompt, _) = fixture.prompt("go").await;
+        let mut request = form();
+        request["_meta"] = json!({"codex": {"delivery": "async"}});
+        let first = fixture.ask_form(3, request.clone()).await;
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason":"cancelled"}))
+            .await;
+        fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
+        assert_eq!(
+            fixture.agent.answer_to(3).await["result"],
+            json!({"action":"cancel"})
+        );
+        assert!(first.dismiss.is_cancelled());
+
+        let (prompt, _) = fixture.prompt("retry").await;
+        let second = fixture.ask_form(4, request.clone()).await;
+        assert!(!second.dismiss.is_cancelled());
+        fixture.send(Command::Cancel);
+        // The cancellation notification and the RPC reply use different tasks.
+        let messages = [fixture.agent.recv().await, fixture.agent.recv().await];
+        assert!(messages.iter().any(|m| m["method"] == "session/cancel"));
+        assert!(
+            messages
+                .iter()
+                .any(|m| m["id"] == 4 && m["result"]["action"] == "cancel")
+        );
+        assert!(second.dismiss.is_cancelled());
+        fixture.agent.ask(5, "elicitation/create", request).await;
+        assert_eq!(fixture.agent.answer_to(5).await["error"]["code"], -32800);
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason":"cancelled"}))
+            .await;
+        fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn signing_out_dismisses_an_unanswered_async_codex_form() {
+        let mut fixture = Fixture::new(caps());
+        fixture.agent.start_as(CODEX_ADAPTER, json!({})).await;
+        fixture.until(|delta| matches!(delta, Delta::Ready(_))).await;
+        let (prompt, _) = fixture.prompt("go").await;
+        let mut request = form();
+        request["_meta"] = json!({"codex": {"delivery": "async"}});
+        let pending = fixture.ask_form(3, request).await;
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason":"end_turn"}))
+            .await;
+        fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
+        fixture
+            .agent
+            .send(&json!({
+                "jsonrpc":"2.0", "method":"auth/status_update", "params":{"state":"unauthenticated"}
+            }))
+            .await;
+        assert_eq!(
+            fixture.agent.answer_to(3).await["result"],
+            json!({"action":"cancel"})
+        );
+        assert!(pending.dismiss.is_cancelled());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_withdrawn_form_and_a_disconnected_form_are_dismissed() {
+        let mut fixture = Fixture::ready(caps(), json!({})).await;
+        let mut request = form();
+        request["_meta"] = json!({"codex": {"delivery": "async"}});
+        let first = fixture.ask_form(4, request.clone()).await;
+        fixture
+            .agent
+            .send(&json!({
+                "jsonrpc": "2.0", "method": "$/cancel_request", "params": {"requestId": 4}
+            }))
+            .await;
+        assert_eq!(fixture.agent.answer_to(4).await["error"]["code"], -32800);
+        assert!(first.dismiss.is_cancelled());
+        let next = fixture.ask_form(4, request).await;
+        assert!(first.answer.send(json!({"action": "decline"})).is_err());
+        assert!(!next.dismiss.is_cancelled());
+        fixture.send(Command::Close);
+        fixture.until(|delta| matches!(delta, Delta::Ended(_))).await;
+        assert!(next.dismiss.is_cancelled());
+    }
+
+    fn codex_status(kind: &str) -> Value {
+        let mut status = json!({"type": kind});
+        if kind == "active" {
+            status["activeFlags"] = json!([]);
+        }
+        json!({"sessionUpdate": "session_info_update", "_meta": {"codex": {"threadStatus": status}}})
+    }
+
+    async fn answered_after_turn(name: &str, answer: Value) -> Fixture {
+        let mut fixture = Fixture::new(caps());
+        fixture.agent.start_as(name, json!({})).await;
+        fixture.until(|delta| matches!(delta, Delta::Ready(_))).await;
+        let (prompt, _) = fixture.prompt("go").await;
+        let mut request = form();
+        if answer["content"]["name"].is_boolean() {
+            request["requestedSchema"]["properties"]["name"]["type"] = json!("boolean");
+        }
+        request["_meta"] = json!({"codex": {"delivery": "async"}});
+        let ongoing = fixture.ask_form(3, request).await;
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason": "end_turn"}))
+            .await;
+        fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
+        fixture.seen.clear();
+        ongoing.answer.send(answer.clone()).unwrap();
+        assert_eq!(fixture.agent.answer_to(3).await["result"], answer);
+        fixture
+    }
+
+    async fn cannot_act(fixture: &mut Fixture) {
+        let write = json!({"sessionId": "s1", "path": "/b", "content": "new"});
+        fixture.agent.ask(5, "fs/write_text_file", write).await;
+        assert_eq!(fixture.agent.answer_to(5).await["error"]["code"], -32800);
+        let request = permission("x", &[("yes", "allow_once")]);
+        fixture.agent.ask(6, "session/request_permission", request).await;
+        assert_eq!(
+            fixture.agent.answer_to(6).await["result"]["outcome"]["outcome"],
+            "cancelled"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_late_accepted_answer_can_continue_codex_once_without_a_second_prompt() {
+        let answer = json!({"action":"accept", "content":{"name":"ned"}});
+        let mut fixture = answered_after_turn(CODEX_ADAPTER, answer).await;
+        fixture
+            .agent
+            .send(&json!({
+                "jsonrpc":"2.0", "method":"session/update",
+                "params":{"sessionId":"other", "update":codex_status("active")}
+            }))
+            .await;
+        cannot_act(&mut fixture).await;
+        fixture.agent.update(codex_status("active")).await;
+        fixture.agent.update(codex_status("active")).await;
+        fixture
+            .until(|delta| {
+                matches!(
+                    delta,
+                    Delta::TurnStarted {
+                        continuation: true,
+                        ..
+                    }
+                )
+            })
+            .await;
+        let request = permission("y", &[("yes", "allow_once")]);
+        fixture.agent.ask(7, "session/request_permission", request).await;
+        let asks = asks(&fixture, 1).await;
+        fixture
+            .handle
+            .answer(&asks[0].key, &PermissionOptionId::new("yes"))
+            .unwrap();
+        assert_eq!(
+            fixture.agent.answer_to(7).await["result"]["outcome"]["optionId"],
+            "yes"
+        );
+        fixture.agent.update(text_chunk("done")).await;
+        fixture.agent.update(codex_status("idle")).await;
+        assert_eq!(
+            fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await,
+            Delta::TurnEnded(TurnEnd::Stopped(Stop::EndTurn))
+        );
+        assert_eq!(agent_text(&fixture.seen), "done");
+        assert!(!fixture.seen.iter().any(|delta| matches!(delta, Delta::TurnStarted { .. })
+            || matches!(delta, Delta::Thread(thread::Delta::Added(_, Entry::Message(m))) if m.role == decode::Role::User)));
+        fixture.agent.update(codex_status("active")).await;
+        cannot_act(&mut fixture).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_late_boolean_no_is_an_answer_that_can_continue_the_turn() {
+        let answer = json!({"action":"accept", "content":{"name":false}});
+        let mut fixture = answered_after_turn(CODEX_ADAPTER, answer).await;
+        cannot_act(&mut fixture).await;
+        fixture.agent.update(codex_status("active")).await;
+        fixture
+            .until(|delta| {
+                matches!(
+                    delta,
+                    Delta::TurnStarted {
+                        continuation: true,
+                        ..
+                    }
+                )
+            })
+            .await;
+        fixture.agent.update(codex_status("idle")).await;
+        assert_eq!(
+            fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await,
+            Delta::TurnEnded(TurnEnd::Stopped(Stop::EndTurn))
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unconfirmed_and_expired_continuations_never_admit_a_permission_or_write() {
+        let answer = json!({"action":"accept", "content":{"name":"ned"}});
+        for (name, reply) in [
+            ("fake", answer.clone()),
+            (CODEX_ADAPTER, json!({"action":"decline"})),
+            (CODEX_ADAPTER, json!({"action":"cancel"})),
+            (CODEX_ADAPTER, json!({"action":"accept", "content":{}})),
+        ] {
+            let mut fixture = answered_after_turn(name, reply).await;
+            fixture.agent.update(codex_status("active")).await;
+            cannot_act(&mut fixture).await;
+        }
+        let mut expired = answered_after_turn(CODEX_ADAPTER, answer.clone()).await;
+        tokio::time::advance(CONTINUATION_WAIT).await;
+        expired.agent.update(codex_status("active")).await;
+        cannot_act(&mut expired).await;
+        let mut cancelled = answered_after_turn(CODEX_ADAPTER, answer.clone()).await;
+        cancelled.send(Command::Cancel);
+        cancelled.agent.update(codex_status("active")).await;
+        cannot_act(&mut cancelled).await;
+        let mut logged_out = answered_after_turn(CODEX_ADAPTER, answer).await;
+        logged_out
+            .agent
+            .send(&json!({
+                "jsonrpc":"2.0", "method":"auth/status_update", "params":{"state":"unauthenticated"}
+            }))
+            .await;
+        logged_out.agent.update(codex_status("active")).await;
+        cannot_act(&mut logged_out).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_prompt_supersedes_the_answer_and_uses_its_own_stop_reason() {
+        let answer = json!({"action":"accept", "content":{"name":"ned"}});
+        let mut fixture = answered_after_turn(CODEX_ADAPTER, answer).await;
+        let (prompt, _) = fixture.prompt("next").await;
+        fixture.agent.update(codex_status("active")).await;
+        fixture.agent.update(codex_status("idle")).await;
+        fixture
+            .agent
+            .reply(&prompt, json!({"stopReason":"refusal"}))
+            .await;
+        assert_eq!(
+            fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await,
+            Delta::TurnEnded(TurnEnd::Stopped(Stop::Refusal))
+        );
+        fixture.agent.update(codex_status("active")).await;
+        cannot_act(&mut fixture).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_a_codex_continuation_denies_further_requests_until_idle() {
+        let answer = json!({"action":"accept", "content":{"name":"ned"}});
+        let mut fixture = answered_after_turn(CODEX_ADAPTER, answer).await;
+        fixture.agent.update(codex_status("active")).await;
+        fixture
+            .until(|delta| {
+                matches!(
+                    delta,
+                    Delta::TurnStarted {
+                        continuation: true,
+                        ..
+                    }
+                )
+            })
+            .await;
+        fixture.send(Command::Cancel);
+        assert_eq!(fixture.agent.recv().await["method"], "session/cancel");
+        cannot_act(&mut fixture).await;
+        fixture.agent.update(codex_status("idle")).await;
+        assert_eq!(
+            fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await,
+            Delta::TurnEnded(TurnEnd::Stopped(Stop::Cancelled))
         );
     }
 
@@ -3066,21 +3822,33 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn an_idle_write_cannot_join_a_prompt_that_overtakes_it() {
+    async fn idle_writes_and_late_messages_cannot_join_a_prompt_that_overtakes_them() {
         let mut fixture = Fixture::ready(caps(), json!({})).await;
         let (id, _) = fixture.prompt("first").await;
+        let mut chunk = text_chunk("first reply");
+        chunk["messageId"] = json!("m1");
+        fixture.agent.update(chunk).await;
         fixture.agent.reply(&id, json!({"stopReason": "end_turn"})).await;
         fixture.until(|delta| matches!(delta, Delta::TurnEnded(_))).await;
         fixture.hold_back(80).await;
+        let mut late = text_chunk("tail");
+        late["messageId"] = json!("m1");
+        fixture.agent.update(late).await;
         let write = json!({"sessionId": "s1", "path": "/late", "content": "old"});
         fixture.agent.ask(1, "fs/write_text_file", write).await;
         fixture.agent.sync_reader().await;
         fixture.prompt("next").await;
         fixture
-            .until(|delta| matches!(delta, Delta::TurnStarted { label } if label == "next"))
+            .until(|delta| matches!(delta, Delta::TurnStarted { label, .. } if label == "next"))
             .await;
         assert_eq!(fixture.agent.answer_to(1).await["error"]["code"], -32800);
         assert!(fixture.client.files.lock().is_empty());
+        assert!(
+            fixture.seen.iter().any(|delta| matches!(
+                delta, Delta::Thread(thread::Delta::Appended { text, .. }) if text == "tail"
+            )),
+            "the late chunk extends the first reply before the next prompt starts"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3238,6 +4006,71 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_session_mode_and_approval_mode_keep_their_own_values() {
+        let mut fixture = Fixture::new(ClientCaps::default());
+        let (id, _) = fixture.agent.request("initialize").await;
+        fixture
+            .agent
+            .reply(&id, json!({"protocolVersion": 1, "agentCapabilities": {}}))
+            .await;
+        let (id, _) = fixture.agent.request("session/new").await;
+        fixture
+            .agent
+            .reply(
+                &id,
+                json!({
+                    "sessionId": "s1",
+                    "configOptions": [
+                        {"id": "approval_mode", "name": "Approval", "type": "select", "currentValue": "ask",
+                         "options": [{"value": "ask", "name": "Ask"}, {"value": "auto", "name": "Auto"}]},
+                        {"id": "mode", "name": "Mode", "type": "select", "currentValue": "plan",
+                         "options": [{"value": "plan", "name": "Plan"}, {"value": "code", "name": "Code"}]}
+                    ]
+                }),
+            )
+            .await;
+        let Delta::Ready(mut ready) = fixture.until(|delta| matches!(delta, Delta::Ready(_))).await else {
+            unreachable!()
+        };
+        let options = ready.config_options.as_mut().unwrap();
+        assert_eq!(config_mode(options), Some(SessionModeId::new("plan")));
+        assert_eq!(config_mode(&options[..1]), Some(SessionModeId::new("ask")));
+        options.reverse();
+        ready.set_mode(SessionModeId::new("code"));
+        let options = ready.config_options.as_mut().unwrap();
+        assert_eq!(config_mode(options), Some(SessionModeId::new("code")));
+        assert_eq!(config_mode(&options[1..]), Some(SessionModeId::new("ask")));
+        options[0].id = SessionConfigId::new("session_mode");
+        assert!(mode_option(options).is_none(), "two inferred modes are ambiguous");
+    }
+
+    #[test]
+    fn a_declared_mode_takes_precedence_over_inferred_aliases_in_either_order() {
+        let mut options: Vec<SessionConfigOption> = serde_json::from_value(json!([
+            {"id": "workflow", "name": "Workflow", "type": "select", "category": "mode",
+             "currentValue": "plan", "options": [{"value": "plan", "name": "Plan"}]},
+            {"id": "approval_mode", "name": "Approval", "type": "select",
+             "currentValue": "ask", "options": [{"value": "ask", "name": "Ask"}]}
+        ]))
+        .unwrap();
+        for _ in 0..2 {
+            assert_eq!(config_mode(&options), Some(SessionModeId::new("plan")));
+            options.reverse();
+        }
+        options[1].category = Some(SessionConfigOptionCategory::Mode);
+        assert!(
+            mode_option(&options).is_none(),
+            "two declared modes are ambiguous"
+        );
+        options[0].id = SessionConfigId::new("mode");
+        options[0].category = None;
+        for _ in 0..2 {
+            assert_eq!(config_mode(&options), Some(SessionModeId::new("plan")));
+            options.reverse();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn modes_and_options_are_set_through_the_agent() {
         let mut fixture = Fixture::ready(ClientCaps::default(), json!({})).await;
         fixture.send(Command::SetMode(SessionModeId::new("plan")));
@@ -3282,6 +4115,12 @@ mod tests {
     async fn a_setting_times_out_only_while_waiting_for_the_agent() {
         let mut fixture = Fixture::ready(ClientCaps::default(), json!({})).await;
         fixture.hold_back(80).await;
+        // A report still in the intake predates the change, even if the command runs first.
+        fixture
+            .agent
+            .update(json!({"sessionUpdate": "current_mode_update", "currentModeId": "code"}))
+            .await;
+        fixture.agent.sync_reader().await;
         fixture.send(Command::SetMode(SessionModeId::new("plan")));
         let (id, _) = fixture.agent.request("session/set_mode").await;
         fixture.agent.reply(&id, json!({})).await;
@@ -3294,7 +4133,10 @@ mod tests {
             label: "early".into(),
         });
         fixture.until(|delta| matches!(delta, Delta::Refused(_))).await;
-        fixture.until(|delta| *delta == Delta::SettingApplied).await;
+        let result = fixture
+            .until(|delta| matches!(delta, Delta::SettingApplied | Delta::Failed(_)))
+            .await;
+        assert_eq!(result, Delta::SettingApplied);
 
         fixture.send(Command::SetMode(SessionModeId::new("code")));
         fixture.agent.request("session/set_mode").await;
@@ -3604,7 +4446,7 @@ mod tests {
                 let _ = pin!(tokio::task::coop::consume_budget()).poll(cx);
             }
             assert!(!tokio::task::coop::has_budget_remaining());
-            Poll::Ready(calls.arrived(Some(cx.waker()), &events))
+            Poll::Ready(calls.arrived(cx.waker(), &events))
         }));
         assert!(
             task.await.unwrap(),
@@ -3810,25 +4652,7 @@ mod tests {
     async fn a_cancel_still_waiting_when_its_turn_ends_is_dropped() {
         let mut fixture = Fixture::with_buffer(caps(), 64 << 10).started(json!({})).await;
         let (first, _) = fixture.prompt("first").await;
-        // The agent stops reading while a file reply occupies the entire outgoing queue.
-        fixture
-            .client
-            .files
-            .lock()
-            .insert("/big".into(), "x".repeat(ACP_LIMITS.queue_bytes));
-        let read = json!({"sessionId": "s1", "path": "/big"});
-        fixture.agent.ask(1, "fs/read_text_file", read).await;
-        let deadline = Instant::now() + PATIENCE;
-        while !fixture
-            .handle
-            .log()
-            .after(0)
-            .iter()
-            .any(|e| e.text.starts_with("message ("))
-        {
-            assert!(Instant::now() < deadline, "the writer started the file reply");
-            tokio::task::yield_now().await;
-        }
+        fixture.block_writer().await;
         fixture.send(Command::Cancel);
         fixture
             .agent
@@ -3921,9 +4745,8 @@ mod tests {
         assert!(matches!(turns[..], [TurnEnd::Failed(_)]), "{turns:?}");
     }
 
-    #[tokio::test]
-    async fn a_withdrawal_counts_before_the_requests_handler_runs() {
-        let (ours, _theirs) = tokio::io::duplex(4 << 10);
+    fn incoming(capacity: Capacity) -> (Peer, DuplexStream, Handler, IntakeReceiver<Event>) {
+        let (ours, theirs) = tokio::io::duplex(4 << 10);
         let (read, write) = tokio::io::split(ours);
         let peer = Peer::start(
             &Handle::current(),
@@ -3932,7 +4755,7 @@ mod tests {
             ndjson::writer(write),
             ned_rpc::Unhandled,
         );
-        let (events, mut intake) = intake::channel(Capacity::CONNECTION);
+        let (events, intake) = intake::channel(capacity);
         let shared = Arc::new(Shared {
             questions: Mutex::default(),
             calls: Calls::default(),
@@ -3941,10 +4764,46 @@ mod tests {
         });
         let handler = Handler {
             events,
-            shared: Arc::clone(&shared),
+            shared,
             caps: ClientCaps::default(),
             client: Arc::new(Recorder::default()),
         };
+        (peer, theirs, handler, intake)
+    }
+
+    #[tokio::test]
+    async fn a_backpressured_update_stays_ahead_of_a_new_mode_request() {
+        let (peer, _theirs, handler, mut intake) = incoming(Capacity { items: 2, bytes: 32 });
+        assert!(handler.events.push_now(Event::PromptSent, 10).is_ok());
+        let mut reading = handler.notification(
+            &peer,
+            Notification {
+                method: CLIENT_METHOD_NAMES.session_update.to_owned(),
+                params: Some(
+                    RawJson::encode(&json!({"sessionId": "s1", "update": {
+                        "sessionUpdate": "current_mode_update", "currentModeId": "plan"
+                    }}))
+                    .unwrap(),
+                ),
+            },
+        );
+        assert!(futures_util::poll!(&mut reading).is_pending());
+        assert!(
+            handler
+                .events
+                .push_now(Event::ModeSent(SessionModeId::new("ask")), 0)
+                .is_ok()
+        );
+        assert!(matches!(intake.try_recv(), Some(Event::PromptSent)));
+        assert!(matches!(intake.try_recv(), Some(Event::Update(_))));
+        assert!(matches!(intake.try_recv(), Some(Event::ModeSent(_))));
+        assert!(futures_util::poll!(&mut reading).is_ready());
+    }
+
+    #[tokio::test]
+    async fn a_withdrawal_counts_before_the_requests_handler_runs() {
+        let (peer, _theirs, handler, mut intake) = incoming(Capacity::CONNECTION);
+        let shared = Arc::clone(&handler.shared);
         let request = Request {
             id: Id::Int(4),
             method: CLIENT_METHOD_NAMES.session_request_permission.to_owned(),

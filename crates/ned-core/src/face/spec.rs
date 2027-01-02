@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Unspecified attributes can come from inherited faces or lower faces in a stack.
 //! An explicitly disabled decoration blocks both.
@@ -711,20 +711,20 @@ mod tests {
     #[test]
     fn entries_parse_every_attribute_themes_use() {
         let desc = FaceDesc::parse(entry(
-            r#"fg = "wisteria"
+            r#"fg = "magenta"
                bg = "unspecified"
                weight = "bold"
                slant = "italic"
                inherit = ["region", "match"]
                underline = { style = "wave", color = "red" }
                height = 0.9
-               box = { width = -1, color = "bg2" }
+               box = { width = -1, color = "bg-highlight" }
                extend = true
                strike = true"#,
         ))
         .expect("a face");
         let spec = &desc.spec;
-        assert_eq!(spec.fg, Some(ColorRef::Palette(Arc::from("wisteria"))));
+        assert_eq!(spec.fg, Some(ColorRef::Palette(Arc::from("magenta"))));
         assert_eq!(spec.bg, None, "unspecified");
         assert_eq!(spec.weight, Some(Weight(700)));
         assert_eq!(spec.slant, Some(Slant::Italic));
@@ -740,7 +740,7 @@ mod tests {
         assert_eq!(
             spec.boxed,
             Some(BoxSpec {
-                color: Some(ColorRef::Palette(Arc::from("bg2"))),
+                color: Some(ColorRef::Palette(Arc::from("bg-highlight"))),
                 width: 1
             })
         );

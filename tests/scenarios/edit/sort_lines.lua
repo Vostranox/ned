@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Sorting uses byte order on the selected lines or the whole buffer, with optional deduplication.
 
@@ -49,6 +49,51 @@ for i, selection in ipairs { "{mark=7,head=15}", "{mark=18,head=7}" } do
   run "edit.sort_lines_unique"
   t.eq(t.buffer(name), "BEGIN\naaa\nbbb\nEND\nEND\n", "sort the same lines again")
 end
+
+-- Selections that share a line form one sort, even when their byte ranges only touch.
+local overlap = "cc\nbb\naa\nend\n"
+t.open(t.file("overlap.txt", overlap))
+t.lua [[ ned.view.current():set_selections({{mark=0,head=4},{mark=4,head=8}}, {region="active"}) ]]
+run "edit.sort_lines"
+t.expect_text("overlap.txt", "aa\nbb\ncc\nend\n")
+local sorted = t.lua "return ned.view.current():selections()"
+t.eq(#sorted, 1)
+t.eq(sorted[1].mark, 0)
+t.eq(sorted[1].head, 8)
+t.keys "C-/"
+t.expect_text("overlap.txt", overlap)
+
+t.open(t.file("reversed.txt", "bb\r\naa\r\nbb\r\nend\r\n"))
+t.lua [[
+  ned.view.current():set_selections({{mark=0,head=5},{head=6,mark=12}}, {region="active",primary=2})
+]]
+run "edit.sort_lines_unique"
+t.expect_text("reversed.txt", "aa\r\nbb\r\nend\r\n")
+sorted = t.lua "return ned.view.current():selections()"
+t.eq(#sorted, 1)
+t.eq(sorted[1].head, 0, "the primary selection keeps its backward direction")
+t.eq(sorted[1].mark, 8, "the last CRLF stays selected after deduplication")
+
+t.open(t.file("touching.txt", "dd\ncc\nbb\naa\n"))
+t.lua [[ ned.view.current():set_selections({{mark=0,head=6},{mark=6,head=11}}, {region="active"}) ]]
+run "edit.sort_lines"
+t.expect_text("touching.txt", "cc\ndd\naa\nbb\n", "adjacent blocks with no shared line sort separately")
+t.eq(t.lua("return #ned.view.current():selections()"), 2)
+
+local protected = "cc\nbb\naa\nzz\nyy\n"
+t.open(t.file("protected.txt", protected))
+t.lua [[
+  ned.buffer.current():set_span(0, 1, {read_only=true})
+  ned.view.current():set_selections({{mark=0,head=4},{mark=4,head=8},{mark=9,head=14}}, {region="active"})
+]]
+run "edit.sort_lines"
+t.expect_text("protected.txt", "cc\nbb\naa\nyy\nzz\n", "only the independent writable block is sorted")
+sorted = t.lua "return ned.view.current():selections()"
+t.eq(#sorted, 3, "the protected group keeps both original selections")
+t.eq(sorted[1].head, 4)
+t.eq(sorted[2].mark, 4)
+t.keys "C-/"
+t.expect_text("protected.txt", protected)
 
 local mixed = t.file("mixed.txt", "zz\r\naa\nzz\r\n")
 t.open(mixed)

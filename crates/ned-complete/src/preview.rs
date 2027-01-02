@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Picker and window previews. Show open buffers and cached previews immediately,
 //! then recheck cached files off the core so the first frame never waits for a read.
@@ -7,7 +7,6 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
-use std::ffi::OsStr;
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -107,6 +106,7 @@ pub enum Kind {
 const ARCHIVES: &[&str] = &[
     ".tar",
     ".tar.gz",
+    ".tar.gzip",
     ".tgz",
     ".tar.bz2",
     ".tbz",
@@ -114,10 +114,14 @@ const ARCHIVES: &[&str] = &[
     ".tar.xz",
     ".txz",
     ".tar.zst",
+    ".tar.zstd",
     ".tzst",
     ".tar.lz",
     ".tar.lzma",
+    ".tar.lzo",
+    ".tar.lz4",
     ".tlz",
+    ".pax",
     ".zip",
     ".jar",
     ".war",
@@ -127,6 +131,7 @@ const ARCHIVES: &[&str] = &[
     ".xpi",
     ".7z",
     ".rar",
+    ".cbr",
     ".iso",
     ".cpio",
     ".cab",
@@ -152,10 +157,10 @@ impl Kind {
         if stat.kind == FileKind::Dir {
             return Kind::Directory;
         }
-        let Some(name) = path.file_name().and_then(OsStr::to_str) else {
+        let Some(name) = path.file_name() else {
             return Kind::Text;
         };
-        let name = name.to_ascii_lowercase();
+        let name = name.to_string_lossy().to_ascii_lowercase();
         if ARCHIVES.iter().any(|suffix| name.ends_with(suffix)) {
             return Kind::Archive;
         }

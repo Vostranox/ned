@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `ned.compile` starts output runs in Lua call order even when project settings or a
 //! leading `cd` glob require asynchronous lookup. Named buffers also need project settings.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use ned_base::{BufferId, CancelToken, ColumnUnit, Prio};
@@ -14,12 +14,9 @@ use ned_core::command::invocation::{InvokeOrigin, Prefix};
 use ned_core::files::wsl::learn_default;
 use ned_core::project::ProjectRoot;
 use ned_core::project::ask::{self, Ready, Use};
-use ned_core::project::config;
-use ned_core::project::root::{cached_root, find_root};
-use ned_core::redisplay::modeline::RunningActivity;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::TaskScope;
-use ned_core::{AsyncCx, CmdError, CmdFlags, Cx, Editor};
+use ned_core::{AsyncCx, CmdError, CmdFlags, Cx};
 use ned_display::KeySeq;
 use ned_lua::LuaModule;
 use ned_lua::api::buffer::Buffer;
@@ -173,6 +170,7 @@ impl RunSpec {
 
 fn run(lua: &Lua, table: Table) -> mlua::Result<CompileRun> {
     let spec = RunSpec::of(&table)?;
+    prompt::check_command(&spec.command).map_err(from_kinded)?;
     let started = Rc::new(Started::default());
     door(lua)?
         .update(|cx| start(cx, spec, &started))
@@ -200,12 +198,10 @@ fn start_or_defer(cx: &mut Cx<'_>, spec: RunSpec, started: &Rc<Started>) -> Resu
         PathBuf::from,
     );
     if spec.terminal {
-        return in_terminal(cx, &spec.command, &dir, started);
+        return in_terminal(cx, spec.command, dir, started);
     }
     let mode = crate::buffer::output_mode(ed, &spec.mode)?;
-    let ready = cached_root(ed, &dir)
-        .filter(|root| root.as_ref().is_none_or(|root| settings_ready(ed, root)))
-        .map(|root| spec.request(dir.clone(), root));
+    let ready = run::ready_project(ed, &dir).map(|root| spec.request(dir.clone(), root));
     if ready.is_none()
         && let Some(name) = &spec.buffer
     {
@@ -269,34 +265,6 @@ fn output_start(cx: &mut Cx<'_>, b: BufferId) -> Start {
     Start::Output(b, run::completion(cx.editor(), b))
 }
 
-/// A marker walk alone does not read the project's files.
-fn settings_ready(ed: &Editor, root: &ProjectRoot) -> bool {
-    config::files(ed, &root.dir).is_some() || config::policy(ed) == config::Policy::Off
-}
-
-/// A detached Lua start has no invocation to interrupt while it waits for the project.
-async fn launch_project(core: &AsyncCx, dir: &Path) -> Result<Option<ProjectRoot>, CmdError> {
-    let quit = CancelToken::quit_scoped(&core.services().interrupt.quit);
-    let _activity = RunningActivity::begin_for(
-        core,
-        "project.root",
-        format!("Finding project for {}", ned_platform::path::shown(dir)),
-        Some(&quit),
-    )?;
-    let mut project = match core.read(|r| cached_root(r.editor(), dir))? {
-        Some(root) => root,
-        None => ned_core::command::cancellable(&quit, find_root(core, dir)).await??,
-    };
-    if let Some(root) = &mut project
-        && !core.read(|r| settings_ready(r.editor(), root))?
-    {
-        let files = ned_core::command::cancellable(&quit, config::load(core, root)).await??;
-        root.name = core.read(|r| config::name(r.editor(), &files))?;
-    }
-    quit.check()?;
-    Ok(project)
-}
-
 async fn start_later(
     core: &AsyncCx,
     spec: RunSpec,
@@ -306,7 +274,7 @@ async fn start_later(
     let request = match ready {
         Some(request) => request,
         None => {
-            let project = launch_project(core, &dir).await?;
+            let project = run::launch_project(core, &dir).await?;
             spec.request(dir, project)
         }
     };
@@ -330,11 +298,10 @@ async fn start_later(
 
 fn in_terminal(
     cx: &mut Cx<'_>,
-    command: &str,
-    dir: &std::path::Path,
+    command: String,
+    dir: PathBuf,
     started: &Rc<Started>,
 ) -> Result<(), CmdError> {
-    let env = std::sync::Arc::clone(&cx.services().env);
     let ed = cx.editor();
     // Without `ned-term`, the `terminal.run` placeholder runs nothing.
     let id = ed
@@ -350,15 +317,12 @@ fn in_terminal(
         .ok_or_else(|| CmdError::user("terminal.run is not available yet"))?;
     let place = ned_core::list::target::selected_window(ed).zip(ed.focused_frame());
     let (view, frame) = place.ok_or_else(|| CmdError::user("No window to run the command in"))?;
-    let buffer = ed.views.get(view).map(|v| v.buffer).unwrap_or_default();
-    let (program, args) = ned_core::shell::command_line(ed, &env, buffer, command);
-    let argv = prompt::argv_of(program, args);
-    let call = ResolvedCall {
+    let mut call = ResolvedCall {
         command: id,
         keys: KeySeq::Keys(std::iter::empty().collect()),
         origin: InvokeOrigin::Lua,
         input: Default::default(),
-        args: Some(prompt::terminal_args(ed, &argv, dir)),
+        args: None,
         prefix: Some(Prefix::default()),
         shift_translated: false,
         frame,
@@ -372,11 +336,11 @@ fn in_terminal(
             if let Some(before) = before {
                 before.get().await;
             }
-            let start = match run_outermost(&core, call).await {
-                Ok(_) => Start::Terminal,
-                Err(err) => Start::Failed(err),
+            let launch = async {
+                call.args = Some(prompt::terminal_args(&core, &command, &dir).await?);
+                run_outermost(&core, call).await.map(|_| Start::Terminal)
             };
-            later.set(start);
+            later.set(launch.await.unwrap_or_else(Start::Failed));
         })
     });
     Ok(())

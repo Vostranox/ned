@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -15,8 +15,8 @@ use ned_base::{CancelToken, Version};
 use ned_lang::grammar::dynamic::{CallResult, CompilerCall, LocalRunner, Runner};
 use ned_lang::grammar::{Origin, libs};
 use ned_lang::{
-    Grammar, GrammarConfig, GrammarSource, GrammarSpec, Grammars, Languages, ParseJob, ParseMode, Parsed,
-    run_parse,
+    Grammar, GrammarConfig, GrammarSource, GrammarSpec, Grammars, Languages, Link, ParseJob, ParseMode,
+    Parsed, run_parse,
 };
 use ned_text::{ChangeSet, Text, TxMap};
 
@@ -159,6 +159,13 @@ fn a_shrinking_text_reparses_if_the_old_offsets_did_not_fit() {
     assert_eq!(output.parsed.tree.root().to_sexp(), parsed.tree.root().to_sexp());
 }
 
+fn dynamic_spec(name: &str) -> GrammarSpec {
+    GrammarSpec {
+        link: Link::Dynamic,
+        ..GrammarSpec::new(name)
+    }
+}
+
 struct HeldCompiler {
     started: mpsc::Sender<()>,
     gate: Mutex<mpsc::Receiver<()>>,
@@ -179,7 +186,7 @@ fn a_grammar_that_builds_does_not_hold_up_loading_another() {
     let fork = root.join("fork");
     fork_of_comment(&fork);
     // A prebuilt library loads without the compiler: build one first, in the shared cache.
-    let regex = grammars().load(&GrammarSpec::new("regex")).expect("regex builds");
+    let regex = grammars().load(&dynamic_spec("regex")).expect("regex builds");
     let Origin::Library(library) = regex.origin().clone() else {
         panic!("{regex:?}");
     };
@@ -192,7 +199,7 @@ fn a_grammar_that_builds_does_not_hold_up_loading_another() {
             gate: Mutex::new(held),
         }),
     ));
-    let mut slow = GrammarSpec::new("comment");
+    let mut slow = dynamic_spec("comment");
     slow.source = GrammarSource::Dir(fork);
     let building = {
         let grammars = grammars.clone();
@@ -200,7 +207,7 @@ fn a_grammar_that_builds_does_not_hold_up_loading_another() {
     };
     let limit = Duration::from_secs(10);
     waiting.recv_timeout(limit).expect("the compiler starts");
-    let mut prebuilt = GrammarSpec::new("regex");
+    let mut prebuilt = dynamic_spec("regex");
     prebuilt.source = GrammarSource::Library(library);
     let (send, recv) = mpsc::channel();
     let other = thread::spawn(move || send.send(grammars.load(&prebuilt)));
@@ -304,7 +311,7 @@ fn a_rebuilt_grammar_reload_loads_under_a_new_name_while_old_trees_live() {
         Some(root.join("cache")),
         Arc::new(LocalRunner),
     ));
-    let mut spec = GrammarSpec::new("comment");
+    let mut spec = dynamic_spec("comment");
     spec.source = GrammarSource::Dir(fork.clone());
 
     let old = grammars.load(&spec).expect("the fork builds and loads");

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Map server ranges from the text last sent to the current text, including unsent edits.
 
@@ -32,18 +32,21 @@ impl Asked {
             let Some(buffer) = ed
                 .buffers
                 .get(*b)
-                .filter(|buffer| buffer.version() != sent.version)
+                .filter(|buffer| Some(buffer.version()) != sent.buffer_version())
             else {
                 continue;
             };
             let Some(file) = &buffer.file else {
                 continue;
             };
-            let moved = buffer.changes().since(sent.version).map(|changes| Move {
-                before: sent.text.clone(),
-                changes,
-                now: buffer.text().clone(),
-            });
+            let moved = sent
+                .buffer_version()
+                .and_then(|version| buffer.changes().since(version))
+                .map(|changes| Move {
+                    before: sent.text.clone(),
+                    changes,
+                    now: buffer.text().clone(),
+                });
             for path in file.canonical.iter().chain([&file.path]) {
                 moves.0.insert(path.clone(), moved.clone());
             }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Archive indexes include directories implied by member paths. Reject `..` components
 //! so extraction cannot climb out of its destination.
@@ -7,10 +7,11 @@
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Seek};
 use std::path::{Component, Path, PathBuf};
+use std::time::SystemTime;
 
-use ned_platform::fs::FileType;
+use ned_platform::fs::{FileType, Revision};
 use ned_platform::time::{Zone, days_from_civil};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Format {
@@ -22,17 +23,25 @@ pub enum Format {
 }
 
 /// Archive suffixes in lower case, longest first where one suffix ends in another.
-const ENDINGS: [(&str, Format); 18] = [
+const ENDINGS: &[(&str, Format)] = &[
     (".tar.gz", Format::TarGz),
+    (".tar.gzip", Format::TarGz),
     (".tgz", Format::TarGz),
     (".tar.zst", Format::TarZst),
+    (".tar.zstd", Format::TarZst),
     (".tzst", Format::TarZst),
     (".tar.xz", Format::Program),
     (".txz", Format::Program),
     (".tar.bz2", Format::Program),
     (".tbz2", Format::Program),
     (".tbz", Format::Program),
+    (".tar.lz", Format::Program),
+    (".tar.lzma", Format::Program),
+    (".tar.lzo", Format::Program),
+    (".tar.lz4", Format::Program),
+    (".tlz", Format::Program),
     (".tar", Format::Tar),
+    (".pax", Format::Tar),
     (".zip", Format::Zip),
     (".jar", Format::Zip),
     (".war", Format::Zip),
@@ -45,11 +54,33 @@ const ENDINGS: [(&str, Format); 18] = [
 
 impl Format {
     pub fn of(path: &Path) -> Option<Format> {
-        let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+        let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
         ENDINGS
             .iter()
             .find(|(ending, _)| name.len() > ending.len() && name.ends_with(ending))
             .map(|&(_, format)| format)
+    }
+
+    /// A tar header starts with arbitrary file name bytes. Check the header
+    /// before treating those bytes as the signature of a compressor.
+    pub(super) fn tar_header(head: &[u8]) -> Option<Format> {
+        if tar::Archive::new(head)
+            .entries()
+            .ok()?
+            .raw(true)
+            .next()
+            .is_some_and(|e| e.is_ok())
+        {
+            return Some(Format::Tar);
+        }
+        match head {
+            [0x1f, 0x8b, 8, ..] => Some(Format::TarGz),
+            [0x28, 0xb5, 0x2f, 0xfd, ..] => Some(Format::TarZst),
+            [0xfd, b'7', b'z', b'X', b'Z', 0, ..] | [b'B', b'Z', b'h', b'1'..=b'9', ..] => {
+                Some(Format::Program)
+            }
+            _ => None,
+        }
     }
 }
 
@@ -94,14 +125,22 @@ impl Member {
     }
 }
 
+pub(super) type DiskStamp = (Revision, Option<SystemTime>);
+
 #[derive(Clone, Debug, Default)]
 pub struct Index {
     pub members: Vec<Member>,
+    /// A compressed tar's trailer was checked for this revision. Member reads can stop early.
+    pub(super) disk: Option<DiskStamp>,
     /// Indices into `members`, keyed by directory (`""` for the root).
     children: FxHashMap<String, Vec<usize>>,
     by_path: FxHashMap<String, usize>,
-    /// A keep-existing extractor would select the first entry instead.
-    pub(super) repeated_paths: bool,
+    /// Name-based readers can concatenate duplicate entries or extract the first.
+    pub(super) repeated_paths: FxHashSet<String>,
+    /// Superseded headers still named by hard links, in archive order.
+    earlier: FxHashMap<String, Vec<Member>>,
+    /// An archive with sparse PAX entries needs the external reader even for a plain tar suffix.
+    pub(super) program: bool,
     /// Tar keys escape non-UTF-8 bytes and literal backslashes. Keep the original
     /// components for extraction, including those of implied directories.
     native: FxHashMap<String, OsString>,
@@ -112,29 +151,55 @@ impl Index {
     /// Implicit directories take their newest member's date.
     pub fn new(members: Vec<Member>) -> Index {
         let mut index = Index::default();
+        let mut linked = FxHashSet::default();
         for member in members {
-            index.add(member);
+            // Replacing a name leaves any existing hard links to its old bytes intact.
+            // Only retain a header if a link actually refers to that version.
+            if let Some(target) = &member.hard_link {
+                linked.insert(target.clone());
+            }
+            if let Some(old) = index.add(member)
+                && let Some(path) = linked.take(&old.path)
+            {
+                index.earlier.entry(path).or_default().push(old);
+            }
         }
-        index.make_up_dirs();
+
+        // A hard link shares the target's bytes, permissions and modification
+        // time. Save As must use the same access limit as extraction.
         for i in 0..index.members.len() {
-            let size = match index.data_of(&index.members[i]) {
-                Ok(target) if index.members[i].hard_link.is_some() => target.size,
-                _ => continue,
+            let link = &index.members[i];
+            if link.hard_link.is_none() {
+                continue;
+            }
+            let Ok(target) = index.data_of(link) else {
+                continue;
             };
-            index.members[i].size = size;
+
+            let (size, mode, mtime) = (target.size, target.mode, target.mtime);
+            let link = &mut index.members[i];
+            link.size = size;
+            link.mode = mode;
+            link.mtime = mtime;
         }
+
+        index.make_up_dirs();
         index
     }
 
-    fn add(&mut self, member: Member) {
+    fn add(&mut self, member: Member) -> Option<Member> {
         match self.by_path.get(&member.path) {
             Some(&at) => {
-                self.repeated_paths = true;
-                self.members[at] = member;
+                // Repeated directory headers can introduce different children.
+                if !member.is_dir() || !self.members[at].is_dir() {
+                    self.repeated_paths.insert(member.path.clone());
+                }
+                Some(std::mem::replace(&mut self.members[at], member))
             }
             None => {
                 self.by_path.insert(member.path.clone(), self.members.len());
                 self.members.push(member);
+                None
             }
         }
     }
@@ -211,19 +276,46 @@ impl Index {
         out
     }
 
+    /// Use the version present when the link was made. For a forward link,
+    /// the first header at the target path supplies the bytes.
+    fn link_target(&self, path: &str, at: Option<usize>) -> Option<&Member> {
+        let latest = self.get(path)?;
+        if latest.ordinal >= at
+            && let Some(earlier) = self.earlier.get(path)
+        {
+            let before = earlier.partition_point(|m| m.ordinal < at);
+            return earlier.get(before.saturating_sub(1));
+        }
+        Some(latest)
+    }
+
     /// Follows hard links to the member holding the bytes.
     pub fn data_of<'a>(&'a self, member: &'a Member) -> Result<&'a Member, String> {
+        // An unreadable symbolic link has no regular file data to fall back to.
+        if member.kind == FileType::Symlink && member.link.is_none() {
+            return Err(format!("Cannot read the link target of {}", member.path));
+        }
+
         let mut at = member;
         for _ in 0..MAX_HARD_LINKS {
+            if self.program && self.repeated_paths.contains(&at.path) {
+                return Err(format!(
+                    "{} occurs more than once and bsdtar cannot select its last entry",
+                    at.path
+                ));
+            }
             let Some(target) = &at.hard_link else {
                 return Ok(at);
             };
-            at = self.get(target).filter(|t| !t.is_dir()).ok_or_else(|| {
-                format!(
-                    "{} is a hard link to {target}, which the archive does not hold",
-                    member.path
-                )
-            })?;
+            at = self
+                .link_target(target, at.ordinal)
+                .filter(|t| t.kind == FileType::Regular)
+                .ok_or_else(|| {
+                    format!(
+                        "{} is a hard link to {target}, which is missing or not a regular file",
+                        member.path
+                    )
+                })?;
         }
         Err(format!("{} is a hard link in a loop", member.path))
     }
@@ -305,8 +397,8 @@ pub fn read_zip<R: Read + Seek>(r: R, zone: &Zone) -> io::Result<Vec<Member>> {
             };
             (member, kind == FileType::Symlink)
         };
-        if symlink {
-            member.link = link_target(&mut archive, i);
+        if symlink && let Ok(file) = archive.by_index(i) {
+            member.link = zip_link_target(file, member.size);
         }
         members.push(member);
     }
@@ -315,16 +407,16 @@ pub fn read_zip<R: Read + Seek>(r: R, zone: &Zone) -> io::Result<Vec<Member>> {
 
 const LINK_TARGET_LIMIT: u64 = 4096;
 
-/// A zip stores the target as file data, which may be encrypted.
-fn link_target<R: Read + Seek>(archive: &mut zip::ZipArchive<R>, i: usize) -> Option<String> {
-    let mut target = Vec::new();
-    archive
-        .by_index(i)
-        .ok()?
-        .take(LINK_TARGET_LIMIT)
-        .read_to_end(&mut target)
-        .ok()?;
-    Some(String::from_utf8_lossy(&target).into_owned())
+/// The target is used for both navigation and extraction. A partial path or
+/// a replacement character could point to an entirely different file.
+fn zip_link_target(data: impl Read, size: u64) -> Option<String> {
+    if !(1..=LINK_TARGET_LIMIT).contains(&size) {
+        return None;
+    }
+
+    let mut target = String::new();
+    let read = data.take(size + 1).read_to_string(&mut target).ok()?;
+    (read as u64 == size && !target.contains('\0')).then_some(target)
 }
 
 pub(super) fn tar_key(path: &Path) -> Option<String> {
@@ -348,11 +440,25 @@ pub(super) fn tar_kind(kind: tar::EntryType) -> Option<FileType> {
     }
 }
 
-fn tar_members<R: Read>(entries: tar::Entries<'_, R>) -> io::Result<Index> {
+/// The built-in reader handles GNU sparse headers. In the PAX variant it
+/// would expose the sparse map and packed blocks as an ordinary file.
+pub(super) fn sparse_pax<R: Read>(entry: &mut tar::Entry<'_, R>) -> io::Result<bool> {
+    Ok(entry.header().entry_type().is_file()
+        && entry.pax_extensions()?.is_some_and(|fields| {
+            fields
+                .flatten()
+                .any(|field| field.key_bytes().starts_with(b"GNU.sparse."))
+        }))
+}
+
+fn tar_members<R: Read>(entries: &mut tar::Entries<'_, R>) -> io::Result<Option<Index>> {
     let mut members = Vec::new();
     let mut native = FxHashMap::default();
     for (i, entry) in entries.enumerate() {
-        let entry = entry?;
+        let mut entry = entry?;
+        if sparse_pax(&mut entry)? {
+            return Ok(None);
+        }
         let header = entry.header();
         let Some(kind) = tar_kind(header.entry_type()) else {
             continue;
@@ -380,7 +486,13 @@ fn tar_members<R: Read>(entries: tar::Entries<'_, R>) -> io::Result<Index> {
                 });
                 (link, None)
             }
-            _ if header.entry_type().is_hard_link() => (None, target.as_deref().and_then(tar_key)),
+            _ if header.entry_type().is_hard_link() => {
+                // An unsafe or missing link target cannot become an empty regular file.
+                let Some(target) = target.as_deref().and_then(tar_key) else {
+                    continue;
+                };
+                (None, Some(target))
+            }
             _ => (None, None),
         };
         let name = |n: Result<Option<&str>, _>| n.ok().flatten().filter(|n| !n.is_empty()).map(str::to_owned);
@@ -414,22 +526,43 @@ fn tar_members<R: Read>(entries: tar::Entries<'_, R>) -> io::Result<Index> {
     }
     let mut index = Index::new(members);
     index.native = native;
+    Ok(Some(index))
+}
+
+/// `None` asks the caller to list the archive with bsdtar.
+pub fn read_tar<R: Read + Seek>(r: R) -> io::Result<Option<Index>> {
+    tar_members(&mut tar::Archive::new(r).entries_with_seek()?)
+}
+
+/// `None` asks the caller to list the archive with bsdtar.
+pub fn read_tar_stream<R: Read>(r: R) -> io::Result<Option<Index>> {
+    let mut archive = tar::Archive::new(r);
+    let mut entries = archive.entries()?;
+    let index = tar_members(&mut entries)?;
+    // Sparse PAX entries need bsdtar. Still validate the compressed stream
+    // before delegating, skipping the rest by their physical sizes.
+    for entry in entries {
+        entry?;
+    }
+    finish_tar(archive.into_inner())?;
     Ok(index)
 }
 
-pub fn read_tar<R: Read + Seek>(r: R) -> io::Result<Index> {
-    tar_members(tar::Archive::new(r).entries_with_seek()?)
-}
-
-pub fn read_tar_stream<R: Read>(r: R) -> io::Result<Index> {
-    tar_members(tar::Archive::new(r).entries()?)
+/// Tar stops at the first zero header. A decoder checks its trailer only
+/// at EOF. Allow record padding without expanding an arbitrary second payload.
+pub(super) fn finish_tar(stream: impl Read) -> io::Result<()> {
+    const PADDING_LIMIT: u64 = 64 << 20;
+    if io::copy(&mut stream.take(PADDING_LIMIT + 1), &mut io::sink())? > PADDING_LIMIT {
+        return Err(io::Error::other("too much data after the end of the tar archive"));
+    }
+    Ok(())
 }
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// `bsdtar -tv` needs matching names from `-tf` to disambiguate some hard links.
+/// `bsdtar -tv` needs matching names from `-tf` to disambiguate some link annotations.
 pub fn parse_listing(out: &str, zone: &Zone, now: i64, names: Option<&str>) -> Option<Vec<Member>> {
     let mut members = Vec::new();
     let mut names = names.map(str::lines);
@@ -437,12 +570,17 @@ pub fn parse_listing(out: &str, zone: &Zone, now: i64, names: Option<&str>) -> O
         let raw = names.as_mut().and_then(Iterator::next);
         // The delimiter can occur in either operand. Validate the boundary against the
         // independent list of names before stripping the listing's escapes.
-        let boundary = if line.starts_with('h') && line.find(" link to ") != line.rfind(" link to ") {
+        let delimiter = match line.as_bytes().first() {
+            Some(b'h') => Some(" link to "),
+            Some(b'l') => Some(" -> "),
+            _ => None,
+        };
+        let boundary = if let Some(delimiter) = delimiter
+            && line.find(delimiter) != line.rfind(delimiter)
+        {
             let (_, end) = fields(line)?;
             let raw = raw?;
-            line.get(end + 1..)?
-                .strip_prefix(raw)?
-                .strip_prefix(" link to ")?;
+            line.get(end + 1..)?.strip_prefix(raw)?.strip_prefix(delimiter)?;
             Some(raw.replace(r"\\", "\\").len())
         } else {
             None
@@ -481,18 +619,19 @@ fn parse_line(line: &str, zone: &Zone, now: i64, boundary: Option<usize>) -> Opt
         b'-' | b'h' => FileType::Regular,
         _ => return None,
     };
+    let split = |delimiter: &str| {
+        if let Some(at) = boundary {
+            let (n, rest) = name.split_at_checked(at)?;
+            Some((n, rest.strip_prefix(delimiter)?))
+        } else {
+            name.split_once(delimiter)
+        }
+    };
     let (name, link, hard_link) = match kind {
-        FileType::Symlink => name
-            .split_once(" -> ")
-            .map_or((name, None, None), |(n, t)| (n, Some(t.to_owned()), None)),
+        FileType::Symlink => split(" -> ").map_or((name, None, None), |(n, t)| (n, Some(t.to_owned()), None)),
         _ if mode.starts_with('h') => {
-            let split = if let Some(at) = boundary {
-                let (n, rest) = name.split_at_checked(at)?;
-                Some((n, rest.strip_prefix(" link to ")?))
-            } else {
-                name.split_once(" link to ")
-            };
-            split.map_or((name, None, None), |(n, t)| (n, None, plain_path(t)))
+            let (name, target) = split(" link to ")?;
+            (name, None, Some(plain_path(target)?))
         }
         _ => (name, None, None),
     };
@@ -504,13 +643,11 @@ fn parse_line(line: &str, zone: &Zone, now: i64, boundary: Option<usize>) -> Opt
             let (year, _, _) = ned_platform::time::civil_from_days(
                 (now + i64::from(zone.offset_at(now))).div_euclid(86_400),
             );
-            // `bsdtar` omits the year within six months of now. Allow a day of clock skew.
-            let this_year = local_seconds(zone, (year, month, day), (h, m, 0));
-            if this_year > now + 86_400 {
-                local_seconds(zone, (year - 1, month, day), (h, m, 0))
-            } else {
-                this_year
-            }
+            // bsdtar omits the year within six months in either direction.
+            [year, year - 1, year + 1]
+                .map(|y| local_seconds(zone, (y, month, day), (h, m, 0)))
+                .into_iter()
+                .min_by_key(|time| time.abs_diff(now))?
         }
         None => local_seconds(zone, (when.parse().ok()?, month, day), (0, 0, 0)),
     };
@@ -555,6 +692,27 @@ pub(crate) mod tests {
         Zone::posix("UTC0").expect("UTC")
     }
 
+    #[test]
+    fn archive_suffixes_work_for_previews_and_visits_with_non_unicode_names() {
+        use ned_complete::preview::Kind;
+
+        for &(suffix, format) in ENDINGS {
+            let name = ned_platform::test_tools::not_unicode("backup", &suffix.to_ascii_uppercase());
+            let path = Path::new(&name);
+            assert_eq!(Format::of(path), Some(format), "{suffix}");
+            assert_eq!(Kind::of(path, &Default::default()), Kind::Archive, "{suffix}");
+        }
+    }
+
+    #[test]
+    fn a_compressor_signature_in_the_first_name_is_still_a_plain_tar() {
+        let archive = tar_of(&[("BZh9file", b"message")]);
+        assert_eq!(Format::tar_header(&archive[..512]), Some(Format::Tar));
+        assert_eq!(Format::tar_header(b"BZh9"), Some(Format::Program));
+        assert_eq!(Format::tar_header(b"\x28\xb5\x2f\xfd"), Some(Format::TarZst));
+        assert_eq!(Format::tar_header(&[0; 512]), None);
+    }
+
     pub(crate) fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Cursor::new(Vec::new());
         let mut w = zip::ZipWriter::new(&mut out);
@@ -590,6 +748,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn zip_links_require_the_whole_target_in_utf8() {
+        let target = "caf\u{fffd}";
+        assert_eq!(zip_link_target(target.as_bytes(), 6).as_deref(), Some(target));
+        assert_eq!(zip_link_target(&b"caf\xe9"[..], 4), None);
+        assert_eq!(zip_link_target(&b"file\0more"[..], 9), None);
+        assert_eq!(zip_link_target(&b"file"[..], 3), None);
+        assert_eq!(zip_link_target(&b"file"[..], 5), None);
+        assert_eq!(zip_link_target(&b""[..], 0), None);
+    }
+
+    #[test]
     fn member_paths_stay_inside_the_archive() {
         assert_eq!(plain_path("./a/b/").as_deref(), Some("a/b"));
         assert_eq!(plain_path("/etc/passwd").as_deref(), Some("etc/passwd"));
@@ -606,6 +775,43 @@ pub(crate) mod tests {
             let members = parse_listing(line, &utc(), 0, Some(name)).unwrap();
             assert_eq!(members[0].path, name);
             assert_eq!(members[0].hard_link.as_deref(), Some(target));
+        }
+    }
+
+    #[test]
+    fn a_symlink_with_two_possible_boundaries_needs_the_plain_listing() {
+        let line = "lrwxrwxrwx  0 me staff 0 Jan 1 2020 report -> copy -> base";
+        assert!(parse_listing(line, &utc(), 0, None).is_none());
+        assert!(parse_listing(line, &utc(), 0, Some("other")).is_none());
+        for (name, target) in [("report -> copy", "base"), ("report", "copy -> base")] {
+            let members = parse_listing(line, &utc(), 0, Some(name)).unwrap();
+            assert_eq!(members[0].path, name);
+            assert_eq!(members[0].link.as_deref(), Some(target));
+        }
+    }
+
+    #[test]
+    fn bsdtar_cannot_turn_an_invalid_hard_link_into_an_empty_file() {
+        let out = "hrw-r--r--  0 me staff 0 Jan 1 2020 bad link to ../missing\n\
+                   hrw-r--r--  0 me staff 0 Jan 1 2020 missing-target\n\
+                   -rw-r--r--  0 me staff 0 Jan 1 2020 empty\n";
+        let members = parse_listing(out, &utc(), 0, None).unwrap();
+        assert_eq!(members.len(), 1);
+        assert_eq!(members[0].path, "empty");
+    }
+
+    #[test]
+    fn a_listing_without_a_year_can_cross_new_year_in_either_direction() {
+        let zone = utc();
+        let december = local_seconds(&zone, (2026, 12, 24), (9, 30, 0));
+        let january = local_seconds(&zone, (2027, 1, 7), (12, 0, 0));
+        for (now, date, expected) in [
+            (january, "Dec 24 09:30", december),
+            (december, "Jan  7 12:00", january),
+        ] {
+            let line = format!("-rw-r--r--  0 me staff 1 {date} note");
+            let members = parse_listing(&line, &zone, now, None).unwrap();
+            assert_eq!(members[0].mtime, expected);
         }
     }
 
@@ -649,7 +855,7 @@ pub(crate) mod tests {
         assert_eq!(members[1].mtime, local_seconds(&utc(), (2020, 1, 2), (0, 0, 0)));
         assert_eq!(
             members[2].mtime,
-            local_seconds(&utc(), (2025, 12, 24), (9, 30, 0)),
+            local_seconds(&utc(), (2026, 12, 24), (9, 30, 0)),
             "a date without a year lies within six months of now"
         );
         assert_eq!(members[2].link.as_deref(), Some("my file.txt"));

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Visiting a diff line opens the version it came from, including the correct parent for removed lines.
 -- ext: git
@@ -100,11 +100,11 @@ local function visit_diff(key, text)
   t.keys "D"
   t.settle()
   t.keys "- w"
+  t.ok(t.lua [[ return table.concat(ned.menu.args()):find("--ignore-all-space", 1, true) ~= nil ]])
   t.keys "g"
-  until_(function()
-    local diff = t.buffer("diff: demo")
-    return diff ~= nil and diff:find("\n" .. text .. "\n", 1, true) ~= nil
-  end, "the line " .. text)
+  -- The previous diff also contains this line. Visit it with -w applied.
+  t.ok(t.git.wait(20000), "the refreshed diff settled")
+  t.eq(current(), "diff: demo")
   go(text)
   t.keys "RET"
   until_(function() return current() ~= "diff: demo" end, "a visit of " .. text)

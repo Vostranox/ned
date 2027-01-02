@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `dir.size` counts links at their own size without following them into possible cycles.
 
@@ -246,11 +246,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         StaticPlace::Modes(&["dir"]),
         &[(
             "dir.size",
-            "In a directory listing (`dir.open`): report the size of the file or directory at point, or the \
-             total of the marked entries, or on the header line or `.` that of the listed directory, with \
-             their contents. Counts in the background (`Size` and the total so far show in the mode line \
-             with a spinner from the start), then reports bytes, files, directories and the newest \
-             modification. Links count with their own size and are not followed.",
+            "Count bytes, files and directories for the marked entries or the entry at point.\n\n\
+             On the header or `.`, count the listed directory. The mode line shows progress. \
+             Click the running total to cancel. The final report includes the newest modification \
+             time. Each symbolic link counts for its own size, without following it.",
             size,
         )],
     )?;
@@ -259,7 +258,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         StaticPlace::Anywhere,
         &[(
             "dir.size_cancel",
-            "Stop the running `dir.size` count (also a press on its total in the mode line).",
+            "Stop the size calculation started by `dir.size`. You can also click the total in the mode line.",
             size_cancel,
         )],
     )

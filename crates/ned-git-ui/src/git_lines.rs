@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Git command templates for help. Closed menus supply their opening defaults.
 //! `{args}` expands all switches, `{args:A,B}` only A and B, and `{args-not:A,B}` the rest.
@@ -532,12 +532,15 @@ pub const LINES: &[Lines] = &[
     (
         "git.stash_apply",
         "",
-        "stash apply --index STASH  (retry with -c stash.index=false stash apply STASH if the index fails)",
+        "stash apply --index STASH_OID\n\
+         -c stash.index=false stash apply STASH_OID  (retry if restoring the index failed without new conflicts)",
     ),
     (
         "git.stash_pop",
         "",
-        "stash pop --index STASH  (retry with -c stash.index=false stash apply STASH if the index fails)",
+        "stash apply --index STASH_OID\n\
+         stash drop STASH  (checked entry, only after success with --index)\n\
+         -c stash.index=false stash apply STASH_OID  (retry without new conflicts, keeping the stash)",
     ),
     (
         "git.stash_drop",
@@ -547,16 +550,21 @@ pub const LINES: &[Lines] = &[
          update-ref --no-deref -d refs/stash OLD  (all stashes on the heading)",
     ),
     ("git.stash_clear", "", "update-ref --no-deref -d refs/stash OLD"),
-    ("git.stash_branch", "", "stash branch -- NAME STASH"),
+    (
+        "git.stash_branch",
+        "",
+        "stash branch -- NAME STASH_OID\nstash drop STASH  (checked entry, only after success)",
+    ),
     (
         "git.stash_branch_here",
         "",
-        "switch -c NAME\nstash apply --index STASH",
+        "switch -c NAME\nstash apply --index STASH_OID\n\
+         -c stash.index=false stash apply STASH_OID  (retry if restoring the index failed without new conflicts)",
     ),
     (
         "git.stash_format_patch",
         "",
-        "stash show -p --binary STASH  (saved to a file)",
+        "stash show -p --binary --include-untracked STASH_OID  (saved to a file)",
     ),
     ("git.tag_create", "git.tag", "tag {args} [-m MESSAGE] -- NAME REV"),
     (

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -110,8 +110,8 @@ fn every_toml_block_is_read_as_the_file_it_shows() {
                     .collect()
             }
             None => vec![
-                "no file named: start the block with `# .ned/project.toml: …`, `# settings.toml: …` \
-                          or `# language.toml: …`"
+                "Start the example with a file comment such as `# .ned/project.toml`, `# settings.toml`, \
+                 `# language.toml` or `# themes/example.toml`."
                     .to_owned(),
             ],
         };
@@ -131,7 +131,7 @@ fn the_feature_example_registers_its_command_and_option() {
     let feature = wordcount::feature::WordcountFeature;
     assert_eq!(feature.name(), "wordcount");
     feature
-        .register(&mut Registrar::new(&mut ed, unit, OwnerClass::Package))
+        .register(&mut Registrar::new(&mut ed, unit, OwnerClass::Base))
         .expect("the example registers");
     assert!(ed.reg.commands.id("wordcount.count").is_some());
     assert!(ed.reg.options.id("wordcount.words_only").is_some());

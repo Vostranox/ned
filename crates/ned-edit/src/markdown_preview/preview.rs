@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Schedule one render at a time per visible preview. Apply the text, scroll position
 //! and visible decorations together, then yield between the remaining batches.
@@ -349,6 +349,7 @@ fn look_signature(ed: &mut Editor) -> LookSignature {
     let mut hasher = DefaultHasher::new();
     let look = look(ed);
     (look.heading_pct, look.heading_prose, look.text_prose).hash(&mut hasher);
+    look.copy.hash(&mut hasher);
     let faces = decorator::faces(ed);
     for face in Face::all() {
         faces.get(face).hash(&mut hasher);

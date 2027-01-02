@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The agents list uses the ACP title or the first nonblank line of the last prompt.
 //! A wait or failure reason temporarily takes precedence.
@@ -112,8 +112,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         chip(reg, "blocked", "red", "bg-red-muted"),
         chip(reg, "working", "yellow", "bg-yellow-muted"),
         chip(reg, "done", "green", "bg-green-muted"),
-        chip(reg, "idle", "quartz1", "bg-quartz"),
-        chip(reg, "unknown", "quartz0", "bg-quartz"),
+        chip(reg, "idle", "cyan", "bg-cyan"),
+        chip(reg, "unknown", "fg-dim", "bg-cyan"),
     ]);
     reg.extension(faces);
     Ok(())

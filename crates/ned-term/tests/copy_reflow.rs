@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A pending copy must use the originally selected cells or copy nothing.
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
@@ -145,12 +145,20 @@ mod reflow {
     }
 
     fn regions(h: &mut Harness, b: BufferId) -> Vec<String> {
-        let (sels, _, _) = sels(h, b);
-        let text = text(h, b);
-        sels.iter()
-            .filter_map(Selection::range)
-            .map(|r| text[r].replace('\n', ""))
-            .collect()
+        // A reflow can land between two harness updates, moving both text and selections.
+        h.update(|cx| {
+            let ed = cx.editor();
+            ed.flush(b);
+            let view = ed.view_showing(b).expect("a window");
+            let text = ed.buffers.get(b).expect("the buffer").text();
+            ed.views[view]
+                .sels
+                .as_slice()
+                .iter()
+                .filter_map(Selection::range)
+                .map(|r| text.slice(r).to_cow().replace('\n', ""))
+                .collect()
+        })
     }
 
     /// Yield to the core and allow time for timers on other threads to fire.
@@ -1132,6 +1140,7 @@ mod reflow {
                 h.update(|_| narrow(&term, cols));
                 h.settle();
             }
+            read_all(&mut h, b);
             assert_eq!(regions(&mut h, b), ["selected"], "it stays on its text");
             let at = row(&mut h, "another line");
             let moved = pointer(&h, PointerKind::Move, at, 7);

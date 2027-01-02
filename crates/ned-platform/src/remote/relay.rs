@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Reuse a shell across runs because starting `wsl.exe` can take longer than the command.
 //! Once a request is sent, a lost reply is a failure. Retrying could run the command twice.
@@ -56,15 +56,18 @@ pub const LOOP: &str = concat!(
     "if [ \"$m\" -gt 0 ]; then printf 'go\\n'; head -c \"$m\" > \"$t/i\" || exit 1; i=$t/i; else i=/dev/null; fi; ",
     "if [ -z \"$k\" ]; then ",
     "sh \"$t/l\" < \"$i\" > \"$t/o\" 2> \"$t/e\"; s=$?; ",
-    "printf '%s %s %s\\n' \"$s\" $(wc -c < \"$t/o\") $(wc -c < \"$t/e\") && cat \"$t/o\" \"$t/e\" || exit 1; ",
+    "o=$(wc -c < \"$t/o\") && e=$(wc -c < \"$t/e\") || exit 1; ",
+    "printf '%s %s %s\\n' \"$s\" \"$o\" \"$e\" && cat \"$t/o\" \"$t/e\" || exit 1; ",
     "elif [ \"$j\" != 1 ]; then printf '%s\\n' \"$j\" || exit 1; ",
     "else : > \"$t/e\"; ",
-    "{ while dd bs=65536 count=1 of=\"$t/c\" 2>/dev/null; c=$(($(wc -c < \"$t/c\"))); [ \"$c\" -gt 0 ]; do ",
+    "{ while dd bs=65536 count=1 of=\"$t/c\" 2>/dev/null || exit 1; ",
+    "c=$(wc -c < \"$t/c\") || exit 1; [ \"$c\" -gt 0 ]; do ",
     "printf 'o %s\\n' \"$c\" && cat \"$t/c\" || exit 1; done; } < \"$t/p\" & r=$!; ",
     "if [ \"$k\" = m ]; then setsid sh \"$t/l\" < \"$i\" > \"$t/p\" 2>&1; ",
     "else setsid sh \"$t/l\" < \"$i\" > \"$t/p\" 2> \"$t/e\"; fi; s=$?; ",
     "wait \"$r\" || exit 1; ",
-    "printf 'x %s %s\\n' \"$s\" $(wc -c < \"$t/e\") && cat \"$t/e\" || exit 1; ",
+    "e=$(wc -c < \"$t/e\") || exit 1; ",
+    "printf 'x %s %s\\n' \"$s\" \"$e\" && cat \"$t/e\" || exit 1; ",
     "fi; done"
 );
 
@@ -703,14 +706,31 @@ mod tests {
         fn piece(&mut self, _: Piece) {}
     }
 
-    fn start(reply: &str) -> Start {
-        let script = format!(
-            "printf 'ned-relay-ready\\n'; read -r n m k; head -c \"$n\" >/dev/null; printf '{reply}\\n'"
-        );
+    fn shell(script: String) -> Start {
         Start {
             program: "/bin/sh".into(),
             args: vec!["-c".into(), script.into()],
             env: std::env::vars_os().collect(),
+        }
+    }
+
+    fn start(reply: &str) -> Start {
+        shell(format!(
+            "printf 'ned-relay-ready\\n'; read -r n m k; head -c \"$n\" >/dev/null; printf '{reply}\\n'"
+        ))
+    }
+
+    #[test]
+    fn a_failed_stdout_reader_cannot_confirm_a_successful_exit() {
+        for tool in ["dd", "wc"] {
+            // Return plausible bytes before reporting failure. No real session is needed.
+            let script =
+                format!("setsid() {{ \"$@\"; }}; {tool}() {{ command {tool} \"$@\"; return 1; }}; {LOOP}");
+            let mut relay = Relay::start(&shell(script)).unwrap();
+            relay
+                .send("printf data", &[], Kind::Stream { merged: false })
+                .unwrap();
+            assert!(relay.streamed(&mut Sink).is_err(), "ignored failure of {tool}");
         }
     }
 

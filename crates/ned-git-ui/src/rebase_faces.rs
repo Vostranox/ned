@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Interactive rebase highlighting. Unless forced, a match applies only if its entire range is unpainted.
 
@@ -354,11 +354,11 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ..spec
     };
     let keyword_face = face("syntax-keyword", fg("yellow"));
-    let comment = face("syntax-comment", fg("brown"));
+    let comment = face("syntax-comment", fg("orange"));
     let warning = face("syntax-warning", fg("red"));
     let string = face("syntax-string", fg("green"));
-    let magit_hash = face("git-hash", fg("niagara2"));
-    let refname = face("git-refname", fg("brown"));
+    let magit_hash = face("git-hash", fg("accent"));
+    let refname = face("git-refname", fg("orange"));
     let hash = face("git-rebase-hash", inherit(magit_hash, FaceSpec::default()));
     let strike = FaceSpec {
         strike: Some(ColorRef::Palette(Arc::from(ned_core::face::spec::FOREGROUND))),
@@ -369,7 +369,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         hash,
         description: face("git-rebase-description", FaceSpec::default()),
         label: face("git-rebase-label", inherit(refname, FaceSpec::default())),
-        branch: face("git-branch-local", fg("niagara2")),
+        branch: face("git-branch-local", fg("accent")),
         comment,
         killed: face("git-rebase-killed-action", inherit(comment, strike)),
         keyword: face("git-keyword", inherit(string, FaceSpec::default())),

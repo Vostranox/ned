@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Query replacement follows the casing vectors in tests/data/oracles/regex/flavor/isearch_qr.txt and
 -- tracks edits while a question is open.
@@ -8,6 +8,9 @@ local t = ned.test
 t.area_keys()
 t.config [[
   ned.keymap.set("search", "M-t", "isearch.query_replace")
+  ned.keymap.set("global", "<f6>", "replace.regexp")
+  ned.keymap.set("global", "<f7>", "search.in_region")
+  ned.keymap.set("search", "<f7>", "search.in_region")
   ned.opt.regex.syntax = "emacs"
 ]]
 
@@ -308,6 +311,37 @@ t.expect_text("scratch", "one z z")
 set_text("one one one")
 t.keys "C-s o n e C-s M-t z RET !"
 t.expect_text("scratch", "z z z")
+t.lua [[ ned.opt.search.replace_whole_buffer = false ]]
+
+-- An empty primary must not widen a replacement to the rest of the buffer.
+-- Keep the same scope when switching from ordinary search to region search.
+local function mixed(primary, region)
+  set_text("a a a")
+  t.lua(([[
+    ned.view.current():set_selections({{head=0,mark=0}, {head=2,mark=3}, {head=5,mark=4}},
+      {region=%q, primary=%d})
+  ]]):format(region or "active", primary))
+end
+for _, keys in ipairs {
+  "<f6> a RET x RET", "M-% a RET x RET !", "C-M-% a RET x RET !",
+  "<f7> a M-t x RET !", "C-s <f7> a M-t x RET !",
+} do
+  for primary = 1, 3 do
+    mixed(primary)
+    t.keys(keys)
+    t.settle()
+    t.eq(t.buffer("scratch"), primary == 3 and "a a x" or "a x a", keys .. " primary " .. primary)
+  end
+end
+mixed(1, "inactive")
+t.keys "<f6> a RET x RET"
+t.settle()
+t.expect_text("scratch", "x x x")
+mixed(1)
+t.lua [[ ned.opt.search.replace_whole_buffer = true ]]
+t.keys "<f6> a RET x RET"
+t.settle()
+t.expect_text("scratch", "x x x")
 t.lua [[ ned.opt.search.replace_whole_buffer = false ]]
 
 -- The change log keeps 256 commits. Once the start is lost, do not guess at its position.

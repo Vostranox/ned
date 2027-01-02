@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Message and tool ids are local to a turn. Stable entry ids let the editor apply deltas
 //! without copying the entire message or tool output on every update.
@@ -317,12 +317,18 @@ impl Thread {
         }
     }
 
-    pub fn begin_turn(&mut self, prompt: impl IntoIterator<Item = ContentBlock>) -> Vec<Delta> {
+    /// Codex already has the answer. Start a fresh set of messages and tool
+    /// calls without appending an empty user message to the transcript.
+    pub(crate) fn begin_continuation(&mut self) {
         self.turn = Turn {
             live: true,
-            echo: true,
             ..Turn::default()
         };
+    }
+
+    pub fn begin_turn(&mut self, prompt: impl IntoIterator<Item = ContentBlock>) -> Vec<Delta> {
+        self.begin_continuation();
+        self.turn.echo = true;
         let mut message = Message {
             role: Role::User,
             id: None,

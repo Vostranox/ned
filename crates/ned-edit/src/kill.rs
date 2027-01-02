@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Kill ring commands. Consecutive kills of the same shape append or, for backward kills, prepend.
 //! In prompts, `Floor` confines kills to the input and suppresses errors at its edges.
@@ -7,25 +7,29 @@
 use std::ops::Range;
 
 use futures_util::future::LocalBoxFuture;
-use ned_base::Pos;
+use ned_base::{BufferId, Pos};
 use ned_core::command::dispatch::run_nested;
 use ned_core::command::{
     ArgValue, Args, CmdError, CmdFlags, CmdResult, CommandDef, DelSel, Handler, Invocation,
 };
 use ned_core::cx::{AsyncCx, Cx, Reentrant};
+use ned_core::editor::Editor;
 use ned_core::kill;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::value::Value;
+use ned_lang::syntax::CharCursor;
 use ned_text::Text;
+use smallvec::SmallVec;
 
 use crate::delete::{Edge, Floor, blanks_after};
-use crate::motion::{BEGINNING, END, TextSyntax, per_selection, start_of_line, text_of, text_syntax};
+use crate::motion::{BEGINNING, END, TextSyntax, per_selection, start_of_line};
 
 fn line_of(text: &Text, head: Pos) -> i64 {
     i64::from(text.line_of(head))
 }
 
 pub(crate) fn kill_line_range(text: &Text, head: Pos, count: Option<i64>) -> Result<Range<Pos>, Edge> {
+    let head = CharCursor::new(text).snap(head);
     if let Some(n) = count {
         let to = start_of_line(text, line_of(text, head).saturating_add(n));
         return Ok(head.min(to)..head.max(to));
@@ -75,42 +79,72 @@ fn raw_count(inv: &Invocation) -> Option<i64> {
     inv.prefix.is_given().then(|| inv.prefix.numeric())
 }
 
+/// Resolve targets before the first cut. A later cursor can consume
+/// part or all of an earlier cursor's range. Scanning again from that new
+/// position would reach past the intended word, expression or character.
+pub(crate) fn kill_from_point(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    backward: bool,
+    mut range_of: impl FnMut(&mut Editor, BufferId, Pos) -> Result<Option<Range<Pos>>, CmdError>,
+) -> CmdResult {
+    let ed = cx.editor();
+    let b = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    let count = ed.views[inv.view].sels.len();
+    let mut planned = SmallVec::<[_; 1]>::with_capacity(count);
+    for i in 0..count {
+        inv.cancel.check()?;
+        let head = ed.views[inv.view].sels.as_slice()[i].head;
+        planned.push(range_of(ed, b, head));
+    }
+    kill::kill_planned(cx, inv, backward, &planned)
+}
+
 fn kill_line(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let count = raw_count(inv);
     let backward = count.is_some_and(|n| n <= 0);
     let floor = Floor::of(cx.editor(), inv.view);
-    kill::kill_each(cx, inv, backward, |s| {
-        let Some(text) = text_of(s) else {
+    kill_from_point(cx, inv, backward, |ed, b, head| {
+        let Some(buf) = ed.buffers.get(b) else {
             return Ok(None);
         };
-        floor.bound(kill_line_range(&text, s.selection().head, count))
+        floor.bound(kill_line_range(buf.text(), head, count))
     })
 }
 
 fn kill_whole_line(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let n = inv.prefix.numeric();
     let floor = Floor::of(cx.editor(), inv.view);
-    kill::kill_each(cx, inv, n < 0, |s| {
-        let Some(text) = text_of(s) else {
+    kill_from_point(cx, inv, n < 0, |ed, b, head| {
+        let Some(buf) = ed.buffers.get(b) else {
             return Ok(None);
         };
-        floor.bound(kill_whole_line_range(&text, s.selection().head, n))
+        floor.bound(kill_whole_line_range(buf.text(), head, n))
     })
 }
 
 /// Append as if killing forward from the start of the previous line.
 fn kill_line_above(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
-    let floor = Floor::of(cx.editor(), inv.view);
-    kill::kill_each(cx, inv, false, |s| {
-        let range = {
-            let Some(text) = text_of(s) else {
-                return Ok(None);
-            };
-            line_above_range(&text, s.selection().head).and_then(|range| floor.cut(range))
-        };
+    let ed = cx.editor();
+    let floor = Floor::of(ed, inv.view);
+    let b = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    let text = ed.buffers.get(b).ok_or(CmdError::Cancelled)?.text();
+    let ranges: Vec<_> = ed.views[inv.view]
+        .sels
+        .as_slice()
+        .iter()
+        .map(|sel| line_above_range(text, sel.head).and_then(|range| floor.cut(range)))
+        .collect();
+    kill::kill_heads(cx, inv, false, |s| {
+        let range = ranges[s.index()].clone();
         if let Some(range) = &range {
-            // The start of the cursor's line, which the kill brings to the start of the killed one.
-            s.set_head(range.end);
+            // Start the cut here so repeated kills append in command order.
+            s.set_head(range.start);
+            if s.last_edit_index()
+                .is_some_and(|i| ranges[i].as_ref() == Some(range))
+            {
+                return Ok(None);
+            }
         }
         Ok(range)
     })
@@ -126,15 +160,16 @@ fn kill_word_backward(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdRes
 
 fn kill_words(cx: &mut Cx<'_>, inv: &Invocation, n: i64) -> CmdResult {
     let floor = Floor::of(cx.editor(), inv.view);
-    kill::kill_each(cx, inv, n < 0, |s| {
-        let Some(syntax) = text_syntax(s) else {
+    kill_from_point(cx, inv, n < 0, |ed, b, head| {
+        let Some(syntax) = TextSyntax::of(ed, b) else {
             return Ok(None);
         };
-        Ok(floor.cut(word_range(&syntax, s.selection().head, n)))
+        Ok(floor.cut(word_range(&syntax, head, n)))
     })
 }
 
 fn word_range(syntax: &TextSyntax, head: Pos, n: i64) -> Range<Pos> {
+    let head = crate::delete::deletion_head(&syntax.text, head, n);
     let to = syntax.forward_word(head, n);
     head.min(to)..head.max(to)
 }

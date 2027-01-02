@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Save through symlinks and recheck the revision just before publication or overwrite.
 //! Another writer can still intervene between the check and the first change.
@@ -284,7 +284,7 @@ fn write(
 fn create(place: &Place, data: &[u8], request: &SaveRequest, hook: Hook<'_>) -> io::Result<Written> {
     let mode = request.new_file_mode;
     // A copy can narrow the creation mode without requiring a subsequent chmod.
-    let create_mode = mode.or_else(|| request.new_file_most.map(|m| 0o666 & (m | 0o600)));
+    let create_mode = mode.or_else(|| request.creation_limit());
     let mut stage = place.stage(create_mode)?;
     let stat = stage.fill(data, mode)?;
     hook(Step::Publishing)?;

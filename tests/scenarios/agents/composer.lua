@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: term
 
 -- Agent sessions keep separate drafts but share prompt history by kind.
@@ -40,6 +40,15 @@ local function wait_log(want)
   wait_for(function() return contents():find(want, 1, true) end, ("%q in the agent log"):format(want))
 end
 
+local function send_prompt(text)
+  t.keys "C-c C-c"
+  wait_log("\27[200~" .. text .. "\27[201~\r")
+  -- The terminal can read the paste before composer.send resumes to close the draft and switch windows.
+  wait_for(function() return t.lua [[ return ned.buffer.get("prompt: proj/codex") == nil ]] end,
+    "the sent composer to close")
+  t.expect_echo "→ proj/codex: prompt sent"
+end
+
 t.lua(([[
   ned.spawn(function()
     codex = ned.agents.start { kind = "codex", argv = %s, cwd = %q, project = %q,
@@ -57,11 +66,7 @@ t.eq(t.lua [[ return ned.buffer.current().name ]], "prompt: proj/codex", "the co
 t.expect_echo(nil)
 t.eq(t.buffer("prompt: proj/codex"), "> one\n\n", "the region quoted")
 t.type "why?"
-t.keys "C-c C-c"
-wait_log("\27[200~> one\n\nwhy?\27[201~")
-wait_log("\27[201~\r")
-t.expect_echo "→ proj/codex: prompt sent"
-t.eq(t.lua [[ return ned.buffer.get("prompt: proj/codex") == nil ]], true, "the composer is gone")
+send_prompt("> one\n\nwhy?")
 
 t.eq(t.lua [[ return ned.buffer.current() == codex:buffer() ]], true, "the agent has focus after send")
 t.keys "M-x live.back RET"
@@ -122,8 +127,7 @@ t.open(a)
 t.lua [[ ned.window.current():set_selections({ 0 }) ]]
 t.keys "M-x agents.ask RET"
 t.type "    indented"
-t.keys "C-c C-c"
-wait_log("\27[200~    indented\27[201~\r")
+send_prompt("    indented")
 t.keys "M-x live.back RET"
 
 t.lua [[
@@ -146,9 +150,7 @@ t.keys "M-x agents.ask RET"
 t.eq(t.buffer("prompt: proj/codex"), "> build-result\n\n", "the composer quotes the popup selection")
 t.ok(t.screen():find("> build-result", 1, true), t.screen())
 t.type "explain the build"
-t.keys "C-c C-c"
-wait_log("\27[200~> build-result\n\nexplain the build\27[201~\r")
-t.expect_echo "→ proj/codex: prompt sent"
+send_prompt("> build-result\n\nexplain the build")
 t.ok(t.lua [[ return ned.window.current() == agent_window and agent_window.buffer == codex:buffer() ]],
   "sending from the popup focuses the existing agent window in its tab")
 t.ok(not t.screen():find("Back", 1, true), t.screen())

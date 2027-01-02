@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # 7. Modes
 
-To recognize application logs, add a major mode to `init.lua`.
-Run `\[settings.reload]` and open a file ending in `.applog`.
-Look for *Log* on the mode line. For two complete small modes, see `examples/modes/`.
+Add this major mode to `init.lua` and run `\[settings.reload]`. Open a file ending in
+`.applog` and look for *Log* on the mode line. Add the remaining examples to
+`init.lua` in order. For two more examples, see `examples/modes/`.
 
 ```lua
 ned.mode.define_major("applog", {
@@ -28,8 +28,8 @@ Check the parent with `ned.mode.derived_p(buf, "text")`.
 
 ## Add an optional shortcut
 
-This minor mode adds a shortcut to the end of the log.
-The call to `globalize` enables it in matching buffers.
+The minor mode adds a shortcut to jump to the end of a log.
+`globalize` enables it in log buffers.
 
 ```lua
 ned.mode.define_minor("applog-jump", {
@@ -45,8 +45,9 @@ For just one buffer, omit the call to `globalize` and use
 
 ## Limit a binding to normal state
 
-Here `when` checks the state. A negative prefix reverses the movement.
-Check the binding with `\[help.describe_key]`.
+The `when` condition enables the shortcut in normal state only. A negative
+prefix makes `move.down` move up. Check the binding with `\[help.describe_key]`
+in a log buffer using the `ned-adv360` scheme.
 
 ```lua
 ned.keymap.set("applog", "S-<f6>", {

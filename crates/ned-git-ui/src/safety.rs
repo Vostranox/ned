@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A `Plan` captures what the user agreed to. Recheck it on the write lane just before Git
 //! starts and pass object ids where possible. A hook or another process can still race the check.
@@ -39,15 +39,16 @@ use crate::stash_cleanup::{changed_paths, checkout_matches, file_hashes, matchin
 use crate::{rebase, sections};
 
 ned_core::declare_options! {
-    /// Whether git commands ask before rewriting older commits or throwing away uncommitted work.
+    /// Ask before a rebase edits or rewords a commit older than `HEAD`, drops any commit, or applies
+    /// an instant fixup or squash to an older commit. Amending `HEAD` and rebases that show their
+    /// todo list skip this question.
     ///
-    /// A rebase that edits or rewords a commit older than `HEAD` (`r m`, `r w`, `e` in `\[git.file_dispatch]`) or removes any
-    /// commit (`r k`), an instant fixup or squash of an older commit (`c F`, `c S`), a hard, keep or work
-    /// tree reset that drops commits or changes (`X h`, `X k`, `X w`, `b x`) and a checkout of a file over
-    /// its uncommitted changes (`, c`, `X f`) ask one question first, naming the commit and counting what
-    /// changes. Untracked files that a reset would overwrite count too. Amending `HEAD` and rebases that show
-    /// their todo list ask nothing. With this off, a reset that loses uncommitted changes still asks
-    /// `Uncommitted changes will be lost.  Proceed?`.
+    /// Also ask before `git.file_checkout` discards changes or a hard, keep or work tree reset drops
+    /// commits or overwrites changes. Resetting the current branch with `git.branch_reset` is a hard
+    /// reset. The prompt counts untracked files in the way, including ignored files.
+    ///
+    /// Even with this off, those resets still ask before discarding uncommitted changes or overwriting
+    /// untracked files. Ned still checks that the files and revisions match the operation you requested.
     pub CONFIRM_REWRITE: bool = "git.confirm_rewrite", default true, scopes GLOBAL, example false;
 }
 
@@ -440,6 +441,35 @@ impl Plan {
         let vfs = Arc::clone(&core.services().vfs);
         let files = stamps(&*vfs, repo, paths.to_vec()).await?;
         Ok(self.worktree(vfs, files))
+    }
+
+    /// Git restore will remove a file occupying a parent directory, or a whole
+    /// directory occupying the file's name. Neither is part of the selected edit.
+    pub async fn restore_files(
+        self,
+        core: &AsyncCx,
+        repo: &RepoHandle,
+        paths: &[RepoPath],
+    ) -> Result<Plan, CmdError> {
+        let vfs = Arc::clone(&core.services().vfs);
+        let dirs: BTreeSet<_> = paths.iter().flat_map(parents).collect();
+        let names = dirs.iter().chain(paths).cloned().collect();
+        let files = stamps(&*vfs, repo, names).await?;
+        for (path, stat) in &files {
+            let Some(stat) = stat else { continue };
+            if dirs.contains(path) {
+                if stat.kind != FileKind::Dir || stat.is_link() {
+                    return Err(CmdError::UserLiteral(
+                        format!("{} blocks the restore", path.label()).into(),
+                    ));
+                }
+            } else if !matches!(stat.kind, FileKind::File | FileKind::Symlink) {
+                return Err(CmdError::UserLiteral(
+                    format!("Cannot restore over {}", path.label()).into(),
+                ));
+            }
+        }
+        Ok(self.restoring(vfs, files, BTreeMap::new(), IndexEntries::new()))
     }
 
     /// The stash covers the entire index, but only the files touched by its reverse patch.
@@ -1221,7 +1251,15 @@ impl Lost {
                 }
                 // Git itself stops a keep reset at an untracked file, but not at an ignored one.
                 let known: BTreeSet<_> = records.iter().map(|(entry, _)| entry.path.clone()).collect();
-                let in_the_way = in_the_way(repo, &*vfs, to, *loss).await?;
+                let mut written = missing_paths(repo, to, *loss).await?;
+                if *loss != Loss::Keep {
+                    // Assume-unchanged can hide a deletion from both status and
+                    // diff, even when a new file occupies a parent directory.
+                    let skipped = crate::gitignore::skipped(repo, None).await?;
+                    written.extend(skipped.iter().cloned());
+                    against.extend(skipped);
+                }
+                let in_the_way = collisions(repo, &*vfs, written, *loss == Loss::Keep).await?;
                 records.extend(
                     in_the_way
                         .into_iter()
@@ -1233,7 +1271,6 @@ impl Lost {
                 );
                 let mut files = on_disk(&*vfs, &repo.paths().worktree, records, None).await?;
                 if *loss != Loss::Keep {
-                    against.extend(crate::gitignore::skipped(repo, None).await?);
                     skipped_changes(repo, &*vfs, &mut files, against).await?;
                 }
                 (None, files, None)
@@ -1275,7 +1312,8 @@ impl Lost {
                     &path,
                 ];
                 let (_, records) = status(repo, None, &args).await?;
-                let files = on_disk(&*vfs, &repo.paths().worktree, records, None).await?;
+                let mut files = on_disk(&*vfs, &repo.paths().worktree, records, None).await?;
+                skipped_changes(repo, &*vfs, &mut files, BTreeSet::from([file.clone()])).await?;
                 (None, files, None)
             }
         };
@@ -1810,7 +1848,16 @@ pub(crate) async fn in_the_way(
     to: &str,
     loss: Loss,
 ) -> Result<Vec<RepoPath>, CmdError> {
-    let keep = loss == Loss::Keep;
+    collisions(
+        repo,
+        vfs,
+        missing_paths(repo, to, loss).await?,
+        loss == Loss::Keep,
+    )
+    .await
+}
+
+async fn missing_paths(repo: &RepoHandle, to: &str, loss: Loss) -> Result<BTreeSet<RepoPath>, CmdError> {
     let mut args = vec![
         "diff",
         "--name-only",
@@ -1819,12 +1866,12 @@ pub(crate) async fn in_the_way(
         "--ignore-submodules",
         "--diff-filter=D",
     ];
-    if keep {
+    if loss == Loss::Keep {
         // A tracked file whose place on disk is taken counts as deleted, and a keep reset leaves it so.
         args.push("--cached");
     }
     args.extend([to, "--"]);
-    collisions(repo, vfs, names(repo, &args).await?, keep).await
+    names(repo, &args).await
 }
 
 async fn collisions(
@@ -2139,8 +2186,10 @@ pub(crate) async fn confirm_checkout(
     file: &RepoPath,
 ) -> Result<(String, Plan), CmdError> {
     let (commit, lost, question, plan) = checking(core, inv, async {
+        let paths = std::slice::from_ref(file);
         let plan = Plan::new("nothing was checked out")
-            .paths(core, repo, std::slice::from_ref(file))
+            .index(paths, index_entries(repo, paths).await?)
+            .restore_files(core, repo, paths)
             .await?;
         let commit = chosen_commit(repo, rev).await?;
         let vfs = Arc::clone(&core.services().vfs);
@@ -2185,7 +2234,8 @@ async fn checkout_discards(
             return Ok(true);
         }
     }
-    Ok(false)
+    // Even a restore from HEAD overwrites assume-unchanged edits that both diffs omit.
+    Ok(matching_files(repo, commit, &lost.files, |_| true).await?.len() != lost.files.len())
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Run workflow steps under the runner's default `bash -e` with stand-ins for `gh` and `git`.
 
@@ -238,7 +238,7 @@ printf '%s' "$STUB_LS_REMOTE"
         let archive = dir.join("archive");
         for folder in [
             "bin",
-            "share/ned/grammars",
+            "share/ned/agents/adapters",
             "share/icons/hicolor/scalable/apps",
             "share/applications",
         ] {
@@ -246,13 +246,40 @@ printf '%s' "$STUB_LS_REMOTE"
         }
         write_program(&archive, "ned", "#!/bin/sh\nexit 0\n");
         write_program(&archive, "ned-editor", "#!/bin/sh\n");
-        ned_platform::test_tools::symlink("ned", archive.join("bin/ned-edit")).expect("the helper link");
+        for helper in ["ned-edit", "ned-askpass"] {
+            ned_platform::test_tools::symlink("ned", archive.join("bin").join(helper))
+                .expect("the helper link");
+        }
+        fs::write(
+            archive.join("install.sh"),
+            include_str!("../dist/linux/install.sh"),
+        )
+        .expect("the installer");
         fs::write(archive.join("share/icons/hicolor/scalable/apps/ned.svg"), "icon").expect("the icon");
         fs::write(archive.join("share/applications/ned.desktop"), DESKTOP).expect("the relocatable launcher");
     }
 
     #[test]
-    fn the_linux_notes_install_the_launcher_and_refresh_open_with() {
+    fn an_incomplete_linux_archive_leaves_the_installed_editor_alone() {
+        let dir = sandbox("linux-incomplete");
+        linux_archive(&dir);
+        let home = dir.join("home");
+        let installed = home.join(".local/bin/ned");
+        fs::create_dir_all(home.join(".local/bin")).expect("the existing bin directory");
+        fs::write(&installed, "previous build").expect("the previous installation");
+        fs::remove_file(dir.join("archive/bin/ned-editor")).expect("remove the editor from the fixture");
+        let out = run(
+            &dir,
+            "sh archive/install.sh",
+            &[("HOME", home.to_str().expect("UTF-8 home"))],
+        );
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("Missing bin/ned-editor"));
+        assert_eq!(read(&installed), "previous build");
+    }
+
+    #[test]
+    fn the_release_links_to_the_optional_linux_install_and_the_launcher_works() {
         let dir = sandbox("linux-launcher");
         linux_archive(&dir);
         let linked = dir.join(r#"A & B|"$`\"#);
@@ -267,11 +294,10 @@ printf '%s' "$STUB_LS_REMOTE"
         );
 
         let release = workflow("release.yml");
-        let (_, block) = release
-            .split_once("```sh\n")
-            .expect("the Linux installation steps");
-        let (commands, _) = block.split_once("```").expect("the end of the shell commands");
-        let install = format!("cd archive\n{commands}");
+        assert!(release.contains("/blob/${{ needs.version.outputs.tag }}/.github/INSTALL.md"));
+        let setup = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/INSTALL.md"))
+            .expect("the setup guide linked from the release");
+        assert!(setup.contains("`sh install.sh`"));
         let quoted = format!(
             r#"Exec="{}/A & B|\\"\\$\\`\\\\/.local/bin/ned" %F"#,
             dir.display()
@@ -287,7 +313,7 @@ printf '%s' "$STUB_LS_REMOTE"
             if let Some(data) = &xdg {
                 env.push(("XDG_DATA_HOME", data.to_str().expect("UTF-8 data home")));
             }
-            let out = run(&dir, &install, &env);
+            let out = run(&dir, "cd archive\nsh install.sh", &env);
             assert!(out.status.success(), "{home:?}: {out:?}");
             if exec == "Exec=ned %F" {
                 let lookup = run(&dir, "PATH=\"$HOME/.local/bin:$PATH\"\ncommand -v ned", &env);
@@ -298,7 +324,8 @@ printf '%s' "$STUB_LS_REMOTE"
             assert_eq!(read(&dir.join("bin/ned")), "#!/bin/sh\nexit 1\n");
             assert!(prefix.join("bin/ned-editor").is_file());
             assert!(prefix.join("bin/ned-edit").is_symlink());
-            assert!(prefix.join("share/ned/grammars").is_dir());
+            assert!(prefix.join("bin/ned-askpass").is_symlink());
+            assert!(prefix.join("share/ned/agents/adapters").is_dir());
             let data = xdg.unwrap_or_else(|| prefix.join("share"));
             let apps = data.join("applications");
             assert_eq!(read(&data.join("icons/hicolor/scalable/apps/ned.svg")), "icon");
@@ -415,6 +442,33 @@ printf '%s' "$STUB_LS_REMOTE"
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_changed_zig_archive_is_never_unpacked() {
+        let dir = sandbox("zig");
+        let vendor = dir.join("vendor/libghostty-vt");
+        fs::create_dir_all(&vendor).expect("the vendor directory is made");
+        fs::write(
+            vendor.join("PROVENANCE.toml"),
+            include_str!("../../vendor/libghostty-vt/PROVENANCE.toml"),
+        )
+        .expect("the Zig pins are written");
+
+        write_program(
+            &dir,
+            "curl",
+            "#!/bin/sh\necho changed > \"$RUNNER_TEMP/zig.tar.xz\"\n",
+        );
+        write_program(&dir, "tar", "#!/bin/sh\necho tar >> \"$STUB_LOG\"\n");
+        let step = script(&workflow("cross.yml"), "Install Zig for cross-compilation");
+        let temp = dir.to_string_lossy();
+        let out = run(&dir, &step, &[("RUNNER_TEMP", &temp), ("GITHUB_PATH", "paths")]);
+
+        assert_eq!(read(&dir.join("zig.tar.xz")), "changed\n", "{out:?}");
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert_eq!(read(&dir.join("log")), "");
+        assert!(!dir.join("paths").exists());
     }
 
     #[test]

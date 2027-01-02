@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Query replacement tracks matches through edits made while a question is open.
 //! Going back preserves replacements for undo. Never search their text again.
-//! Lua expressions run on the core outside `update`, so scripted replacements run one at a time.
+//! Evaluate Lua on the core outside `update`, then apply the automatic replacements together.
 
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -27,7 +28,7 @@ use ned_core::list::editable;
 use ned_core::prompt::choice;
 use ned_core::prompt::{self, Asker, KeyAnswer};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{active_region, ops};
+use ned_core::select::ops;
 use ned_core::view::ops as windows;
 use ned_display::Key;
 use ned_search::buffer::{FailMemo, Hit, Match, SearchError, Searcher};
@@ -627,21 +628,65 @@ fn replaced(n: usize) -> String {
     )
 }
 
-async fn query_files(
-    core: &AsyncCx,
-    inv: &Invocation,
-    from: String,
-    to: String,
-    files: Vec<PathBuf>,
-) -> CmdResult {
-    // The pattern was read in the listing. Visiting files may switch views and local search settings.
-    let pair = pair_of(core, inv, from, to, true)?;
+async fn query_files(core: &AsyncCx, inv: &Invocation, pair: Pair, files: Vec<PathBuf>) -> CmdResult {
+    // A single "!" answers for files we have not visited yet. Keep the disk
+    // versions and any unsaved text that participated in the search.
+    let mut originals = HashMap::new();
+    let mut draft_paths = HashMap::new();
+    let mut draft_ids = HashMap::new();
+    core.read(|r| {
+        for (id, b) in r.editor().buffers.iter().filter(|(_, b)| b.modified()) {
+            let Some(file) = &b.file else { continue };
+            originals.insert(id, b.text().clone());
+            for path in std::iter::once(&file.path).chain(&file.canonical) {
+                draft_paths.insert(path.clone(), id);
+            }
+            if let Some(key) = file.stat.as_ref().and_then(|stat| stat.id) {
+                draft_ids.insert(key, id);
+            }
+        }
+    })?;
+    let vfs = &core.services().vfs;
+    let searched = core.interruptible(inv, vfs.stat_many(files.clone())).await?;
     let mut shown = inv.clone();
     let inv = &mut shown;
     let (mut next, mut automatic) = (0, false);
     let mut earlier: Vec<Run> = Vec::new();
+    let mut skipped = 0;
     let total = |runs: &[Run]| runs.iter().map(|run| run.count).sum::<usize>();
     while let Some(file) = files.get(next) {
+        let expected = searched.get(next).and_then(Option::as_ref);
+        let now = core.interruptible(inv, vfs.stat(file)).await?.ok();
+        if !now
+            .as_ref()
+            .zip(expected)
+            .is_some_and(|(now, old)| now.is_unchanged(old))
+        {
+            // An alias of an already processed file needs no second replacement.
+            let duplicate = core.read(|r| {
+                now.and_then(|s| s.id).is_some_and(|id| {
+                    earlier.iter().any(|run| {
+                        r.editor()
+                            .buffers
+                            .get(run.buffer)
+                            .and_then(|b| b.file.as_ref())
+                            .and_then(|f| f.stat.as_ref()?.id)
+                            == Some(id)
+                    })
+                })
+            })?;
+            if !duplicate {
+                core.update(|cx| {
+                    cx.editor().message(format!(
+                        "Skipped {}: file changed since the search",
+                        file.display()
+                    ))
+                })?;
+                skipped += 1;
+            }
+            next += 1;
+            continue;
+        }
         let (buffer, view) = ned_core::files::visit::find_shown(core, inv.view, file, &inv.cancel).await?;
         inv.view = view;
         inv.buffer = buffer;
@@ -650,16 +695,54 @@ async fn query_files(
             next += 1;
             continue;
         }
-        let mut run = core.update(|cx| {
+        let run = core.update(|cx| {
             let ed = cx.editor();
             ed.flush(buffer);
-            let len = ed.buffers.get(buffer).map_or(0, |b| b.text().len());
-            Run {
+            let b = ed.buffers.get(buffer)?;
+            // A visit may have reused another buffer, or raced an atomic save.
+            let bound = b.file.as_ref()?.stat.as_ref()?;
+            if !bound.is_unchanged(expected?) {
+                return None;
+            }
+            if automatic {
+                // Closing or rebinding a searched draft can leave a fresh, clean
+                // buffer at the same name. Its disk text was never searched.
+                let draft = draft_paths
+                    .get(file)
+                    .or_else(|| bound.id.and_then(|id| draft_ids.get(&id)));
+                if draft.is_some_and(|&id| id != buffer) {
+                    return None;
+                }
+                // Undo can restore a clean buffer whose text differs from the draft we searched.
+                let changed = match originals.get(&buffer) {
+                    Some(old) => old != b.text(),
+                    None => b.modified(),
+                };
+                if changed {
+                    return None;
+                }
+            } else {
+                // An interactive undo can bring this file back into the automatic pass.
+                originals.entry(buffer).or_insert_with(|| b.text().clone());
+            }
+            let len = b.text().len();
+            Some(Run {
                 file: Some(next),
                 earlier: std::mem::take(&mut earlier),
                 ..new_run(cx, view, buffer, 0..len, false, pair.clone())
-            }
+            })
         })?;
+        let Some(mut run) = run else {
+            core.update(|cx| {
+                cx.editor().message(format!(
+                    "Skipped {}: buffer changed since the search",
+                    file.display()
+                ))
+            })?;
+            skipped += 1;
+            next += 1;
+            continue;
+        };
         let ended = if automatic {
             replace_rest(core, inv, &mut run).await.map(|()| Report::Out)
         } else {
@@ -684,7 +767,11 @@ async fn query_files(
             }
         }
     }
-    core.update(|cx| cx.editor().message(replaced(total(&earlier))))
+    let mut summary = replaced(total(&earlier));
+    if skipped != 0 {
+        summary.push_str(&format!(", {skipped} skipped"));
+    }
+    core.update(|cx| cx.editor().message(summary))
         .map_err(CmdError::from)
 }
 
@@ -697,7 +784,7 @@ async fn ask_each(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> Result<Rep
         let inv = &asking;
         let mut offer = match offered.take() {
             Some(offer) => offer,
-            None => match next_match(core, inv, run).await? {
+            None => match next_match(core, inv, run, None).await? {
                 Some(offer) => offer,
                 None => return Ok(Report::Out),
             },
@@ -843,7 +930,14 @@ fn pass(run: &mut Run, offer: Offer) {
     }
 }
 
-async fn next_match(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> Result<Option<Offer>, CmdError> {
+/// Automatic replacements only need the previous match end. Keep the
+/// history of individual stops for interactive undo and backtracking.
+async fn next_match(
+    core: &AsyncCx,
+    inv: &Invocation,
+    run: &mut Run,
+    pending_end: Option<Pos>,
+) -> Result<Option<Offer>, CmdError> {
     loop {
         let (text, limit) = core.update(|cx| {
             settle_edits(cx, run);
@@ -912,7 +1006,7 @@ async fn next_match(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> Result<O
             run.pos = m.end;
             continue;
         }
-        if m.is_empty() && (!allowed || run.last_end() == Some(m.start)) {
+        if m.is_empty() && (!allowed || run.last_end() == Some(m.start) || pending_end == Some(m.start)) {
             let (text, _) = core.update(|cx| current_text(cx.editor(), run))??;
             run.pos = next_char(&text, m.start);
             if run.pos > text.len() || m.start >= text.len() {
@@ -1304,19 +1398,70 @@ async fn replace_rest(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> CmdRes
     activity.wait(inv, replace_remaining(core, inv, run)).await?
 }
 
+/// Search the original text until every expression succeeds. Re-evaluating
+/// a script after a concurrent edit could repeat its side effects.
+async fn replace_scripted(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> CmdResult {
+    let (text, version) = core.update(|cx| {
+        settle_edits(cx, run);
+        current_text(cx.editor(), run).map(|(text, _)| (text, run.version))
+    })??;
+    let mut changes = ChangeSet::builder(text.len());
+    let mut count = 0;
+    let mut end = None;
+
+    while let Some(offer) = next_match(core, inv, run, end).await? {
+        inv.cancel.check()?;
+        if run.version != version {
+            return Err(ned_core::edit::prepared::changed());
+        }
+        let range = offer.range();
+        let groups = offer.stop.groups();
+        let number = run.count + count;
+        let sources = run.replacer.expression_sources(&text, range, groups, number);
+        let values = evaluate(core, &sources)?;
+        // Catch an expression's own edit before the next search commits it.
+        if core.update(|cx| current_text(cx.editor(), run))??.0.stamp() != text.stamp() {
+            return Err(ned_core::edit::prepared::changed());
+        }
+
+        let new = run
+            .replacer
+            .replacement(&text, range, groups, number, false, &values);
+
+        changes.replace(range.clone(), &new);
+        end = Some(range.end);
+        count += 1;
+        run.pos = range.end;
+        if count.is_multiple_of(64) {
+            crate::YieldOnce::default().await;
+        }
+    }
+
+    let Some(end) = end else { return Ok(()) };
+    let changes = changes.build();
+    let end = changes.map(end, Assoc::After);
+    let prepared = core
+        .services()
+        .cpu
+        .run(Prio::Interactive, inv.cancel.clone(), move |_| {
+            PreparedChange::from_edits(&text, version, changes)
+        })
+        .await
+        .map_err(|_| CmdError::Cancelled)?;
+
+    core.update(|cx| {
+        inv.cancel.check()?;
+        crate::stale::check_view(cx.editor(), inv)?;
+        crate::stale::apply_user_change(cx, run.buffer, prepared, ned_core::edit::prepared::changed)?;
+        put_point(cx.editor(), run, end);
+        run.count += count;
+        Ok(())
+    })?
+}
+
 async fn replace_remaining(core: &AsyncCx, inv: &Invocation, run: &mut Run) -> CmdResult {
     if run.replacer.scripted() {
-        while let Some(offer) = next_match(core, inv, run).await? {
-            inv.cancel.check()?;
-            replace_match(core, run, &offer, None)?;
-            if run.count.is_multiple_of(64) {
-                core.update(|cx| settle_edits(cx, run))?;
-                crate::YieldOnce::default().await;
-                inv.cancel.check()?;
-                core.update(|cx| moved(cx.editor(), run, None))??;
-            }
-        }
-        return Ok(());
+        return replace_scripted(core, inv, run).await;
     }
     // If an edit races the worker, recompute once so a busy buffer can't keep us retrying.
     for _ in 0..2 {
@@ -1525,7 +1670,7 @@ fn scope_of(ed: &Editor, view: ViewId) -> Option<(Range<Pos>, bool)> {
     if ned_core::option::opt(ed, crate::isearch::REPLACE_WHOLE_BUFFER, v.buffer, view) {
         return Some((0..len, false));
     }
-    if let Some(region) = active_region(&v.sels, v.sels.primary()) {
+    if let Some(region) = crate::mark::active_range(&v.sels) {
         return Some((region, true));
     }
     Some((v.sels.primary().head.min(len)..len, false))
@@ -1607,13 +1752,9 @@ impl Previews {
         })
     }
 
-    fn of_replacement(&self, pattern: Pattern, syntax: TemplateSyntax) -> Watcher {
+    fn of_replacement(&self, base: Replacer) -> Watcher {
         let previews = self.clone();
-        let base = previews.base(pattern, syntax);
-        Rc::new(move |_: &mut Editor, typed: &str| match &base {
-            Ok(base) => previews.live(base, Some(typed)),
-            Err(e) => Err(e.clone()),
-        })
+        Rc::new(move |_: &mut Editor, typed: &str| previews.live(&base, Some(typed)))
     }
 }
 
@@ -1624,14 +1765,13 @@ async fn query(core: AsyncCx, inv: Invocation, regexp: bool) -> CmdResult {
         "Query replace"
     };
     let scope = core.update(|cx| Scope::of(cx, &inv))??;
-    let (from, to) = read_pair(
+    let pair = read_pair(
         &core,
         &inv,
         &title(what, &scope),
         &Previews::of(&inv, regexp, &scope),
     )
     .await?;
-    let pair = pair_of(&core, &inv, from, to, regexp)?;
     let run = core.update(|cx| begin_run(cx, &inv, pair, &scope))??;
     perform(&core, &inv, run).await
 }
@@ -1639,8 +1779,7 @@ async fn query(core: AsyncCx, inv: Invocation, regexp: bool) -> CmdResult {
 async fn replace_regexp(core: AsyncCx, inv: Invocation) -> CmdResult {
     let scope = core.update(|cx| Scope::of(cx, &inv))??;
     let title = title("Replace regexp", &scope);
-    let (from, to) = read_pair(&core, &inv, &title, &Previews::of(&inv, true, &scope)).await?;
-    let pair = pair_of(&core, &inv, from, to, true)?;
+    let pair = read_pair(&core, &inv, &title, &Previews::of(&inv, true, &scope)).await?;
     let mut run = core.update(|cx| begin_run(cx, &inv, pair, &scope))??;
     replace_rest(&core, &inv, &mut run).await?;
     let n = run.count;
@@ -1656,23 +1795,31 @@ fn title(what: &str, scope: &Scope) -> String {
     }
 }
 
-fn pair_of(
+fn replacement_base(
     core: &AsyncCx,
     inv: &Invocation,
-    from: String,
-    to: String,
+    from: &str,
     regexp: bool,
-) -> Result<Pair, CmdError> {
+) -> Result<Replacer, CmdError> {
     let (pattern, syntax) = core
-        .read(|r| pattern_of(r.editor(), inv.view, &from, regexp))?
+        .read(|r| pattern_of(r.editor(), inv.view, from, regexp))?
         .ok_or_else(|| CmdError::user(ned_core::view::WINDOW_CLOSED))?;
-    let replacer =
-        Replacer::new(pattern.map_err(CmdError::user)?, &to, regexp, syntax).map_err(CmdError::user)?;
+    Replacer::new(pattern.map_err(CmdError::user)?, "", regexp, syntax).map_err(CmdError::user)
+}
+
+/// Only a valid template can become the next default. Use the same search and
+/// template syntax the replacement prompt previewed, even across a settings reload.
+fn pair_of(core: &AsyncCx, base: &Replacer, from: String, to: String) -> Result<Pair, CmdError> {
+    let replacer = base.with_replacement(&to).map_err(CmdError::user)?;
+    core.update(|cx| {
+        cx.editor().ext.get_or_default::<Defaults>().0 =
+            Some((Arc::from(from.as_str()), Arc::from(to.as_str())));
+    })?;
     Ok(Pair {
+        regexp: matches!(replacer.to, Replacement::Template(_)),
         replacer,
         from,
         to,
-        regexp,
     })
 }
 
@@ -1681,7 +1828,7 @@ async fn read_pair(
     inv: &Invocation,
     title: &str,
     previews: &Previews,
-) -> Result<(String, String), CmdError> {
+) -> Result<Pair, CmdError> {
     let last = core.update(|cx| cx.editor().ext.get_or_default::<Defaults>().0.clone())?;
     let label = match &last {
         Some((from, to)) => format!("{title} (default {from} → {to}): "),
@@ -1689,27 +1836,19 @@ async fn read_pair(
     };
     let answer = ask_text(core, inv, &label, previews.of_pattern()).await?;
     let (from, to) = match (answer.as_str(), &last) {
-        ("", Some((from, to))) => (from.to_string(), to.to_string()),
+        ("", Some((from, to))) => (from.to_string(), Some(to.to_string())),
         ("", None) => return Err(CmdError::user("Nothing to replace")),
-        (from, _) => {
-            let watch = match core.read(|r| pattern_of(r.editor(), inv.view, from, previews.regexp))? {
-                Some((Ok(pattern), syntax)) => previews.of_replacement(pattern, syntax),
-                Some((Err(err), _)) => return Err(CmdError::user(err)),
-                None => return Err(CmdError::user(ned_core::view::WINDOW_CLOSED)),
-            };
-            let to = ask_text(core, inv, &format!("{title} {from} with: "), watch).await?;
-            (answer, to)
+        _ => (answer, None),
+    };
+    let base = replacement_base(core, inv, &from, previews.regexp)?;
+    let to = match to {
+        Some(to) => to,
+        None => {
+            let watch = previews.of_replacement(base.clone());
+            ask_text(core, inv, &format!("{title} {from} with: "), watch).await?
         }
     };
-    remember(core, &from, &to)?;
-    Ok((from, to))
-}
-
-fn remember(core: &AsyncCx, from: &str, to: &str) -> CmdResult {
-    core.update(|cx| {
-        cx.editor().ext.get_or_default::<Defaults>().0 = Some((Arc::from(from), Arc::from(to)));
-    })
-    .map_err(CmdError::from)
+    pair_of(core, &base, from, to)
 }
 
 async fn ask_text(core: &AsyncCx, inv: &Invocation, label: &str, watch: Watcher) -> Result<String, CmdError> {
@@ -1778,16 +1917,10 @@ pub(crate) async fn from_isearch(
         in_region: ended.bound.is_some(),
     };
     let previews = Previews::of(inv, regexp, &scope);
-    let watch = previews.of_replacement(pattern.clone(), syntax);
+    let base = previews.base(pattern, syntax).map_err(CmdError::user)?;
+    let watch = previews.of_replacement(base.clone());
     let to = ask_text(core, inv, &format!("{title} {from} with: "), watch).await?;
-    remember(core, &from, &to)?;
-    let replacer = Replacer::new(pattern, &to, regexp, syntax).map_err(CmdError::user)?;
-    let pair = Pair {
-        replacer,
-        from,
-        to,
-        regexp,
-    };
+    let pair = pair_of(core, &base, from, to)?;
     let run = core.update(|cx| {
         let range = scope.now(cx, inv)?;
         let start = range.start;
@@ -1835,11 +1968,12 @@ fn query_replace_regexp(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxF
                 _ => None,
             })
             .collect();
-        remember(&core, &from, &to)?;
+        // Visiting files may switch views and local search settings.
+        let base = replacement_base(&core, &inv, &from, true)?;
+        let pair = pair_of(&core, &base, from, to)?;
         if !files.is_empty() {
-            return query_files(&core, &inv, from, to, files).await;
+            return query_files(&core, &inv, pair, files).await;
         }
-        let pair = pair_of(&core, &inv, from, to, true)?;
         let run = core.update(|cx| {
             let scope = Scope::of(cx, &inv)?;
             begin_run(cx, &inv, pair, &scope)
@@ -1869,7 +2003,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "replace.query",
-            "Replace a string, asking at each match. With search.replace_whole_buffer off, search the region or start at point.",
+            "Replace a string, asking at each match. Use the primary selection or, if it is empty, the \
+             first nonempty selection in buffer order. With no selection, start at point. \
+             `search.replace_whole_buffer` overrides both rules.",
             Handler::Async(query_replace),
         )
         .on_text(),
@@ -1877,7 +2013,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "replace.query_regexp",
-            "Replace a regexp’s matches with a template, asking at each match. With search.replace_whole_buffer off, search the region or start at point.",
+            "Replace a regexp’s matches with a template, asking at each match. Use the primary selection \
+             or, if it is empty, the first nonempty selection in buffer order. With no selection, \
+             start at point. `search.replace_whole_buffer` overrides both rules.",
             Handler::Async(query_replace_regexp),
         )
         .on_text(),
@@ -1885,7 +2023,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "replace.regexp",
-            "Replace every match of a regexp with a template in one change. With search.replace_whole_buffer off, search the region or start at point.",
+            "Replace every match of a regexp with a template in one change. Use the primary selection \
+             or, if it is empty, the first nonempty selection in buffer order. With no selection, \
+             start at point. `search.replace_whole_buffer` overrides both rules.",
             Handler::Async(regexp_replace),
         )
         .on_text(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A compilation header stays in the buffer text so saved logs include it.
 //! Keep timing through shutdown until the last output batch arrives.
@@ -88,7 +88,7 @@ pub(crate) fn show(cx: &mut Cx<'_>, b: BufferId, from: usize, state: State) {
         let key = KeyNames::new(ed, b).hint_in(buffer::COMPILATION_MAP, "compile.recompile", &["g"]);
         status.push_str(&format!(": {key} runs it"));
     }
-    buffer::rewrite_header(cx, b, from, &status, face(&faces, state));
+    buffer::rewrite_header(cx, b, from, &status, Some(face(&faces, state)));
 }
 
 fn face(faces: &OutputFaces, state: State) -> FaceId {

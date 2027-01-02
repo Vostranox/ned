@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -54,8 +54,8 @@ impl Destination {
         }
         let mut claims = Vec::new();
         let mut installed = 0;
+        let mut last = initial.stat.clone();
         let mut result: io::Result<()> = async {
-            let mut expected = initial.stat.entry_time;
             for (dest, from) in moves {
                 if dest.linked_file() != first.linked_file() || !ssh::same_host(first.path(), dest.path()) {
                     return Err(io::ErrorKind::InvalidInput.into());
@@ -70,8 +70,8 @@ impl Destination {
                 if move_stat(fs, from).await?.kind == FileKind::Dir {
                     return Err(io::ErrorKind::NotADirectory.into());
                 }
-                let (claim, entry) = old.claim(fs, dest.path(), expected).await?;
-                expected = entry.entry_time;
+                let (claim, entry) = old.claim(fs, dest.path(), last.entry_time).await?;
+                last = entry;
                 claims.push(claim);
             }
             for (dest, from) in moves {
@@ -81,6 +81,19 @@ impl Destination {
             Ok(())
         }
         .await;
+        // Check the old names together. Restoring or removing the first hard
+        // link would change the status time on all the others.
+        let mut cleanup = installed;
+        for claim in &claims[..installed] {
+            if let Err(left) = initial.check_claim(fs, claim, &last).await {
+                cleanup = 0;
+                result = Err(match result {
+                    Err(err) => super::ops::left_behind(&err, claim, &left),
+                    Ok(()) => io::Error::other(format!("Kept {}: {left}", claim.display())),
+                });
+                break;
+            }
+        }
         if let Err(mut err) = result {
             // Only restore vacant names. An installed file or a concurrent
             // arrival must never be removed to make room for a rollback.
@@ -89,7 +102,7 @@ impl Destination {
             }
             result = Err(err);
         }
-        for claim in &claims[..installed] {
+        for claim in &claims[..cleanup] {
             if let Err(left) = fs.remove_file(claim).await {
                 result = Err(match result {
                     Err(err) => super::ops::left_behind(&err, claim, &left),
@@ -265,18 +278,34 @@ impl Approved {
         }
     }
 
+    /// An open handle can still write to the old destination while the new one is installed.
+    async fn check_claim(&self, fs: &dyn Vfs, claim: &Path, claimed: &Stat) -> io::Result<()> {
+        let now = move_stat(fs, claim).await?;
+        if now != *claimed
+            || now.entry_time != claimed.entry_time
+            || (self.hash.is_some() && Some(content_hash(fs, claim).await?) != self.hash)
+        {
+            return Err(io::Error::other("destination changed during move"));
+        }
+        Ok(())
+    }
+
+    async fn remove_claim(&self, fs: &dyn Vfs, claim: &Path, claimed: &Stat) -> io::Result<()> {
+        self.check_claim(fs, claim, claimed).await?;
+        if claimed.kind == FileKind::Dir {
+            fs.remove_empty_dir(claim).await
+        } else {
+            fs.remove_file(claim).await
+        }
+    }
+
     pub(super) async fn replace(&self, fs: &dyn Vfs, from: &Path, to: &Path) -> io::Result<()> {
-        let (claim, _) = self.claim(fs, to, self.stat.entry_time).await?;
+        let (claim, claimed) = self.claim(fs, to, self.stat.entry_time).await?;
         if let Err(err) = fs.move_new(from, to).await {
             return Err(restore_move(fs, &claim, to, err).await);
         }
         // The new file is in place. A leftover of the old one must not fail the move.
-        let removed = if self.stat.kind == FileKind::Dir {
-            fs.remove_empty_dir(&claim).await
-        } else {
-            fs.remove_file(&claim).await
-        };
-        if let Err(err) = removed {
+        if let Err(err) = self.remove_claim(fs, &claim, &claimed).await {
             tracing::warn!(target: "ned_platform", "could not remove the replaced {}: {err}", claim.display());
         }
         Ok(())
@@ -289,6 +318,53 @@ mod tests {
 
     use super::*;
     use crate::test_tools::Scratch;
+
+    #[tokio::test]
+    async fn replacing_both_names_of_a_linked_file_cleans_up_both_claims() {
+        let vfs = super::super::LocalVfs::new(ned_base::CpuPool::new(ned_base::PoolConfig {
+            cpu_permits: 1,
+            io_workers: 1,
+        }));
+        let dir = Scratch::new("transfer-linked").unwrap();
+        let [a, b, x, y] = ["a", "b", "x", "y"].map(|name| dir.join(name));
+        fs::write(&a, "old").unwrap();
+        fs::hard_link(&a, &b).unwrap();
+        fs::write(&x, "first").unwrap();
+        fs::write(&y, "second").unwrap();
+        let first = Destination::inspect(&vfs, a.clone()).await.unwrap();
+        let second = Destination::inspect(&vfs, b.clone()).await.unwrap();
+        Destination::publish_replacements(&vfs, &[(&first, x), (&second, y)])
+            .await
+            .unwrap();
+        assert_eq!(fs::read(a).unwrap(), b"first");
+        assert_eq!(fs::read(b).unwrap(), b"second");
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2);
+    }
+
+    #[tokio::test]
+    async fn cleanup_keeps_a_replaced_file_edited_through_an_open_handle() {
+        use std::io::Write as _;
+        let vfs = super::super::LocalVfs::new(ned_base::CpuPool::new(ned_base::PoolConfig {
+            cpu_permits: 1,
+            io_workers: 1,
+        }));
+        let dir = Scratch::new("transfer-edited").unwrap();
+        let to = dir.join("target");
+        fs::write(&to, b"old").unwrap();
+        let mut writer = fs::OpenOptions::new().append(true).open(&to).unwrap();
+        let old = Destination::inspect(&vfs, to.clone())
+            .await
+            .unwrap()
+            .existing
+            .unwrap();
+        let (claim, claimed) = old.claim(&vfs, &to, old.stat.entry_time).await.unwrap();
+        fs::write(&to, b"new").unwrap();
+        writer.write_all(b" and edited").unwrap();
+        drop(writer);
+        old.remove_claim(&vfs, &claim, &claimed).await.unwrap_err();
+        assert_eq!(fs::read(claim).unwrap(), b"old and edited");
+        assert_eq!(fs::read(to).unwrap(), b"new");
+    }
 
     #[tokio::test]
     async fn neither_copy_nor_move_replaces_a_late_arrival_or_a_changed_entry() {

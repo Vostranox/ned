@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! List buffers can override their major mode's behaviour. Derived modes inherit the nearest
 //! parent's behaviour by default.
@@ -135,12 +135,12 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         TARGET_FACE,
         FaceSpec {
             inherit: region.map_or_else(smallvec::SmallVec::new, |r| smallvec![r]),
-            ..palette_face(None, Some("bg2"))
+            ..palette_face(None, Some("bg-highlight"))
         },
     );
     reg.face(ARROW_FACE, palette_face(Some("yellow"), None));
     if reg.editor().reg.faces.id(mouse::HOVER_FACE).is_none() {
-        reg.face(mouse::HOVER_FACE, palette_face(None, Some("bg2")));
+        reg.face(mouse::HOVER_FACE, palette_face(None, Some("bg-highlight")));
     }
     reg.face(REJECTED_FACE, palette_face(Some("red"), Some("bg-red")));
     files::install(reg)?;

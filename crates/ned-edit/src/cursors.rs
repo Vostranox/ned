@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The `multiple-cursors` place is active only while the view has more than one cursor.
 //! Multiple cursors share a view's selection set. Keep the starting goal column across
@@ -25,7 +25,7 @@ use ned_core::option::{TAB_WIDTH, opt};
 use ned_core::prompt::{Asker, ask};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::select::rect::{self, Rect};
-use ned_core::select::{confirm_many, goal, ops, run_each};
+use ned_core::select::{confirm_many, goal, ops};
 use ned_core::syntax::barrier::await_fresh;
 use ned_core::syntax::state::{indent_spec, with_syntax};
 use ned_core::value::{Callback, Value};
@@ -40,6 +40,7 @@ use ned_text::{
 };
 
 use crate::insert::{check_padding, edit_error};
+use crate::mark;
 use crate::motion::{BEGINNING, END, TextSyntax, next_cluster, per_selection, prev_cluster};
 use crate::words::{Edge, Kind, WordScan};
 
@@ -53,18 +54,32 @@ pub(crate) fn count(ed: &Editor, view: ViewId) -> usize {
     ed.views.get(view).map_or(0, |v| v.sels.len())
 }
 
-fn primary_region(sels: &SelectionSet) -> Option<Range<Pos>> {
-    ops::active_region(sels, sels.primary())
+/// Use the direction of the selection that supplied the search text.
+fn match_region(sels: &SelectionSet) -> Option<(Range<Pos>, bool)> {
+    if !sels.region.is_active() {
+        return None;
+    }
+    let (i, range) = ops::nonempty_region(sels)?;
+    let forward = sels.get(i)?.head == range.end;
+    Some((range, forward))
 }
 
-/// Unless `collapse` is set, dismiss the primary region before removing extra cursors.
+/// Touching selections with the same head would merge into one replacement.
+/// Keep the original direction when possible, otherwise use the free endpoint.
+fn match_direction(selected: &[Selection], found: &Range<Pos>, forward: bool) -> Option<bool> {
+    [forward, !forward].into_iter().find(|&direction| {
+        let head = if direction { found.end } else { found.start };
+        selected.binary_search_by_key(&head, |s| s.head).is_err()
+    })
+}
+
+/// Unless `collapse` is set, dismiss selections before removing extra cursors.
 pub(crate) fn quit_step(ed: &mut Editor, view: ViewId, collapse: bool) {
     let Some(b) = ed.views.get(view).map(|v| v.buffer) else {
         return;
     };
     ed.flush(b);
-    let region = primary_region(&ed.views[view].sels).is_some();
-    if collapse || !region {
+    if collapse || !mark::has_active_region(ed, view) {
         ops::keep_primary(&mut ed.views[view].sels);
     } else {
         ops::deactivate(ed, view);
@@ -171,7 +186,7 @@ fn furthest(sels: &SelectionSet, forward: bool) -> Option<usize> {
     }
 }
 
-/// Search beyond the furthest cursor, but orient the new region like the primary one.
+/// Search beyond the furthest cursor, keeping the direction of the selected text.
 struct MatchPlan {
     stamp: (u64, u64),
     text: Text,
@@ -201,7 +216,6 @@ fn plan_match(
         s.range()
             .map_or(s.head, |r| if forward { r.end } else { r.start })
     });
-    let primary = *sels.primary();
     Ok(Some(MatchPlan {
         stamp: (sels.generation(), sels.version()),
         needles: region_strings(&text, sels),
@@ -209,7 +223,7 @@ fn plan_match(
         version,
         from,
         skipped: far.filter(|_| skip),
-        forward_region: primary.mark.is_none_or(|m| m <= primary.head),
+        forward_region: match_region(sels).is_none_or(|(_, forward)| forward),
     }))
 }
 
@@ -245,7 +259,9 @@ async fn mark_match(core: &AsyncCx, inv: &Invocation, forward: bool, skip: bool)
         if let Some(i) = skipped {
             v.sels.remove(i);
         }
-        v.sels.add(region_selection(&found, forward_region));
+        // This match is beyond the outermost selection, so its far end is free.
+        let direction = match_direction(v.sels.as_slice(), &found, forward_region).unwrap_or(forward);
+        v.sels.add(region_selection(&found, direction));
         Ok(())
     })?
 }
@@ -406,9 +422,7 @@ async fn mark_like_this(core: AsyncCx, inv: Invocation, forward: bool, skip: boo
     let by_region = core.update(|cx| {
         let ed = cx.editor();
         ed.flush(inv.buffer);
-        ed.views
-            .get(inv.view)
-            .is_some_and(|v| primary_region(&v.sels).is_some())
+        mark::has_active_region(ed, inv.view)
     })?;
     if by_region {
         mark_match(&core, &inv, forward, n == 0).await
@@ -434,10 +448,12 @@ fn next_match(
     syntax: &TextSyntax,
     whole_word: bool,
     own: Range<Pos>,
-    selected: &[Range<Pos>],
+    sels: &SelectionSet,
     cancel: &CancelToken,
-) -> Result<Option<Range<Pos>>, CmdError> {
+) -> Result<Option<(Range<Pos>, bool)>, CmdError> {
     let text = &syntax.text;
+    let selected = sels.as_slice();
+    let forward = match_region(sels).is_none_or(|(_, forward)| forward);
     let scan = WordScan::new(syntax, Kind::Symbol);
     let needle = text.slice(own.clone()).to_string();
     let finder = Searcher::new(&Pattern::literal(&needle, CaseMode::Exact)).map_err(search_error)?;
@@ -459,11 +475,19 @@ fn next_match(
                 from = range.end;
                 continue;
             }
-            let i = selected.partition_point(|other| other.end <= range.start);
-            match selected.get(i) {
-                Some(other) if other.start < range.end => from = other.end,
-                _ => return Ok(Some(range)),
+            // Keep bare cursors even when a match ends at one.
+            let i = selected.partition_point(|s| s.range().map_or(s.head, |r| r.end) <= range.start);
+            if let Some(s) = selected.get(i) {
+                let other = s.range().unwrap_or(s.head..s.head);
+                if other.start < range.end || (other.is_empty() && s.head == range.end) {
+                    from = other.end;
+                    continue;
+                }
             }
+            if let Some(direction) = match_direction(selected, &range, forward) {
+                return Ok(Some((range, direction)));
+            }
+            from = range.end;
         }
     }
     Ok(None)
@@ -481,7 +505,7 @@ fn add_next_match(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'st
             let series = ed.ext.get::<MatchSeries>().filter(|run| run.stamp == stamp);
             let last = series
                 .map(|run| run.last.clone())
-                .or_else(|| primary_region(sels));
+                .or_else(|| mark::active_range(sels));
             let word = series.is_some_and(|run| run.whole_word);
             Some((syntax, version, sels.clone(), stamp, last, word))
         })?;
@@ -498,11 +522,10 @@ fn add_next_match(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'st
             .cpu
             .run(Prio::Interactive, inv.cancel.clone(), move |cancel| {
                 if let Some(own) = last {
-                    let selected: Vec<_> = sels.as_slice().iter().filter_map(Selection::range).collect();
-                    let Some(range) = next_match(&syntax, word, own, &selected, cancel)? else {
+                    let Some((range, forward)) = next_match(&syntax, word, own, &sels, cancel)? else {
                         return Ok::<_, CmdError>(None);
                     };
-                    sels.add(region_selection(&range, true));
+                    sels.add(region_selection(&range, forward));
                     Ok(Some((sels.snapshot(), range, word)))
                 } else {
                     sels.update(|_, sel| {
@@ -510,7 +533,7 @@ fn add_next_match(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'st
                             .map_or(Selection::at(sel.head), |r| region_selection(&r, true));
                     });
                     sels.set_region(RegionState::Temporary);
-                    Ok(primary_region(&sels).map(|range| (sels.snapshot(), range, true)))
+                    Ok(mark::active_range(&sels).map(|range| (sels.snapshot(), range, true)))
                 }
             });
         let result = activity.wait(&inv, work).await?;
@@ -651,7 +674,6 @@ struct DwimRun {
 
 struct MarkAllQuery {
     syntax: TextSyntax,
-    version: Version,
     own: Range<Pos>,
     symbols: bool,
     forward: bool,
@@ -662,28 +684,24 @@ struct MarkAllQuery {
 }
 
 /// Repeats must still match whole symbols if the first search started from a symbol.
-fn query_mark_all(ed: &mut Editor, inv: &Invocation, whole: bool) -> Result<MarkAllQuery, CmdError> {
-    ed.flush(inv.buffer);
+fn query_mark_all(
+    ed: &mut Editor,
+    inv: &Invocation,
+    whole: bool,
+    version: Version,
+) -> Result<MarkAllQuery, CmdError> {
     let syntax = TextSyntax::of(ed, inv.buffer).ok_or_else(|| CmdError::user("No buffer"))?;
-    let version = ed
-        .buffers
-        .get(inv.buffer)
-        .map(|b| b.version())
-        .unwrap_or_default();
     let sels = &ed
         .views
         .get(inv.view)
         .ok_or_else(|| CmdError::user("No window"))?
         .sels;
-    let primary = *sels.primary();
-    let region = primary_region(sels);
+    let region = match_region(sels);
     if whole {
-        let own = region.ok_or_else(|| CmdError::user("Mark a region to match first."))?;
-        let forward = primary.mark.is_none_or(|m| m <= primary.head);
+        let (own, forward) = region.ok_or_else(|| CmdError::user("Mark a region to match first."))?;
         let scopes = vec![Scope::buffer(&syntax.text)];
         return Ok(MarkAllQuery {
             syntax,
-            version,
             own,
             symbols: false,
             forward,
@@ -697,15 +715,16 @@ fn query_mark_all(ed: &mut Editor, inv: &Invocation, whole: bool) -> Result<Mark
     let symbols = started_from_symbol || (repeated && run.symbols);
     let after = repeated.then_some((run.level, run.count));
     run.symbols = symbols;
-    let own = match region {
-        Some(r) => r,
-        None => symbol_at(&syntax, primary.head).ok_or_else(|| CmdError::user("No symbol at point"))?,
+    let (own, forward) = match region {
+        Some(selected) => selected,
+        None => (
+            symbol_at(&syntax, sels.primary().head).ok_or_else(|| CmdError::user("No symbol at point"))?,
+            true,
+        ),
     };
-    let forward = started_from_symbol || primary.mark.is_none_or(|m| m <= primary.head);
     let scopes = scopes_around(ed, inv, own.start);
     Ok(MarkAllQuery {
         syntax,
-        version,
         own,
         symbols,
         forward,
@@ -818,25 +837,35 @@ fn plan_mark_all(query: &MarkAllQuery, cancel: &CancelToken) -> Result<MarkAll, 
     let needle = syntax.text.slice(query.own.clone()).to_string();
     let scopes = &query.scopes;
     let buffer = scopes.len().saturating_sub(1);
-    // Reuse matches from the widest inner scope. Defer searching the whole buffer.
-    let near = match buffer.checked_sub(1) {
-        Some(widest) => occurrences(
+    // Anchor the non-overlapping search at the user's selection. A scan from
+    // the left alone can straddle both ends of the middle "aa" in "aaaa".
+    let search = |scope: &Scope| {
+        let range = &scope.range;
+        let start = query.own.start;
+        occurrences(
             syntax,
             &needle,
-            [scopes[widest].range.clone()],
+            [range.start..start, start..range.end],
             query.symbols,
             cancel,
-        )?,
+        )
+    };
+    // Reuse matches from the widest inner scope. Defer searching the whole buffer.
+    let near = match buffer.checked_sub(1) {
+        Some(widest) => search(&scopes[widest])?,
         None => Vec::new(),
     };
     let mut everywhere: Option<Vec<Range<Pos>>> = None;
     let mut pick = |from: usize, more_than: usize| -> Result<Option<Picked>, CmdError> {
         for (level, scope) in scopes.iter().enumerate().skip(from) {
+            if scope.range.start > query.own.start || scope.range.end < query.own.end {
+                continue;
+            }
             let found = if level == buffer {
                 match &everywhere {
                     Some(all) => all.clone(),
                     None => {
-                        let all = occurrences(syntax, &needle, [scope.range.clone()], query.symbols, cancel)?;
+                        let all = search(scope)?;
                         everywhere = Some(all.clone());
                         all
                     }
@@ -986,19 +1015,16 @@ fn width_of(text: &Text, l: u32, tab: u32) -> u32 {
 
 fn mark_all_dwim(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'static, CmdResult> {
     Box::pin(async move {
-        let many_lines = core.update(|cx| {
+        // The command's scope belongs to the selection that opened the
+        // prompt or requested a fresh syntax tree.
+        let (many_lines, version, stamp) = core.update(|cx| {
             let ed = cx.editor();
-            ed.flush(inv.buffer);
-            let text = ed
-                .buffers
-                .get(inv.buffer)
-                .map(|b| b.text().clone())
-                .unwrap_or_default();
-            let v = ed.views.get(inv.view);
-            let one = v.is_some_and(|v| v.sels.len() == 1);
-            let region = v.and_then(|v| primary_region(&v.sels));
-            one && region.is_some_and(|r| text.line_of(r.start) != text.line_of(r.end))
-        })?;
+            let (text, version) = buffer_text(ed, &inv).ok_or_else(changed)?;
+            let sels = &ed.views[inv.view].sels;
+            let many_lines = sels.len() == 1
+                && mark::active_range(sels).is_some_and(|r| text.line_of(r.start) != text.line_of(r.end));
+            Ok::<_, CmdError>((many_lines, version, (sels.generation(), sels.version())))
+        })??;
         if many_lines && inv.prefix.is_given() {
             let short = if inv.prefix.numeric() < 0 {
                 ShortLines::Ignore
@@ -1008,21 +1034,20 @@ fn mark_all_dwim(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<
             return edit_lines_command(&core, &inv, short).await;
         }
         if many_lines {
-            return mark_all_in_region(&core, &inv).await;
+            return mark_all_in_region(&core, &inv, version, stamp).await;
         }
         let whole = inv.prefix.is_given();
         // The function around point is the fresh tree's (the syntax table's scopes need none).
         if !whole {
             await_fresh(&core, inv.buffer).await?;
         }
-        let (query, stamp) = core.update(|cx| {
+        let query = core.update(|cx| {
             let ed = cx.editor();
-            crate::stale::check_view(ed, &inv)?;
-            let query = query_mark_all(ed, &inv, whole)?;
-            let sels = &ed.views[inv.view].sels;
-            Ok::<_, CmdError>((query, (sels.generation(), sels.version())))
+            if !same_selection(ed, &inv, version, stamp) {
+                return Err(changed());
+            }
+            query_mark_all(ed, &inv, whole, version)
         })??;
-        let version = query.version;
         let plan = core
             .services()
             .cpu
@@ -1116,7 +1141,7 @@ fn insert_numbers(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult 
     } else {
         0
     };
-    run_each(cx, inv, |s| {
+    crate::insert::at_points(cx, inv, |s| {
         let n = first.saturating_add(i64::try_from(s.index()).unwrap_or(i64::MAX));
         s.insert(&n.to_string()).map_err(edit_error)
     })
@@ -1249,7 +1274,12 @@ async fn edit_lines_command(core: &AsyncCx, inv: &Invocation, short: ShortLines)
     })?
 }
 
-async fn mark_all_in_region(core: &AsyncCx, inv: &Invocation) -> CmdResult {
+async fn mark_all_in_region(
+    core: &AsyncCx,
+    inv: &Invocation,
+    version: Version,
+    stamp: (u64, u64),
+) -> CmdResult {
     let spec = ArgSpec::Text {
         prompt: Arc::from("Mark all in region: "),
         history: None,
@@ -1262,20 +1292,16 @@ async fn mark_all_in_region(core: &AsyncCx, inv: &Invocation) -> CmdResult {
         core.update(|cx| cx.editor().message("Mark aborted"))?;
         return Ok(());
     }
-    let (syntax, region, block, version, stamp) = core.update(|cx| {
+    let (syntax, region, block) = core.update(|cx| {
         let ed = cx.editor();
+        if !same_selection(ed, inv, version, stamp) {
+            return Err(changed());
+        }
         let block = ops::selected_block(ed, inv)?;
         let syntax = TextSyntax::of(ed, inv.buffer).ok_or_else(changed)?;
         let sels = &ed.views[inv.view].sels;
         let region = sels.primary().range().ok_or_else(changed)?;
-        let version = ed.buffers.get(inv.buffer).ok_or_else(changed)?.version();
-        Ok::<_, CmdError>((
-            syntax,
-            region,
-            block,
-            version,
-            (sels.generation(), sels.version()),
-        ))
+        Ok((syntax, region, block))
     })??;
     let sought = Arc::clone(&needle);
     let matches = core
@@ -1341,24 +1367,22 @@ impl StartLines {
 /// An active mark suffices even for an empty region.
 fn line_starts(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'static, CmdResult> {
     Box::pin(async move {
-        let (count, version) = core.update(|cx| {
+        let (text, lines, version, stamp) = core.update(|cx| {
             let ed = cx.editor();
             let (text, version) = buffer_text(ed, &inv).ok_or_else(|| CmdError::user("No buffer"))?;
-            let lines = StartLines::of(&text, &ed.views[inv.view].sels)
-                .ok_or_else(|| CmdError::user("Mark a set of lines first"))?;
-            Ok::<_, CmdError>((lines.count(), version))
+            let sels = &ed.views[inv.view].sels;
+            let lines =
+                StartLines::of(&text, sels).ok_or_else(|| CmdError::user("Mark a set of lines first"))?;
+            Ok::<_, CmdError>((text, lines, version, (sels.generation(), sels.version())))
         })??;
-        if !confirm_many(&core, &inv, count + 1).await? {
+        if !confirm_many(&core, &inv, lines.count() + 1).await? {
             return Err(CmdError::Quit);
         }
         core.update(|cx| {
             let ed = cx.editor();
-            if !unchanged(ed, &inv, version) {
+            if !same_selection(ed, &inv, version, stamp) {
                 return Err(changed());
             }
-            let (text, _) = buffer_text(ed, &inv).ok_or_else(|| CmdError::user("No buffer"))?;
-            let lines = StartLines::of(&text, &ed.views[inv.view].sels)
-                .ok_or_else(|| CmdError::user("Mark a set of lines first"))?;
             let primary = *ed.views[inv.view].sels.primary();
             ops::deactivate(ed, inv.view);
             let sels = &mut ed.views[inv.view].sels;

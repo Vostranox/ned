@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Follow gcc errors across two files, then interrupt a build and start another.
 -- An empty rebuild must keep the search in the compilation buffer.
@@ -121,6 +121,14 @@ t.type "sh gcc main.c util.c -Wall -Wextra"
 press "RET"
 wait_for(footer, "the compilation's end")
 t.eq(selected(), "compile", "the compilation popup is selected")
+
+local original = t.buffer("compile")
+press "C-/ g"
+press "C-a"
+t.type "   "
+press "RET"
+t.expect_echo "No compile command given"
+t.eq(t.buffer("compile"), original, "a blank recompile keeps the previous output")
 
 press ","
 t.eq(at("main.c"), "7:12", "the error")

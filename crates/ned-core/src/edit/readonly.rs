@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Even `WRITABLE` must respect `LOADING`. An edit during mode setup can interrupt a streaming load.
 
@@ -78,6 +78,9 @@ fn check_range(
     let buffer = ed.buffers.get(b).ok_or(EditError::NoBuffer)?;
     if buffer.flags.contains(BufferFlags::LOADING) {
         return Err(EditError::ReadOnly(Arc::from(loading_message(buffer.name()))));
+    }
+    if buffer.is_decrypted() {
+        return Err(EditError::ReadOnly(Arc::from("Decrypted buffers are read-only")));
     }
     if caps.contains(Caps::WRITABLE) {
         return Ok(());

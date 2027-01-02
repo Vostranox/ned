@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Shared candidate rows. Measure layout in cells and map highlights from
 //! source bytes to display bytes after clipping and rearranging text.
@@ -1627,7 +1627,7 @@ pub(crate) fn install_faces(reg: &mut Registrar<'_>) {
     };
     reg.face(PREVIEW_MATCH_FACE, matches);
     let prompt = FaceSpec {
-        fg: Some(ColorRef::Palette("fg0".into())),
+        fg: Some(ColorRef::Palette("fg".into())),
         ..FaceSpec::default()
     };
     reg.face(PICKER_PROMPT_FACE, prompt);

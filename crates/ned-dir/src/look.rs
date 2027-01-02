@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Listing decorations leave the mark column and other text intact for editing and copying.
 //! Tree rows follow the proportions of Zed's project panel.
@@ -565,11 +565,11 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         )
     };
     let marks = [
-        tint_bar(reg, "marked", "niagara0", "niagara2"),
+        tint_bar(reg, "marked", "bg-accent", "accent"),
         tint_bar(reg, "flagged", "bg-red-muted", "red"),
-        tint_bar(reg, "mark-1", "bg-mark-1", "wisteria"),
+        tint_bar(reg, "mark-1", "bg-mark-1", "magenta"),
         tint_bar(reg, "mark-2", "bg-mark-2", "green"),
-        tint_bar(reg, "mark-3", "bg-mark-3", "quartz1"),
+        tint_bar(reg, "mark-3", "bg-mark-3", "cyan"),
     ];
     let current = |reg: &mut Registrar<'_>, name: &str, colour: &str| {
         reg.face(
@@ -584,7 +584,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let faces = Faces {
         side,
         icon: reg.face("dir-icon", fg("fg-muted")),
-        dimmed: reg.face("dir-dimmed", fg("quartz0")),
+        dimmed: reg.face("dir-dimmed", fg("fg-dim")),
         muted: reg.face("dir-muted", fg("fg-muted")),
         header_line: reg.face("dir-header-line", FaceSpec::default()),
         header,

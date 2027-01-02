@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A single name edit can swap files while preserving their marks and updating permissions and links.
 
@@ -13,6 +13,12 @@ t.file("tree/c", "C\n")
 t.file("tree/d", "D\n")
 t.file("tree/gone", "G\n")
 t.file("tree/moved", "M\n")
+local windows = t.lua [[ return ned.os ]] == "windows"
+local long_a, long_b = ("a"):rep(250), ("山"):rep(83)
+if not windows then
+  t.file("tree/" .. long_a, "long A")
+  t.file("tree/" .. long_b, "long B")
+end
 
 local function text()
   return t.lua [[ local b = ned.view.current().buffer return b:text(0, b:len()) ]]
@@ -42,6 +48,10 @@ t.keys "M-a"
 t.lua [[
   local b = ned.view.current().buffer
   local renames = { a = "b", b = "a", c = "d", d = "e", gone = "", moved = "new/dir/moved" }
+  if ned.os ~= "windows" then
+    local a, b = ("a"):rep(250), ("山"):rep(83)
+    renames[a], renames[b] = b, a
+  end
   local text = b:text(0, b:len())
   local edits = {}
   for name, new in pairs(renames) do
@@ -62,6 +72,10 @@ local function read(name)
 end
 t.eq(read "a", "B\n", "a holds b's content")
 t.eq(read "b", "A\n", "b holds a's content")
+if not windows then
+  t.eq(read(long_a), "long B", "a swap does not need extra room in either name")
+  t.eq(read(long_b), "long A")
+end
 t.eq(read "c", nil, "c moved away")
 t.eq(read "d", "C\n", "c is d now")
 t.eq(read "e", "D\n", "d is e now")
@@ -82,7 +96,6 @@ local head = t.lua [[
 ]]
 t.eq(head, "e", "point stayed on its file, d renamed to e")
 
-local windows = t.lua [[ return ned.os ]] == "windows"
 t.symlink("b", dir .. "/link")
 t.keys "g"
 t.keys "M-a"

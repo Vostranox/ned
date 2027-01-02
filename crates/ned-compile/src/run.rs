@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Run shell commands in compilation buffers. Wait for the last output batch before
 //! reporting the outcome and firing `compile.finished`.
@@ -23,12 +23,13 @@ use ned_core::event::kinds::EventKind;
 use ned_core::files::wsl::learn_default;
 use ned_core::keymap::describe::KeyNames;
 use ned_core::option::{Opt, OptScope, OptValue, store};
+use ned_core::project::ProjectRoot;
 use ned_core::project::ask::{self, Use};
 use ned_core::project::config;
-use ned_core::project::root::cached_root;
+use ned_core::project::root::{cached_root, find_root};
 use ned_core::prompt::choice;
 use ned_core::prompt::{self, Asker, KeyAnswer};
-use ned_core::redisplay::modeline::{WorkNotice, WorkerActivity};
+use ned_core::redisplay::modeline::{RunningActivity, WorkNotice, WorkerActivity};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::shell::{self, env_entry, output};
 use ned_core::value::{Callback, Handle, Value};
@@ -507,6 +508,41 @@ pub(crate) fn start_in(
 
 const PIPE_ENV: [(&str, &str); 2] = [("PYTHONIOENCODING", "utf-8"), ("PYTHONUNBUFFERED", "1")];
 
+/// A marker walk alone does not read the project's files.
+pub(crate) fn ready_project(ed: &Editor, dir: &Path) -> Option<Option<ProjectRoot>> {
+    cached_root(ed, dir).filter(|root| root.as_ref().is_none_or(|root| settings_ready(ed, root)))
+}
+
+fn settings_ready(ed: &Editor, root: &ProjectRoot) -> bool {
+    config::files(ed, &root.dir).is_some() || config::policy(ed) == config::Policy::Off
+}
+
+/// A detached Lua start has no invocation to interrupt while it waits for the project.
+pub(crate) async fn launch_project(core: &AsyncCx, dir: &Path) -> Result<Option<ProjectRoot>, CmdError> {
+    let quit = core.invocation().map_or_else(
+        || CancelToken::quit_scoped(&core.services().interrupt.quit),
+        |inv| inv.cancel,
+    );
+    let _activity = RunningActivity::begin_for(
+        core,
+        "project.root",
+        format!("Finding project for {}", ned_platform::path::shown(dir)),
+        Some(&quit),
+    )?;
+    let mut project = match core.read(|r| cached_root(r.editor(), dir))? {
+        Some(root) => root,
+        None => ned_core::command::cancellable(&quit, find_root(core, dir)).await??,
+    };
+    if let Some(root) = &mut project
+        && !core.read(|r| settings_ready(r.editor(), root))?
+    {
+        let files = ned_core::command::cancellable(&quit, config::load(core, root)).await??;
+        root.name = core.read(|r| config::name(r.editor(), &files))?;
+    }
+    quit.check()?;
+    Ok(project)
+}
+
 /// The shell, profile and environment belong to the directory where the shell starts.
 /// A leading `cd` changes only where to look for files named in the output.
 #[derive(Default)]
@@ -553,7 +589,7 @@ impl Settings {
         }
         extra_env.extend(config::environment(ed, &request.dir));
         extra_env.extend(
-            environment_entries(ed, &request.dir)
+            setting(ed, ENVIRONMENT, &project_scope(ed, &request.dir))
                 .iter()
                 .filter_map(|s| env_entry(s)),
         );
@@ -586,12 +622,30 @@ impl Settings {
     }
 }
 
-/// Apply `compile.environment` after the project's `[env]` in both launchers.
-pub(crate) fn environment_entries(ed: &Editor, dir: &Path) -> Vec<Arc<str>> {
-    let scope = cached_root(ed, dir)
+fn project_scope(ed: &Editor, dir: &Path) -> OptScope {
+    cached_root(ed, dir)
         .flatten()
-        .map_or(OptScope::Global, |root| OptScope::Project(root.dir));
-    setting(ed, ENVIRONMENT, &scope)
+        .map_or(OptScope::Global, |root| OptScope::Project(root.dir))
+}
+
+/// `terminal.run` takes an explicit argv and applies its own project environment first.
+pub(crate) fn terminal_options(
+    ed: &Editor,
+    env: &EnvPolicy,
+    dir: &Path,
+    command: &str,
+) -> (Vec<OsString>, Vec<Arc<str>>) {
+    let scope = project_scope(ed, dir);
+    let (program, args) = shell::command_line_with(
+        env,
+        &setting(ed, shell::PROGRAM, &scope),
+        &setting(ed, shell::COMMAND_ARGS, &scope),
+        command,
+    );
+    (
+        std::iter::once(program).chain(args).collect(),
+        setting(ed, ENVIRONMENT, &scope),
+    )
 }
 
 pub(crate) async fn output_dir(

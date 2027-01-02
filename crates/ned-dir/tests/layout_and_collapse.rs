@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 #![allow(
@@ -355,10 +355,11 @@ mod dirvish {
     fn a_full_cache_keeps_its_previews_and_the_shown_ones_only() {
         let dir = TestDir::new("evict");
         let names: Vec<String> = (0..preview::CACHED + 4).map(|i| format!("f{i:02}.rs")).collect();
+        // Keep the parent pane's name independent of TMPDIR, which can also start with "f".
         for name in &names {
-            dir.file(name, "fn main() {}\n");
+            dir.file(&format!("files/{name}"), "fn main() {}\n");
         }
-        let (mut h, buf) = listing(&dir.0);
+        let (mut h, buf) = listing(&dir.path("files"));
         goto(&mut h, buf, &names[0]);
         h.keys("r").settle();
         for name in &names[1..] {

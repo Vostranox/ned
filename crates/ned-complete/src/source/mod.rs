@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Sources stream candidates into a bounded sink. The session sends their text to the
 //! matcher and keeps the remaining data by item id.
@@ -76,6 +76,8 @@ pub struct Candidate {
     pub group: Option<Arc<str>>,
     /// Preview, export and navigation share this target.
     pub target: Option<Target>,
+    /// Native grep shares the searched file's disk baseline across its rows for editable exports.
+    pub grep_stat: Option<Arc<ned_platform::fs::Stat>>,
     /// The outline that supplied a symbol's position, for checking the jump on acceptance.
     pub symbol: Option<crate::pickers::symbols::SymbolPick>,
     pub narrow: Option<char>,
@@ -112,6 +114,7 @@ impl Candidate {
             menu: None,
             group: None,
             target: None,
+            grep_stat: None,
             symbol: None,
             narrow: None,
             alias: false,

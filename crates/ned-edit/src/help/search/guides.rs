@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::sync::LazyLock;
 
@@ -106,11 +106,24 @@ pub(crate) fn snippet_name(snippet: &Snippet) -> &str {
     comment.unwrap_or_else(|| first.trim())
 }
 
-/// If snippet titles collide, the first guide in page order wins.
+/// Search results identify a bundled example by its title.
 pub(crate) fn snippet_named(name: &str) -> Option<&'static Snippet> {
     library().snippets.all().iter().find(|s| snippet_name(s) == name)
 }
 
 pub(crate) fn snippet_line(snippet: &Snippet) -> usize {
     guide::page_named(&snippet.page).map_or(0, |page| guide::shown_line(page, snippet.line.saturating_sub(1)))
+}
+
+#[test]
+fn every_example_title_opens_its_own_snippet() {
+    for example in library().snippets.all() {
+        let title = snippet_name(example);
+        assert!(
+            !title.is_empty() && snippet_named(title).is_some_and(|found| std::ptr::eq(found, example)),
+            "Give {}:{} a unique example title in its first comment ({title:?})",
+            example.page,
+            example.line
+        );
+    }
 }

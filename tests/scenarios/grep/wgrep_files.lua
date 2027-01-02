@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 
 -- Grep edits reuse buffers reached through symlinks and isolate errors to the affected rows.
@@ -163,3 +163,139 @@ t.keys "C-c C-c"
 t.settle()
 t.eq(on_disk(format), "alpha\nfirst tag\ntag\n", "the first duplicate follows the formatter's join")
 t.eq(on_disk(top), "ok UVtop\n", "the other file remains editable")
+
+-- A matching line does not authorize writing another file under the same name.
+for _, name in ipairs { "alias", "replaced" } do
+  local path = name .. ".rs"
+  local old = t.file("old/" .. path, "same\noriginal\n")
+  local new = t.file("new/" .. path, "same\nreplacement\n")
+  local good = t.file(name .. "-good.rs", "safe\n")
+  local shown = name == "alias" and "via/" or "old/"
+  if name == "alias" then t.symlink(root .. "/old", root .. "/via", true) end
+  t.open(top)
+  export(name, { shown .. path .. ":1:same", name .. "-good.rs:1:safe" })
+  before "same"
+  t.type "X"
+  before "safe"
+  t.type "V"
+  if name == "alias" then
+    assert(os.remove(root .. "/via"))
+    t.symlink(root .. "/new", root .. "/via", true)
+  else
+    assert(os.rename(old, old .. ".bak"))
+    assert(os.rename(new, old))
+    new, old = old, old .. ".bak"
+  end
+  t.keys "C-c C-c"
+  t.settle()
+  t.expect_echo "Applied 1 edits, 1 refused"
+  t.expect_messages(path .. " changed since the search")
+  t.eq(on_disk(old), "same\noriginal\n")
+  t.eq(on_disk(new), "same\nreplacement\n")
+  t.eq(on_disk(good), "Vsafe\n")
+end
+
+-- Command output uses the same protections as a picker export.
+t.open(top)
+t.proc.posix_shell()
+local raw = t.file("raw.rs", "same\noriginal\n")
+local next_file = t.file("next.rs", "same\nreplacement\n")
+local safe = t.file("stable.rs", "safe\n")
+-- Walking up from the linked directory reaches elsewhere, not the project root.
+local decoy = t.file("walk.rs", "across\nroot\n")
+local actual = t.file("elsewhere/walk.rs", "across\nother\n")
+t.file("elsewhere/child/marker", "")
+t.symlink(root .. "/elsewhere/child", root .. "/through", true)
+t.open(decoy)
+t.open(top)
+t.lua [[
+  raw_hits = ned.compile.run {
+    command = "echo raw.rs:1:same; echo through/../walk.rs:1:across; echo real/../stable.rs:1:safe",
+    mode = "results", buffer = "raw hits",
+  }
+]]
+t.ok(t.proc.wait_idle(5000))
+t.settle()
+t.lua [[ned.view.current():set_buffer(raw_hits:buffer())]]
+before "across\n"
+t.keys "RET"
+t.settle()
+t.expect_echo_match "does not resolve to the normalized file"
+t.eq(t.lua "return ned.buffer.current().name", "raw hits", "an open file cannot bypass the path check")
+t.keys "M-a"
+t.expect_echo "Editing the list: C-c C-c commits, C-c C-k aborts"
+before "same\n"
+t.type "X"
+before "across\n"
+t.type "Y"
+before "safe\n"
+t.type "V"
+assert(os.rename(next_file, raw))
+t.keys "C-c C-c"
+t.settle()
+t.eq(on_disk(raw), "same\nreplacement\n")
+t.eq(on_disk(decoy), "across\nroot\n")
+t.eq(on_disk(actual), "across\nother\n")
+t.eq(on_disk(safe), "Vsafe\n")
+t.expect_echo "Applied 1 edits, 2 refused"
+t.expect_messages "through/../walk.rs does not resolve to the normalized file"
+
+-- Renumbering local hits must leave unrelated hosts alone.
+if t.ssh_runs("/ssh:testhost:/srv/host.rs") then
+  local ssh = t.file("bin/ssh", [[#!/bin/sh
+echo contacted > "$0.log"
+exit 1
+]])
+  t.proc.script(ssh)
+  t.lua(("ned.opt.env.path_prepend = { %q }"):format(ssh:match("^(.*)/ssh$")))
+  t.open(top)
+  t.file("host.rs", "alpha\n")
+  export("host", { "host.rs:1:alpha", "/ssh:testhost:/srv/host.rs:1:other" })
+  split_alpha()
+  t.eq(t.proc.run("/bin/test", "-e", ssh .. ".log").code, 1, "no connection to another host")
+  t.eq(t.lua [[return ned.list.items(ned.buffer.current()):count()]], 2)
+end
+
+-- Cancelling a save keeps untouched search hits usable.
+local pending = t.file("cancel.rs", "alpha\nlast\n")
+local other = t.file("cancel-other.rs", "unrelated\n")
+local stale = t.file("cancel-stale.rs", "same\nold\n")
+t.open(top)
+t.lua [[
+  ned.on("buffer.pre_save", function(ev)
+    if ev.buffer.name == "cancel.rs" then
+      saving_cancel = true
+      ned.sleep(60000)
+    end
+  end)
+]]
+export("cancel", {
+  "cancel.rs:1:alpha", "cancel.rs:2:last", "cancel-other.rs:1:unrelated", "cancel-stale.rs:1:same",
+})
+before "alpha"
+t.type "first "
+t.keys "C-c C-c"
+for _ = 1, 200 do
+  t.advance(10)
+  if t.lua "return saving_cancel" then break end
+end
+t.ok(t.lua "return saving_cancel", "waiting for the save hook")
+t.interrupt()
+t.settle()
+t.eq(on_disk(pending), "alpha\nlast\n")
+t.expect_text("cancel.rs", "first alpha\nlast\n")
+t.expect_echo "Applied 1 edits, 1 not saved"
+-- A later edit still has to match the file that was searched.
+assert(os.rename(t.file("replacement.rs", "same\nnew\n"), stale))
+t.keys "M-a"
+before "same\n"
+t.type "X"
+t.keys "C-c C-c"
+t.settle()
+t.expect_echo "Applied 0 edits, 1 refused"
+t.expect_messages "cancel%-stale%.rs changed since the search"
+t.eq(on_disk(stale), "same\nnew\n")
+before "unrelated"
+t.keys "RET"
+t.settle()
+t.eq(t.lua "return ned.buffer.current().path", other, t.screen())

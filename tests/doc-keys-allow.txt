@@ -6,6 +6,7 @@
 command list.edit_overwrite | SPC | the key the command reads: SPC toggles an overwrite field, whatever key runs the command
 
 # Keys that are values or syntax, not references to a binding.
+guide extending.md | C-c | the prefix of the user's new binding for the generated wordstats command
 command terminal.line_to_shell | TAB | the byte sent to the shell ("send it a TAB"), not a key of ned
 option case.inflection_forms | C-M-i | the key argument of the `ned.keymap.set` snippet it shows
 option completion.keys | TAB | the option's values are named after these keys (`tab_and_enter`, `tab_only`, `tab_and_go`)

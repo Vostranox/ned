@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 Vostranox
 
 -- On Linux, use a window manager rule (docs/guides/server.md).
-if ned.os == "macos" then
+if ned.os == "macos" or ned.os == "windows" then
   ned.opt.quick_terminal.key = "C-`"
   ned.opt.quick_terminal.name = "quake"
   ned.opt.quick_terminal.position = "top"

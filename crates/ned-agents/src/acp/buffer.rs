@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Only the prompt is editable. The buffer keeps the agent and directory across restarts.
 
@@ -20,8 +20,8 @@ use ned_core::view::side::style;
 use ned_core::{CmdError, Cx, Editor};
 use ned_display::Icon;
 use ned_text::{
-    Anchor, Assoc, ChangeSet, DecorKind, Decoration, Gravity, SelectionSet, SpanKeys, SpanPatch, SpanProps,
-    Sticky,
+    Anchor, ChangeSet, DecorKind, Decoration, Gravity, SelectionSet, SpanKeys, SpanPatch, SpanProps, Sticky,
+    Text,
 };
 
 use super::input;
@@ -258,7 +258,7 @@ pub(super) fn rewrite(cx: &mut Cx<'_>, b: BufferId, start: Pos, changes: &Change
             shifts.push((end, new, moves_line));
         }
     }
-    let edges = selected_edges(ed, b, start, changes);
+    let edges = selected_edges(ed, b, start, changes, old);
     let patch = styles_for(ed);
     let Ok(mut tx) = cx.edit_with(b, Origin::Provider, Caps::WRITABLE | Caps::NO_UNDO) else {
         return false;
@@ -286,19 +286,20 @@ pub(super) fn rewrite(cx: &mut Cx<'_>, b: BufferId, start: Pos, changes: &Change
     {
         ned_core::kill::prefix_changed(buffer, before, end);
     }
-    for (id, index, gap) in edges {
-        let sels = &mut ed.views[id].sels;
-        if let Some(mut sel) = sels.get(index).copied()
-            && let Some(mark) = sel.mark
-            && sel.head.min(mark) == gap.start
-            && gap.end < sel.head.max(mark)
-        {
-            if sel.head < mark {
-                sel.head = gap.end;
+    for edge in edges {
+        let sels = &mut ed.views[edge.view].sels;
+        if let Some(mut sel) = sels.get(edge.index).copied() {
+            let at = if edge.head {
+                Some(&mut sel.head)
             } else {
-                sel.mark = Some(gap.end);
+                sel.mark.as_mut()
+            };
+            if let Some(at) = at
+                && *at == edge.gap.start
+            {
+                *at = edge.gap.end;
+                sels.set(edge.index, sel);
             }
-            sels.set(index, sel);
         }
     }
     for (end, new, moves_line) in shifts {
@@ -307,36 +308,66 @@ pub(super) fn rewrite(cx: &mut Cx<'_>, b: BufferId, start: Pos, changes: &Change
     true
 }
 
-/// Marks normally stay before an insertion. A selection starting exactly after a
-/// rewritten gap must instead stay with the first selected character.
+struct SelectedEdge {
+    view: ned_base::ViewId,
+    index: usize,
+    head: bool,
+    gap: Range<Pos>,
+}
+
 fn selected_edges(
     ed: &Editor,
     b: BufferId,
     start: Pos,
     changes: &ChangeSet,
-) -> Vec<(ned_base::ViewId, usize, Range<Pos>)> {
+    old: &Text,
+) -> Vec<SelectedEdge> {
     let mut edges = Vec::new();
-    for (id, v) in ed
-        .views
-        .iter()
-        .filter(|(_, v)| v.buffer == b && v.sels.region.is_active())
-    {
-        for (i, s) in v.sels.as_slice().iter().enumerate() {
-            let Some(region) = s.range().filter(|r| !r.is_empty()) else {
-                continue;
-            };
-            let Some(p) = region.start.checked_sub(start) else {
-                continue;
-            };
-            if p < changes.len_before() && !changes.replaces(p) {
-                let gap = start + changes.map(p, Assoc::Before)..start + changes.map(p, Assoc::After);
-                if !gap.is_empty() {
-                    edges.push((id, i, gap));
+    for (view, v) in ed.views.iter().filter(|(_, v)| v.buffer == b) {
+        for (index, s) in v.sels.as_slice().iter().enumerate() {
+            let first = s
+                .range()
+                .filter(|r| v.sels.region.is_active() && !r.is_empty())
+                .map(|r| r.start);
+            for (head, at) in [(true, Some(s.head)), (false, s.mark)] {
+                if let Some(at) = at
+                    && let Some(gap) = selected_gap(old, start, changes, at, first == Some(at))
+                {
+                    edges.push(SelectedEdge {
+                        view,
+                        index,
+                        head,
+                        gap,
+                    });
                 }
             }
         }
     }
     edges
+}
+
+/// Keep a selection with its first character when a wrap inserts a margin.
+/// Other positions stay before streamed insertions, but follow a tab when
+/// wrapped code expands it into spaces or a wider window restores it.
+fn selected_gap(old: &Text, start: Pos, changes: &ChangeSet, at: Pos, first: bool) -> Option<Range<Pos>> {
+    let p = at.checked_sub(start)?;
+    if p >= changes.len_before() {
+        return None;
+    }
+    let edits = changes.edits();
+    let i = edits.partition_point(|e| e.at.end < p);
+    let edit = edits.get(i).filter(|e| e.at.end == p && !e.text.is_empty())?;
+    if !first {
+        if edit.at.is_empty() || !edit.text.trim().is_empty() {
+            return None;
+        }
+        let before = old.slice(start + edit.at.start..at).to_cow();
+        if !before.trim().is_empty() || !(before.contains('\t') || edit.text.contains('\t')) {
+            return None;
+        }
+    }
+    let gap = changes.post_range(i);
+    Some(start + gap.start..start + gap.end)
 }
 
 pub(super) fn adjust_windows(ed: &mut Editor, b: BufferId, old_end: u32, new_end: u32, moves_line: bool) {
@@ -359,18 +390,62 @@ pub(crate) fn set_status(cx: &mut Cx<'_>, b: BufferId, status: &str) {
     let Some((end, prompt)) = parts(cx.editor(), b) else {
         return;
     };
-    let old = end..prompt - MARK.len();
+    let mut old = end..prompt - MARK.len();
     let text = if status.is_empty() {
         String::new()
     } else {
         format!("\n{}", status.trim_end_matches('\n'))
     };
-    let buffer = cx.editor().buffers.get(b);
-    if buffer.is_some_and(|buffer| buffer.text().slice(old.clone()).to_string() == text) {
+    let ed = cx.editor();
+    let Some(buffer) = ed.buffers.get(b) else { return };
+    let previous = buffer.text().slice(old.clone()).to_cow();
+    if previous == text {
         return;
     }
-    if !write(cx, b, old, &text, Style::Quiet) {
+    let options = ed.reg.keymaps.id(super::permission::OPTIONS);
+    let had_choices = buffer
+        .spans()
+        .at(old.end)
+        .is_some_and(|span| span.keymap == options);
+    let form = crate::hub::session_in(ed, b)
+        .and_then(|id| super::elicitation::open(ed, id))
+        .and_then(|q| {
+            let question = q.text.strip_suffix(MARK)?;
+            let prefix = text.strip_suffix(question)?;
+            Some((prefix, question, end + prefix.len() + q.rows.first()?.start))
+        });
+    // A queued follow-up or an attachment changes the lines above the form.
+    // Leave the question and the cursor on its selected answer in every window.
+    let mut replacement = text.as_str();
+    if had_choices
+        && let Some((prefix, question, _)) = form
+        && previous.ends_with(question)
+    {
+        old.end -= question.len();
+        replacement = prefix;
+    }
+    let choices = form.map(|(_, _, at)| at);
+    let style = if choices.is_some() {
+        Style::Plain
+    } else {
+        Style::Quiet
+    };
+    if !write(cx, b, old, replacement, style) {
         return;
+    }
+    if choices.is_some() || had_choices {
+        // End-of-line on the last option is the permanent newline before the
+        // draft. Include it in the keymap and restore it when the form goes away.
+        let mark = end + text.len();
+        let mut patch = styles_for(cx.editor())(Style::Mark);
+        patch.keys = SpanKeys::KEYMAP;
+        if choices.is_some() {
+            patch.props.keymap = options;
+        }
+        if let Ok(mut tx) = cx.edit_with(b, Origin::Provider, Caps::WRITABLE | Caps::NO_UNDO) {
+            let _ = tx.set_span(choices.unwrap_or(mark)..mark + MARK.len(), patch);
+        }
+        commit_buffer(cx, b);
     }
     let ed = cx.editor();
     let spinner = crate::notify::faces(ed).map(|f| f.spinner);
@@ -456,5 +531,33 @@ mod tests {
     fn control_characters_are_written_out() {
         assert_eq!(shown("a\u{1b}[2Jb\nc é"), "a\\u{1b}[2Jb\\u{a}c é");
         assert_eq!(multiline("\t\u{1b}[2J\r\n\u{202e}x"), "\t\\u{1b}[2J\n\\u{202e}x");
+    }
+
+    #[test]
+    fn streamed_text_stays_outside_an_existing_selection() {
+        use ned_app::headless::Harness;
+        use ned_text::{RegionState, Selection, diff::word_changes};
+
+        let mut h = Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let ed = cx.editor();
+            let frame = ed.focused_frame().expect("frame");
+            let view = ed.focused_view(frame).expect("window");
+            let b = ed.create_buffer(BufferSpec::scratch("answer").with_text(Text::from("alpha\n")));
+            ed.show_buffer(view, b);
+            let sels = &mut ed.views[view].sels;
+            sels.set(
+                0,
+                Selection {
+                    head: 5,
+                    mark: Some(0),
+                    goal: None,
+                },
+            );
+            sels.set_region(RegionState::Active);
+            let changes = word_changes("alpha\n", "alpha\tbeta\n");
+            assert!(rewrite(cx, b, 0, &changes, Style::Plain));
+            assert_eq!(cx.editor().views[view].sels.primary().range(), Some(0..5));
+        });
     }
 }

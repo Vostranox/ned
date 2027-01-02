@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Context for an agent's next prompt. Resolve paths from the agent's working directory.
 //! Unsaved text must travel with the reference because the file on disk differs.
@@ -415,6 +415,11 @@ pub(crate) fn gather_at(
         .buffers
         .get(buffer)
         .ok_or_else(|| CmdError::user("The source buffer was closed"))?;
+    if b.is_decrypted() {
+        return Err(CmdError::user(
+            "Decrypted buffers are excluded from agent context",
+        ));
+    }
     let file = b.file.as_ref().map(|f| f.path.clone());
     let name = |path: &Path| reference(path, base, embed);
     // Check sizes before copying to avoid allocating a large buffer just to reject it.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Grep picker. All query words must match the same line. Remote directories
 //! and unsupported flags use external rg.
@@ -22,6 +22,7 @@ use ned_core::prompt::history::HistoryView;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::CoreSender;
 use ned_core::{AsyncCx, CmdError, Cx, Editor};
+use ned_platform::fs::Stat;
 use ned_search::grep::{GrepBatch, GrepHit, GrepOptions, GrepQuery};
 use ned_search::regex::{CaseMode, RegexError, Syntax};
 use ned_search::walk::WalkError;
@@ -134,7 +135,7 @@ fn build(cx: &mut Cx<'_>, ctx: &PickerContext) -> Result<SessionSpec, CmdError> 
     })
 }
 
-fn unsaved(ed: &mut Editor, live: &mut Searched) -> Vec<(PathBuf, Text)> {
+fn unsaved(ed: &mut Editor, live: &mut Searched) -> Vec<(PathBuf, Text, Arc<Stat>)> {
     ned_core::files::marks::unsaved(ed)
         .into_iter()
         .filter_map(|id| {
@@ -146,7 +147,16 @@ fn unsaved(ed: &mut Editor, live: &mut Searched) -> Vec<(PathBuf, Text)> {
                 return None;
             }
             live.insert(id, (buffer.version(), buffer.text().clone()));
-            Some((file.path.clone(), buffer.text().clone()))
+            // During a conflict file.stat describes the other writer's revision.
+            // Keep the draft searchable without authorizing writes to that revision.
+            let stat = if ned_core::files::sync::state(ed, id)
+                .is_some_and(|s| s.conflict().is_some() || s.disk_differs())
+            {
+                Stat::default()
+            } else {
+                file.stat.clone().unwrap_or_default()
+            };
+            Some((file.path.clone(), buffer.text().clone(), Arc::new(stat)))
         })
         .collect()
 }
@@ -156,7 +166,7 @@ struct Search {
     core: CoreSender,
     base: PathBuf,
     roots: Vec<PathBuf>,
-    unsaved: Vec<(PathBuf, Text)>,
+    unsaved: Vec<(PathBuf, Text, Arc<Stat>)>,
     flags: Vec<Arc<str>>,
     syntax: Syntax,
 }
@@ -180,31 +190,26 @@ impl Search {
             Err(err) => return self.report(req, err.to_string()),
         };
         let roots: Vec<&Path> = self.roots.iter().map(PathBuf::as_path).collect();
-        let out = |batch: GrepBatch| {
-            let mut group: Option<(&Path, Arc<str>)> = None;
+        let out = |batch: GrepBatch, stat: &Arc<Stat>| {
+            let Some(first) = batch.hits.first() else { return };
+            let file = self.shown(&first.path);
             let candidates = batch
                 .hits
                 .iter()
                 .map(|hit| {
-                    let file = match &group {
-                        Some((path, file)) if *path == &*hit.path => Arc::clone(file),
-                        _ => {
-                            let file = self.shown(&hit.path);
-                            group = Some((&*hit.path, Arc::clone(&file)));
-                            file
-                        }
-                    };
-                    if files_with_matches {
-                        file_candidate(&query, hit, file)
+                    let mut row = if files_with_matches {
+                        file_candidate(&query, hit, Arc::clone(&file))
                     } else {
-                        candidate(&query, hit, file)
-                    }
+                        candidate(&query, hit, Arc::clone(&file))
+                    };
+                    row.grep_stat = Some(Arc::clone(stat));
+                    row
                 })
                 .collect();
             // The cancellation token stops the search when the session moves on.
             let _ = sink.push_blocking(CandidateBatch(candidates));
         };
-        match ned_search::grep::grep_with_unsaved(
+        match ned_search::grep::grep_with_sources(
             &roots,
             &query,
             &options,

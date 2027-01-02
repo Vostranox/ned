@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 local t = ned.test
 t.scheme "ned-adv360"
@@ -42,10 +42,19 @@ local function selected(value)
   end, "Expected selected candidate " .. value)
 end
 
+local function menu(keys, title)
+  t.keys(keys)
+  -- The hidden menu buffer can still contain this title while Dispatch reads Git state.
+  wait(function()
+    return t.lua [[ local key = ned.keymap.lookup("C-q"); return key and key.cmd == "menu.quit_all" ]]
+      and (t.buffer("menu") or ""):find(title, 1, true)
+  end, keys .. " opens " .. title)
+end
+
 local function command(name)
   t.keys "M-x"
   t.type(name)
   t.keys "RET"
 end
 
-return { dir = dir, git = git, point = point, selected = selected, wait = wait, command = command }
+return { dir = dir, git = git, point = point, selected = selected, wait = wait, menu = menu, command = command }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Check repeat counts before allocating because allocation failure aborts the editor.
 
@@ -16,12 +16,13 @@ use ned_core::option::{INDENT_TABS, TAB_WIDTH, opt};
 use ned_core::prompt::keys::{ascii_of, char_of};
 use ned_core::prompt::{self, Asker};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{SelCx, run_each};
+use ned_core::select::{SelCx, ops, run_each};
 use ned_display::Key;
+use ned_lang::syntax::CharCursor;
 use ned_lang::syntax::columns::next_tab_stop;
-use ned_text::{Eol, Text};
+use ned_text::{Eol, SelectionSet, Text};
+use smallvec::SmallVec;
 
-use crate::delete::blanks_before;
 use crate::motion::{per_selection, text_of};
 
 /// Check all the spaces an edit needs before building any of its lines.
@@ -43,11 +44,65 @@ fn self_insert(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
     insert_times(cx, inv, text)
 }
 
+/// A bare cursor between CR and LF inserts before the break. Decide on
+/// the original text: deleting a selection can itself create a new CRLF.
+pub(crate) struct InsertionPoints(SmallVec<[bool; 8]>);
+
+impl InsertionPoints {
+    pub(crate) fn new(ed: &mut Editor, inv: &Invocation) -> Result<Self, CmdError> {
+        Self::plan(ed, inv, true)
+    }
+
+    fn plan(ed: &mut Editor, inv: &Invocation, replaces: bool) -> Result<Self, CmdError> {
+        crate::stale::check_view(ed, inv)?;
+        ed.flush(inv.buffer);
+        let sels = &ed.views[inv.view].sels;
+        if replaces && sels.rect && sels.region.is_active() {
+            // Rectangle edits resolve their own destinations in display columns.
+            return Ok(Self(SmallVec::new()));
+        }
+        let text = ed.buffers.get(inv.buffer).ok_or(CmdError::Cancelled)?.text();
+        let before = ops::insertion_ranges(text, sels, replaces)
+            .zip(sels.as_slice())
+            .map(|(range, sel)| range.is_empty() && range.start < sel.head)
+            .collect();
+        Ok(Self(before))
+    }
+
+    pub(crate) fn place(&self, s: &mut SelCx<'_, '_>) {
+        if self.0.get(s.index()) == Some(&true) {
+            let sel = s.selection();
+            let at = sel.head.saturating_sub(1);
+            s.set_head(at);
+            if sel.mark == Some(sel.head) {
+                s.set_mark(Some(at));
+            }
+        }
+    }
+}
+
+/// These commands insert at point even when a region is active.
+pub(crate) fn at_points(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    mut body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+) -> CmdResult {
+    let points = InsertionPoints::plan(cx.editor(), inv, false)?;
+    run_each(cx, inv, |s| {
+        points.place(s);
+        body(s)
+    })
+}
+
 fn insert_times(cx: &mut Cx<'_>, inv: &Invocation, text: &str) -> CmdResult {
     let Some(text) = ned_core::edit::repeat::typed(cx, inv, text)? else {
         return Ok(());
     };
-    run_each(cx, inv, |s| s.insert(&text).map_err(edit_error))
+    let points = InsertionPoints::new(cx.editor(), inv)?;
+    run_each(cx, inv, |s| {
+        points.place(s);
+        s.insert(&text).map_err(edit_error)
+    })
 }
 
 /// Errors reach `Messages`, so never name a key from a secret prompt.
@@ -89,16 +144,17 @@ fn insert_next_key(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture
 }
 
 fn newline(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
-    let n = times(inv.prefix.numeric())?;
     let eol = line_break(cx.editor(), inv.buffer);
-    let breaks = replacement(cx, inv, eol, n)?;
-    run_each(cx, inv, |s| s.insert(&breaks).map_err(edit_error))
+    insert_times(cx, inv, eol)
 }
 
 fn open_line(cx: &mut Cx<'_>, inv: &Invocation, _: &Args) -> CmdResult {
     let n = times(inv.prefix.numeric())?;
+    if n == 0 {
+        return Ok(());
+    }
     let breaks = repeated(line_break(cx.editor(), inv.buffer), n, cursors(cx, inv))?;
-    run_each(cx, inv, |s| {
+    at_points(cx, inv, |s| {
         let head = s.selection().head;
         s.insert(&breaks).map_err(edit_error)?;
         s.set_head(head);
@@ -123,20 +179,31 @@ fn indent_text(from: u32, to: u32, tab: u32, tabs: bool) -> String {
 
 fn tab_to_tab_stop(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
     let ed = cx.editor();
+    crate::stale::check_view(ed, inv)?;
+    ed.flush(inv.buffer);
+    let sels = ed.views[inv.view].sels.clone();
     let tab = opt(ed, TAB_WIDTH, inv.buffer, inv.view);
     let tabs = opt(ed, INDENT_TABS, inv.buffer, inv.view);
-    run_each(cx, inv, |s| to_tab_stop(s, tab, tabs))
+    run_each(cx, inv, |s| to_tab_stop(s, &sels, tab, tabs))
 }
 
-pub(crate) fn to_tab_stop(s: &mut SelCx<'_, '_>, tab: u32, tabs: bool) -> CmdResult {
-    let head = s.selection().head;
-    let (from, indent) = {
+pub(crate) fn to_tab_stop(s: &mut SelCx<'_, '_>, sels: &SelectionSet, tab: u32, tabs: bool) -> CmdResult {
+    let (from, head, indent) = {
         let Some(text) = text_of(s) else {
             return Ok(());
         };
+        // Replacing blanks across another cursor would move it to the start
+        // of the run before it has a chance to measure its own column.
+        let floor = s.index().checked_sub(1).map_or(0, |i| {
+            let previous = &sels.as_slice()[i];
+            ops::active_region(sels, previous).map_or(previous.head, |r| r.end)
+        });
+        let chars = CharCursor::new(&text);
+        let point = s.selection().head;
+        let head = chars.snap(point).max(floor.min(point));
         let stop = next_tab_stop(column(&text, head, tab), tab);
-        let from = blanks_before(&text, head);
-        (from, indent_text(column(&text, from, tab), stop, tab, tabs))
+        let from = chars.skip_blanks_back(head, floor);
+        (from, head, indent_text(column(&text, from, tab), stop, tab, tabs))
     };
     s.replace(from..head, &indent).map_err(edit_error)?;
     s.set_head(from + indent.len());

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Compilation and grep navigation. Check the host before probing a file because even
 //! a metadata lookup can open a remote connection.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::{BufferId, CancelToken, ItemKey};
+use ned_core::command::args::cancellable;
 use ned_core::command::{CommandDef, Handler, Invocation, StaticPlace};
 use ned_core::editor::Editor;
 use ned_core::files::visit::resolve_path;
@@ -119,18 +120,50 @@ async fn click(
     Ok(true)
 }
 
+/// Navigation and editable results must agree on the file. A parent component
+/// after a symlink can reach a different directory from the lexical path.
+pub(crate) async fn checked_path(
+    core: &AsyncCx,
+    original: &Path,
+    shown: &str,
+    cancel: &CancelToken,
+) -> Result<PathBuf, CmdError> {
+    let path = normalize(original);
+    if path != original {
+        let vfs = &core.services().vfs;
+        let (a, b) = cancellable(
+            cancel,
+            futures_util::future::join(vfs.canonicalize(original), vfs.canonicalize(&path)),
+        )
+        .await?;
+        if !matches!((a, b), (Ok(a), Ok(b)) if a == b) {
+            return Err(CmdError::user(format!(
+                "{shown} does not resolve to the normalized file"
+            )));
+        }
+    }
+    Ok(path)
+}
+
 /// Check unopened files first or a stale message could open a new empty buffer.
 async fn check_file(core: &AsyncCx, buf: BufferId, item: ItemKey) -> CmdResult {
     let found = core.read(|r| {
         let ed = r.editor();
         file_of(ed, buf, item).map(|found| (found, is_export(ed, buf)))
     })?;
-    let Some(((path, dir), exported)) = found else {
+    let Some(((original, dir), exported)) = found else {
         return Ok(());
     };
     // Exports already target the host the user chose for the search.
     if !exported {
-        link::check_host(core, &path, &[&dir]).await?;
+        link::check_host(core, &original, &[&dir]).await?;
+    }
+    let cancel = core
+        .invocation()
+        .map_or_else(CancelToken::detached, |inv| inv.cancel);
+    let path = checked_path(core, &original, &original.to_string_lossy(), &cancel).await?;
+    if path != original && core.read(|r| r.editor().buffers.visiting(&path).is_some())? {
+        return Ok(());
     }
     let vfs = Arc::clone(&core.services().vfs);
     match vfs.stat(&path).await {
@@ -153,11 +186,15 @@ fn file_of(ed: &Editor, buf: BufferId, item: ItemKey) -> Option<(PathBuf, PathBu
     else {
         return None;
     };
-    let path = normalize(&resolve_path(&list.dir, path));
-    ed.buffers
-        .visiting(&path)
-        .is_none()
-        .then(|| (path, list.dir.clone()))
+    let original = resolve_path(&list.dir, path);
+    if !original
+        .components()
+        .any(|part| part == std::path::Component::ParentDir)
+        && ed.buffers.visiting(&original).is_some()
+    {
+        return None;
+    }
+    Some((original, list.dir.clone()))
 }
 
 fn move_messages(cx: &mut Cx<'_>, inv: &Invocation, n: i64) -> CmdResult {
@@ -244,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_check_expands_home_and_resolves_parent_directories() {
+    fn the_file_check_keeps_parent_directories_even_for_an_open_file() {
         let mut h = ned_app::headless::Harness::new(Default::default()).unwrap();
         h.update(|cx| {
             let ed = cx.editor();
@@ -255,13 +292,15 @@ mod tests {
                 end: None,
             });
             let key = ed.buffers.get_mut(b).unwrap().items.push(0..0, item);
-            let (path, dir) = file_of(ed, b, key).unwrap();
+            let (original, dir) = file_of(ed, b, key).unwrap();
+            assert_eq!(original, resolve_path(&dir, "~/build/../src/a.c".as_ref()));
+            let path = normalize(&original);
             assert_eq!(path, resolve_path(&dir, "~/src/a.c".as_ref()));
             ed.buffers.get_mut(b).unwrap().file = Some(ned_core::files::FileBinding {
                 path,
                 ..Default::default()
             });
-            assert!(file_of(ed, b, key).is_none());
+            assert_eq!(file_of(ed, b, key).unwrap().0, original);
         });
     }
 }

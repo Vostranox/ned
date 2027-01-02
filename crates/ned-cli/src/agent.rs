@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `ned agent` treats numeric sessions as wire IDs unless `--name` forces a literal name.
 
@@ -18,6 +18,42 @@ use serde_json::Value as Json;
 
 use crate::client::{self, Parsed};
 use crate::probe;
+
+const USAGE: &str = "\
+Usage: ned [--socket PATH] agent COMMAND [ARG…]
+
+TARGET is a session ID or name. Use --name NAME to treat a number as a name.
+
+Commands:
+  list                     List sessions by urgency
+  get TARGET               Show session details
+  start [KIND] [-- ARG…]   Start the agent with optional arguments
+  prompt TARGET TEXT…      Send a prompt. Use - to read from standard input
+  wait TARGET              Wait for idle, done, error or blocked
+  read TARGET              Read terminal output or an ACP transcript
+  send-keys TARGET KEY…    Send keystrokes to a terminal agent
+  rename TARGET NAME       Rename the buffer. Use '' to restore automatic naming
+  cancel TARGET            Interrupt the current turn or pending ACP request
+  explain TARGET           Explain terminal agent detection
+
+Start options:
+  --cwd DIR                Start in DIR (default current directory)
+  --placement PLACE        Choose window, popup, tab or hidden
+  --no-wait                Return without waiting for the agent to be ready
+
+Wait options:
+  --wait                   Wait for a result after sending a prompt
+  --until STATE            For wait or prompt --wait, stop at any given state
+                           (repeatable, also accepts working and unknown)
+  --timeout MS             Limit waiting for start, prompt or wait in
+                           milliseconds. The agent can keep working
+
+Read options:
+  --source SOURCE          Choose recent (default), recent-unwrapped (join
+                           soft wraps), visible or detection (terminal only)
+  --lines N                Read the last N terminal rows or ACP lines for
+                           either recent source (default 80)
+  --text                   Print plain text instead of JSON";
 
 fn parse(verb: &str, args: &[OsString]) -> Result<Parsed, String> {
     match verb {
@@ -168,14 +204,12 @@ fn request(verb: &str, parsed: &Parsed, cwd: &Path) -> Result<(&'static str, Jso
 }
 
 pub fn main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
-    const COMMANDS: &str = "list, get, start, prompt, wait, read, send-keys, rename, cancel, explain";
     let Some((verb, rest)) = args.split_first() else {
-        return crate::usage(&format!("agent takes a command: {COMMANDS}"));
+        return crate::usage("agent takes a command (see ned agent --help)");
     };
     let verb = verb.to_string_lossy().into_owned();
     if matches!(verb.as_str(), "-h" | "--help") {
-        println!("Usage: ned agent COMMAND [ARG…]\nCommands: {COMMANDS}");
-        return exit::OK;
+        return crate::report(format_args!("{USAGE}\n"));
     }
     let parsed = match parse(&verb, rest) {
         Ok(parsed) => parsed,
@@ -193,20 +227,14 @@ pub fn main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
     let text = verb == "read" && parsed.has("--text");
     match probe::call(method, &params, socket) {
         Ok(result) if text => print_text(&result),
-        Ok(result) => {
-            println!("{result}");
-            exit::OK
-        }
+        Ok(result) => crate::report(format_args!("{result}\n")),
         Err(code) => code,
     }
 }
 
 fn print_text(result: &RawJson) -> i32 {
     match result.decode::<AgentReadResult>() {
-        Ok(read) => {
-            println!("{}", read.text);
-            exit::OK
-        }
+        Ok(read) => crate::report(format_args!("{}\n", read.text)),
         Err(err) => {
             eprintln!("ned: {err}");
             exit::FAILED
@@ -226,6 +254,32 @@ mod tests {
         let (verb, rest) = args.split_first().expect("a verb");
         let parsed = parse(&verb.to_string_lossy(), rest)?;
         request(&verb.to_string_lossy(), &parsed, Path::new("/work"))
+    }
+
+    #[test]
+    fn help_fits_the_terminal_and_aligns_descriptions() {
+        let problems = ned_api_proto::usage::misalignments(USAGE);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn agent_options_select_the_requested_session_state_and_output() {
+        let params = |args: &str| asked(&args.split_whitespace().collect::<Vec<_>>()).unwrap().1;
+        let start = params("start codex --placement tab --no-wait -- --help");
+        assert_eq!(start["placement"], "tab");
+        assert_eq!(start["wait"], false);
+        assert_eq!(start["args"], json!(["--help"]));
+        let prompt = params("prompt 7 next --wait --until idle --until blocked --timeout 5000");
+        assert_eq!(prompt["session"], 7);
+        assert_eq!(prompt["wait"], true);
+        assert_eq!(prompt["until"], json!(["idle", "blocked"]));
+        assert_eq!(prompt["timeout_ms"], 5000);
+        assert_eq!(
+            params("read name --source recent-unwrapped --lines 8 --text"),
+            json!({"session":"name","source":"recent-unwrapped","lines":8})
+        );
+        assert!(asked(&["read", "name", "--lines", "4294967296"]).is_err());
+        assert!(asked(&["wait", "name", "--timeout", "-1"]).is_err());
     }
 
     #[test]

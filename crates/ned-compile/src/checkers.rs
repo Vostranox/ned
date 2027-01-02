@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Command checkers supply diagnostics until a language server claims the buffer.
 //! Background checks for the same project command share one process.
@@ -813,7 +813,8 @@ async fn run(
     // Other checks in the save batch needn't wait for a process they can't share.
     drop(joining);
     if sub.checker.input == CheckerInput::Stdin {
-        core.update(|cx| watch_idle(cx.editor(), &sub.target))?;
+        cancel.check()?;
+        core.update(|cx| watch_idle(cx, &sub.target))?;
     }
     let owner = Owner::Buffer(sub.target.buffer);
     let result = output(core, &cwd, &sub, owner, cancel, explicit).await;
@@ -942,8 +943,12 @@ async fn output(
         Err(err) => return Err(CmdError::user(format!("{}: {err}", def.name))),
     }
     let exit = handle.exited().await;
-    if cancel.is_cancelled() {
+    if cancel.is_cancelled() || handle.was_stopped() {
         return Err(CmdError::Cancelled);
+    }
+    // A wrapper can exit before the child writing the diagnostics closes the pipe.
+    if !collector.stdout_ended() {
+        return Err(CmdError::user(format!("{} returned incomplete output", def.name)));
     }
     Ok(Some(collector.finish(exit)))
 }
@@ -1336,8 +1341,9 @@ fn check_deferred(cx: &mut Cx<'_>) {
     }
 }
 
-fn watch_idle(ed: &mut Editor, target: &Target) {
+fn watch_idle(cx: &mut Cx<'_>, target: &Target) {
     let b = target.buffer;
+    let ed = cx.editor();
     let runs = ed.ext.get_or_default::<Runs>();
     if runs.idle.contains_key(&b) {
         return;
@@ -1359,6 +1365,8 @@ fn watch_idle(ed: &mut Editor, target: &Target) {
         submitted: target.version,
     };
     ed.ext.get_or_default::<Runs>().idle.insert(b, idle);
+    // The first edit may have been delivered while we were locating the checker.
+    schedule_idle(cx, b);
 }
 
 fn unwatch(cx: &mut Cx<'_>, b: BufferId) {
@@ -1392,38 +1400,49 @@ fn unwatch(cx: &mut Cx<'_>, b: BufferId) {
 }
 
 fn changed(cx: &mut Cx<'_>, args: &[Value]) -> Result<Value, CmdError> {
-    let Some(b) = args.first().and_then(Value::as_buffer) else {
-        return Ok(Value::Nil);
-    };
+    if let Some(b) = args.first().and_then(Value::as_buffer) {
+        schedule_idle(cx, b);
+    }
+    Ok(Value::Nil)
+}
+
+fn schedule_idle(cx: &mut Cx<'_>, b: BufferId) {
     let due = cx.services().clock.now() + IDLE;
     let ed = cx.editor();
+    let Some(version) = ed.buffers.get(b).map(|buffer| buffer.version()) else {
+        return;
+    };
     let Some(idle) = ed.ext.get_or_default::<Runs>().idle.get_mut(&b) else {
-        return Ok(Value::Nil);
+        return;
     };
     // A nested diagnostics_check can commit the edit and start checking it before
     // buffer.changed is delivered. An idle rerun would cancel that explicit check.
-    if ed
-        .buffers
-        .get(b)
-        .is_none_or(|buffer| buffer.version() == idle.submitted)
-    {
-        return Ok(Value::Nil);
+    if version == idle.submitted {
+        return;
     }
     if let Some(previous) = idle.timer.take() {
         ed.timers.cancel(previous);
     }
+    let sub = idle.sub;
     idle.timer = Some(ed.timers.add(
         due,
         None,
         Callback::Rust(Rc::new(move |cx: &mut Cx<'_>, _: &[Value]| {
-            if let Some(idle) = cx.editor().ext.get_or_default::<Runs>().idle.get_mut(&b) {
-                idle.timer = None;
+            let ed = cx.editor();
+            if ed
+                .buffers
+                .get(b)
+                .is_some_and(|buffer| buffer.version() == version)
+                && let Some(idle) = ed.ext.get_or_default::<Runs>().idle.get_mut(&b)
+                && idle.sub == sub
+                && idle.timer.take().is_some()
+                && idle.submitted != version
+            {
                 check_shown(cx, b, Trigger::Automatic);
             }
             Ok(Value::Nil)
         })),
     ));
-    Ok(Value::Nil)
 }
 
 fn check_soon(cx: &mut Cx<'_>, args: &[Value]) -> Result<Value, CmdError> {

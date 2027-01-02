@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Updating ned
 
@@ -153,7 +153,7 @@ patched sources directly.
 2. Put that release first on `PATH`. Unset any stale `ZIG`. Use `zig version` and `zig env` to confirm the compiler and its library. Check `zig cc --version` for Clang.
 3. Set `[zig]` fields `version` and `index`. Copy archive names and hashes into `[zig.tarball_sha256]` for x86_64 and aarch64 on Linux, macOS and Windows. Match `ZIG_VERSION` in both Rust files.
    - Update the host tests and Linux checksum in `crates/ned-vt-sys/build/toolchain.rs`. For each trusted build set `exe` to `zig_exe` from `zig env`. Match `sha256sum "$exe"` in `[zig.binary_sha256]` and `KNOWN_ZIG_SHA256`.
-4. Update `README.md`, `crates/ned-vt-sys/Cargo.toml`, the build script header, `xtask/src/workspace.rs`, `xtask/src/check_targets/mod.rs`, doctor fixtures and each workflow's Zig step name and `version`. Update `docs/legal/THIRD_PARTY.d/terminal.md` when re-extracting packages.
+4. Update `README.md`, `crates/ned-vt-sys/Cargo.toml`, the build script header, `xtask/src/workspace.rs`, `xtask/src/check_targets/mod.rs` and the doctor fixtures. The cross workflow reads the version and archive checksum from `PROVENANCE.toml`. Update `docs/legal/THIRD_PARTY.d/terminal.md` when re-extracting packages.
    - Check Ghostty's `flake.nix`. Run `git grep -n -E 'zig_[0-9]+_[0-9]+' -- vendor/libghostty-vt` for the separate compiler choices in `nix/libghostty-vt.nix`, `nix/package.nix` and the generated `build.zig.zon.nix`. Take generated files from upstream.
 5. With Clang 22 or newer, drop `0013-visual-studio-2026.patch` and its records. Remove `_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH` from `pkg/{highway,simdutf}/build.zig` and `src/build/SharedDeps.zig`. Follow the [Windows runner change](#actions-and-runners).
 6. Check the imported `zig-pkgs/*/build.zig.zon` requirements. Run `cargo xtask doctor` then `cargo xtask check-targets --vt` with `llvm-nm` and `llvm-objdump`. Allow target downloads. Check macOS and Windows GNU archive formats and exports, and the Windows GNU link.
@@ -162,7 +162,7 @@ patched sources directly.
 **Check** — `cargo test -p xtask --bin xtask doctor::` checks host pins, tool selection and cache invalidation. Repeat the Ghostty tests.
 
 **Watch out**
-- The [Windows ARM64 compiler crashes with Zig 0.16.0](https://ziglang.org/download/0.17.0/release-notes.html#Target-Support). The ARM64 job skips `setup-zig` so `ned-vt-sys` downloads x64 Zig for Windows 11 to run under emulation. When upgrading Zig, test the native compiler and remove the workaround in `windows.yml` and `build/toolchain.rs` together.
+- The [Windows ARM64 compiler crashes with Zig 0.16.0](https://ziglang.org/download/0.17.0/release-notes.html#Target-Support). On ARM64, `ned-vt-sys` downloads x64 Zig for Windows 11 to run under emulation. When upgrading Zig, test the native compiler before removing the workaround in `crates/ned-vt-sys/build/toolchain.rs` and its test in `build.rs`.
 - Patch 0013 avoids STL1000 with Visual Studio 2026. Check Clang in Zig, even if the system compiler is newer.
 - Keep `commit`, `index` and archive hashes on single lines with the existing quotes and spacing. The build reads them as text.
 - An explicit `ZIG` must work. With `ZIG` unset, the build tries `PATH`, then a pinned download (`NED_TOOLCHAIN_CACHE`).
@@ -179,14 +179,14 @@ patched sources directly.
 1. Follow `upstream` and `pinned_by`. Check Helix's `languages.toml`, nvim-treesitter's `parsers.lua` for HLSL and the Vostranox Slang fork. Check whether upstream now handles the fork's attributes, semicolons and function parsing.
 2. Fetch the chosen full `rev` as in `fetched_with`. Copy the licence, generated `src/parser.c`, scanner, supporting files and that parser's headers. Take both Markdown parsers. Replay Markdown and Python scanner patches unless deep nesting works without them.
 3. Record source, dates, licence, modifications and each `[[grammar]]` name, symbol, directory and ABI. Set `file` to each retained file except the record and use `sha256sum "$file"` to refresh `[sha256]`.
-4. Check the parser ABI against the range in `crates/ned-lang/src/grammar/mod.rs`. Match static entries to `STATIC_CORE` in `crates/ned-lang/build.rs` and `crates/ned-lang/src/grammar/builtin.rs`. Set `link` to `dynamic` for first-use builds.
+4. Check the parser ABI against the range in `crates/ned-lang/src/grammar/mod.rs`. Set `link = "static"` for bundled grammars and add them in sorted order to `STATIC_CORE` in `crates/ned-lang/build.rs` and `crates/ned-lang/src/grammar/builtin.rs`. This keeps releases usable without a C compiler.
 5. Update queries with the grammar. Refresh source revisions in headers and notices. Preserve local adaptations, `inherits`, captures, injections and `runtime/indent/` rules. Each `skip` must still point to the first line of the intended pattern.
 6. For `runtime/queries/helix/ecma/highlights.scm` update `skip` in `runtime/languages/{javascript,typescript,tsx}/language.toml` together. After any shared query or exclusion change run `cargo xtask packs --require-network`. Expect `ok` and highlight spans for every affected pack, including all three for ECMA.
 7. Run the checks below. Compare failures with `tests/vectors/lang/golden/` and `tests/vectors/match/`. Fix the parser or query first. Explain intentional differences in `tests/vectors/{lang,match}/overrides.json` and remove obsolete overrides.
 
 **Check** — `cargo test -p ned-lang` checks vendored grammars and skips the online pack test. `cargo xtask golden lang` compares motions and edits including CRLF. `cargo test -p ned-edit --test textobj` checks selections. `cargo xtask scenarios lang fontify` checks editing and highlights.
 
-**Watch out** — `[sha256]` keys select dynamic grammar files for distribution. Verify the digests yourself. Run `cargo xtask dist --check` after changing the file list.
+**Watch out** — Verify the digests in `[sha256]` against the vendored files. Run `cargo xtask dist --check` after changing the file list.
 
 ## Language packs
 **Where** — `runtime/languages/*/language.toml`, adjacent `queries/` or `runtime/queries/` and `tests/data/languages/`. Check `docs/legal/THIRD_PARTY.d/` entries in `language-packs.md`, `pack-queries-grammars.md`, `batch-and-jpeg.md`, `jai.md`, `teal.md` and `ini-example.md`.
@@ -271,7 +271,7 @@ patched sources directly.
 4. In `windows.yml` keep x86_64 on `windows-2022` (Visual Studio 2022) and ARM64 on `windows-11-arm` (Visual Studio 2026 with patch 0013). When [Zig](#zig) bundles Clang 22 or newer, remove 0013 and return x86_64 to a newer image.
 5. Run `fast`, `full` without `bless-png`, `cross`, `windows` and `macos` by hand. Review downloads, cache reuse, compiler versions, target results and archive checks.
 
-**Check** — `cargo test -p xtask --test dist_workflows` checks full commit IDs, eza checksum failure, tag handling and draft assets with stand-ins. `cargo xtask golden dir-eza` compares recorded listings.
+**Check** — `cargo test -p xtask --test dist_workflows` checks full commit IDs, eza and Zig checksum failures, tag handling and draft assets with stand-ins. `cargo xtask golden dir-eza` compares recorded listings.
 
 **Watch out**
 - Verify both native Windows packages after removing 0013. ARM failure can leave the workflow green and `check-targets --vt` skips MSVC.

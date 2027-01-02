@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Help search finds guides by title and opens matching settings and examples in context.
 
@@ -55,7 +55,8 @@ t.ok(help():find("# The leader and key hints", 1, true), help())
 for _, case in ipairs {
   { "trusted_dirs", "Project settings" },
   { "init_options", "Project settings" },
-  { "diff-added-bg", "Themes" },
+  { "bg-green", "Themes" },
+  { "syntax-function-call", "Themes" },
   { "distant_fg", "Themes" },
 } do
   local key, title = case[1], case[2]
@@ -79,3 +80,14 @@ t.lua [[ ned.spawn(function() ned.command.run("help.show", { "guide", "help" }) 
 t.settle()
 t.ok(help():find("# Help", 1, true), help())
 t.ok(not help():lower():find("manual", 1, true), "no guide says manual")
+
+-- The guide describes a picker action even when no picker is open.
+t.ok(help():find("`E`", 1, true), help())
+t.lua [[
+  ned.keymap.set("actions", "E", false)
+  ned.keymap.set("actions", "<f9>", { cmd = ned.cmd.prompt.export, when = "prompt.picking" })
+]]
+t.keys "q"
+t.lua [[ ned.spawn(function() ned.command.run("help.show", { "guide", "help" }) end) ]]
+t.settle()
+t.ok(help():find("`<f9>`", 1, true) and not help():find("`E`", 1, true), help())

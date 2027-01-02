@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 [theme]
 name = "neutral"
@@ -71,82 +71,73 @@ format = 1
 "ansi-bright-cyan" = { mix = ["cyan", "cyan"] }
 "ansi-bright-white" = { mix = ["fg", "fg"] }
 
-# Gruber palette names used by built-in faces
-"fg0" = { mix = ["fg", "fg"] }
-"bg0" = { mix = ["bg", "bg"] }
-"bg1" = { mix = ["bg-alt", "bg-alt"] }
-"quartz0" = { mix = ["fg-dim", "fg-dim"] }
-"quartz1" = { mix = ["cyan", "cyan"] }
-"niagara2" = { mix = ["accent", "accent"] }
-"wisteria" = { mix = ["magenta", "magenta"] }
-"brown" = { mix = ["orange", "orange"] }
-"bg0-5" = { mix = ["bg", "bg-alt"] }
-"bg3" = { mix = ["bg-alt", "fg-dim"] }
-"bg2" = { mix = ["bg-alt", "bg3"] }
-"bg4" = { mix = ["bg3", "fg-dim"] }
-"niagara1" = { mix = ["accent", "bg"] }
-"niagara0" = { mix = ["niagara1", "bg"] }
+"bg-subtle" = { mix = ["bg", "bg-alt"] }
+"bg-strong" = { mix = ["bg-alt", "fg-dim"] }
+"bg-highlight" = { mix = ["bg-alt", "bg-strong"] }
+"bg-emphasis" = { mix = ["bg-strong", "fg-dim"] }
+"bg-accent-half" = { mix = ["accent", "bg"] }
+"bg-accent" = { mix = ["bg-accent-half", "bg"] }
 "bg-red-half" = { mix = ["red", "bg"] }
 "bg-red" = { mix = ["bg-red-half", "bg"] }
 "bg-green-half" = { mix = ["green", "bg"] }
 "bg-green" = { mix = ["bg-green-half", "bg"] }
 "bg-yellow-half" = { mix = ["yellow", "bg"] }
 "bg-yellow" = { mix = ["bg-yellow-half", "bg"] }
-"bg-quartz-half" = { mix = ["cyan", "bg"] }
-"bg-quartz" = { mix = ["bg-quartz-half", "bg"] }
-"modeline_strong" = { mix = ["bg1", "bg2"] }
-"modeline_inactive_lsp" = { mix = ["bg3", "quartz0"] }
-"modeline_warn_dimmed" = { mix = ["yellow", "quartz0"] }
-"gutter_staged_green" = { mix = ["green", "bg0"] }
-"gutter_staged_yellow" = { mix = ["yellow", "bg0"] }
-"gutter_staged_red" = { mix = ["red", "bg0"] }
-"help_chip_bg" = { mix = ["bg0", "niagara0"] }
-"help_chip_border" = { mix = ["bg1", "bg2"] }
-"fg-muted" = { mix = ["fg0", "quartz0"] }
-"bg-red-muted" = { mix = ["bg-red", "bg0"] }
-"bg-yellow-muted" = { mix = ["bg-yellow", "bg0"] }
-"bg-green-muted" = { mix = ["bg-green", "bg0"] }
+"bg-cyan-half" = { mix = ["cyan", "bg"] }
+"bg-cyan" = { mix = ["bg-cyan-half", "bg"] }
+"modeline_strong" = { mix = ["bg-alt", "bg-highlight"] }
+"modeline_inactive_lsp" = { mix = ["bg-strong", "fg-dim"] }
+"modeline_warn_dimmed" = { mix = ["yellow", "fg-dim"] }
+"gutter_staged_green" = { mix = ["green", "bg"] }
+"gutter_staged_yellow" = { mix = ["yellow", "bg"] }
+"gutter_staged_red" = { mix = ["red", "bg"] }
+"help_chip_bg" = { mix = ["bg", "bg-accent"] }
+"help_chip_border" = { mix = ["bg-alt", "bg-highlight"] }
+"fg-muted" = { mix = ["fg", "fg-dim"] }
+"bg-red-muted" = { mix = ["bg-red", "bg"] }
+"bg-yellow-muted" = { mix = ["bg-yellow", "bg"] }
+"bg-green-muted" = { mix = ["bg-green", "bg"] }
 
-"tint-niagara2-50" = { mix = ["niagara2", "bg0"] }
-"tint-niagara2-25" = { mix = ["tint-niagara2-50", "bg0"] }
-"tint-green-50" = { mix = ["green", "bg0"] }
-"tint-green-25" = { mix = ["tint-green-50", "bg0"] }
-"tint-yellow-50" = { mix = ["yellow", "bg0"] }
-"tint-yellow-25" = { mix = ["tint-yellow-50", "bg0"] }
-"tint-wisteria-50" = { mix = ["wisteria", "bg0"] }
-"tint-wisteria-25" = { mix = ["tint-wisteria-50", "bg0"] }
-"tint-red-50" = { mix = ["red", "bg0"] }
-"tint-red-25" = { mix = ["tint-red-50", "bg0"] }
-"tint-quartz1-50" = { mix = ["quartz1", "bg0"] }
-"tint-quartz1-25" = { mix = ["tint-quartz1-50", "bg0"] }
-"tint-niagara2-38" = { mix = ["tint-niagara2-50", "tint-niagara2-25"] }
-"tint-niagara2-12" = { mix = ["tint-niagara2-25", "bg0"] }
-"tint-green-12" = { mix = ["tint-green-25", "bg0"] }
-"tint-yellow-12" = { mix = ["tint-yellow-25", "bg0"] }
-"tint-wisteria-12" = { mix = ["tint-wisteria-25", "bg0"] }
-"tint-red-12" = { mix = ["tint-red-25", "bg0"] }
-"tint-quartz1-12" = { mix = ["tint-quartz1-25", "bg0"] }
-"tint-quartz1-38" = { mix = ["tint-quartz1-50", "tint-quartz1-25"] }
+"tint-accent-50" = { mix = ["accent", "bg"] }
+"tint-accent-25" = { mix = ["tint-accent-50", "bg"] }
+"tint-green-50" = { mix = ["green", "bg"] }
+"tint-green-25" = { mix = ["tint-green-50", "bg"] }
+"tint-yellow-50" = { mix = ["yellow", "bg"] }
+"tint-yellow-25" = { mix = ["tint-yellow-50", "bg"] }
+"tint-magenta-50" = { mix = ["magenta", "bg"] }
+"tint-magenta-25" = { mix = ["tint-magenta-50", "bg"] }
+"tint-red-50" = { mix = ["red", "bg"] }
+"tint-red-25" = { mix = ["tint-red-50", "bg"] }
+"tint-cyan-50" = { mix = ["cyan", "bg"] }
+"tint-cyan-25" = { mix = ["tint-cyan-50", "bg"] }
+"tint-accent-38" = { mix = ["tint-accent-50", "tint-accent-25"] }
+"tint-accent-12" = { mix = ["tint-accent-25", "bg"] }
+"tint-green-12" = { mix = ["tint-green-25", "bg"] }
+"tint-yellow-12" = { mix = ["tint-yellow-25", "bg"] }
+"tint-magenta-12" = { mix = ["tint-magenta-25", "bg"] }
+"tint-red-12" = { mix = ["tint-red-25", "bg"] }
+"tint-cyan-12" = { mix = ["tint-cyan-25", "bg"] }
+"tint-cyan-38" = { mix = ["tint-cyan-50", "tint-cyan-25"] }
 
-"bg-yellow-quarter" = { mix = ["bg-yellow-muted", "bg0"] }
+"bg-yellow-quarter" = { mix = ["bg-yellow-muted", "bg"] }
 "bg-yellow-faint" = { mix = ["bg-yellow-muted", "bg-yellow-quarter"] }
 "tint-green-38" = { mix = ["tint-green-50", "tint-green-25"] }
-"tint-fg0-50" = { mix = ["fg0", "bg0"] }
-"tint-fg0-25" = { mix = ["tint-fg0-50", "bg0"] }
-"tint-fg0-38" = { mix = ["tint-fg0-50", "tint-fg0-25"] }
-"bg-mark-1" = { mix = ["tint-wisteria-50", "tint-wisteria-25"] }
+"tint-fg-50" = { mix = ["fg", "bg"] }
+"tint-fg-25" = { mix = ["tint-fg-50", "bg"] }
+"tint-fg-38" = { mix = ["tint-fg-50", "tint-fg-25"] }
+"bg-mark-1" = { mix = ["tint-magenta-50", "tint-magenta-25"] }
 "bg-mark-2" = { mix = ["tint-green-38", "tint-green-25"] }
-"bg-mark-3" = { mix = ["tint-fg0-38", "tint-fg0-25"] }
-"bg-current-half" = { mix = ["bg3", "bg0-5"] }
-"bg-current-three-quarters" = { mix = ["bg3", "bg-current-half"] }
+"bg-mark-3" = { mix = ["tint-fg-38", "tint-fg-25"] }
+"bg-current-half" = { mix = ["bg-strong", "bg-subtle"] }
+"bg-current-three-quarters" = { mix = ["bg-strong", "bg-current-half"] }
 "bg-current" = { mix = ["bg-current-half", "bg-current-three-quarters"] }
-"blame-age-4" = { mix = ["niagara2", "bg2"] }
-"blame-age-2" = { mix = ["niagara2", "blame-age-4"] }
-"blame-age-6" = { mix = ["blame-age-4", "bg2"] }
-"blame-age-1" = { mix = ["niagara2", "blame-age-2"] }
+"blame-age-4" = { mix = ["accent", "bg-highlight"] }
+"blame-age-2" = { mix = ["accent", "blame-age-4"] }
+"blame-age-6" = { mix = ["blame-age-4", "bg-highlight"] }
+"blame-age-1" = { mix = ["accent", "blame-age-2"] }
 "blame-age-3" = { mix = ["blame-age-2", "blame-age-4"] }
 "blame-age-5" = { mix = ["blame-age-4", "blame-age-6"] }
-"blame-age-7" = { mix = ["blame-age-6", "bg2"] }
+"blame-age-7" = { mix = ["blame-age-6", "bg-highlight"] }
 
 [faces]
 "menu-title" = { fg = "fg", weight = "bold" }
@@ -158,44 +149,44 @@ format = 1
 "menu-hint" = { inherit = "menu-inactive" }
 "default" = { fg = "fg", bg = "bg" }
 "region" = { bg = "selection" }
-"highlight" = { bg = "bg2" }
+"highlight" = { bg = "bg-highlight" }
 "cursor" = { fg = "bg", bg = "cursor" }
 "hl-line" = { fg = "unspecified", bg = "unspecified" }
-"window-divider" = { fg = "bg2" }
+"window-divider" = { fg = "bg-highlight" }
 "prompt-label" = { fg = "accent", weight = "bold" }
-"secondary-selection" = { bg = "bg1" }
-"fringe" = { fg = "fg0", bg = "bg0" }
-"header-line" = { fg = "fg0", bg = "bg1" }
+"secondary-selection" = { bg = "bg-alt" }
+"fringe" = { fg = "fg", bg = "bg" }
+"header-line" = { fg = "fg", bg = "bg-alt" }
 "link" = { fg = "accent", underline = true }
-"shadow" = { fg = "quartz0" }
-"help-key-binding" = { fg = "quartz1" }
-"pin-mark" = { fg = "quartz1" }
-"escape-glyph" = { fg = "quartz1" }
-"homoglyph" = { fg = "quartz1" }
+"shadow" = { fg = "fg-dim" }
+"help-key-binding" = { fg = "cyan" }
+"pin-mark" = { fg = "cyan" }
+"escape-glyph" = { fg = "cyan" }
+"homoglyph" = { fg = "cyan" }
 "success" = { fg = "green" }
 "warning" = { fg = "yellow" }
 "error" = { fg = "red" }
 "bold" = { weight = "bold" }
 "italic" = { slant = "italic" }
 "underline" = { underline = true }
-"line-number" = { fg = "bg4" }
+"line-number" = { fg = "bg-emphasis" }
 "line-number-current-line" = { fg = "fg" }
-"indent-guide" = { fg = "bg2" }
-"indent-guide-active" = { fg = "bg4" }
-"whitespace-space" = { fg = "bg1" }
+"indent-guide" = { fg = "bg-highlight" }
+"indent-guide-active" = { fg = "bg-emphasis" }
+"whitespace-space" = { fg = "bg-alt" }
 "whitespace-trailing" = { fg = "red" }
-"whitespace-indentation" = { fg = "bg1" }
-"whitespace-tab" = { fg = "quartz0" }
-"whitespace-space-after-tab" = { fg = "quartz0" }
-"whitespace-space-before-tab" = { fg = "quartz0" }
+"whitespace-indentation" = { fg = "bg-alt" }
+"whitespace-tab" = { fg = "fg-dim" }
+"whitespace-space-after-tab" = { fg = "fg-dim" }
+"whitespace-space-before-tab" = { fg = "fg-dim" }
 "whitespace-empty" = { fg = "red", bg = "bg-yellow" }
-"paren-match" = { fg = "wisteria", bg = "bg2", weight = "bold" }
-"paren-mismatch" = { fg = "red", bg = "bg2", weight = "bold" }
-"mode-line-buffer-id" = { fg = "quartz1", bg = "bg0-5" }
-"mode-line" = { fg = "quartz0", bg = "bg0" }
+"paren-match" = { fg = "magenta", bg = "bg-highlight", weight = "bold" }
+"paren-mismatch" = { fg = "red", bg = "bg-highlight", weight = "bold" }
+"mode-line-buffer-id" = { fg = "cyan", bg = "bg-subtle" }
+"mode-line" = { fg = "fg-dim", bg = "bg" }
 "match" = { fg = "fg-match" }
-"lazy-highlight" = { fg = "fg0", bg = "quartz0" }
-"isearch" = { fg = "bg0", bg = "fg0" }
+"lazy-highlight" = { fg = "fg", bg = "fg-dim" }
+"isearch" = { fg = "bg", bg = "fg" }
 "isearch-group-1" = { inherit = "regex-group-1" }
 "isearch-group-2" = { inherit = "regex-group-2" }
 "bat-label" = { weight = "bold" }
@@ -229,32 +220,32 @@ format = 1
 "syntax-variable-use" = { fg = "variable" }
 "syntax-warning" = { fg = "red" }
 
-"completion-annotation" = { fg = "quartz1" }
-"completion-inline" = { fg = "quartz0" }
-"completion-inline-unique" = { fg = "quartz1" }
-"completion-kind" = { fg = "niagara2", bg = "niagara0" }
-"popup-border" = { fg = "bg3" }
+"completion-annotation" = { fg = "cyan" }
+"completion-inline" = { fg = "fg-dim" }
+"completion-inline-unique" = { fg = "cyan" }
+"completion-kind" = { fg = "accent", bg = "bg-accent" }
+"popup-border" = { fg = "bg-strong" }
 "popup-shadow" = { bg = "#00000099" }
-"prompt-placeholder" = { fg = "quartz0" }
-"completion-popup" = { fg = "fg0", bg = "bg0-5" }
-"completion-popup-current" = { fg = "fg0", bg = "bg-current" }
-"completion-popup-bar" = { bg = "bg1" }
-"completion-popup-border" = { bg = "bg0-5" }
-"completion-popup-annotation" = { fg = "niagara2" }
+"prompt-placeholder" = { fg = "fg-dim" }
+"completion-popup" = { fg = "fg", bg = "bg-subtle" }
+"completion-popup-current" = { fg = "fg", bg = "bg-current" }
+"completion-popup-bar" = { bg = "bg-alt" }
+"completion-popup-border" = { bg = "bg-subtle" }
+"completion-popup-annotation" = { fg = "accent" }
 "completion-current" = { bg = "bg-current" }
-"completion-group-title" = { fg = "quartz1" }
-"completion-group-separator" = { fg = "quartz1", strike = "bg2" }
+"completion-group-title" = { fg = "cyan" }
+"completion-group-separator" = { fg = "cyan", strike = "bg-highlight" }
 "completion-match-0" = { inherit = "match" }
 "completion-match-1" = { inherit = "match" }
 "completion-match-2" = { inherit = "match" }
 "completion-match-3" = { inherit = "match" }
 
-"compile-info" = { fg = "quartz1" }
-"compile-line-number" = { fg = "quartz1" }
-"compile-column-number" = { fg = "quartz1" }
-"compile-mode-line-exit" = { fg = "quartz1" }
+"compile-info" = { fg = "cyan" }
+"compile-line-number" = { fg = "cyan" }
+"compile-column-number" = { fg = "cyan" }
+"compile-mode-line-exit" = { fg = "cyan" }
 "compile-warning" = { fg = "yellow" }
-"compile-mode-line-run" = { fg = "wisteria" }
+"compile-mode-line-run" = { fg = "magenta" }
 "compile-error" = { fg = "red" }
 "compile-mode-line-fail" = { fg = "red" }
 "compile-message" = { inherit = "underline" }
@@ -262,138 +253,138 @@ format = 1
 "compile-directory-enter" = { inherit = "syntax-function-name" }
 "compile-directory-leave" = { inherit = "syntax-builtin" }
 
-"list-row-number" = { fg = "quartz0" }
-"list-file-dir" = { fg = "quartz0" }
-"list-file-name" = { fg = "fg0", weight = "bold" }
-"list-file-count" = { fg = "quartz0" }
+"list-row-number" = { fg = "fg-dim" }
+"list-file-dir" = { fg = "fg-dim" }
+"list-file-name" = { fg = "fg", weight = "bold" }
+"list-file-count" = { fg = "fg-dim" }
 "list-match" = { bg = "bg-yellow-muted" }
-"list-context" = { fg = "quartz0" }
+"list-context" = { fg = "fg-dim" }
 "list-error-line" = { bg = "bg-red" }
 "list-warning-line" = { bg = "bg-yellow" }
-"list-info-line" = { bg = "bg-quartz" }
+"list-info-line" = { bg = "bg-cyan" }
 "list-error-mark" = { fg = "red" }
 "list-warning-mark" = { fg = "yellow" }
-"list-info-mark" = { fg = "quartz1" }
-"list-locus-line" = { bg = "bg3" }
+"list-info-mark" = { fg = "cyan" }
+"list-locus-line" = { bg = "bg-strong" }
 "list-table-icon" = { inherit = "dir-icon" }
-"list-table-detail" = { fg = "quartz0" }
-"list-table-column" = { fg = "quartz0" }
+"list-table-detail" = { fg = "fg-dim" }
+"list-table-column" = { fg = "fg-dim" }
 "list-table-current" = { weight = "bold" }
-"list-table-modified" = { fg = "niagara2" }
+"list-table-modified" = { fg = "accent" }
 "list-table-read-only" = { fg = "fg-muted" }
-"list-table-group" = { fg = "quartz1", weight = "bold" }
-"list-table-group-count" = { fg = "quartz0" }
+"list-table-group" = { fg = "cyan", weight = "bold" }
+"list-table-group-count" = { fg = "fg-dim" }
 "list-table-marked-line" = { inherit = "dir-marked-line" }
 "list-table-marked-bar" = { inherit = "dir-marked-bar" }
 "list-table-flagged-line" = { inherit = "dir-flagged-line" }
 "list-table-flagged-bar" = { inherit = "dir-flagged-bar" }
 
 "help-key" = { inherit = "help-key-binding", bg = "help_chip_bg", box = { width = 1, color = "help_chip_border" } }
-"help-value" = { fg = "quartz1", bg = "help_chip_bg", box = { width = 1, color = "help_chip_border" } }
+"help-value" = { fg = "cyan", bg = "help_chip_bg", box = { width = 1, color = "help_chip_border" } }
 "help-heading-1" = { inherit = "outline-1", weight = "bold" }
 "help-heading-2" = { inherit = "outline-2", weight = "bold" }
 "help-heading-3" = { inherit = "outline-3", weight = "bold" }
-"help-code-block" = { bg = "bg0-5" }
-"help-code" = { fg = "quartz1" }
-"help-link" = { fg = "niagara2" }
+"help-code-block" = { bg = "bg-subtle" }
+"help-code" = { fg = "cyan" }
+"help-link" = { fg = "accent" }
 "help-link-hover" = { underline = true }
 "messages-time" = { inherit = "shadow" }
 "messages-count" = { inherit = "shadow", weight = "bold" }
 "picker-source-match" = { inherit = "match" }
-"goto-preview-line" = { bg = "bg1" }
-"picker-narrow" = { fg = "quartz1" }
+"goto-preview-line" = { bg = "bg-alt" }
+"picker-narrow" = { fg = "cyan" }
 "picker-running" = { inherit = "picker-narrow" }
 "picker-failed" = { inherit = "error" }
-"regex-group-1" = { fg = "bg0", bg = "niagara2" }
-"regex-group-2" = { fg = "bg0", bg = "wisteria" }
+"regex-group-1" = { fg = "bg", bg = "accent" }
+"regex-group-2" = { fg = "bg", bg = "magenta" }
 "jump-char-timer" = { inherit = "lazy-highlight" }
 
-"dir-broken-symlink" = { fg = "red", bg = "bg0" }
+"dir-broken-symlink" = { fg = "red", bg = "bg" }
 # Leave the background unset so collapsed paths keep the row colour.
-"dir-directory" = { fg = "niagara2" }
+"dir-directory" = { fg = "accent" }
 "dir-flagged" = { fg = "red" }
-"dir-header" = { fg = "niagara2" }
+"dir-header" = { fg = "accent" }
 "dir-header-line" = {}
-"dir-ignored" = { fg = "fg0", bg = "bg0" }
-"dir-mark" = { fg = "quartz1", bg = "bg0" }
+"dir-ignored" = { fg = "fg", bg = "bg" }
+"dir-mark" = { fg = "cyan", bg = "bg" }
 "dir-marked" = { fg = "yellow" }
-"dir-perm-write" = { fg = "fg0", bg = "bg0" }
-"dir-set-id" = { fg = "fg0", bg = "bg0" }
-"dir-special" = { fg = "fg0", bg = "bg0" }
-"dir-symlink" = { fg = "wisteria" }
-"dir-warning" = { fg = "yellow", bg = "bg0" }
-"dir-symlink-name" = { fg = "wisteria" }
-"dir-dir-name" = { fg = "quartz1" }
-"dir-dir-heading" = { fg = "niagara2" }
-"dir-file-name" = { fg = "fg0", bg = "bg0" }
-"dir-file-suffix" = { fg = "fg0", bg = "bg0" }
-"dir-deletion" = { fg = "red", bg = "bg0" }
-"dir-deletion-file-name" = { fg = "red", bg = "bg0" }
-"dir-number" = { fg = "fg0", bg = "bg0" }
-"dir-date-time" = { fg = "fg0", bg = "bg0" }
-"dir-flag-mark" = { fg = "yellow", bg = "bg0" }
-"dir-flag-mark-line" = { fg = "yellow", bg = "bg0" }
-"dir-dir-priv" = { fg = "fg0", bg = "bg0" }
-"dir-read-priv" = { fg = "fg0", bg = "bg0" }
-"dir-write-priv" = { fg = "fg0", bg = "bg0" }
-"dir-exec-priv" = { fg = "fg0", bg = "bg0" }
-"dir-link-priv" = { fg = "fg0", bg = "bg0" }
-"dir-no-priv" = { fg = "fg0", bg = "bg0" }
-"dir-autofile-name" = { fg = "fg0", bg = "bg0" }
-"dir-compressed-file-name" = { fg = "fg0", bg = "bg0" }
-"dir-compressed-file-suffix" = { fg = "fg0", bg = "bg0" }
-"dir-ignored-file-name" = { fg = "fg0", bg = "bg0" }
-"dir-executable-tag" = { fg = "fg0", bg = "bg0" }
-"dir-other-priv" = { fg = "fg0", bg = "bg0" }
-"dir-rare-priv" = { fg = "fg0", bg = "bg0" }
-"dir-tagged-autofile-name" = { fg = "fg0", bg = "bg0" }
-"dir-file-time" = { fg = "fg0" }
-"dir-file-modes" = { fg = "fg0" }
-"dir-file-size" = { fg = "fg0" }
+"dir-perm-write" = { fg = "fg", bg = "bg" }
+"dir-set-id" = { fg = "fg", bg = "bg" }
+"dir-special" = { fg = "fg", bg = "bg" }
+"dir-symlink" = { fg = "magenta" }
+"dir-warning" = { fg = "yellow", bg = "bg" }
+"dir-symlink-name" = { fg = "magenta" }
+"dir-dir-name" = { fg = "cyan" }
+"dir-dir-heading" = { fg = "accent" }
+"dir-file-name" = { fg = "fg", bg = "bg" }
+"dir-file-suffix" = { fg = "fg", bg = "bg" }
+"dir-deletion" = { fg = "red", bg = "bg" }
+"dir-deletion-file-name" = { fg = "red", bg = "bg" }
+"dir-number" = { fg = "fg", bg = "bg" }
+"dir-date-time" = { fg = "fg", bg = "bg" }
+"dir-flag-mark" = { fg = "yellow", bg = "bg" }
+"dir-flag-mark-line" = { fg = "yellow", bg = "bg" }
+"dir-dir-priv" = { fg = "fg", bg = "bg" }
+"dir-read-priv" = { fg = "fg", bg = "bg" }
+"dir-write-priv" = { fg = "fg", bg = "bg" }
+"dir-exec-priv" = { fg = "fg", bg = "bg" }
+"dir-link-priv" = { fg = "fg", bg = "bg" }
+"dir-no-priv" = { fg = "fg", bg = "bg" }
+"dir-autofile-name" = { fg = "fg", bg = "bg" }
+"dir-compressed-file-name" = { fg = "fg", bg = "bg" }
+"dir-compressed-file-suffix" = { fg = "fg", bg = "bg" }
+"dir-ignored-file-name" = { fg = "fg", bg = "bg" }
+"dir-executable-tag" = { fg = "fg", bg = "bg" }
+"dir-other-priv" = { fg = "fg", bg = "bg" }
+"dir-rare-priv" = { fg = "fg", bg = "bg" }
+"dir-tagged-autofile-name" = { fg = "fg", bg = "bg" }
+"dir-file-time" = { fg = "fg" }
+"dir-file-modes" = { fg = "fg" }
+"dir-file-size" = { fg = "fg" }
 "dir-hl-line" = { bg = "bg-yellow-faint", extend = true }
 "dir-menu-heading" = { inherit = "dir-mark" }
 "dir-hl-line-inactive" = { bg = "bg-yellow-quarter", extend = true }
-"dir-inactive" = { fg = "quartz0" }
+"dir-inactive" = { fg = "fg-dim" }
 "dir-collapse-dir" = {}
 "dir-collapse-file" = {}
 "dir-collapse-empty-dir" = { inherit = "shadow" }
-"dir-narrow-match-0" = { fg = "niagara2", weight = "bold" }
-"dir-narrow-match-1" = { fg = "wisteria", weight = "bold" }
+"dir-narrow-match-0" = { fg = "accent", weight = "bold" }
+"dir-narrow-match-1" = { fg = "magenta", weight = "bold" }
 "dir-narrow-match-2" = { fg = "green", weight = "bold" }
 "dir-narrow-match-3" = { fg = "yellow", weight = "bold" }
 "dir-git-needs-merge" = { bg = "bg-red" }
 "dir-icon" = { fg = "fg-muted" }
-"dir-dimmed" = { fg = "quartz0" }
+"dir-dimmed" = { fg = "fg-dim" }
 "dir-muted" = { fg = "fg-muted" }
-"dir-marked-line" = { bg = "niagara0" }
-"dir-marked-bar" = { fg = "niagara2" }
+"dir-marked-line" = { bg = "bg-accent" }
+"dir-marked-bar" = { fg = "accent" }
 "dir-flagged-line" = { bg = "bg-red" }
 "dir-flagged-bar" = { fg = "red" }
 "dir-mark-1-line" = { bg = "bg-mark-1" }
-"dir-mark-1-bar" = { fg = "wisteria" }
+"dir-mark-1-bar" = { fg = "magenta" }
 "dir-mark-2-line" = { bg = "bg-mark-2" }
 "dir-mark-2-bar" = { fg = "green" }
 "dir-mark-3-line" = { bg = "bg-mark-3" }
-"dir-mark-3-bar" = { fg = "quartz1" }
+"dir-mark-3-bar" = { fg = "cyan" }
 
-"outline-1" = { fg = "quartz1" }
-"outline-2" = { fg = "niagara2" }
-"outline-3" = { fg = "wisteria" }
+"outline-1" = { fg = "cyan" }
+"outline-2" = { fg = "accent" }
+"outline-3" = { fg = "magenta" }
 "outline-4" = { fg = "green" }
-"outline-5" = { fg = "quartz1" }
-"outline-6" = { fg = "niagara2" }
-"outline-7" = { fg = "wisteria" }
+"outline-5" = { fg = "cyan" }
+"outline-6" = { fg = "accent" }
+"outline-7" = { fg = "magenta" }
 "outline-8" = { fg = "green" }
-"markdown-url" = { fg = "niagara2" }
-"markdown-code" = { fg = "quartz1" }
-"markdown-inline-code" = { fg = "quartz1" }
-"markdown-pre" = { fg = "quartz1" }
-"markdown-header-delimiter" = { fg = "quartz0" }
+"markdown-url" = { fg = "accent" }
+"markdown-code" = { fg = "cyan" }
+"markdown-inline-code" = { fg = "cyan" }
+"markdown-pre" = { fg = "cyan" }
+"markdown-header-delimiter" = { fg = "fg-dim" }
 "markdown-bold" = { weight = "bold" }
 "markdown-italic" = { slant = "italic" }
 "markdown-list" = { fg = "yellow" }
-"markdown-blockquote" = { fg = "brown", slant = "italic" }
-"markdown-link" = { fg = "niagara2", underline = true }
+"markdown-blockquote" = { fg = "orange", slant = "italic" }
+"markdown-link" = { fg = "accent", underline = true }
 "markdown-preview-heading-1" = { inherit = ["outline-1", "variable-pitch"], weight = "bold", height = 2.0 }
 "markdown-preview-heading-2" = { inherit = ["outline-2", "variable-pitch"], weight = "bold", height = 1.5 }
 "markdown-preview-heading-3" = { inherit = ["outline-3", "variable-pitch"], weight = "bold", height = 1.2 }
@@ -403,116 +394,117 @@ format = 1
 "markdown-preview-text" = { inherit = "variable-pitch" }
 "markdown-preview-bold" = { weight = "bold" }
 "markdown-preview-italic" = { slant = "italic" }
-"markdown-preview-strike" = { fg = "quartz1", strike = true }
-"markdown-preview-code" = { fg = "quartz1", bg = "bg1" }
-"markdown-preview-code-block" = { bg = "bg0-5", extend = true }
-"markdown-preview-label" = { fg = "quartz0" }
+"markdown-preview-strike" = { fg = "cyan", strike = true }
+"markdown-preview-code" = { fg = "cyan", bg = "bg-alt" }
+"markdown-preview-code-block" = { bg = "bg-subtle", extend = true }
+"markdown-preview-label" = { fg = "fg-dim" }
+"markdown-preview-copy" = { fg = "accent", height = 1.2 }
 "markdown-preview-link" = { inherit = "link" }
-"markdown-preview-image" = { fg = "wisteria", slant = "italic", underline = true }
-"markdown-preview-quote" = { fg = "quartz1" }
-"markdown-preview-quote-bar" = { fg = "niagara1" }
-"markdown-preview-bullet" = { fg = "quartz1" }
-"markdown-preview-task" = { fg = "niagara2" }
+"markdown-preview-image" = { fg = "magenta", slant = "italic", underline = true }
+"markdown-preview-quote" = { fg = "cyan" }
+"markdown-preview-quote-bar" = { fg = "bg-accent-half" }
+"markdown-preview-bullet" = { fg = "cyan" }
+"markdown-preview-task" = { fg = "accent" }
 "markdown-preview-task-done" = { fg = "green" }
-"markdown-preview-rule" = { fg = "bg3" }
-"markdown-preview-table" = { fg = "bg3" }
+"markdown-preview-rule" = { fg = "bg-strong" }
+"markdown-preview-table" = { fg = "bg-strong" }
 "markdown-preview-table-header" = { weight = "bold" }
-"markdown-preview-html" = { fg = "quartz0" }
+"markdown-preview-html" = { fg = "fg-dim" }
 
-"git-commit-summary" = { fg = "fg0" }
-"git-commit-overlong-summary" = { fg = "quartz1" }
+"git-commit-summary" = { fg = "fg" }
+"git-commit-overlong-summary" = { fg = "cyan" }
 "git-commit-nonempty-second-line" = { fg = "red" }
 "git-header-line" = { fg = "yellow" }
 "git-section-heading" = { fg = "yellow" }
-"git-section-child-count" = { fg = "fg0" }
+"git-section-child-count" = { fg = "fg" }
 "git-branch-remote" = { fg = "green" }
-"git-branch-local" = { fg = "niagara2" }
-"git-branch-current" = { inherit = "git-branch-local", underline = "niagara2" }
+"git-branch-local" = { fg = "accent" }
+"git-branch-current" = { inherit = "git-branch-local", underline = "accent" }
 "git-diff-added" = { fg = "diff-added" }
-"git-diff-added-highlight" = { fg = "diff-added", bg = "bg1" }
+"git-diff-added-highlight" = { fg = "diff-added", bg = "bg-alt" }
 "git-diff-removed" = { fg = "diff-removed" }
-"git-diff-removed-highlight" = { fg = "diff-removed", bg = "bg1" }
-"git-diff-base" = { fg = "wisteria", bg = "bg0" }
-"git-diff-base-highlight" = { fg = "wisteria", bg = "bg0" }
-"git-diff-context" = { fg = "fg0" }
-"git-diff-context-highlight" = { fg = "fg0", bg = "bg0" }
-"git-diff-hunk-heading" = { fg = "fg0", bg = "bg1" }
-"git-diff-hunk-heading-highlight" = { fg = "fg0", bg = "bg2" }
-"git-diff-hunk-heading-selection" = { fg = "fg0", bg = "bg1" }
-"git-diff-lines-boundary" = { fg = "wisteria", bg = "bg0" }
-"git-diff-lines-heading" = { fg = "wisteria", bg = "bg0" }
+"git-diff-removed-highlight" = { fg = "diff-removed", bg = "bg-alt" }
+"git-diff-base" = { fg = "magenta", bg = "bg" }
+"git-diff-base-highlight" = { fg = "magenta", bg = "bg" }
+"git-diff-context" = { fg = "fg" }
+"git-diff-context-highlight" = { fg = "fg", bg = "bg" }
+"git-diff-hunk-heading" = { fg = "fg", bg = "bg-alt" }
+"git-diff-hunk-heading-highlight" = { fg = "fg", bg = "bg-highlight" }
+"git-diff-hunk-heading-selection" = { fg = "fg", bg = "bg-alt" }
+"git-diff-lines-boundary" = { fg = "magenta", bg = "bg" }
+"git-diff-lines-heading" = { fg = "magenta", bg = "bg" }
 "git-diff-whitespace-warning" = { fg = "diff-removed", bg = "diff-removed-bg" }
-"git-diff-file-heading-selection" = { fg = "quartz1", bg = "bg0" }
+"git-diff-file-heading-selection" = { fg = "cyan", bg = "bg" }
 "git-diffstat-added" = { fg = "diff-added" }
 "git-diffstat-removed" = { fg = "diff-removed" }
 "git-process-ok" = { fg = "green" }
 "git-process-ng" = { fg = "red" }
 "git-log-author" = { fg = "red" }
-"git-log-date" = { fg = "quartz1" }
-"git-log-graph" = { fg = "bg3" }
-"git-log-message" = { fg = "fg0" }
+"git-log-date" = { fg = "cyan" }
+"git-log-graph" = { fg = "bg-strong" }
+"git-log-message" = { fg = "fg" }
 "git-reflog-cherry-pick" = { fg = "green" }
 "git-reflog-commit" = { fg = "green" }
 "git-reflog-merge" = { fg = "green" }
 "git-reflog-reset" = { fg = "red" }
-"git-reflog-amend" = { fg = "wisteria" }
-"git-reflog-checkout" = { fg = "niagara2" }
-"git-reflog-other" = { fg = "quartz1" }
-"git-reflog-rebase" = { fg = "wisteria" }
-"git-reflog-remote" = { fg = "niagara2" }
+"git-reflog-amend" = { fg = "magenta" }
+"git-reflog-checkout" = { fg = "accent" }
+"git-reflog-other" = { fg = "cyan" }
+"git-reflog-rebase" = { fg = "magenta" }
+"git-reflog-remote" = { fg = "accent" }
 "git-sequence-stop" = { fg = "green" }
-"git-sequence-drop" = { fg = "wisteria" }
-"git-sequence-head" = { fg = "quartz1" }
-"git-sequence-part" = { fg = "wisteria" }
+"git-sequence-drop" = { fg = "magenta" }
+"git-sequence-head" = { fg = "cyan" }
+"git-sequence-part" = { fg = "magenta" }
 "git-signature-good" = { fg = "green" }
 "git-signature-bad" = { fg = "red" }
 "git-signature-error" = { fg = "red" }
-"git-signature-expired" = { fg = "wisteria" }
-"git-signature-revoked" = { fg = "wisteria" }
-"git-signature-untrusted" = { fg = "niagara2" }
+"git-signature-expired" = { fg = "magenta" }
+"git-signature-revoked" = { fg = "magenta" }
+"git-signature-untrusted" = { fg = "accent" }
 "git-bisect-bad" = { fg = "red" }
 "git-bisect-good" = { fg = "green" }
-"git-bisect-skip" = { fg = "wisteria" }
+"git-bisect-skip" = { fg = "magenta" }
 "git-mode-line-process-error" = { fg = "red" }
-"git-cherry-equivalent" = { fg = "wisteria" }
-"git-cherry-unmatched" = { fg = "quartz1" }
-"git-dimmed" = { fg = "bg3" }
-"git-hash" = { fg = "niagara2" }
-"git-keyword" = { fg = "wisteria" }
+"git-cherry-equivalent" = { fg = "magenta" }
+"git-cherry-unmatched" = { fg = "cyan" }
+"git-dimmed" = { fg = "bg-strong" }
+"git-hash" = { fg = "accent" }
+"git-keyword" = { fg = "magenta" }
 "git-diff-file-heading" = { weight = "bold" }
-"git-mode-line-process" = { fg = "wisteria" }
-"git-refname" = { fg = "brown" }
-"git-section-heading-selection" = { fg = "wisteria" }
-"git-section-highlight" = { bg = "bg1" }
-"git-marked-line" = { bg = "niagara0" }
-"git-marked-bar" = { fg = "niagara2" }
-"git-tag" = { fg = "wisteria" }
-"git-diff-our-heading" = { fg = "diff-removed", bg = "bg1" }
-"git-diff-base-heading" = { fg = "wisteria", bg = "bg1" }
-"git-diff-their-heading" = { fg = "diff-added", bg = "bg1" }
-"diff-added" = { fg = "diff-added", bg = "bg0" }
-"diff-removed" = { fg = "diff-removed", bg = "bg0" }
-"diff-changed" = { fg = "diff-changed", bg = "bg0" }
+"git-mode-line-process" = { fg = "magenta" }
+"git-refname" = { fg = "orange" }
+"git-section-heading-selection" = { fg = "magenta" }
+"git-section-highlight" = { bg = "bg-alt" }
+"git-marked-line" = { bg = "bg-accent" }
+"git-marked-bar" = { fg = "accent" }
+"git-tag" = { fg = "magenta" }
+"git-diff-our-heading" = { fg = "diff-removed", bg = "bg-alt" }
+"git-diff-base-heading" = { fg = "magenta", bg = "bg-alt" }
+"git-diff-their-heading" = { fg = "diff-added", bg = "bg-alt" }
+"diff-added" = { fg = "diff-added", bg = "bg" }
+"diff-removed" = { fg = "diff-removed", bg = "bg" }
+"diff-changed" = { fg = "diff-changed", bg = "bg" }
 "diff-refine-added" = { bg = "diff-added-bg" }
 "diff-refine-removed" = { bg = "diff-removed-bg" }
-"git-gutter-added" = { fg = "diff-added", bg = "bg0" }
-"git-gutter-deleted" = { fg = "diff-removed", bg = "bg0" }
-"git-gutter-changed" = { fg = "diff-changed", bg = "bg0" }
-"git-gutter-staged-added" = { fg = "gutter_staged_green", bg = "bg0" }
-"git-gutter-staged-changed" = { fg = "gutter_staged_yellow", bg = "bg0" }
-"git-gutter-staged-deleted" = { fg = "gutter_staged_red", bg = "bg0" }
+"git-gutter-added" = { fg = "diff-added", bg = "bg" }
+"git-gutter-deleted" = { fg = "diff-removed", bg = "bg" }
+"git-gutter-changed" = { fg = "diff-changed", bg = "bg" }
+"git-gutter-staged-added" = { fg = "gutter_staged_green", bg = "bg" }
+"git-gutter-staged-changed" = { fg = "gutter_staged_yellow", bg = "bg" }
+"git-gutter-staged-deleted" = { fg = "gutter_staged_red", bg = "bg" }
 
-"diagnostic-unnecessary" = { fg = "quartz0" }
+"diagnostic-unnecessary" = { fg = "fg-dim" }
 "diagnostic-deprecated" = { strike = true }
 "diagnostic-error" = { underline = { style = "wave", color = "red" } }
 "diagnostic-warning" = { underline = { style = "wave", color = "yellow" } }
-"diagnostic-info" = { underline = { style = "wave", color = "niagara2" } }
+"diagnostic-info" = { underline = { style = "wave", color = "accent" } }
 "diagnostic-fringe-warning" = { fg = "yellow" }
 "diagnostic-fringe-error" = { fg = "red" }
-"diagnostic-fringe-info" = { fg = "niagara2" }
+"diagnostic-fringe-info" = { fg = "accent" }
 "diagnostic-error-list-warning" = { fg = "yellow", weight = "bold" }
 "diagnostic-error-list-error" = { fg = "red", weight = "bold" }
-"diagnostic-error-list-info" = { fg = "niagara2", weight = "bold" }
+"diagnostic-error-list-info" = { fg = "accent", weight = "bold" }
 "diagnostic-annotate-error" = { inherit = "diagnostic-error-list-error", weight = "normal", height = 0.9 }
 "diagnostic-annotate-warning" = { inherit = "diagnostic-error-list-warning", weight = "normal", height = 0.9 }
 "diagnostic-annotate-info" = { inherit = "diagnostic-error-list-info", weight = "normal", height = 0.9 }
@@ -539,11 +531,11 @@ format = 1
 "locus-current" = { inherit = "region" }
 "man-bold" = { fg = "yellow", weight = "bold" }
 "man-underline" = { fg = "green", underline = true }
-"mode-line-highlight" = { box = { width = 1, color = "bg2" } }
+"mode-line-highlight" = { box = { width = 1, color = "bg-highlight" } }
 
-"modeline-text" = { fg = "fg0" }
-"modeline-muted" = { fg = "quartz0" }
-"modeline-accent" = { fg = "niagara2" }
+"modeline-text" = { fg = "fg" }
+"modeline-muted" = { fg = "fg-dim" }
+"modeline-accent" = { fg = "accent" }
 "modeline-warn" = { fg = "yellow" }
 "modeline-inactive-lsp" = { fg = "modeline_inactive_lsp" }
 "modeline-warn-dimmed" = { fg = "modeline_warn_dimmed" }

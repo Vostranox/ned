@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 #![allow(
@@ -326,6 +326,20 @@ mod files {
             release.await;
         }
 
+        /// Advance a restore through the open buffer check, just before it plans the edit.
+        async fn before_recovery_plan(&self, mut restoring: std::pin::Pin<&mut impl Future>) {
+            self.io_step(restoring.as_mut()).await; // remember the draft's identity for cleanup
+            self.io_step(restoring.as_mut()).await; // read the draft
+
+            // Decoding and hashing run on a separate worker. Draining I/O cannot wait for them.
+            let decoding = self.hold_worker(Prio::Interactive);
+            assert!(futures_util::poll!(restoring.as_mut()).is_pending());
+            decoding.await;
+
+            self.io_step(restoring.as_mut()).await; // check the visited path
+            self.io_step(restoring.as_mut()).await; // refresh the open buffer
+        }
+
         /// Leave the conflict plan ready to apply, after the file read and comparison.
         async fn plan_resolution(&self, mut task: std::pin::Pin<&mut impl Future>) {
             self.io_step(task.as_mut()).await;
@@ -371,6 +385,11 @@ mod files {
             let encode = self.hold_worker(Prio::Interactive);
             assert!(futures_util::poll!(&mut saving).is_pending());
             encode.await;
+        }
+
+        async fn before_final_stat(&self, mut saving: std::pin::Pin<&mut impl Future>) {
+            self.encode_save(saving.as_mut()).await;
+            self.io_step(saving.as_mut()).await; // check for a link to an encrypted file
         }
 
         /// Does not consent to overwriting an existing file.
@@ -879,6 +898,7 @@ mod files {
             let asker = f.read(|ed| Asker::focused(ed, stop.clone())).expect("a window");
             let dest = write_path(&f.core, b, asker, copy.clone()).expect("destination");
             let mut saving = std::pin::pin!(save_as(&f.core, b, dest, &stop));
+            f.io_step(saving.as_mut()).await; // check the destination link
             f.io_step(saving.as_mut()).await; // destination stat
             f.io_step(saving.as_mut()).await; // allow the destination root and rules to finish
             f.io_step(saving.as_mut()).await;
@@ -2201,6 +2221,27 @@ mod files {
     }
 
     #[test]
+    fn recreating_a_deleted_file_keeps_its_contents_private() {
+        use ned_platform::test_tools::{mode, set_mode, unix_only};
+
+        if !unix_only("Unix file modes") {
+            return;
+        }
+
+        let f = Fixture::new("save-deleted-mode");
+        let path = f.write("private.txt", b"original\n");
+        set_mode(&path, 0o600).expect("private file");
+        let b = f.find_settled(&path);
+        f.insert(b, 0, "edited ");
+        std::fs::remove_file(&path).expect("deleted");
+        f.run(sync::check(&f.core, b)).expect("deletion check");
+
+        f.save(b).expect("recreated");
+        assert_eq!(f.disk(&path), b"edited original\n");
+        assert_eq!(mode(&path).expect("mode"), Some(0o600));
+    }
+
+    #[test]
     fn save_as_limits_new_file_permissions_and_releases_a_permissions_lock() {
         use ned_platform::test_tools::{mode, set_mode, unix_only};
         if !unix_only("Unix file modes") {
@@ -2724,8 +2765,8 @@ exec "$@"
             let mut saving = std::pin::pin!(save::save_interactive(&f.core, b, asker));
             assert!(futures_util::poll!(&mut saving).is_pending());
             f.answer_yes();
-            f.encode_save(saving.as_mut()).await;
-            f.io_step(saving.as_mut()).await;
+            f.before_final_stat(saving.as_mut()).await;
+            f.io_step(saving.as_mut()).await; // the last look at the file
             if started {
                 let mut taking = std::pin::pin!(resolve(&f.core, b, Resolution::TakeDisk, &cancel));
                 f.plan_resolution(taking.as_mut()).await;
@@ -2843,7 +2884,7 @@ exec "$@"
             f.run(async {
                 let cancel = CancelToken::detached();
                 let mut saving = std::pin::pin!(save(&f.core, b, &cancel));
-                f.encode_save(saving.as_mut()).await;
+                f.before_final_stat(saving.as_mut()).await;
                 let release = f.hold_io();
                 assert!(futures_util::poll!(&mut saving).is_pending());
                 f.write("notes.txt", b"other\n");
@@ -3257,9 +3298,8 @@ exec "$@"
                 recover::Over::Source,
                 &cancel
             ));
-            f.io_step(restore.as_mut()).await; // read the draft
-            f.io_step(restore.as_mut()).await; // check the visited path
-            f.io_step(restore.as_mut()).await; // refresh the open buffer
+            f.before_recovery_plan(restore.as_mut()).await;
+
             let planning = f.hold_worker(Prio::Interactive);
             assert!(futures_util::poll!(&mut restore).is_pending());
             let other = f.path("other.txt");
@@ -3275,17 +3315,19 @@ exec "$@"
     #[test]
     fn restart_keeps_a_draft_if_its_file_changes_at_the_last_moment() {
         let f = Fixture::new("recover-late-change");
-        let (dir, b, _) = recovery_draft(&f);
+        let (dir, b, path) = recovery_draft(&f);
         f.undo();
         f.run(async {
             let mut restoring = std::pin::pin!(recover::restore_all(&f.core, &dir));
-            // The sessions, MANIFEST, copy stat, copy text, visited path and open buffer check.
-            for _ in 0..6 {
-                f.io_step(restoring.as_mut()).await;
-            }
+            f.io_step(restoring.as_mut()).await; // list sessions
+            f.io_step(restoring.as_mut()).await; // read MANIFEST
+            f.io_step(restoring.as_mut()).await; // check the copy exists
+            f.before_recovery_plan(restoring.as_mut()).await;
+
             let planning = f.hold_worker(Prio::Interactive);
             assert!(futures_util::poll!(restoring.as_mut()).is_pending());
             planning.await;
+
             // The plan is ready. Only the final read of the file waits for the disk.
             let look = f.hold_io();
             assert!(futures_util::poll!(restoring.as_mut()).is_pending());
@@ -3294,7 +3336,10 @@ exec "$@"
             assert_eq!(restoring.await, 0);
         });
         assert_eq!(f.text(b), "first\n");
-        assert_eq!(f.run(recover::sessions(&f.core)).len(), 1, "the copy waits");
+        assert_eq!(f.disk(&path), b"theirs\n");
+        let sessions = f.run(recover::sessions(&f.core));
+        assert_eq!(sessions.len(), 1, "the copy waits");
+        assert_eq!(f.disk(&dir.join(&sessions[0].copies[0].name)), b"mine first\n");
     }
 
     #[test]
@@ -3473,6 +3518,19 @@ exec "$@"
     }
 
     #[test]
+    fn a_revert_waits_for_a_reported_write_even_before_the_watcher_reads_it() {
+        let (f, _, b, reverted) = revert_with("revert-reported", async |f, _| {
+            let path = f.write("notes.txt", b"third version\n");
+            f.inject(&path, ChangeKind::Modified);
+        });
+        assert!(reverted.is_err());
+        assert_eq!(f.text(b), "mine first\n");
+        assert!(f.modified(b));
+        f.until("the newer conflict", |f| f.banner_shows(b));
+        assert_eq!(f.conflict(b).unwrap().theirs, Text::from("third version\n"));
+    }
+
+    #[test]
     fn a_revert_leaves_a_buffer_that_now_visits_another_file() {
         let (f, _, b, reverted) = revert_with("revert-rebound", async |f, b| {
             f.core
@@ -3503,7 +3561,7 @@ exec "$@"
                 f.io_step(reverting.as_mut()).await;
             }
             let mut saving = std::pin::pin!(save(&f.core, b, &cancel));
-            f.encode_save(saving.as_mut()).await;
+            f.before_final_stat(saving.as_mut()).await;
             f.io_step(saving.as_mut()).await; // the last look at the file
             let write = f.hold_io();
             assert!(futures_util::poll!(&mut saving).is_pending());

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Privileged saves preserve symlinks and check for external changes before writing.
 -- ext: api, proc
@@ -18,6 +18,7 @@ t.eq(t.proc.run("ln", "-s", "real.conf", link).code, 0)
 local inner = t.file("sudo2/closed/inner.conf", "inner = 1\n")
 local closed = inner:match("^(.*)/inner%.conf$")
 local slow, writing = dir .. "/slow", dir .. "/writing"
+local silent = dir .. "/silent"
 local sudo = t.file("bin/sudo", table.concat({
   "#!/bin/sh",
   '[ "$1" = -A ] || { echo "sudo: a terminal is required" >&2; exit 1; }',
@@ -25,6 +26,7 @@ local sudo = t.file("bin/sudo", table.concat({
   '[ "$1" = -- ] && shift',
   'pw=$("$SUDO_ASKPASS" "[sudo] password for tester: " </dev/null) || exit 1',
   '[ "$pw" = hunter2 ] || { echo "Sorry, try again." >&2; exit 1; }',
+  ('if [ -f %q ]; then cat >/dev/null; exit 0; fi'):format(silent),
   'for last; do :; done',
   'd=$(dirname -- "$last")',
   'shut=; [ -x "$d" ] || shut=1',
@@ -170,5 +172,24 @@ end, "the save that a C-g did not stop")
 t.proc.run("rm", "-f", slow, writing)
 t.eq(as_root(inner), "inner = 1\nmore = 2\nlast = 3\n", "written whole")
 t.ok(not t.lua "return ned.buffer.get('inner.conf').modified", "the buffer is saved")
+
+-- A successful exit alone cannot confirm a write inside a closed directory.
+t.keys "M->"
+t.type "unsaved = 4\n"
+t.proc.run("touch", silent)
+t.keys "C-x C-s"
+password()
+wait_for(function()
+  return messages():find("did not confirm the save as root", 1, true)
+end, "the missing confirmation")
+t.ok(t.lua "return ned.buffer.get('inner.conf').modified", "the unconfirmed draft stays modified")
+t.eq(as_root(inner), "inner = 1\nmore = 2\nlast = 3\n", "the file is unchanged")
+t.proc.run("rm", "-f", silent)
+t.keys "C-x C-s"
+password()
+wait_for(function()
+  return count(messages(), "Wrote ") == 4
+end, "retrying the unconfirmed write")
+t.eq(as_root(inner), "inner = 1\nmore = 2\nlast = 3\nunsaved = 4\n")
 
 t.proc.run("chmod", "700", closed)

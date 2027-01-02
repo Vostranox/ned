@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Visit selections last to first. Points still within reach of edits wait in a heap.
 //! Once edits can only shift a point, it shares the cumulative offset. A failed body
@@ -28,13 +28,14 @@ use crate::value::{ScriptFn, Value};
 
 pub const MANY_SELECTIONS: usize = 10_000;
 
-pub(crate) const OVERLAP: &str = "its edit overlaps another cursor's";
+pub const OVERLAP: &str = "its edit overlaps another cursor's";
 
 pub struct SelCx<'a, 'b> {
     cx: &'a mut Cx<'b>,
     buffer: BufferId,
     view: ViewId,
     index: usize,
+    last_edit: Option<usize>,
     selection: Selection,
     edits: BodyEdits,
 }
@@ -108,6 +109,12 @@ impl<'b> SelCx<'_, 'b> {
 
     pub fn index(&self) -> usize {
         self.index
+    }
+
+    /// The most recent cursor in this visit whose edit was accepted.
+    /// Skipped cursors and edits rolled back for overlap do not count.
+    pub fn last_edit_index(&self) -> Option<usize> {
+        self.last_edit
     }
 
     pub fn buffer(&self) -> BufferId {
@@ -192,10 +199,12 @@ struct Visit {
     /// No body may edit past this: the lowest edit and occupied range of the visited selections. Every
     /// later body's edits end at or before it, so a point past it can only shift.
     floor: Pos,
+    last_edit: Option<usize>,
     remaining: usize,
     primary: usize,
     shown: bool,
     delsel: Option<DelSel>,
+    superseded: PerSelection<bool>,
     failed: Vec<(usize, CmdError)>,
     aside: Option<SelectionSet>,
 }
@@ -210,6 +219,11 @@ impl Visit {
         let (shown, primary) = (view.sels.region.is_active(), view.sels.primary_index());
         let floor = ed.buffers.get(buffer).map_or(0, |b| b.text().len());
         let count = sels.len();
+        let superseded = if shown && count > 1 && delsel == Some(DelSel::Supersede) {
+            sels.iter().map(|s| s.mark.is_some_and(|m| m != s.head)).collect()
+        } else {
+            PerSelection::new()
+        };
         let mut visit = Visit {
             buffer,
             view: inv.view,
@@ -219,10 +233,12 @@ impl Visit {
             ticket: 0,
             delta: 0,
             floor,
+            last_edit: None,
             remaining: count,
             primary,
             shown,
             delsel,
+            superseded,
             failed: Vec::new(),
             aside: None,
         };
@@ -277,12 +293,18 @@ impl Visit {
         }
     }
 
-    fn take(&mut self, i: usize) -> Selection {
+    fn take(&mut self, i: usize) -> Option<Selection> {
         let s = self.now(i);
         self.sels[i] = s;
         self.tracks[i] = [Track::Shifted(self.delta); 2];
         self.remaining = i;
-        s
+        // Another cursor may already have deleted this entire selection.
+        // Do not fall through to deleting a character or word beside it.
+        if s.mark == Some(s.head) && self.superseded.get(i) == Some(&true) {
+            self.settle(i, s, None);
+            return None;
+        }
+        Some(s)
     }
 
     fn accept(&mut self, i: usize, sel: Selection, edits: &BodyEdits) -> Result<(), CmdError> {
@@ -293,6 +315,7 @@ impl Visit {
         if changed.end > self.floor {
             return Err(CmdError::user(OVERLAP));
         }
+        self.last_edit = Some(i);
         let reached = self.pass(&changed, edits);
         self.delta += change;
         self.settle(i, sel, Some(changed.start));
@@ -404,6 +427,28 @@ pub fn run_each(
     report(cx, visited)
 }
 
+/// A command that activates the region must not expose old, inactive marks
+/// at cursors where it failed to find a new selection.
+pub fn run_each_selecting(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+) -> CmdResult {
+    let visited = visit(cx, inv, None, true, body)?;
+    report(cx, visited)
+}
+
+/// Use ordinary replacement when the command normally wraps its selections.
+pub fn run_each_replacing(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+) -> CmdResult {
+    let block = ops::block_to_cursors(cx, inv, DelSel::Replace)?;
+    let visited = visit_block(cx, inv, block, Some(DelSel::Replace), body)?;
+    report(cx, visited)
+}
+
 pub(crate) struct Visited {
     pub(crate) failed: Vec<(usize, CmdError)>,
     pub(crate) total: usize,
@@ -419,9 +464,19 @@ pub fn delete_selections(cx: &mut Cx<'_>, inv: &Invocation) -> CmdResult {
 pub(crate) fn visit_each(
     cx: &mut Cx<'_>,
     inv: &Invocation,
-    mut body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+    body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
 ) -> Result<Visited, CmdError> {
     let (block, delsel) = first_edit_of_block(cx, inv)?;
+    visit_block(cx, inv, block, delsel, body)
+}
+
+fn visit_block(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    block: ops::Block,
+    delsel: Option<DelSel>,
+    mut body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+) -> Result<Visited, CmdError> {
     if let ops::Block::Replace(edits) = block {
         return visit_ranges(cx, inv, None, |s| {
             let edit = edits[s.index()];
@@ -443,26 +498,20 @@ pub(crate) fn visit_each(
 /// Keep the unselected columns of split tabs inside the row's insertion checkpoint.
 fn delete_row(
     s: &mut SelCx<'_, '_>,
-    edit: ops::BlockEdit,
+    retained: Option<(usize, usize)>,
     delsel: Option<DelSel>,
 ) -> Result<bool, EditError> {
-    if edit.block.left == edit.block.right {
+    let Some((left, right)) = retained else {
         return Ok(true);
-    }
+    };
     let run = delsel != Some(DelSel::Supersede);
-    let Some(mut range) = s.selection().range() else {
+    let Some(range) = s.selection().range() else {
         return Ok(run);
     };
-    let b = s.buffer();
-    let ed = s.cx().editor();
-    ed.flush_for(b, range.clone());
-    let text = ed.buffers.get(b).ok_or(EditError::NoBuffer)?.text();
-    let (left, right) = edit.block.tab_spaces(text, &range, edit.tab);
     if left + right == 0 {
         ops::delete_selection(s, DelSel::Replace, true)?;
         return Ok(run);
     }
-    range.start -= usize::from(left > 0);
     let at = range.start + left;
     s.replace(range, &" ".repeat(left + right))?;
     s.set_head(at);
@@ -475,12 +524,32 @@ pub(crate) fn visit_ranges(
     cx: &mut Cx<'_>,
     inv: &Invocation,
     delsel: Option<DelSel>,
+    body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
+) -> Result<Visited, CmdError> {
+    visit(cx, inv, delsel, false, body)
+}
+
+fn visit(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    delsel: Option<DelSel>,
+    selecting: bool,
     mut body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
 ) -> Result<Visited, CmdError> {
+    if selecting && crate::view::buffer_of(cx.editor(), inv.view)? != inv.buffer {
+        return Err(crate::edit::prepared::changed());
+    }
     let Some(mut visit) = Visit::start(cx, inv, true, delsel) else {
         return Err(CmdError::user(crate::view::WINDOW_CLOSED));
     };
     let outcome = visit_all(cx, inv, &mut visit, &mut body);
+    // Selection indexes are stable until write_back normalizes the set.
+    // If every cursor failed the region stays inactive and keeps its marks.
+    if selecting && !visit.shown && outcome.is_ok() && visit.failed.len() < visit.len() {
+        for &(i, _) in &visit.failed {
+            visit.sels[i].mark = None;
+        }
+    }
     write_back(cx, &mut visit);
     outcome?;
     Ok(Visited {
@@ -511,13 +580,16 @@ fn visit_all(
 ) -> CmdResult {
     for i in (0..visit.len()).rev() {
         inv.cancel.check()?;
-        let selection = visit.take(i);
+        let Some(selection) = visit.take(i) else {
+            continue;
+        };
         let checkpoint = checkpoint(cx, visit.buffer);
         let mut scx = SelCx {
             cx: &mut *cx,
             buffer: visit.buffer,
             view: visit.view,
             index: i,
+            last_edit: visit.last_edit,
             selection,
             edits: BodyEdits::default(),
         };
@@ -581,7 +653,7 @@ fn write_back(cx: &mut Cx<'_>, visit: &mut Visit) {
     let sels = visit.finish();
     let ed = cx.editor();
     ed.flush(visit.buffer);
-    let Some(view) = ed.views.get_mut(visit.view) else {
+    let Some(view) = ed.views.get_mut(visit.view).filter(|v| v.buffer == visit.buffer) else {
         return;
     };
     if let Some(set) = visit.aside.take() {
@@ -735,11 +807,13 @@ fn begin_script(cx: &mut Cx<'_>, inv: &Invocation) -> Result<usize, CmdError> {
 /// `Supersede` can delete the region and skip the body.
 fn enter_script(cx: &mut Cx<'_>, i: usize) -> Result<bool, CmdError> {
     let run = script_run(cx).ok_or_else(run_gone)?;
-    let (buffer, view, delsel, shown, selection) = {
+    let (buffer, view, delsel, shown, selection, last_edit) = {
         let mut run = run.borrow_mut();
-        let selection = run.visit.take(i);
+        let Some(selection) = run.visit.take(i) else {
+            return Ok(false);
+        };
         let v = &run.visit;
-        (v.buffer, v.view, v.delsel, v.shown, selection)
+        (v.buffer, v.view, v.delsel, v.shown, selection, v.last_edit)
     };
     let checkpoint = checkpoint(cx, buffer);
     let mut scx = SelCx {
@@ -747,6 +821,7 @@ fn enter_script(cx: &mut Cx<'_>, i: usize) -> Result<bool, CmdError> {
         buffer,
         view,
         index: i,
+        last_edit,
         selection,
         edits: BodyEdits::default(),
     };
@@ -767,11 +842,15 @@ fn enter_script(cx: &mut Cx<'_>, i: usize) -> Result<bool, CmdError> {
 
 fn leave_script(cx: &mut Cx<'_>, result: CmdResult) -> CmdResult {
     let run = script_run(cx).ok_or_else(run_gone)?;
-    let current = run.borrow_mut().current.take();
-    let Some(current) = current else {
+    let mut run = run.borrow_mut();
+    // The body can show a different buffer. Stop the whole visit so the
+    // dispatcher rolls back edits made by earlier cursors as well.
+    if crate::view::buffer_of(cx.editor(), run.visit.view)? != run.visit.buffer {
+        return Err(crate::edit::prepared::changed());
+    }
+    let Some(current) = run.current.take() else {
         return Ok(());
     };
-    let mut run = run.borrow_mut();
     conclude(
         cx,
         &mut run.visit,
@@ -812,16 +891,17 @@ pub fn script_selection(cx: &mut Cx<'_>) -> Option<ScriptSel> {
 
 pub fn with_script_selection<R>(cx: &mut Cx<'_>, f: impl FnOnce(&mut SelCx<'_, '_>) -> R) -> Option<R> {
     let run = script_run(cx)?;
-    let (current, buffer, view) = {
+    let (current, buffer, view, last_edit) = {
         let mut run = run.borrow_mut();
         let current = run.current.take()?;
-        (current, run.visit.buffer, run.visit.view)
+        (current, run.visit.buffer, run.visit.view, run.visit.last_edit)
     };
     let mut scx = SelCx {
         cx: &mut *cx,
         buffer,
         view,
         index: current.index,
+        last_edit,
         selection: current.selection,
         edits: current.edits,
     };

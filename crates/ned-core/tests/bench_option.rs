@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a bench stops at its first broken expectation")]
 
@@ -81,9 +81,18 @@ fn b25_theme_parse() {
     let source = theme::builtin(DEFAULT_THEME).expect("embedded");
     let took = median(|| {
         let start = Instant::now();
-        let def = theme::parse(black_box(source), "gruber-material-dark-intense.toml").expect("parses");
+        let mut def = theme::parse(black_box(source), DEFAULT_THEME).expect("parses");
+        if let Some(name) = &def.inherits {
+            let parent = theme::parse(theme::builtin(name).expect("embedded parent"), name).expect("parses");
+            def = parent.overlaid(def);
+        }
         let took = start.elapsed();
-        assert!(black_box(&def).faces.len() > 600);
+        assert!(
+            black_box(&def)
+                .faces
+                .iter()
+                .any(|(name, _)| &**name == "syntax-function-call")
+        );
         took
     });
     bench_report("B25", "theme_parse", took.as_secs_f64() * 1e3, "ms");

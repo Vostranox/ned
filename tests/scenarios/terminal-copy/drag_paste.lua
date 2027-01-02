@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 -- Mouse selection keeps file and terminal paste history separate. Typing follows a slow paste.
 
@@ -74,6 +74,7 @@ t.ext("pointer", "move",    { buffer = file, row = 0, col = 3 })
 t.ext("pointer", "release", { buffer = file, row = 0, col = 3 })
 t.ok(t.ext("clip", "state").active, "the mouse selected text")
 t.keys "M-y"
+t.ext("clip", "wait")
 t.ok(t.lua [[ return ned.picker.session() ~= nil ]], "a terminal paste leaves no file yank to replace")
 t.eq(t.buffer(file), text, "the mouse selection survives opening the picker")
 t.keys "C-g"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -343,6 +343,72 @@ mod list {
         }
 
         #[test]
+        fn two_fields_cannot_own_the_same_insertion_point() {
+            let t = TestCore::new();
+            let (buf, _) = list(&t, "fields", &[("ab", Item::new(ItemKind::File))]);
+            let local = LocalSet::new();
+            for fields in [
+                vec![0..1, 1..2],
+                vec![0..1, 1..1],
+                vec![1..2, 1..1],
+                vec![1..1, 1..1],
+            ] {
+                set_target(&t, buf, Rc::new(Fixed(fields)));
+                let err = local.block_on(&t.rt, editable::start(&t.core, buf)).unwrap_err();
+                assert_eq!(err.to_string(), "Editable fields must be separated by text");
+                assert!(insert(&t, buf, 1, "X").is_err(), "the list stays read-only");
+                assert_eq!(t.text(buf), "ab\n");
+            }
+        }
+
+        #[test]
+        fn separated_fields_keep_both_edges_and_abort_independently() {
+            let t = TestCore::new();
+            let (buf, _) = list(&t, "fields", &[("a|b|", Item::new(ItemKind::File))]);
+            set_target(&t, buf, Rc::new(Fixed(vec![0..1, 2..3, 4..4])));
+            let local = LocalSet::new();
+            local.block_on(&t.rt, editable::start(&t.core, buf)).unwrap();
+            insert(&t, buf, 4, "end").unwrap();
+            insert(&t, buf, 2, "Y").unwrap();
+            insert(&t, buf, 1, "X").unwrap();
+            assert_eq!(t.text(buf), "aX|Yb|end\n");
+            t.core
+                .update(|cx| {
+                    let mut tx = cx.edit(buf).unwrap();
+                    tx.replace(3..5, "next").unwrap();
+                    tx.replace(0..2, "first").unwrap();
+                    tx.delete(0..5).unwrap();
+                })
+                .unwrap();
+            assert_eq!(t.text(buf), "|next|end\n");
+            local.block_on(&t.rt, editable::abort(&t.core, buf)).unwrap();
+            assert_eq!(t.text(buf), "a|b|\n");
+        }
+
+        #[test]
+        fn abort_refuses_overlapping_fields_after_a_provider_replaces_the_gap() {
+            let t = TestCore::new();
+            let (buf, _) = list(&t, "fields", &[("a|b", Item::new(ItemKind::File))]);
+            set_target(&t, buf, Rc::new(Fixed(vec![0..1, 2..3])));
+            let local = LocalSet::new();
+            local.block_on(&t.rt, editable::start(&t.core, buf)).unwrap();
+            t.core
+                .update(|cx| {
+                    cx.edit_with(buf, Origin::Provider, Caps::WRITABLE)
+                        .unwrap()
+                        .replace(0..3, "X")
+                        .unwrap();
+                })
+                .unwrap();
+            let err = local.block_on(&t.rt, editable::abort(&t.core, buf)).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                "Cannot restore overlapping or invalid list fields"
+            );
+            assert_eq!(t.text(buf), "X\n");
+        }
+
+        #[test]
         fn fields_inside_a_character_are_left_out() {
             let t = TestCore::new();
             let (buf, _) = list(&t, "wdired", &[("é: x", Item::new(ItemKind::File))]);
@@ -431,6 +497,69 @@ mod list {
 
         fn edit(field: usize, old: &str, new: &str) -> (usize, String, String) {
             (field, old.to_owned(), new.to_owned())
+        }
+
+        #[test]
+        fn a_second_live_commit_retries_only_the_refused_fields() {
+            let t = TestCore::new();
+            let buf = grep_list(&t);
+            let target = Rc::new(Picky::default());
+            set_target(&t, buf, target.clone());
+            with_loop(t, async |core| {
+                editable::start(core, buf).await.expect("editing");
+                target.refuse.set(true);
+                type_at(core, buf, "a.rs:1: alpha\na.rs:2: ".len(), "y");
+                type_at(core, buf, "a.rs:1: ".len(), "x");
+                let report = editable::commit(core, buf).await.expect("partial commit");
+                assert_eq!(report.rejected.len(), 1);
+                assert_eq!(report.rejected[0].0, 1);
+                assert_eq!(
+                    heard(&target),
+                    [edit(0, "alpha", "xalpha"), edit(1, "beta", "ybeta")]
+                );
+
+                target.refuse.set(false);
+                target.heard.borrow_mut().clear();
+                let report = editable::commit(core, buf).await.expect("retry without typing");
+                assert!(report.rejected.is_empty());
+                assert_eq!(report.applied, 2);
+                assert_eq!(heard(&target), [edit(1, "beta", "ybeta")]);
+            });
+        }
+
+        #[test]
+        fn restoring_the_last_accepted_value_clears_a_live_refusal() {
+            let t = TestCore::new();
+            let buf = grep_list(&t);
+            let target = Rc::new(Picky::default());
+            set_target(&t, buf, target.clone());
+            with_loop(t, async |core| {
+                editable::start(core, buf).await.expect("editing");
+                let at = "a.rs:1: alpha\na.rs:2: ".len();
+                type_at(core, buf, at, "y");
+                run_ready().await;
+                target.refuse.set(true);
+                type_at(core, buf, at, "z");
+                let report = editable::commit(core, buf).await.expect("refusal");
+                assert_eq!(report.rejected.len(), 1);
+                assert_eq!(
+                    heard(&target),
+                    [edit(1, "beta", "ybeta"), edit(1, "ybeta", "zybeta")]
+                );
+
+                target.heard.borrow_mut().clear();
+                core.update(|cx| {
+                    cx.edit(buf)
+                        .expect("writable")
+                        .delete(at..at + 1)
+                        .expect("remove z");
+                })
+                .expect("free");
+                let report = editable::commit(core, buf).await.expect("accepted value");
+                assert!(report.rejected.is_empty());
+                assert_eq!(report.applied, 1);
+                assert!(heard(&target).is_empty());
+            });
         }
 
         /// Don't yield before commit or abort, or the loop will deliver the last edit first.

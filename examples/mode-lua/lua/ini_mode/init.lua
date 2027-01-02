@@ -6,17 +6,14 @@
 
 local M = {}
 
--- Buffer offsets start at zero.
 local function sections(buf)
   local starts = {}
-  local text = buf:text()
-  local at = 1
-  while at <= #text do
-    local line_end = text:find("\n", at, true) or (#text + 1)
-    if text:sub(at, line_end - 1):match("^%s*%[") then
-      starts[#starts + 1] = at - 1
+  -- () captures the byte position of each nonempty line, starting at 1.
+  for at, line in buf:text():gmatch("()([^\n]+)") do
+    local name, rest = line:match("^%s*%[(.-)%]%s*(.*)$")
+    if name and name:find("%S") and (rest == "" or rest:match("^[;#]")) then
+      starts[#starts + 1] = at - 1  -- buffer offsets start at zero
     end
-    at = line_end + 1
   end
   return starts
 end
@@ -48,14 +45,17 @@ end
 function M.setup()
   ned.command.define("ini.next_section", {
     doc = "Moves point to the next section header of an INI file.",
+    modes = { "ini" },
     run = function(cx) to_section(cx, 1) end,
   })
   ned.command.define("ini.previous_section", {
     doc = "Moves point to the previous section header of an INI file.",
+    modes = { "ini" },
     run = function(cx) to_section(cx, -1) end,
   })
   ned.command.define("ini.sections", {
     doc = "Says how many sections the INI file has.",
+    modes = { "ini" },
     run = function(cx) ned.message("%d sections", #sections(cx.buffer)) end,
   })
 

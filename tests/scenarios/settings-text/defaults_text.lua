@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- The defaults buffer and TOML schema include registered package options.
 
@@ -11,6 +11,7 @@ t.config [[
     doc = "How the package greets.",
   }
   ned.option.define { name = "mytop", type = ned.t.int, default = 3, doc = "A top-level option." }
+  ned.option.define { name = "my package.count", type = ned.t.int, default = 5, doc = "Package count." }
 ]]
 t.file("defaults settings.toml", "precious = 1\n")
 t.open "defaults settings.toml"
@@ -27,6 +28,8 @@ local function defaults(form)
 end
 
 local toml = defaults "toml"
+t.ok(toml:find('\n["my package"]\n', 1, true), "package names with spaces need quotes")
+t.ok(toml:find("[ … ] in TOML", 1, true), "TOML lists use square brackets")
 t.ok(toml:find("0 keeps all output", 1, true), "the byte limit explains zero")
 local name = t.lua "return ned.buffer.current().name"
 t.ok(name:find "^defaults settings%.toml." and t.lua "return ned.buffer.current().path" == nil,

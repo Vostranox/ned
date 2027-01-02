@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Edit the work-tree side of a hunk in place. Each field writes through to the file buffer.
 //! Only context and added lines have fields, in the new column for side-by-side diffs.
@@ -126,11 +126,24 @@ struct EditState {
     history: Option<HistoryPolicy>,
 }
 
-struct DiffEdit(Rc<RefCell<EditState>>);
+struct DiffEdit {
+    state: Rc<RefCell<EditState>>,
+    view: ned_base::ViewId,
+}
 
 impl EditTarget for DiffEdit {
     fn fields(&self, _cx: &ReadCx<'_>, _buf: BufferId) -> Vec<FieldSpec> {
-        self.0.borrow().specs.clone()
+        self.state.borrow().specs.clone()
+    }
+
+    fn armed(&self, ed: &mut Editor, b: BufferId) {
+        // The command waiting for setup can be cancelled between any two slices.
+        if let Some(buffer) = ed.buffers.get_mut(b) {
+            self.state.borrow_mut().history = Some(buffer.history().policy());
+            buffer.set_history_policy(HistoryPolicy::Record);
+        }
+        diff_look::invalidate(ed);
+        to_new_side(ed, b, self.view);
     }
 
     fn policy(&self) -> EditPolicy {
@@ -148,33 +161,54 @@ impl EditTarget for DiffEdit {
         })
     }
 
-    fn live(&self, cx: AsyncCx, e: FieldEdit) -> LocalBoxFuture<'static, Result<(), CmdError>> {
-        let state = Rc::clone(&self.0);
-        Box::pin(async move { apply(&cx, &state, e).await })
-    }
-
-    fn aborted(&self, cx: AsyncCx) -> LocalBoxFuture<'static, ()> {
+    /// Refused edits stay open. Even a failed save must end editing and refresh the diff.
+    fn committed(&self, core: AsyncCx, cancel: CancelToken) -> LocalBoxFuture<'static, CmdResult> {
         let (b, touched) = {
-            let s = self.0.borrow();
+            let s = self.state.borrow();
             (s.buffer, s.touched.clone())
         };
         Box::pin(async move {
-            let _ = cx.update(|cx| {
+            let saved = save_touched(&core, touched, &cancel).await;
+            core.update(|cx| {
                 ended(cx, b);
-                let ed = cx.editor();
-                let origins: Vec<_> = touched
-                    .into_iter()
-                    .filter_map(|(file, origin)| {
-                        ed.flush(file.buffer);
-                        file.current(ed.buffers.get(file.buffer)?)
-                            .then_some((file.buffer, origin))
-                    })
-                    .collect();
-                if let Err(err) = edit_keys::restore(cx, &origins) {
-                    cx.editor().report_error("diff.edit_abort", &err);
-                }
-            });
+                sections::request_render(cx.editor(), b);
+            })?;
+            let message = edit_keys::saved(saved?);
+            core.update(|cx| cx.editor().message(message))?;
+            Ok(())
         })
+    }
+
+    fn check_abort(&self, ed: &Editor) -> CmdResult {
+        for (file, _) in &self.state.borrow().touched {
+            if ed.buffers.get(file.buffer).is_some_and(|b| !file.at_commit(b)) {
+                return Err(CmdError::user("The file changed meanwhile: try again"));
+            }
+        }
+        Ok(())
+    }
+
+    fn ended(&self, cx: &mut Cx<'_>, b: BufferId) {
+        // If setup was cancelled, there will be no commit or abort to release Editing.
+        if self.state.borrow().history.is_none() {
+            ended(cx, b);
+            return;
+        }
+        // A generic list command must not reopen these fields while the save is in progress.
+        if let Some(buffer) = cx.editor().buffers.get_mut(b) {
+            buffer.items.behavior = None;
+        }
+    }
+
+    fn live(&self, cx: AsyncCx, e: FieldEdit) -> LocalBoxFuture<'static, Result<(), CmdError>> {
+        let state = Rc::clone(&self.state);
+        Box::pin(async move { apply(&cx, &state, e).await })
+    }
+
+    fn aborted(&self, cx: &mut Cx<'_>) -> CmdResult {
+        let b = self.state.borrow().buffer;
+        ended(cx, b);
+        edit_keys::restore(cx, &self.state.borrow().touched)
     }
 
     fn keymap(&self) -> Option<&str> {
@@ -423,9 +457,11 @@ pub(crate) fn refreshed(cx: &mut Cx<'_>, b: BufferId) {
     }
 }
 
-/// Until the files are saved and the diff reloaded, git could stage different text.
+/// Even the first edit can still be waiting for its file or have been refused.
 pub(crate) fn has_edits(ed: &Editor, b: BufferId) -> bool {
-    editing(ed, b).is_some_and(|s| !s.borrow().touched.is_empty())
+    editing(ed, b).is_some_and(|s| {
+        !s.borrow().touched.is_empty() || ed.buffers.get(b).and_then(editable::edited_text).is_some()
+    })
 }
 
 fn edited_in_command_state(ctx: &KeyCtx<'_>) -> bool {
@@ -1586,12 +1622,7 @@ fn window_buffer(core: &AsyncCx, inv: &Invocation) -> Result<BufferId, CmdError>
 pub(crate) async fn toggle(core: &AsyncCx, inv: &Invocation) -> CmdResult {
     let b = window_buffer(core, inv)?;
     if core.read(|r| editable::is_editing(r.editor(), b))? {
-        // The save and redraw belong to the same request as the list commit.
-        let task = core.clone();
-        let cancel = inv.cancel.clone();
-        return core
-            .run_to_end("diff.edit_toggle", async move { leave(&task, b, &cancel).await })
-            .await;
+        return editable::commit(core, b).await.map(drop);
     }
     if !core.read(|r| sections::ui_buffer(r.editor(), b).is_some())? {
         return Err(CmdError::user("Not a git buffer"));
@@ -1638,38 +1669,54 @@ async fn start(core: &AsyncCx, inv: &Invocation, b: BufferId) -> CmdResult {
         })
         .await
         .map_err(|_| CmdError::Cancelled)?;
-    let fields = core.update(|cx| {
+    begin_edit(core, inv.view, version, planned).await
+}
+
+async fn begin_edit(
+    core: &AsyncCx,
+    view: ned_base::ViewId,
+    version: Version,
+    planned: EditState,
+) -> CmdResult {
+    let b = planned.buffer;
+    let fields = planned.specs.len();
+    let state = Rc::new(RefCell::new(planned));
+    core.update(|cx| {
         let ed = cx.editor();
+        if ed.views.get(view).is_none_or(|v| v.buffer != b) {
+            return Err(CmdError::user("The window no longer shows this diff"));
+        }
         let buffer = ed.buffers.get_mut(b).ok_or_else(|| CmdError::user("No buffer"))?;
+        // The list closes before the files are saved. Do not replace the state of an ongoing save.
+        if buffer.ext.get::<Editing>().is_some() {
+            return Err(CmdError::user("This diff is already being edited or saved"));
+        }
         // A render during planning invalidates the field positions.
         if buffer.version() != version {
             return Err(CmdError::user(
-                "The diff changed meanwhile: \\<git-page>\\[diff.edit_toggle] again to edit it",
+                "The diff changed meanwhile. Use \\[diff.edit_toggle] again to edit it",
             ));
         }
-        let fields = planned.specs.len();
-        let state = Rc::new(RefCell::new(planned));
-        let target = Rc::new(DiffEdit(Rc::clone(&state)));
+        let target = Rc::new(DiffEdit {
+            state: Rc::clone(&state),
+            view,
+        });
         buffer.items.behavior = Some(Rc::new(EditList(target)));
-        buffer.ext.insert(Editing(state));
-        Ok(fields)
+        buffer.ext.insert(Editing(Rc::clone(&state)));
+        Ok(())
     })??;
     if let Err(err) = editable::start(core, b).await {
-        core.update(|cx| ended(cx, b))?;
+        // Setup can fail before the list takes ownership of cleanup.
+        core.update(|cx| {
+            if editing(cx.editor(), b).is_some_and(|s| Rc::ptr_eq(&s, &state)) {
+                ended(cx, b);
+            }
+        })?;
         return Err(err);
     }
     core.update(|cx| {
-        let ed = cx.editor();
-        if let Some(state) = editing(ed, b)
-            && let Some(buffer) = ed.buffers.get_mut(b)
-        {
-            state.borrow_mut().history = Some(buffer.history().policy());
-            buffer.set_history_policy(HistoryPolicy::Record);
-        }
-        diff_look::invalidate(cx.editor());
-        to_new_side(cx.editor(), b, inv.view);
         cx.editor()
-            .message(format!("Editing {fields} lines of the work tree"));
+            .message(format!("Editing {fields} lines of the work tree"))
     })?;
     Ok(())
 }
@@ -1702,38 +1749,11 @@ fn to_new_side(ed: &mut Editor, b: BufferId, view: ned_base::ViewId) {
     }
 }
 
-/// Refused fields keep editing open. Even a failed save must end editing and refresh the diff.
-/// Whole-file staging reads from disk, while hunk staging uses the displayed snapshot.
-async fn leave(core: &AsyncCx, b: BufferId, cancel: &CancelToken) -> CmdResult {
-    let report = editable::commit(core, b).await?;
-    if !report.rejected.is_empty() {
-        return Ok(());
-    }
-    let touched = core
-        .read(|r| editing(r.editor(), b).map(|s| s.borrow().touched.clone()))?
-        .unwrap_or_default();
-    let saved = save_touched(core, touched, cancel).await;
-    core.update(|cx| {
-        ended(cx, b);
-        sections::request_render(cx.editor(), b);
-    })?;
-    let message = edit_keys::saved(saved?);
-    core.update(|cx| cx.editor().message(message))?;
-    Ok(())
-}
-
 pub(crate) async fn abort(core: &AsyncCx, inv: &Invocation) -> CmdResult {
     let b = window_buffer(core, inv)?;
-    core.read(|r| {
-        let ed = r.editor();
-        let state = editing(ed, b).ok_or_else(|| CmdError::user("This diff is not being edited"))?;
-        for (file, _) in &state.borrow().touched {
-            if ed.buffers.get(file.buffer).is_some_and(|b| !file.current(b)) {
-                return Err(CmdError::user("The file changed meanwhile: try again"));
-            }
-        }
-        Ok(())
-    })??;
+    if core.read(|r| editing(r.editor(), b).is_none())? {
+        return Err(CmdError::user("This diff is not being edited"));
+    }
     editable::abort(core, b).await
 }
 
@@ -1757,8 +1777,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     ned_core::decor::namespace(reg.editor(), REMOVED_NAMESPACE);
     // The git keys stay out: `git-page` inherits `page`'s suppression of the printable keys.
     let list_edit = reg.keymap(grammar::EDIT_MAP);
-    let doc = "The keys of editing a diff in place: \\<git-diff-edit>\\[diff.edit_toggle] leaves saving, \
-               \\[diff.edit_abort] abandons the edits, \\[diff.other_side] goes to the other side.";
+    let doc = "While editing a diff in place, \\<git-diff-edit>\\[diff.edit_toggle] saves and exits, \
+               \\[diff.edit_abort] undoes the edits and exits, and \\[diff.other_side] switches sides \
+               in a side-by-side diff.";
     map::define(reg, EDIT_MAP, Some(Arc::from(doc)), Some(&[list_edit]))?;
     let doc = "While you edit a Git diff in normal or special state, the Git keys for sections, folding, \
                staging and visiting come before the state's keys.";
@@ -1780,6 +1801,82 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dropping_the_wait_before_arming_allows_another_edit() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).unwrap();
+        let (view, b, version, text) = h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.focused_view(ed.focused_frame().unwrap()).unwrap();
+            let b = ed.views[view].buffer;
+            let buffer = ed.buffers.get(b).unwrap();
+            (view, b, buffer.version(), buffer.text().clone())
+        });
+        let planned = || {
+            let mut state = plan(b, &text, Vec::new());
+            state.specs.push(FieldSpec::new(0..0, None));
+            state
+        };
+        let first = planned();
+        h.run("cancel diff setup", move |core| async move {
+            let mut start = std::pin::pin!(begin_edit(&core, view, version, first));
+            assert!(futures_util::poll!(&mut start).is_pending());
+        })
+        .unwrap();
+        let second = planned();
+        h.run("edit again", move |core| async move {
+            begin_edit(&core, view, version, second).await.unwrap();
+            editable::abort(&core, b).await.unwrap();
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_file_changed_while_the_list_is_closing_keeps_its_text_and_reports_the_failed_abort() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).unwrap();
+        h.fixture().write("file.txt", "original").unwrap();
+        let path = h.path("file.txt");
+        h.run("concurrent edit", move |core| async move {
+            let source = ned_core::files::visit::find_noselect(&core, &path, &CancelToken::detached())
+                .await
+                .unwrap();
+            let (view, version, planned) = core
+                .update(|cx| {
+                    let origin = cx.editor().buffers.get(source).unwrap().history().current();
+                    cx.edit(source).unwrap().insert(0, "diff ").unwrap();
+                    commit_buffer(cx, source);
+                    let ed = cx.editor();
+                    let file = EditedFile::of(ed.buffers.get(source).unwrap()).unwrap();
+                    let view = ed.focused_view(ed.focused_frame().unwrap()).unwrap();
+                    let b = ed.views[view].buffer;
+                    assert_ne!(b, source);
+                    let buffer = ed.buffers.get(b).unwrap();
+                    let mut state = plan(b, buffer.text(), Vec::new());
+                    state.specs.push(FieldSpec::new(0..0, None));
+                    state.touched.push((file, origin));
+                    (view, buffer.version(), state)
+                })
+                .unwrap();
+            let b = planned.buffer;
+            begin_edit(&core, view, version, planned).await.unwrap();
+            let mut abort = std::pin::pin!(editable::abort(&core, b));
+            assert!(futures_util::poll!(&mut abort).is_pending());
+            core.update(|cx| {
+                cx.edit(source).unwrap().insert(0, "later ").unwrap();
+                commit_buffer(cx, source);
+            })
+            .unwrap();
+            let err = abort.await.unwrap_err();
+            assert!(err.to_string().contains("file.txt changed"), "{err}");
+            core.read(|r| {
+                let buffer = r.editor().buffers.get(source).unwrap();
+                assert_eq!(buffer.text().rope().to_string(), "later diff original");
+                assert!(buffer.modified());
+            })
+            .unwrap();
+        })
+        .unwrap();
+    }
 
     #[test]
     fn unified_fields_accept_blank_context_but_reject_invalid_markers_and_missing_lines() {

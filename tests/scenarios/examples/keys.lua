@@ -46,6 +46,12 @@ local file = assert(io.open(path, "r"))
 t.eq(file:read("*l"), "Xone", "the first command saved the edit")
 file:close()
 
+t.eq(command "C-c U", nil, "uppercase needs a selection")
+t.keys "C-a C-SPC C-e"
+t.eq(command "C-c U", "case.upcase_region")
+t.keys "C-c U"
+t.expect_text("notes.txt", "XONE\n")
+
 local dir = t.file("folder/a.txt", ""):match("^(.*)/a%.txt$")
 t.lua(([[ listing = ned.dir.open(%q) ]]):format(dir))
 t.settle()

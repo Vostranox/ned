@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc
 
 -- Git already applied the edit. Hold its reply until the undo and a switch to a read-only comparison.
@@ -40,6 +40,10 @@ s.open "git.compare_unstaged"
 g.wait(function() return s.get(s.side, "read_only") == true end, "a read-only comparison")
 assert(os.remove(held))
 g.wait(function() return s.staged() == before end, "the in-flight edit is undone")
+-- The comparison rereads the index asynchronously after the write finishes.
+g.wait(function()
+  return t.buffer(s.side) == before and t.buffer(s.copy) == nil
+end, "the read-only comparison has refreshed and the staging draft is gone")
 s.quiet()
 t.eq(t.buffer(s.side), before, "the new comparison follows the index")
 t.eq(t.buffer(s.copy), nil, "Git holds the text again")

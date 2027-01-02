@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Saving. A file waits for its settings before the `buffer.pre_save` hooks.
 //! Save As runs those hooks on a private copy with the destination's settings.
@@ -299,6 +299,30 @@ pub fn request(core: &AsyncCx, expect: Expect) -> Result<SaveRequest, CmdError> 
         copies: core.read(|r| copies(r.editor()))?,
         ..SaveRequest::default()
     })
+}
+
+/// A text write must not replace encrypted bytes or create a plaintext file
+/// through a dangling link. Recheck after any prompts and save hooks.
+pub async fn check_text_destination(
+    core: &AsyncCx,
+    path: &Path,
+    cancel: &CancelToken,
+) -> Result<(), CmdError> {
+    if is_remote(path) {
+        return Ok(());
+    }
+    if super::local_gpg(path)
+        || cancellable(cancel, sync::dangling_referent(&*core.services().vfs, path))
+            .await?
+            .as_deref()
+            .is_some_and(super::local_gpg)
+    {
+        return Err(CmdError::failed(
+            ErrorKind::PermissionDenied,
+            &"ned cannot encrypt text for a .gpg file",
+        ));
+    }
+    Ok(())
 }
 
 /// Hold the turn until the file system answers, even if the caller goes away.
@@ -691,6 +715,8 @@ pub struct Receipt {
     /// The number of encoded bytes written, zero for a file already clean.
     pub bytes: usize,
     pub(crate) echo: Option<Arc<str>>,
+    /// Metadata returned by this write, before any later watcher or save.
+    stat: Option<Stat>,
 }
 
 impl Saved {
@@ -1217,8 +1243,27 @@ pub fn source_mode(b: &Buffer) -> Option<u32> {
     }
 }
 
+/// Commands and Lua must agree on which views can be unlocked. A raw
+/// working file can still be edited before choosing its encoding.
+pub fn check_editable(b: &Buffer) -> Result<(), CmdError> {
+    if b.is_decrypted() || crate::compare::base::raw_base(b) {
+        if b.ext.get::<crate::files::marks::GitText>().is_some() {
+            return Err(CmdError::user(
+                "The index is read-only because this text cannot be staged without loss",
+            ));
+        }
+        check_encoding(b)?;
+    }
+    Ok(())
+}
+
 /// Text saves and in-memory hex views must never encode a raw display as file bytes.
 pub fn check_encoding(b: &Buffer) -> Result<(), CmdError> {
+    if b.is_decrypted() {
+        return Err(CmdError::user(
+            "Decrypted buffers are read-only. Ned cannot encrypt a save.",
+        ));
+    }
     if !crate::compare::base::raw(b) {
         return Ok(());
     }
@@ -1306,6 +1351,12 @@ impl EditedFile {
         self.still_visits(b) && b.version() == self.version && self.form.is_none_or(|form| b.form() == form)
     }
 
+    /// The version only advances on commit. An open transaction can already
+    /// contain newer text that a save or history jump must leave alone.
+    pub fn at_commit(&self, b: &Buffer) -> bool {
+        self.current(b) && b.open_tx().is_none()
+    }
+
     fn matches(&self, core: &AsyncCx) -> Result<bool, CmdError> {
         Ok(core.read(|r| {
             r.editor()
@@ -1347,11 +1398,19 @@ impl EditedFile {
     }
 
     /// Saves only this edit, without permission to overwrite a conflict.
-    pub async fn save(mut self, core: &AsyncCx, cancel: &CancelToken) -> Result<Saved, CmdError> {
+    pub async fn save(self, core: &AsyncCx, cancel: &CancelToken) -> Result<Saved, CmdError> {
+        self.save_with_stat(core, cancel).await.map(|(saved, _)| saved)
+    }
+
+    pub(crate) async fn save_with_stat(
+        mut self,
+        core: &AsyncCx,
+        cancel: &CancelToken,
+    ) -> Result<(Saved, Option<Stat>), CmdError> {
         cancel.check()?;
         match self.try_save(core, cancel).await? {
-            SaveOutcome::Written(_) => Ok(Saved::Written),
-            SaveOutcome::Unchanged(_) => Ok(Saved::Unchanged),
+            SaveOutcome::Written(receipt) => Ok((Saved::Written, receipt.stat)),
+            SaveOutcome::Unchanged(_) => Ok((Saved::Unchanged, None)),
             SaveOutcome::Skipped => Err(CmdError::user("The buffer changed meanwhile; try again")),
         }
     }
@@ -1392,10 +1451,9 @@ impl HexSource {
         ed.flush(self.file.buffer);
         let b = ed.buffers.get(self.file.buffer)?;
         let sync = b.ext.get::<FileSync>()?;
-        (self.file.current(b)
+        (self.file.at_commit(b)
             && b.text().stamp() == self.stamp
             && b.unsaved_file()
-            && b.open_tx().is_none()
             && !b.flags.intersects(BufferFlags::LOADING | BufferFlags::READ_ONLY)
             && !b.has_span_guards()
             && !save_in_progress(b)
@@ -1619,6 +1677,9 @@ async fn save_checked(
             Some(Ok((path.to_path_buf(), b.version(), pending, as_root, visited)))
         })?
         .ok_or_else(|| CmdError::user("Buffer is not visiting a file"))??;
+    if destination.is_some() || super::local_gpg(&path) {
+        check_text_destination(core, &path, cancel).await?;
+    }
     let for_close = destination.as_ref().is_some_and(|d| d.for_close);
     let other = match destination {
         Some(destination) if !visited => Some(confirm_destination(core, buffer, destination).await?),
@@ -1638,6 +1699,7 @@ async fn save_checked(
             path,
             version,
             bytes: 0,
+            stat: None,
             echo: None,
         }));
     }
@@ -1924,6 +1986,8 @@ struct Write {
     asker: Option<Asker>,
     version: Version,
     text: Text,
+    /// Present when encoding changed the line breaks without editing the buffer.
+    written: Option<Text>,
     form: FileForm,
     /// The buffer's form when the save began. A later choice stays.
     before: FileForm,
@@ -1974,6 +2038,7 @@ async fn write(
             CmdError::failed(err.kind(), &message)
         })?;
     let turn = write_turn(core, path, target.stat(), cancel).await?;
+    check_text_destination(core, path, cancel).await?;
     if let Some(existed) = guard.and_then(|g| g.existed)
         && target.version().is_some() != existed
     {
@@ -2027,9 +2092,9 @@ async fn write(
         if visited && sync.is_some_and(|sync| !target.allows(sync)) {
             return Err(changed_on_disk(path));
         }
-        if !visited {
-            request.new_file_most = source_mode(b);
-        }
+        // A normal save can also create a file when the original was deleted.
+        request.new_file_most = source_mode(b);
+
         let in_flight = InFlight::begin(ed)?;
         let now = SystemTime::now();
         claim(ed, path, Claimant::Ned, now);
@@ -2049,8 +2114,8 @@ async fn write(
         as_root,
         asker,
         version,
-        // The line breaks on disk can differ from those in the snapshot.
-        text: written.unwrap_or(text),
+        text,
+        written,
         form: saved_form,
         save_turn,
         _held: (turn, activity),
@@ -2107,13 +2172,15 @@ async fn write_and_end(core: &AsyncCx, mut write: Write, cancel: &CancelToken) -
         save_as,
         version,
         text,
+        written,
         form,
         before,
         ..
     } = write;
     let rebound = save_as.is_some();
+    let stat = saved.stat.clone();
     let (version, echo) = core.update(|cx| {
-        let mut cleanup_source = None;
+        let mut draft_source = None;
         let saved_version = if let Some(staged) = save_as {
             let ed = cx.editor();
             let other = ed
@@ -2157,7 +2224,7 @@ async fn write_and_end(core: &AsyncCx, mut write: Write, cancel: &CancelToken) -
                         None
                     };
                     if published.is_none() {
-                        cleanup_source = Some((version, draft));
+                        draft_source = Some((version, draft));
                     }
                     published
                 }
@@ -2194,6 +2261,14 @@ async fn write_and_end(core: &AsyncCx, mut write: Write, cancel: &CancelToken) -
         } else {
             false
         };
+        let text = if let Some(written) = written {
+            if let Some(version) = saved_version {
+                draft_source = Some((version, text));
+            }
+            written
+        } else {
+            text
+        };
         let synced = Synced {
             text,
             form,
@@ -2202,10 +2277,13 @@ async fn write_and_end(core: &AsyncCx, mut write: Write, cancel: &CancelToken) -
         };
         sync::save_ended(cx, buffer, Some(synced));
         if let Some(sync) = sync::sync_mut(cx.editor(), buffer) {
-            sync.cleanup_source = cleanup_source;
+            sync.draft_source = draft_source;
         }
         if rebound {
             crate::mode::activate::saved_as(cx, buffer, &path);
+        }
+        if cx.editor().buffers.get(buffer).is_some_and(|b| !b.unsaved_file()) {
+            super::recover::release(cx, buffer);
         }
         let version = saved_version.unwrap_or(version);
         let ed = cx.editor();
@@ -2228,6 +2306,7 @@ async fn write_and_end(core: &AsyncCx, mut write: Write, cancel: &CancelToken) -
         path,
         version,
         bytes: write.bytes.len(),
+        stat,
         echo: Some(echo),
     })
 }

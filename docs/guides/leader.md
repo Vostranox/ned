@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # The leader and key hints
 
-With the default Emacs keys, hold Meta and press m to reach ned's tools.
-Use `\[move.indentation]` to move to the first nonblank character on the line.
+The leader is a shortcut that opens a group of commands. With the default Emacs keys,
+hold Meta and press m. To move to the first nonblank character on a line, use `\[move.indentation]`.
 
-To find your leader key, use `\[help.describe_option]` and enter `keys.leader_alt`.
-It works while typing and in prompts on both shipped schemes.
-In normal and special states on `ned-adv360`, you can also use `keys.leader`.
+To check your leader key, use `\[help.describe_option]` and enter `keys.leader_alt`.
+Both built-in schemes use this key while typing and in prompts. In the normal and special
+states of `ned-adv360`, you can also use `keys.leader`.
 
 ## Find a command under the leader
 
@@ -17,10 +17,11 @@ In other schemes, turn these hints on with `\[keys.key_hints_toggle]`.
 Choose a key from the hints. A `+` marks a group of keys.
 With Emacs keys, choose `+Project` to find a file or run a task. Use `\[keyboard.quit_dwim]` to cancel.
 
-Each scheme has its own groups. A scheme of yours without `inherits` has none until you bind keys in `leader`.
-This `init.lua` example adds a group on `v` with one key and gives the group Agents another key.
+Each scheme has its own groups. A new scheme without `inherits` starts with an empty `leader` map.
+In a built-in scheme, try this in `init.lua` to add a Compare group and a shortcut to Agents.
 
 ```lua
+-- Add a leader group and a shortcut
 ned.keymap.define("my-compare", { doc = "Compare." })
 ned.keymap.set("leader", "v", ned.keymap.ref("my-compare"))
 ned.keymap.set("my-compare", "h", ned.cmd.compare.with_head)
@@ -31,8 +32,8 @@ The hints show the first sentence of `doc`, here `+Compare`. Without a descripti
 
 To see the choices without waiting, use `\[help.describe_keymap]` and enter `leader`.
 
-Hints work after other prefixes too. If the list fills more than one page,
-look up `keys.key_hints_page_key` to find the key that shows how to page through it.
+Hints also work after other prefixes. For a long list, the key set by `keys.key_hints_page_key`
+shows the paging controls. If the prefix already binds that key, its binding takes priority.
 
 ## Emacs leader groups
 
@@ -54,7 +55,7 @@ copy the last output, split the window or open a tab.
 
 ## Set the leader and delay
 
-This `init.lua` example uses the default leader and shows hints after half a second.
+This `init.lua` example keeps the default alternate leader and shows hints after half a second.
 
 ```lua
 ned.opt.keys.leader_alt = "M-m"

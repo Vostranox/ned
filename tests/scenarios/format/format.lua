@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 
 -- External formatters receive the selected range and package settings. Cancelled edits are discarded.
@@ -66,6 +66,43 @@ t.lua [[
 ]]
 wait_for(function() return t.buffer("multi.cpp"):find("x = 1",1,true) end, "two regions")
 t.ok(read(log):find("--offset=3 --length=4 --offset=11 --length=4", 1, true), read(log))
+
+-- Losing the original selection in a pre-command hook cannot turn a region
+-- request into a whole-buffer edit.
+local previous = read(log)
+t.lua [[
+    ned.view.current():set_selections({{head=2,mark=0}}, {region="active"})
+    ned.keymap.set("global", "<f6>", "format.region")
+    ned.on("command.pre", function()
+        local view = ned.view.current()
+        view:set_buffer(ned.buffer.get("utf.cpp"))
+        view:set_selections({0})
+    end, {once=true})
+]]
+t.keys "<f6>"
+t.settle()
+t.eq(t.lua "return ned.buffer.current().name", "utf.cpp")
+t.ok((t.echo() or ""):find("no longer shows the buffer to format", 1, true), t.screen())
+t.eq(read(log), previous, "the formatter did not run on the wrong selection")
+
+-- A formatter can expand the range, for example to sort and deduplicate
+-- an entire block of includes. Reject the whole change, including the first line.
+local original = "x=1;\n#include \"body.inc\"\n#include \"body.inc\"\n"
+t.open(t.file("fmt/includes.cpp", original))
+local expanded = t.file("bin/expanded", "#!/bin/sh\nsed -e 's/x=1/x = 1/' -e '3d'\n")
+t.proc.script(expanded)
+t.lua(([[ ned.opt.format.clang_format_program = %q ]]):format(expanded))
+t.lua [[
+    ned.view.current():set_selections({{mark=0,head=5}}, {region="active"})
+    ned.spawn(function()
+        local ok, err = pcall(ned.command.run, "format.region")
+        range_result = ok and "accepted" or err.message
+    end)
+]]
+wait_for(function() return t.lua "return range_result ~= nil" end, "the expanded range")
+t.expect_text("includes.cpp", original)
+local result = t.lua "return range_result"
+t.ok(result:find("outside the selection", 1, true), result)
 t.open(file)
 
 -- Hold the formatter past the input gate, quit, then let it return an edit.
@@ -91,6 +128,21 @@ gate:close()
 wait_for(function() return #t.proc.jobs() == 0 end, "the formatter's exit")
 t.eq(t.buffer("a.cpp"), kept, "quit discards the held formatter's edit")
 
+-- A mode change leaves the text version alone but retires the old formatter.
+assert(os.remove(ready))
+assert(os.remove(release))
+t.open(t.file("fmt/switched.cpp", "int keep;\n"))
+t.lua [[ ned.spawn(function()
+  pcall(ned.command.run, "format.buffer")
+  _G.format_done = true
+end) ]]
+wait_for(function() return read(ready) ~= "" end, "the second formatter")
+t.lua [[ ned.mode.set("text") ]]
+assert(io.open(release, "w")):close()
+wait_for(function() return t.lua "return _G.format_done" end, "the formatter after the mode change")
+t.eq(t.buffer("switched.cpp"), "int keep;\n", "the obsolete formatter cannot replace the buffer")
+t.open(file)
+
 t.lua [[ ned.opt.format.clang_format_program = "ned-test-no-such-clang-format" ]]
 t.lua [[ ned.spawn(function() ned.command.run("format.buffer") end) ]]
 wait_for(function()
@@ -100,6 +152,45 @@ wait_for(function()
     true
   )
 end, "the error")
+
+-- A formatter can exit successfully with just the first line. Exceed the
+-- pipe's capacity so the editor can tell it did not get the whole buffer.
+local prefix = t.file("bin/prefix-format", [[#!/bin/sh
+IFS= read -r first
+printf '%s\n' "$first"
+]])
+t.proc.script(prefix)
+t.lua(("ned.opt.format.clang_format_program = %q"):format(prefix))
+local source = "int first;\n" .. ("// " .. ("x"):rep(124) .. "\n"):rep(16384)
+t.open(t.file("fmt/prefix.cpp", source))
+t.lua [[ ned.spawn(function() ned.command.run("format.buffer") end) ]]
+wait_for(function()
+  return (t.buffer("Messages") or ""):find("closed its input before the whole buffer was written", 1, true)
+end, "the incomplete input error")
+t.ok(t.buffer("prefix.cpp") == source, "the rest of the source survives")
+t.eq(t.lua "return ned.buffer.current().modified", false)
+
+-- The wrapper reads everything and exits successfully. Its child holds
+-- stdout open until the editor has decided what to do with the first line.
+local hold = t.file("hold-output", "")
+local wrapper = t.file("bin/wrapper-format", ([[#!/bin/sh
+cat >/dev/null
+printf 'int first;\n'
+(while [ -f %q ]; do sleep 0.02; done; printf 'int second;\n') &
+]]):format(hold))
+t.proc.script(wrapper)
+t.lua(("ned.opt.format.clang_format_program = %q"):format(wrapper))
+local both = "int first;\nint second;\n"
+t.open(t.file("fmt/wrapper.cpp", both))
+t.lua [[ ned.spawn(function()
+    local ok, err = pcall(ned.command.run, "format.buffer")
+    wrapper_result = ok and "accepted" or err.message
+end) ]]
+local output_error = wait_for(function() return t.lua "return wrapper_result" end, "the wrapper's exit")
+assert(os.remove(hold))
+t.expect_text("wrapper.cpp", both)
+t.eq(t.lua "return ned.buffer.current().modified", false)
+t.ok(output_error:find("did not finish writing its output", 1, true), output_error)
 
 local rustfmt_log = t.file("rustfmt.log", "")
 local rustfmt = t.file("bin/rustfmt", ([[#!/bin/sh

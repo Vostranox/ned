@@ -1,24 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-//! Windows shell verbs for opening a file or URL and starting the elevated save helper.
+//! Windows shell verbs, the elevated save helper and the Recycle Bin.
 
 #![allow(
     unsafe_code,
-    reason = "AssocQueryStringW, ShellExecuteExW and COM initialization have no safe wrapper"
+    reason = "shell associations, execution and COM transfers have no safe wrapper"
 )]
 
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::{FromRawHandle, OwnedHandle};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
 
-use windows_sys::Win32::Foundation::{S_FALSE, S_OK};
-use windows_sys::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
+use windows::Win32::UI::Shell::{
+    BHID_Transfer, COPYENGINE_E_RECYCLE_BIN_NOT_FOUND, COPYENGINE_E_RECYCLE_FORCE_NUKE,
+    COPYENGINE_E_RECYCLE_PATH_TOO_LONG, COPYENGINE_E_RECYCLE_SIZE_TOO_BIG, FOLDERID_RecycleBinFolder,
+    IShellItem, ITransferSource, KF_FLAG_DEFAULT, SHCreateItemFromParsingName, SHGetKnownFolderItem,
+    SIGDN_FILESYSPATH, TSF_NORMAL,
+};
+use windows::core::{HRESULT, PCWSTR};
+use windows_sys::Win32::Foundation::{S_FALSE, S_OK};
 use windows_sys::Win32::UI::Shell::{
     ASSOCF, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_IS_PROTOCOL, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_COMMAND,
     ASSOCSTR_DDECOMMAND, ASSOCSTR_DELEGATEEXECUTE, ASSOCSTR_DROPTARGET, AssocQueryStringW,
@@ -27,23 +34,18 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWNORMAL};
 
 use crate::env::shell::ShellKind;
+use crate::fs::{EntryId, local};
 use crate::ipc::windows::wide;
 use crate::proc::inspect_windows::split_command_line;
 use crate::proc::windows::quote_arg;
 
 /// The shell's association lookup and verb handlers use COM on the calling thread.
-struct Shell(bool);
+struct Shell(HRESULT);
 
 impl Shell {
     fn enter() -> Self {
         // SAFETY: balance a successful initialization, including S_FALSE, when leaving this thread.
-        let hr = unsafe {
-            CoInitializeEx(
-                ptr::null(),
-                (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).cast_unsigned(),
-            )
-        };
-        Self(hr >= 0)
+        Self(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) })
     }
 
     /// With `SEE_MASK_NOCLOSEPROCESS` the caller owns any returned process handle.
@@ -93,10 +95,82 @@ impl Shell {
 
 impl Drop for Shell {
     fn drop(&mut self) {
-        if self.0 {
+        if self.0.is_ok() {
             // SAFETY: pairs the successful CoInitializeEx on this thread.
             unsafe { CoUninitialize() };
         }
+    }
+}
+
+/// Ask for a move to the Recycle Bin. A shell delete with undo enabled can
+/// permanently delete an entry when the volume cannot recycle it.
+pub(crate) fn recycle(path: &Path, entry: &EntryId) -> io::Result<()> {
+    let path = recycle_path(path)?;
+    let name = wide(path.as_os_str());
+    let shell = Shell::enter();
+    shell.0.ok()?;
+
+    // SAFETY: the path is NUL-terminated. All shell objects stay on this
+    // thread and are dropped before the apartment guard.
+    let (item, source, bin) = unsafe {
+        let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None)?;
+        let source: ITransferSource = item.GetParent()?.BindToHandler(None, &BHID_Transfer)?;
+        let bin: IShellItem = SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None)?;
+        (item, source, bin)
+    };
+
+    // The shell can normalize a name. Even two links to the same file are
+    // different entries, so check both the spelling and the identity.
+    if shell_path(&item)? != path {
+        return Err(io::Error::other("Windows resolved the name to a different path"));
+    }
+    entry.check(&local::entry_id(&path)?)?;
+
+    // SAFETY: the source is the item's parent and the destination is the
+    // current user's Recycle Bin. No interface leaves this apartment.
+    unsafe { source.RecycleItem(&item, &bin, TSF_NORMAL.0.cast_unsigned()) }
+        .map(drop)
+        .map_err(|err| match err.code() {
+            COPYENGINE_E_RECYCLE_BIN_NOT_FOUND | COPYENGINE_E_RECYCLE_FORCE_NUKE => {
+                io::Error::other("the Recycle Bin is unavailable for this entry")
+            }
+            COPYENGINE_E_RECYCLE_SIZE_TOO_BIG => io::Error::other("too large for the Recycle Bin"),
+            COPYENGINE_E_RECYCLE_PATH_TOO_LONG => io::Error::other("path too long for the Recycle Bin"),
+            _ => io::Error::other(format!("cannot move to the Recycle Bin: {err}")),
+        })
+}
+
+fn recycle_path(path: &Path) -> io::Result<PathBuf> {
+    let path = crate::path::native(&crate::path::into_shown(path.to_owned()));
+    let bytes = path.as_os_str().as_encoded_bytes();
+    if !crate::path::has_drive_prefix(bytes) || !path.is_absolute() || path.file_name().is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the Recycle Bin needs an entry on a local drive",
+        ));
+    }
+
+    // Shell parsing must not turn a stream into its containing file or
+    // strip trailing dots and spaces from a verbatim name.
+    if bytes.contains(&0)
+        || bytes[2..].contains(&b':')
+        || bytes
+            .split(|&b| b == b'\\')
+            .any(|part| matches!(part.last(), Some(b'.' | b' ')))
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(path)
+}
+
+fn shell_path(item: &IShellItem) -> io::Result<PathBuf> {
+    // SAFETY: GetDisplayName returns a NUL-terminated string owned by the
+    // caller. Copy it before releasing the shell allocation.
+    unsafe {
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let path = OsString::from_wide(name.as_wide());
+        CoTaskMemFree(Some(name.as_ptr().cast()));
+        Ok(PathBuf::from(path))
     }
 }
 
@@ -302,6 +376,29 @@ fn expand_command(template: &[u16], target: &OsStr) -> Option<(OsString, Vec<OsS
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recycle_only_accepts_unambiguous_drive_paths() -> io::Result<()> {
+        for path in [r"C:/work/猫 file.txt", r"\\?\C:\work\猫 file.txt"] {
+            assert_eq!(recycle_path(Path::new(path))?, Path::new(r"C:\work\猫 file.txt"));
+        }
+
+        for path in [
+            r"C:\",
+            r"C:file",
+            r"..\file",
+            r"\\host\share\file",
+            r"\\?\UNC\host\share\file",
+            r"\\.\PhysicalDrive0",
+            r"C:\file:stream",
+            r"\\?\C:\file.",
+            r"C:\work \file",
+            "C:/file\0more",
+        ] {
+            assert!(recycle_path(Path::new(path)).is_err(), "{path:?}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn association_templates_keep_the_target_in_one_word() {

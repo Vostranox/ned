@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Killing a buffer with a running process requires confirmation.
 
@@ -31,6 +31,19 @@ t.ok(t.screen():find(question, 1, true), "the kill asks about the running proces
 t.keys "n"
 t.ok(t.buffer "compile", "no keeps the buffer")
 t.eq(#t.proc.jobs(), 1, "and its job")
+
+t.keys "C-x k"
+t.type "compile"
+t.keys "RET"
+t.ok(t.screen():find(question, 1, true), "the first job is still running")
+t.lua [[ ned.compile.run { command = "echo replacement; sleep 30" } ]]
+wait_for(function()
+  return t.buffer("compile"):find("\nreplacement\n", 1, true) and #t.proc.jobs() == 1
+end, "the replacement job")
+t.keys "y"
+t.settle()
+t.ok(t.buffer "compile", "the old answer cannot kill a replacement")
+t.eq(#t.proc.jobs(), 1, "the replacement keeps running")
 
 t.keys "C-x k"
 t.type "compile"

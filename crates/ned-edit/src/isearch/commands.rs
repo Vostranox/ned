@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use super::*;
 use crate::insert::literal_char;
@@ -775,15 +775,21 @@ fn binding_args(ed: &Editor, looked: &Lookup, command: ned_base::CommandId, keys
 pub(super) fn edit(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'static, CmdResult> {
     Box::pin(async move {
         settled(&core).await?;
-        let (frame, label) = core.update(|cx| {
+        let (frame, label, history) = core.update(|cx| {
             let frame = current(cx)?;
-            let opoint = session(cx.editor()).map_or(0, |s| s.opoint);
-            let label = prompt_label(&frame, opoint, None);
-            Ok::<_, CmdError>((frame, label))
+            let s = session(cx.editor()).ok_or_else(not_searching)?;
+            let label = prompt_label(&frame, s.opoint, None);
+            let source = s.buffer;
+            let history = if cx.editor().buffers.get(source).is_some_and(|b| !b.is_decrypted()) {
+                LITERAL_HISTORY
+            } else {
+                prompt::history::NONE
+            };
+            Ok::<_, CmdError>((frame, label, history))
         })??;
         let spec = ArgSpec::Text {
             prompt: Arc::from(label),
-            history: Some(Arc::from("search")),
+            history: Some(Arc::from(history)),
             initial: Initial::Text(Arc::from(frame.query.text.as_str())),
         };
         core.update(|cx| set_editing(cx.editor(), Some(None)))?;
@@ -1292,15 +1298,13 @@ pub(super) const SYNC_COMMANDS: &[PlacedSyncCommand] = &[
     (
         "isearch.edit_forward",
         StaticPlace::States(&["isearch.editing_string"]),
-        "In the prompt of `isearch.edit` (`\\<search>\\[isearch.edit]` in a search): end editing the search string and search \
-         forward with it.",
+        "Finish editing the search text and search forward with it.\nOpen the edit prompt with `\\<search>\\[isearch.edit]` during a search.",
         edit_forward,
     ),
     (
         "isearch.edit_backward",
         StaticPlace::States(&["isearch.editing_string"]),
-        "In the prompt of `isearch.edit` (`\\<search>\\[isearch.edit]` in a search): end editing the search string and search \
-         backward with it.",
+        "Finish editing the search text and search backward with it.\nOpen the edit prompt with `\\<search>\\[isearch.edit]` during a search.",
         edit_backward,
     ),
     (
@@ -1389,8 +1393,9 @@ pub(super) const ASYNC_COMMANDS: &[PlacedAsyncCommand] = &[
     (
         "search.in_region",
         StaticPlace::Anywhere,
-        "Search forward incrementally inside the active region only (else as search.forward); in a search \
-         (`\\[search.forward]`) begun with a region active, keep it to that region.",
+        "Search forward incrementally in the primary selection or, if it is empty, the first nonempty \
+         selection in buffer order. With no selection, search as `\\[search.forward]` does. \
+         During a search, limit it to the original selection.",
         search_in_region,
     ),
     (

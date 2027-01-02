@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A repository on a host reached by ssh: a stub ssh runs the host's commands here, so only ned sees the connection's
 -- prefix. The stub notes the commands that name this machine's `ned-edit`. Returns nil where a remote name cannot be used.
@@ -30,7 +30,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 test "$1" = testhost || exit 1
-case $2 in *ned-edit*) echo "$2" >> "${0%/*}/helper" ;; esac
+# Match the helper, including at end of command, but allow a checkout named ned-editor.
+case "$2 " in *ned-edit[![:alnum:]_-]*) echo "$2" >> "${0%/*}/helper" ;; esac
 exec /bin/sh -c "$2"
 ]])
 t.proc.script(ssh)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Run the GUI core with the test thread acting as its UI.
 
@@ -20,8 +20,8 @@ use ned_proc::{
     Capture, ChildContext, ExitInfo, ExitStatus, JobIo, JobSpec, Jobs, KillPolicy, OutputBatch, OutputSink,
     Owner, Session,
 };
-use support::Private;
 use support::core::{self as core_ui, CoreUi, Spawned, WAIT, buffer_text, echo_text, shown_buffer};
+use support::{Private, recovered};
 
 const INIT_LUA: &str = r#"
 ned.command.define("hello", { doc = "Say hello.", run = function(cx) cx.buffer:insert("hello ") end })
@@ -452,21 +452,6 @@ fn keep_running_without_windows(private: &Private) {
     let mut settings = fs::read_to_string(&path).unwrap_or_default();
     settings.push_str("\n[server]\npersistent = true\n");
     fs::write(path, settings).expect("settings.toml is written");
-}
-
-fn recovered(private: &Private) -> Vec<String> {
-    let mut texts = Vec::new();
-    for session in support::recovery_sessions(&private.state()) {
-        let manifest = support::read_text(&session.join("MANIFEST"));
-        for copy in ned_platform::fs::rescue_format::parse_manifest(&manifest) {
-            let path = session.join(copy.name);
-            if path.is_file() {
-                texts.push(support::read_text(&path));
-            }
-        }
-    }
-    texts.sort();
-    texts
 }
 
 fn spawn_with(

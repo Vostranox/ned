@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc, term
 
 -- Actions follow the chosen target at point or in a picker and reject stale targets.
@@ -186,7 +186,7 @@ t.ok(rows():find("act.next_symbol", 1, true) < rows():find("act.copy", 1, true),
 t.type "act.copy"
 t.advance(100)
 t.settle()
-t.ok(rows():find("^w   act%.copy  With a target at point or in act%.at_point %(C%-%.%): copy the thing it acts on to the kill ring%.$"),
+t.ok(rows():find("^w   act%.copy  Copy the selected item to the kill ring %(paste with C%-y%)%.$"),
   "an action by name, its doc after it without its markup, as M-x's: " .. rows())
 t.keys "RET"
 t.settle()
@@ -435,14 +435,9 @@ kept:close()
 t.lua [[ ned.opt.dir.delete_by_moving_to_trash = true ]]
 at(18)
 act "d"
-if t.windows then
-  t.expect_messages("this system's trash is not supported yet")
-  t.ok(not t.screen():gsub("%s", ""):find("Trash%S*notes%.txt%.gz%?"), t.screen())
-else
-  t.ok(t.screen():gsub("%s", ""):find("Trash%S*notes%.txt%.gz%?"), t.screen())
-  t.keys "n"
-  t.settle()
-end
+t.ok(t.screen():gsub("%s", ""):find("Trash%S*notes%.txt%.gz%?"), t.screen())
+t.keys "n"
+t.settle()
 t.ok(exists(notes .. ".gz"), "the file was not deleted")
 t.lua [[ ned.opt.dir.delete_by_moving_to_trash = false ]]
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 local t = ned.test
@@ -115,6 +115,11 @@ t.expect_echo "Messages is read-only"
 t.eq(state(), "normal")
 t.keys "q C-x C-b"
 t.eq(state(), "special", "buffer list")
+t.keys "q"
+t.eq(t.lua [[ return ned.keymap.lookup("SPC o").cmd ]], "live.switch")
+t.eq(t.lua [[ return ned.keymap.lookup("SPC a h").cmd ]], "buffer.list")
+t.keys "SPC a h"
+t.eq(state(), "special", "the buffers leader opens the buffer list")
 t.keys "q"
 
 t.scheme "emacs"

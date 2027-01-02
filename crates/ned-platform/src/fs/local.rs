@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Local VFS operations run on the pool's I/O threads. Dropping the future cancels queued
 //! work. Long operations must check the cancellation token between entries.
@@ -938,6 +938,16 @@ mod tests {
 
         fs::write(&from, "known").unwrap();
         let file = known();
+        if cfg!(unix) {
+            // A same-length rewrite can leave only the status time different.
+            let mut stale = file.clone();
+            stale.entry_time = Some(SystemTime::UNIX_EPOCH);
+            assert!(
+                removed(&stale).is_err(),
+                "the approved status time no longer matches"
+            );
+            assert_eq!(fs::read(&from).unwrap(), b"known");
+        }
         fs::write(&from, "written since").unwrap();
         assert!(removed(&file).is_err(), "other contents");
         fs::remove_file(&from).unwrap();

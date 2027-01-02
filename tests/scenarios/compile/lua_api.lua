@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Lua compilation handles track their own results even when a later build reuses the output buffer.
 
@@ -137,6 +137,8 @@ t.lua [[
 ]]
 wait_for(function() return t.buffer("shared"):find("\nready\n", 1, true) end, "the build's first line")
 t.lua [[
+  local ok, err = pcall(ned.compile.run, { buffer = "shared", command = " \t " })
+  assert(not ok and tostring(err):find("No compile command given", 1, true), tostring(err))
   hits = ned.compile.run { buffer = "shared", mode = "search-hits", command = "echo first-hit" }
   ned.spawn(function() hits_result = hits:wait() end)
 ]]

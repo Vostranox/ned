@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Only model and effort can carry over to a different conversation with the same agent.
 
@@ -51,6 +51,16 @@ struct Choice {
 }
 
 impl Choice {
+    // Deleting an entry would let an older copy win during document merge.
+    fn cleared() -> Self {
+        Self {
+            key: String::new(),
+            value: Value::Null,
+            at: SystemTime::now(),
+            verify_only: false,
+        }
+    }
+
     fn new(key: &str, value: &SettingValue) -> Self {
         Self {
             key: key.to_owned(),
@@ -215,19 +225,39 @@ pub(super) fn reported_mode(cx: &mut Cx<'_>, id: SessionId, change: &Change) -> 
     true
 }
 
-/// A reset must supersede the stored choice when merging documents.
 pub(super) fn forget_mode(cx: &mut Cx<'_>, id: SessionId) {
-    save(
-        cx,
-        id,
-        Preference::Mode,
-        Choice {
-            key: String::new(),
-            value: Value::Null,
-            at: SystemTime::now(),
-            verify_only: false,
-        },
-    );
+    save(cx, id, Preference::Mode, Choice::cleared());
+}
+
+/// A replacement list can reset the model and remove its effort setting.
+/// Retire stale choices for this conversation only. New threads still use the user's defaults.
+pub(super) fn reconcile(cx: &mut Cx<'_>, id: SessionId, current: &Defaults) {
+    let Some(name) = conversation_of(cx.editor(), id) else {
+        return;
+    };
+    let settings = cx.services().store.document::<Choices>(DOCUMENT);
+    let doc = settings.get();
+    let Some(choices) = doc.conversations.get(&name) else {
+        return;
+    };
+    let stale = |kind: Preference, choice: &Choice| {
+        kind.per_agent()
+            && !choice.value.is_null()
+            && current
+                .get(choice.key.as_str())
+                .is_none_or(|value| value_to_json(&value.to_value()) != choice.value)
+    };
+    if choices.iter().any(|(&kind, choice)| stale(kind, choice)) {
+        settings.update(|doc| {
+            if let Some(choices) = doc.conversations.get_mut(&name) {
+                for (&kind, choice) in choices {
+                    if stale(kind, choice) {
+                        *choice = Choice::cleared();
+                    }
+                }
+            }
+        });
+    }
 }
 
 fn conversation_of(ed: &ned_core::Editor, id: SessionId) -> Option<String> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -352,7 +352,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "dir.mark_containing",
-                "In a directory listing (`dir.open`): mark the files whose contents match a regexp; \\[prefix.universal] unmarks.",
+                "Mark listed files whose saved contents match a regexp, ignoring case. This skips \
+                 directories. With \\[prefix.universal], unmark matching files.",
                 mark_containing,
             ),
             (

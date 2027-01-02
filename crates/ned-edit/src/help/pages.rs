@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The `Help` buffer holds plain text. `ned_core::help_look` draws over it.
 //! `buffer.revert` calls [`Again`] for the current page when available.
@@ -618,13 +618,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::Modes(&[MODE]),
         "help.back",
-        "In a help page (such as `help.describe_command`'s): show the previous page of the help history.",
+        "Go to the previous page in your Help history.",
         Handler::Sync(back),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::Modes(&[MODE]),
         "help.forward",
-        "In a help page (such as `help.describe_command`'s): show the next page of the help history.",
+        "Go to the next page in your Help history.",
         Handler::Sync(forward),
     ))?;
     Ok(())

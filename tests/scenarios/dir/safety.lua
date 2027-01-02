@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Dired protects existing files, hidden marks and distinct names that display alike.
 
@@ -246,3 +246,42 @@ t.settle()
 t.eq(read(dir .. "/w/c.txt"), "c\n", "copied into the dwim target")
 t.eq(read(dir .. "/w/sub/c.txt"), nil, "not into its subdirectory")
 t.keys "C-x 1"
+
+-- After flagging the nested entry, point is on its namesake in the parent directory.
+local name = windows and "notes.txt" or "notes\n2027.txt"
+local shown = name:gsub("\n", "?")
+local inside = t.file("safe/reports/pkg/" .. name, "inside")
+local outside = t.file("safe/reports/" .. name, "outside")
+t.lua(([[ ned.dir.open(%q) ]]):format(dir .. "/reports"))
+t.settle()
+t.keys "TAB n"
+t.settle()
+
+local function question(label)
+  local prompt = t.buffer("Minibuf-1") or ""
+  t.ok(prompt:find(label, 1, true) == 1, prompt)
+end
+
+t.keys "R RET"
+t.settle()
+local log = t.buffer("Directory operations") or ""
+t.ok(log:find("Cannot move to same file: " .. dir .. "/reports/pkg/" .. shown, 1, true), log)
+
+t.keys "C"
+question("Copy " .. shown .. " to: ")
+t.type "../"
+t.keys "RET"
+t.settle()
+question("Overwrite '" .. shown .. "'?")
+t.keys "n"
+t.settle()
+t.keys "D"
+question("Delete pkg/" .. shown .. "?")
+t.keys "n"
+t.lua [[ ned.opt.dir.delete_by_moving_to_trash = true ]]
+t.keys "d x"
+question("Trash pkg/" .. shown .. "?")
+t.keys "n"
+t.lua [[ ned.opt.dir.delete_by_moving_to_trash = false ]]
+t.eq(read(inside), "inside")
+t.eq(read(outside), "outside")

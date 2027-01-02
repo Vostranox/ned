@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Keys
 
@@ -45,16 +45,16 @@ ned.keys.set("normal", "q", ned.cmd.file.recent)
 ned.keys.set("leader", "!", ned.cmd.buffer.switch)
 ```
 
-Name the place first. Keys in `global` work everywhere unless a nearer place has the same key,
-those in `dir` in directory listings and those in `normal` in normal state.
+The first argument chooses a keymap. Use `dir` for directory listings or `normal` for normal state.
+Use `global` for a shortcut that works wherever a more specific keymap leaves it free.
 In Help, `help-page-in-normal` takes priority over `normal`, so
 `\<help-page-in-normal>\[window.quit]` still closes the page with the example above.
 `\[help.describe_keymap]` lists all places and says where their keys work.
 For a shifted symbol, use the symbol itself as above.
 
-If a key still does what it did, `\[help.describe_key]` names the place that has it. Bind it there.
-`ned.keys.unset` hides a key in one place, so a wider place can still answer.
-To make the key do nothing, bind it to `"undefined"`.
+If your new shortcut has no effect, press `\[help.describe_key]` and then the shortcut.
+Check which keymap handled it. Use `ned.keys.unset` to remove a binding from that map
+and let other maps handle the key. Bind it to `"undefined"` to block the key instead.
 
 In a binding's `when` function, `ctx.keys` gives the sequence being looked up.
 Use `ctx:matches("view.visual_line")` to check a named condition for the same keys and window.
@@ -65,6 +65,7 @@ In a menu, use `\<menu>\[menu.help]` then the entry's key to get its id and an e
 This changes one key in Git's push menu and removes another entry.
 
 ```lua
+-- Change the Git push menu
 ned.menus.edit("git.push", { ["git.push_push_remote"] = { key = "P" }, ["git.push_other"] = false })
 ```
 
@@ -72,10 +73,12 @@ See `examples/settings/menus.lua` for labels and new entries.
 
 ## The core keys
 
-To change how you cancel a prompt, interrupt busy work and run a command, change the bindings
-together. This example moves the command picker and removes its old shortcuts on both schemes, except in terminals.
+This example uses one key to cancel a prompt, quit the current action and interrupt busy work.
+It also moves the command picker to another key and removes its old global shortcuts.
+Terminals have their own bindings.
 
 ```lua
+-- Change the cancel and command keys
 ned.keys.set("global", "<f7>", ned.cmd.keyboard.quit_dwim)
 ned.keys.set("prompt", "<f7>", ned.cmd.prompt.abort)
 ned.opt.keys.interrupt_keys = { "<f7>" }
@@ -93,6 +96,7 @@ only your changes, create `keys/mine.lua` in your configuration directory.
 Here `false` hides an inherited key.
 
 ```lua
+-- Inherit ned-adv360 in keys/mine.lua
 return {
   inherits = "ned-adv360",
   maps = {
@@ -104,21 +108,26 @@ return {
 }
 ```
 
-A larger scheme can be a folder. `keys/mine/init.lua` returns the table above.
-Files beside it return only places and have the names of ned's own key files, such as `global.lua`.
+To split a larger scheme across files, put the table above in `keys/mine/init.lua`.
+Name the other files after ned's own key files. For example, `keys/mine/global.lua`
+can return a table of bindings like this one.
 
 ```lua
+-- Add global shortcuts in keys/mine/global.lua
 return { global = { ["<f5>"] = "file.recent" } }
 ```
 
-You can also inherit a scheme of yours, and a scheme called `emacs` can inherit ned's `emacs`.
-Your row replaces the inherited one, even when its `when` does not hold.
-The lists `areas` and `replace` replace the inherited ones too.
-`replace = { "global" }` hides only the keys that ned itself has there, not those of the inherited scheme.
+You can inherit another custom scheme. A custom scheme named `emacs` can even inherit
+the built-in `emacs` scheme.
 
-Without `inherits` a scheme starts with typing, cancelling and running a command by name.
-`areas = require "ned.keys.areas"` adds the arrow keys and the keys of each page, such as directories and Git.
-Bind the rest yourself: all other keys that work everywhere, the normal state and everything after the leader.
+- Your binding replaces the inherited binding even when its `when` condition is false.
+- If you supply `areas` or `replace`, your list replaces the inherited list.
+  `replace = { "global" }` hides ned's built-in global bindings. The inherited scheme's
+  own bindings still apply.
+
+Without `inherits`, you start with typing, cancellation and running commands by name.
+Add `areas = require "ned.keys.areas"` to get arrow keys and bindings for views such as
+directories and Git. Supply your own global, normal-state and leader bindings.
 
 ## Select your layout in init.lua
 

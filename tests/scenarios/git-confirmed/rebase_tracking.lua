@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 local t = ned.test
@@ -51,6 +51,21 @@ r.git("switch", "-qc", "clash")
 r.commit("Other", { ["a.txt"] = "other\n" })
 r.git("switch", "-q", "main")
 local mine = r.commit("Mine", { ["a.txt"] = "mine\n" })
+-- The repository can be idle between checking revisions, running rebase
+-- and installing the upstream. Wait for the command to finish all three.
+local function resume(command, changed)
+  t.lua(([[
+    resumed = nil
+    ned.spawn(function()
+      resumed, reason = pcall(ned.command.run, %q)
+    end)
+  ]]):format(command))
+  r.eventually(function() return t.lua "return resumed ~= nil" end, command .. " finishes")
+  local message = t.lua "return tostring(reason)"
+  t.eq(t.lua "return resumed", not changed, message)
+  if changed then t.ok(message:find("rebase target changed meanwhile", 1, true), message) end
+  r.idle()
+end
 for _, action in ipairs { "continue", "skip", "changed" } do
   t.keys "g"
   r.idle()
@@ -65,8 +80,7 @@ for _, action in ipairs { "continue", "skip", "changed" } do
   elseif action == "changed" then
     r.git("branch", "--set-upstream-to=topic", "main")
   end
-  r.run(action == "continue" and "git.rebase_continue" or "git.rebase_skip")
-  r.idle()
+  resume(action == "continue" and "git.rebase_continue" or "git.rebase_skip", action == "changed")
   t.eq(r.git("branch", "--show-current"), "main")
   local target = action == "changed" and "topic" or "clash"
   t.eq(r.git("config", "branch.main.merge"), "refs/heads/" .. target)

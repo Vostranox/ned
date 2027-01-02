@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A visit starts with a read-only buffer that may merge into an existing one.
 //! Activate the mode as the first text arrives so queued keys use the right bindings.
@@ -65,8 +65,7 @@ pub const RENAMED: &str = "file.renamed";
 
 /// The visitor for directories and files listed as directories, such as archives.
 pub trait DirVisitor {
-    fn lists(&self, path: &Path) -> bool {
-        let _ = path;
+    fn lists(&self, _path: &Path, _len: u64) -> bool {
         false
     }
 
@@ -820,22 +819,22 @@ async fn found(core: &AsyncCx, path: &Path, cancel: &CancelToken) -> Result<Foun
     let stat = cancellable(cancel, core.services().vfs.stat(&dir)).await?;
     // The stat and a quit can both be ready when the core resumes the visit.
     cancel.check()?;
-    Ok(match stat.map(|stat| stat.kind) {
-        Ok(FileKind::Dir) => Found::Dir(dir),
-        Ok(FileKind::File) if lists(core, &dir)? => Found::Listed(dir),
+    Ok(match stat {
+        Ok(stat) if stat.kind == FileKind::Dir => Found::Dir(dir),
+        Ok(stat) if stat.kind == FileKind::File && lists(core, &dir, stat.len)? => Found::Listed(dir),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Found::Missing,
         _ => Found::File,
     })
 }
 
-fn lists(core: &AsyncCx, path: &Path) -> Result<bool, CmdError> {
+fn lists(core: &AsyncCx, path: &Path, len: u64) -> Result<bool, CmdError> {
     core.read(|r| {
         r.editor()
             .reg
             .hooks
             .dir_visitor
             .as_ref()
-            .is_some_and(|visitor| visitor.lists(path))
+            .is_some_and(|visitor| visitor.lists(path, len))
     })
     .map_err(CmdError::from)
 }
@@ -1597,6 +1596,7 @@ impl Stream {
             if !self.awaiting_break {
                 let (text, meta) = decode(pending.as_bytes()).ok()?;
                 self.form = FileForm::read(&text, meta);
+                self.after_cr = pending.ends_with('\r');
                 self.len = text.len();
                 return Some(Part::First(text));
             }
@@ -1857,6 +1857,13 @@ async fn missing(
 ) -> Result<Loaded, CmdError> {
     if load == Load::Existing {
         return failed(core, buffer, missing_file(path));
+    }
+    if super::local_gpg(path) {
+        return failed(
+            core,
+            buffer,
+            CmdError::user("ned cannot create encrypted .gpg files"),
+        );
     }
     if let Some(dir) = path.parent()
         && let Err(err) = cancellable(cancel, core.services().vfs.create_dir_all(dir)).await?
@@ -2329,6 +2336,30 @@ pub(crate) mod tests {
                 };
                 assert_eq!(change.len_before(), text.len());
             }
+        }
+    }
+
+    #[test]
+    fn a_deferred_prefix_uses_its_last_byte_to_classify_the_next_line_break() {
+        use ned_text::Eol;
+
+        for (head, middle, tail, eol) in [
+            ("a\r", "\nb\r\nc\r\n", "\nlast\r\n", Eol::Lf),
+            ("a\rb", "\r\nc\r", "\n", Eol::CrLf),
+        ] {
+            let (mut stream, first) = Stream::start(head.as_bytes()).unwrap();
+            assert!(matches!(first, Part::Pending));
+            let Some(Part::First(mut text)) = stream.next(middle.as_bytes(), false) else {
+                panic!("expected the whole prefix");
+            };
+            let Some(Part::More(_, change)) = stream.next(tail.as_bytes(), true) else {
+                panic!("expected the rest of the file");
+            };
+            change.apply(&mut text);
+
+            let (bytes, _) = stream.form.encode(&text).unwrap();
+            assert_eq!(bytes.as_ref(), format!("{head}{middle}{tail}").as_bytes());
+            assert_eq!(stream.form.written_meta().eol, eol);
         }
     }
 

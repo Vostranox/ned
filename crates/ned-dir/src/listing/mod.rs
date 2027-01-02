@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Read directory and file listings through the VFS. Sort and format on the CPU pool.
 //! Marks and operations rely on unique keys even when names display identically.
@@ -78,6 +78,24 @@ impl Entry {
         self.check(path, vfs.lstat_many(vec![path.to_owned()]).await.pop().flatten())
     }
 
+    /// A write need not replace the entry. Do not delete newer contents on
+    /// the strength of a confirmation for an older listing.
+    pub(crate) async fn check_contents(
+        &self,
+        vfs: &dyn Vfs,
+        changed: Option<SystemTime>,
+    ) -> io::Result<Stat> {
+        let stat = vfs.lstat(&self.path).await?;
+        if self.ls.kind != stat.file_type()
+            || changed.is_some_and(|time| stat.entry_time != Some(time))
+            || self.ls.mtime != stamp(stat.mtime)
+            || (stat.kind == FileKind::File && self.ls.size != stat.len)
+        {
+            return Err(io::Error::other(REPLACED));
+        }
+        Ok(stat)
+    }
+
     /// One lookup per batch, including on a remote host.
     pub(crate) async fn check_all(vfs: &dyn Vfs, files: &[Arc<Entry>]) -> io::Result<()> {
         let found = vfs
@@ -89,7 +107,7 @@ impl Entry {
             .try_for_each(|f| f.check(&f.path, found.next().flatten()))
     }
 
-    fn check(&self, path: &Path, now: Option<DirEntry>) -> io::Result<()> {
+    pub(crate) fn check(&self, path: &Path, now: Option<DirEntry>) -> io::Result<()> {
         let now = now.ok_or_else(|| io::Error::other(REPLACED))?;
         // Our own rename can change the fallback status time, even for a temporary name.
         let time = if path == self.path {

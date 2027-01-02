@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Directory searches use the CPU pool locally and `fd` on remote hosts.
 //! Both include hidden and ignored files but exclude `.git`.
@@ -517,14 +517,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.find_files",
-                "In a directory listing (`dir.open`): search files with fd under the marked directories (or this one) \
-                 and list them.",
+                "List matches below the marked directories. If none are marked, choose where to search. \
+                 At the Fd prompt, enter a pattern or filters such as `-t f -e rs` for Rust files. \
+                 Local search is built in. Remote searches run `fd` on the host.",
                 fd_search,
             ),
             (
                 "dir.find_files_again",
-                "In a directory listing (`dir.open`): in an fd listing, search again; elsewhere list the directory \
-                 again.",
+                "Refresh a directory listing. In results from `dir.find_files`, edit the search directories \
+                 and query and run the search again.",
                 fd_search_again,
             ),
         ],

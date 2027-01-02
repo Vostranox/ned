@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -49,6 +49,77 @@ fn try_format(h: &mut Harness, b: BufferId, at: Version, formatted: &str) -> Res
 
 fn format(h: &mut Harness, b: BufferId, at: Version, formatted: &str) {
     try_format(h, b, at, formatted).expect("the formatting succeeds");
+}
+
+#[test]
+fn a_blank_formatter_result_cannot_erase_code() {
+    let (mut h, b) = harness();
+    let at = version(&mut h, b);
+    assert!(try_format(&mut h, b, at, "  \n").is_err());
+    assert_eq!(h.buffer("main.rs"), TEXT);
+    assert_eq!(version(&mut h, b), at);
+}
+
+#[test]
+fn an_external_snapshot_cannot_replace_text_after_a_mode_change() {
+    let (mut h, b) = harness();
+    let at = h.update(|cx| snapshot(cx.editor(), b)).expect("snapshot");
+    h.update(|cx| {
+        let ed = cx.editor();
+        let mode = ned_core::mode::named(ed, "text").expect("text mode");
+        let buffer = ed.buffers.get_mut(b).expect("test buffer");
+        assert_ne!(buffer.major, mode);
+        buffer.major = mode;
+    });
+    assert_eq!(version(&mut h, b), at);
+    assert!(try_format(&mut h, b, at, FORMATTED).is_err());
+    assert_eq!(h.buffer("main.rs"), TEXT);
+}
+
+#[test]
+fn snapshots_with_different_sources_at_one_version_are_ambiguous() {
+    let (mut h, b) = harness();
+    let at = h.update(|cx| snapshot(cx.editor(), b)).expect("snapshot");
+    let original = h.update(|cx| {
+        let ed = cx.editor();
+        let mode = ned_core::mode::named(ed, "text").expect("text mode");
+        let buffer = ed.buffers.get_mut(b).expect("test buffer");
+        std::mem::replace(&mut buffer.major, mode)
+    });
+    assert_eq!(h.update(|cx| snapshot(cx.editor(), b)), Some(at));
+    assert!(try_format(&mut h, b, at, FORMATTED).is_err());
+    // Other buffers can evict the stored text without changing this buffer's version.
+    h.update(|cx| {
+        use ned_core::buffer::{BufferKind, BufferSpec};
+        let ed = cx.editor();
+        for index in 0..16 {
+            let other = ed.create_buffer(BufferSpec::new(&format!("other-{index}"), BufferKind::Special));
+            snapshot(ed, other).expect("other snapshot");
+        }
+    });
+    assert!(try_format(&mut h, b, at, FORMATTED).is_err());
+    h.update(|cx| cx.editor().buffers.get_mut(b).expect("test buffer").major = original);
+    assert_eq!(h.update(|cx| snapshot(cx.editor(), b)), Some(at));
+    assert!(try_format(&mut h, b, at, FORMATTED).is_err());
+    assert_eq!(h.buffer("main.rs"), TEXT);
+
+    h.keys("M->").type_text("// new version\n").settle();
+    let next = h.update(|cx| snapshot(cx.editor(), b)).expect("new snapshot");
+    assert_ne!(next, at);
+    let fresh = format!("{FORMATTED}// new version\n");
+    format(&mut h, b, next, &fresh);
+    assert_eq!(h.buffer("main.rs"), fresh);
+}
+
+#[test]
+fn an_overlapping_edit_is_reported_to_the_formatter_caller() {
+    let (mut h, b) = harness();
+    let at = h.update(|cx| snapshot(cx.editor(), b)).unwrap();
+    h.keys("M-<");
+    h.type_text("// note\n");
+    h.settle();
+    assert!(try_format(&mut h, b, at, &TEXT.replace("fn", "pub fn")).is_err());
+    assert_eq!(h.buffer("main.rs"), format!("// note\n{TEXT}"));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The instance-wide list shared by Live's panel and picker.
 
@@ -629,7 +629,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     ))?;
     reg.command(CommandDef::anywhere(
         "terminal.switch",
-        "Find and visit a terminal, focusing its window when already visible.\n\nOn empty input, \\<picker>\\[prompt.submit_input] visits the most recently used other terminal.",
+        "Switch to a terminal or live agent. If it's already visible, focus its window.\n\n\
+         With an empty query, `\\<picker>\\[prompt.submit_input]` returns to the most recently used \
+         other entry, preferring the current space.",
         Handler::Async(|core, inv, _| Box::pin(switch(core, inv, "terminals"))),
     ))?;
     Ok(())

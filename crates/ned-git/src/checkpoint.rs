@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Checkpoint the worktree through a temporary index. Copying the real index lets `add -A`
 //! reuse its stat cache without touching staged changes. Checkpoints use ned's identity
@@ -912,12 +912,60 @@ impl Checkpoints {
         paths: &[PathBuf],
         cancel: CancelToken,
     ) -> Result<WriteOutcome, GitError> {
-        let diff = self.diff_paths(at, paths, cancel).await?;
-        self.reverse_apply_diff(&diff).await
+        let (query, _, tree) = self.snapshot_trees(at, paths, cancel.clone()).await?;
+        let diff = query.read(&self.repo, cancel).await?;
+        self.reverse_apply_diff(&diff, &tree).await
     }
 
-    /// Reject truncated diffs to avoid a partial restore.
-    pub async fn reverse_apply_diff(&self, diff: &DiffSet) -> Result<WriteOutcome, GitError> {
+    /// Compare just the paths about to be patched with the pinned snapshot. A
+    /// private index includes files untracked in the user's index and avoids
+    /// inheriting its assume-unchanged flags. Git checks new destinations itself.
+    pub async fn check_paths(&self, tree: &str, paths: &[RepoPath]) -> Result<(), GitError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let cancel = CancelToken::detached();
+        let lane = self.lane(&cancel).await?;
+        let index = TempIndex::create(&self.repo).await?;
+        let read = Invocation::new(Classes::INDEX, ["read-tree", "--no-sparse-checkout", tree]);
+        lane.run(read, index.path(), cancel.clone())
+            .await?
+            .checked("read-tree")?;
+        // Refresh stat-only differences in this disposable index so an identical
+        // file with a different timestamp does not look like an edit.
+        let args = [
+            "-c",
+            "diff.autoRefreshIndex=true",
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            "--",
+        ]
+        .map(OsString::from);
+        let names: Vec<_> = paths.iter().map(RepoPath::to_os_string).collect();
+        for batch in crate::ops::path_batches(&names) {
+            let check = Invocation::new(Classes::INDEX, args.iter().chain(batch));
+            let out = lane
+                .run(check, index.path(), cancel.clone())
+                .await?
+                .complete_stdout("diff")?;
+            if let Some(path) = out.split(|&b| b == 0).find(|p| !p.is_empty()) {
+                let path = RepoPath::from_bytes(path);
+                return Err(GitError::Changed(
+                    format!("{path} changed on disk during the review").into(),
+                ));
+            }
+        }
+        index.remove().await;
+        Ok(())
+    }
+
+    /// Reject truncated diffs and recheck the new side of the diff on the
+    /// write lane. In particular, a pure rename patch has no content to match.
+    pub async fn reverse_apply_diff(&self, diff: &DiffSet, tree: &str) -> Result<WriteOutcome, GitError> {
         if diff.truncated {
             return Err(GitError::parse(
                 "diff-tree",
@@ -935,7 +983,12 @@ impl Checkpoints {
         for file in &diff.files {
             patch.extend_from_slice(file.raw());
         }
-        let op = WriteOp::apply(Bytes::from(patch), ApplyArgs::discard())?;
+        let paths: Vec<_> = diff.files.iter().map(|file| file.path.clone()).collect();
+        let agreed = Arc::new((self.repo.clone(), tree.to_owned(), paths));
+        let op = WriteOp::apply(Bytes::from(patch), ApplyArgs::discard())?.only_if(move || {
+            let agreed = Arc::clone(&agreed);
+            Box::pin(async move { agreed.0.checkpoints().check_paths(&agreed.1, &agreed.2).await })
+        });
         self.repo.write(op).await
     }
 

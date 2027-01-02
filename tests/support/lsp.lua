@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Shared fixtures for a real server process and a manual input/watch clock.
 local t = ned.test
@@ -87,8 +87,17 @@ function server.check()
   t.eq(stalls(), before, "no new core stalls: " .. slow)
 end
 
+-- The wait message can appear before the RPC leaves the client. Only a sent
+-- request gets a cancellation notification. Requires --log-requests.
+function server.wait_for_request(baseline, method)
+  local count = baseline.requested[method] or 0
+  server.wait(function()
+    return (server.stats().requested[method] or 0) > count
+  end, "server received " .. method)
+end
+
 -- The 50 ms redraw budget starts when the 200 ms input gate opens.
-function server.cancel_definition()
+function server.cancel_definition(baseline)
   t.lua "ned.view.current():set_selections({0})"
   t.record_screens()
   t.keys "M-."
@@ -100,6 +109,7 @@ function server.cancel_definition()
   t.ok(t.lua [[return ned.buffer.current():text(0,1) == "q"]], "typing passed the gate")
   t.ok(t.publishes() > published and t.screen():find("qfn", 1, true), "edit redrawn\n" .. t.screen())
   t.ok(t.screen():find(waiting, 1, true), "worker remains visible after backgrounding\n" .. t.screen())
+  server.wait_for_request(baseline, "textDocument/definition")
   t.keys "C-g"
   t.advance(20)
   t.ok(not t.screen():find(waiting, 1, true), "quit ended the wait\n" .. t.screen())

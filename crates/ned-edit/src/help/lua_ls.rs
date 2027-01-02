@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `help.setup_lua_ls` lets lua-language-server check and complete the configuration.
 //! The editor embeds the stubs from `runtime/lua/meta/` for installations without a source tree.
-//! `ned --gen-meta` writes `<data>/meta`, which also describes the user's own commands and options.
+//! `ned-editor --gen-meta` writes `<data>/meta`, which also describes the user's own commands and options.
 
 use std::ffi::OsString;
 use std::io;

@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- Use the language server instead of rustfmt.
+-- For Rust, try the language server first and fall back to the formatter.
 ned.option.set("format.with", "server", { mode = "rust" })
 
--- Another clang-format than the one on your PATH
+-- Replace this path with your clang-format executable.
 ned.opt.format.clang_format_program = "/usr/lib/llvm18/bin/clang-format"
 
 -- With no selection, or with rustfmt or a project command, this formats the whole buffer.

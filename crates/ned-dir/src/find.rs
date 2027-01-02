@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Search marked files locally or with `rg` on their host.
 //! Query replacement must search unsaved text because that is what it will replace.
@@ -24,6 +24,7 @@ use ned_search::regex::{CaseMode, Context, Pattern};
 use ned_text::Text;
 
 use crate::buffer;
+use crate::listing::Entry;
 use crate::marks;
 use crate::regexp::{grep_query, read_pattern};
 
@@ -692,6 +693,24 @@ fn unsaved(ed: &ned_core::Editor) -> Unsaved {
     unsaved
 }
 
+async fn check_marked(core: &AsyncCx, inv: &Invocation, files: &[Arc<Entry>]) -> CmdResult {
+    core.interruptible(inv, Entry::check_all(&*core.services().vfs, files))
+        .await?
+        .map_err(|err| CmdError::user(ned_core::files::io_reason(&err)))
+}
+
+fn draft_stamps(ed: &ned_core::Editor) -> rustc_hash::FxHashMap<PathBuf, u64> {
+    let mut stamps = rustc_hash::FxHashMap::default();
+    for (_, b) in ed.buffers.iter().filter(|(_, b)| b.modified()) {
+        if let Some(file) = &b.file {
+            for path in std::iter::once(&file.path).chain(&file.canonical) {
+                stamps.insert(path.clone(), b.text().stamp());
+            }
+        }
+    }
+    stamps
+}
+
 fn find_replace_regexp(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'static, CmdResult> {
     Box::pin(async move {
         let (_, files) = core.update(|cx| marks::chosen(cx, &inv))??;
@@ -705,13 +724,25 @@ fn find_replace_regexp(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxF
         let ArgValue::Text(to) = ask(&core, Asker::of(&inv), &spec, None).await? else {
             return Err(CmdError::user("No replacement was read"));
         };
+        // A marked file or directory may have been replaced during either prompt.
+        check_marked(&core, &inv, &files).await?;
         let options = grep_options(&pattern);
         let roots = files.iter().map(|f| f.path.clone()).collect();
-        let unsaved = core.read(|r| unsaved(r.editor()))?;
+        let (unsaved, drafts) = core.read(|r| (unsaved(r.editor()), draft_stamps(r.editor())))?;
         let (matching, failures) = matching_files(&core, &inv, roots, &pattern, &options, unsaved).await?;
         report_failures(&core, &failures, false)?;
         if matching.is_empty() {
             return Err(CmdError::user(format!("No matches for: {regexp}")));
+        }
+        // A slow search can outlive the marked entry. Check it again before
+        // the nested command takes its own snapshot of the files to edit.
+        check_marked(&core, &inv, &files).await?;
+        let now = core.read(|r| draft_stamps(r.editor()))?;
+        if let Some(path) = matching.iter().find(|path| drafts.get(*path) != now.get(*path)) {
+            return Err(CmdError::user(format!(
+                "{}: buffer changed during the search",
+                path.display()
+            )));
         }
         // The nested command compiles the pair in the current view. Discovery may have
         // released the input gate, allowing a different buffer or options to take its place.
@@ -742,15 +773,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.find_regexp",
-                "In a directory listing (`dir.open`): search the marked files (or the file at point, a directory \
-                 recursively) for a regexp, every matching line in a location list.\n\n\
+                "Search the saved contents of the marked entries or the entry at point for a regexp. \
+                 Search directories recursively. List up to 100,000 matching lines.\n\n\
                  The listing's `regex.syntax` and `search.case_fold` apply throughout.",
                 find_regexp,
             ),
             (
                 "dir.find_replace_regexp",
-                "In a directory listing (`dir.open`): query-replace a regexp in the marked files (or the file at point, \
-                 a directory recursively), file after file.\n\n\
+                "Query-replace a regexp in the marked entries or the entry at point, file by file. \
+                 Search directories recursively and include unsaved edits in open buffers.\n\n\
                  The listing's `regex.syntax` and `search.case_fold` apply throughout.",
                 find_replace_regexp,
             ),

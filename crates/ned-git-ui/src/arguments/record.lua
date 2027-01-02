@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Text answers are literal picker input. A leading ! gives a key instead.
 local answers = {
@@ -89,6 +89,8 @@ table.insert(refusals, {"revert", "revert_and_commit", "--edit --no-edit", "Choo
 table.insert(refusals, {"cherry_pick", "cherry_copy", "--ff -x", "Choose either --ff or -x"})
 table.insert(refusals, {"am", "am_apply_patches", "-p-1", "-p needs a non-negative number"})
 table.insert(refusals, {"fetch", "fetch_elsewhere", "--jobs=x", "--jobs= needs a non-negative number"})
+table.insert(refusals, {"log_menu", "log_current", "--graph-lane-limit=2", "Enable --graph or clear --graph-lane-limit"})
+table.insert(refusals, {"log_refresh", "log_refresh_buffer", "--graph-lane-limit=2", "Enable --graph or clear --graph-lane-limit"})
 for _, case in ipairs(refusals) do
   local menu, name, flag, message = table.unpack(case)
   invoke(menu, name, flag)

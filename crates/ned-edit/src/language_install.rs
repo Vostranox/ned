@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Register built-in language packs from manifest headers at startup and parse them on first use.
 //! Run git and compilers as jobs so pool workers never wait for them.
@@ -79,8 +79,8 @@ ned_core::declare_options! {
     /// sets this option for the session.
     pub PACKS_DIR: Arc<str> = "language.packs_dir", default Arc::from(""), scopes GLOBAL,
         apply on_packs_dir;
-    /// The C compiler that builds the grammars (`cc`).
-    /// For `language.install`, a grammar built as its pack is first used, and the vendored grammars: a path
+    /// The C compiler for grammars built by `language.install` or on first use of a language pack.
+    /// Bundled grammars need no compiler. Use a path
     /// (`~` is your home directory), or a name looked up in `PATH` (`env.path_prepend` included), taking
     /// gcc's and clang's arguments (`-shared -fPIC -O2 …`), or by its name `zig`'s (`zig cc`) or MSVC's
     /// (`cl`, `clang-cl`); `cc` when empty, which on Windows is Visual Studio's `cl` (found as Rust finds

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The first pending question owns the option rows. Its number changes even
 //! when the agent revises a request without changing its id.
@@ -28,7 +28,6 @@ use ned_core::edit::open_tx::{Caps, Origin};
 use ned_core::files::visit::abbreviate;
 use ned_core::keymap::describe::KeyNames;
 use ned_core::prompt::choice;
-use ned_core::redisplay::view::KeepLineVisible;
 use ned_core::{CmdError, Cx, Editor, TaskScope};
 use ned_git::parse::diff::LineKind;
 use ned_git_ui::diff_look::{DiffStyle, LookFaces};
@@ -42,7 +41,7 @@ use crate::notify::{self, Decision};
 use crate::review::udiff;
 use crate::{hub, list_buffer, live};
 
-const OPTIONS: &str = "on-agent-permission";
+pub(super) const OPTIONS: &str = "on-agent-permission";
 
 /// The end of each open tool's entry, including any answers already given there.
 pub(super) type Calls = FxHashMap<EntryId, Anchor>;
@@ -291,9 +290,6 @@ fn finish(cx: &mut Cx<'_>, id: SessionId, choice: Option<(&str, &PermissionOptio
         return;
     };
     ed.flush(b);
-    if let Some(buf) = ed.buffers.get_mut(b) {
-        buf.ext.remove::<KeepLineVisible>();
-    }
     let entry = question.ask.entry;
     render::set_question(cx, b, None);
     let text = if let Some((name, option)) = choice {
@@ -393,7 +389,7 @@ struct Row {
     index: usize,
 }
 
-fn at_point(ed: &Editor, view: ViewId) -> Option<usize> {
+pub(super) fn at_point(ed: &Editor, view: ViewId) -> Option<usize> {
     let view = ed.views.get(view)?;
     let question = open(ed, hub::session_in(ed, view.buffer)?)?;
     let point = view.sels.primary().head;
@@ -677,8 +673,6 @@ fn insert_question(cx: &mut Cx<'_>, id: SessionId) {
         let shown = cx.services().clock.now();
         let ed = cx.editor();
         let Some(buf) = ed.buffers.get_mut(b) else { return };
-        buf.ext
-            .insert(KeepLineVisible(|ed, view| at_point(ed, view).is_some()));
         let anchors = buf.derived().anchors;
         let block = Block {
             start: anchors.hold(at, Gravity::Right),

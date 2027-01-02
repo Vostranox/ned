@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Hold the input gate before the first foreground poll. Each poll that returns normally
 //! commits its segment. Nested calls share the outer id and transactions and leave the gate alone.
@@ -1215,9 +1215,14 @@ fn begin(
     // Internal commands run by code (e.g. askpass during a refresh) need no stable section.
     let by_code = def.place == super::CommandPlace::Internal
         && matches!(call.origin, InvokeOrigin::Lua | InvokeOrigin::Api(_));
-    // A menu's own commands change the menu alone. The action it runs comes through here again.
-    let menu_only = def.name.starts_with("menu.");
-    if !by_code && !menu_only && crate::redisplay::DisplayUpdate::target_changed(ed, call.view, buffer) {
+    // Let the command picker and menus take their own input during a refresh.
+    // The selected action comes through here again with its own target.
+    let choosing = def.name.as_ref() == "command.execute" || def.name.starts_with("menu.");
+    if !by_code
+        && !choosing
+        && !def.flags.contains(CmdFlags::BUFFER_DIRECTORY)
+        && crate::redisplay::DisplayUpdate::target_changed(ed, call.view, buffer)
+    {
         return Err(CmdError::user(
             "The section is changing. Try again when the view updates.",
         ));
@@ -1415,6 +1420,13 @@ async fn run_handler(
     plan.inv.cancel.check()?;
     if let Some(rows) = plan.rows.take() {
         rows.wait(core, &plan.inv).await?;
+    }
+    // A command.pre hook or argument reader can switch the buffer in this
+    // window. Its selections and edit permissions belong to a different file.
+    if plan.def.needs_same_buffer()
+        && core.read(|r| crate::view::buffer_of(r.editor(), plan.inv.view))?? != plan.inv.buffer
+    {
+        return Err(crate::edit::prepared::changed());
     }
     let _span = budget::span(SpanId::Command);
     let flags = plan.def.flags & (CmdFlags::SHIFT_SELECT | CmdFlags::PUSH_MARK | CmdFlags::HORIZONTAL);
@@ -2165,6 +2177,27 @@ mod tests {
             }
         }
         drop(hold);
+    }
+
+    #[test]
+    fn a_status_refresh_allows_review_and_revocation_for_the_same_directory() {
+        for name in ["project.review_trust", "project.revoke_trust"] {
+            let t = TestCore::new();
+            shown_text(&t, "status\n");
+            let hold = crate::redisplay::DisplayUpdate::default();
+            t.update(|cx| {
+                let ed = cx.editor();
+                let inv = ed.test_invocation(ed.reg.commands.id(name).unwrap());
+                hold.begin(ed.buffers.get_mut(inv.buffer).unwrap());
+                assert!(crate::redisplay::DisplayUpdate::target_changed(
+                    ed, inv.view, inv.buffer
+                ));
+                let call = ResolvedCall::mouse(ed, name, None, inv.frame, inv.view).unwrap();
+                let id = ed.cmdloop.new_invocation();
+                let plan = begin(cx, &call, id, None, false).unwrap();
+                assert!(plan.def.needs_same_buffer());
+            });
+        }
     }
 
     fn moved(event: &InputEvent, kind: PointerKind, dx: f32) -> InputEvent {

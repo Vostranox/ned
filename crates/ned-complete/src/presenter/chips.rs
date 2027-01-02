@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Picker chips narrow by candidate kind. The source ranks matches and counts
 //! all kinds even when the session shows only one.
@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ned_base::{FaceId, Prio, PromptId, ViewId};
+use ned_base::{CancelToken, FaceId, Prio, PromptId, ViewId};
 use ned_core::command::dispatch::{PointerSink, ResolvedCall};
 use ned_core::command::invocation::InvokeOrigin;
 use ned_core::command::{
@@ -61,14 +61,7 @@ pub struct Kind {
     pub tag: Arc<str>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Click {
-    Kind(Option<char>),
-    /// Index of the `… more` row among visible rows.
-    More(usize),
-}
-
-type Spot = (Range<usize>, Click);
+type Spot = (Range<usize>, Option<char>);
 
 #[derive(Debug, Default)]
 struct Spots {
@@ -77,14 +70,17 @@ struct Spots {
     spots: Vec<Spot>,
 }
 
+/// Counts in the board's kind order and the total.
+type Counts = (Vec<usize>, usize);
+
 #[derive(Debug)]
 pub struct Board {
     kinds: Vec<Kind>,
     first: Option<char>,
     origin: ViewId,
     prompt: Cell<Option<PromptId>>,
-    /// Counts in `kinds` order and the total.
-    counts: RefCell<(Vec<usize>, usize)>,
+    counts: RefCell<Counts>,
+    pending: RefCell<Option<(CancelToken, Counts)>>,
     spots: RefCell<Spots>,
     /// Only this kind has been indexed so far.
     indexed_kind: Cell<Option<char>>,
@@ -99,6 +95,7 @@ impl Board {
             origin,
             prompt: Cell::new(None),
             counts: RefCell::new((none, 0)),
+            pending: RefCell::default(),
             indexed_kind: Cell::new(None),
             spots: RefCell::default(),
         }
@@ -133,11 +130,10 @@ impl Board {
             .unwrap_or(self.kinds.len())
     }
 
-    fn set_counts(&self, counts: Vec<usize>, total: usize, cancel: &ned_base::CancelToken) {
-        if cancel.is_cancelled() {
-            return;
+    fn stage_counts(&self, counts: Vec<usize>, total: usize, cancel: &CancelToken) {
+        if !cancel.is_cancelled() {
+            *self.pending.borrow_mut() = Some((cancel.clone(), (counts, total)));
         }
-        *self.counts.borrow_mut() = (counts, total);
     }
 
     /// Until the full index loads, counts outside the opening kind are unknown.
@@ -244,6 +240,17 @@ pub(crate) fn claim(ed: &Editor, prompt: PromptId, origin: ViewId) {
 pub(crate) fn detach(ed: &mut Editor, prompt: PromptId) {
     if let Some(boards) = ed.ext.get_mut::<Boards>() {
         boards.0.retain(|b| b.prompt.get() != Some(prompt));
+    }
+}
+
+/// Switch the counts and the rows together. Repainting the prompt during the
+/// ranking pass must not rewrap the chips above the previous page.
+pub(crate) fn publish_counts(ed: &Editor, prompt: PromptId) {
+    if let Some(board) = find(ed, prompt)
+        && let Some((cancel, counts)) = board.pending.take()
+        && !cancel.is_cancelled()
+    {
+        *board.counts.borrow_mut() = counts;
     }
 }
 
@@ -358,7 +365,7 @@ impl ChipRows {
                 let chip = &self.chips[at];
                 let start = canvas.text().len();
                 canvas.push(&chip.text, self.face_of(chip));
-                spots.push((start..canvas.text().len(), Click::Kind(chip.key)));
+                spots.push((start..canvas.text().len(), chip.key));
             }
         }
     }
@@ -397,7 +404,7 @@ impl ChipRows {
         };
         let mut highlights = Vec::new();
         for k in model.first..end {
-            let Some(candidate) = rows.get(k) else {
+            let Some((id, candidate)) = rows.entry(k) else {
                 break;
             };
             if rows.title_before(k, model.first)
@@ -409,19 +416,21 @@ impl ChipRows {
             if Some(k) == model.selected {
                 canvas.mark_current();
             }
-            let start = canvas.text().len();
             if candidate.narrow.is_none() {
+                // Let the standard row handler validate the query and item before
+                // submitting `… more`. The visible page may be awaiting replacement.
+                canvas.row_menu(id, candidate.menu);
                 canvas.push(&" ".repeat(lead), None);
                 row_into(canvas, candidate, (rows, faces), &mut highlights, layout);
-                spots.push((start..canvas.text().len(), Click::More(k)));
             } else {
+                let start = canvas.text().len();
                 let tag = candidate
                     .narrow
                     .and_then(|key| self.board.kind(key))
                     .map_or("", |kind| &kind.tag);
                 let pad = " ".repeat(lead.saturating_sub(cells(tag) + 3));
                 canvas.push(&format!(" {tag}{pad} "), self.faces.chip);
-                spots.push((start..canvas.text().len(), Click::Kind(candidate.narrow)));
+                spots.push((start..canvas.text().len(), candidate.narrow));
                 canvas.push(" ", None);
                 row_into(canvas, candidate, (rows, faces), &mut highlights, layout);
             }
@@ -824,7 +833,7 @@ impl Source for KindSource {
         if typed.is_empty() && kind.is_none() {
             let counts = self.index.counts.clone();
             let total = self.index.entries.len();
-            self.board.set_counts(counts, total, &req.cancel);
+            self.board.stage_counts(counts, total, &req.cancel);
             deliver(cx, sink, CandidateBatch(self.start_rows()));
             return Ok(());
         }
@@ -875,7 +884,7 @@ impl Source for KindSource {
                     .collect();
                 // The chips need this run's counts before its first rows arrive.
                 if core
-                    .update(|_| board.set_counts(merged.counts, merged.total, &cancel))
+                    .update(|_| board.stage_counts(merged.counts, merged.total, &cancel))
                     .is_err()
                 {
                     return;
@@ -954,27 +963,11 @@ impl PointerSink for ChipPointer {
             frame,
             ..
         } = ev
-            && let Some((board, prompt, click)) = clicked(cx.editor(), hit)
+            && let Some((prompt, place)) = clicked(cx.editor(), hit)
         {
-            let (command, args) = match click {
-                Click::Kind(key) => {
-                    let place = key.map_or(0, |key| board.place(Some(key)) + 1);
-                    (
-                        CHIP,
-                        smallvec::smallvec![ArgValue::Number(i64::try_from(place).ok()?)],
-                    )
-                }
-                Click::More(row) => {
-                    let id = board
-                        .prompt
-                        .get()
-                        .and_then(|p| session::of_prompt(cx.editor(), p))?;
-                    session::with_session(cx, id, |cx, s| s.select(cx, Some(row)))?;
-                    (SUBMIT, SmallVec::new())
-                }
-            };
+            let args = smallvec::smallvec![ArgValue::Number(i64::try_from(place).ok()?)];
             return Some(ResolvedCall {
-                command: cx.editor().reg.commands.id(command)?,
+                command: cx.editor().reg.commands.id(CHIP)?,
                 keys: KeySeq::Keys(SmallVec::new()),
                 origin: InvokeOrigin::Mouse,
                 input: InputOrigin::Interactive,
@@ -990,9 +983,7 @@ impl PointerSink for ChipPointer {
     }
 }
 
-const SUBMIT: &str = "prompt.submit_input";
-
-fn clicked(ed: &Editor, hit: &Hit) -> Option<(Rc<Board>, ViewId, Click)> {
+fn clicked(ed: &Editor, hit: &Hit) -> Option<(ViewId, usize)> {
     let (HitArea::Float, Some(view), HitTarget::Pos(at)) = (hit.area, hit.view, hit.target) else {
         return None;
     };
@@ -1000,8 +991,8 @@ fn clicked(ed: &Editor, hit: &Hit) -> Option<(Rc<Board>, ViewId, Click)> {
     boards.0.iter().find_map(|board| {
         let spots = board.spots.borrow();
         let (_, prompt) = spots.views.filter(|(list, _)| *list == view)?;
-        let click = spots.spots.iter().find(|(range, _)| range.contains(&at))?.1;
-        Some((Rc::clone(board), prompt, click))
+        let key = spots.spots.iter().find(|(range, _)| range.contains(&at))?.1;
+        Some((prompt, key.map_or(0, |key| board.place(Some(key)) + 1)))
     })
 }
 
@@ -1021,22 +1012,20 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             CHIP,
             StaticPlace::Internal,
-            "In a picker with kind chips (`help.search`, `\\[help.search]`): narrow to the kind of the chip at the \
-             position given (one for the first, zero for all), or show all kinds again when it is the current one.",
+            "Filter help search results by chip number, starting at one. \
+             Select zero or the current chip to show all kinds.",
             Handler::Sync(chip),
         ),
         (
             "picker.chip_next",
             chips,
-            "In a picker with kind chips (`help.search`, `\\[help.search]`): narrow to the next kind that has \
-             matches, after the last one to all.",
+            "Filter help search results by the next available kind. After the last kind, show all.",
             Handler::Sync(chip_next),
         ),
         (
             "picker.chip_previous",
             chips,
-            "In a picker with kind chips (`help.search`, `\\[help.search]`): narrow to the previous kind that has \
-             matches, before the first one to all.",
+            "Filter help search results by the previous available kind. Before the first kind, show all.",
             Handler::Sync(chip_previous),
         ),
     ];
@@ -1044,13 +1033,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         reg.command(CommandDef::at(place, name, doc, handler))?;
     }
     session::child_map(reg, MAP, session::SESSION_MAP);
-    reg.face(CHIP_FACE, chip_face("fg-muted", Some("bg2")));
+    reg.face(CHIP_FACE, chip_face("fg-muted", Some("bg-highlight")));
     let current = FaceSpec {
         weight: Some(Weight(700)),
-        ..chip_face("fg0", Some("niagara1"))
+        ..chip_face("fg", Some("bg-accent-half"))
     };
     reg.face(CURRENT_FACE, current);
-    reg.face(EMPTY_FACE, chip_face("bg4", None));
+    reg.face(EMPTY_FACE, chip_face("bg-emphasis", None));
     let inner = reg.editor().reg.hooks.dispatch.pointer.clone();
     reg.pointer_sink(Rc::new(ChipPointer { inner }));
     Ok(())

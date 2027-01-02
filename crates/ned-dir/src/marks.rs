@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Marks follow entry keys across refreshes. Omitted or narrowed-out entries keep their marks
 //! but file operations skip them.
@@ -300,12 +300,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "dir.flag_delete",
-                "In a directory listing (`dir.open`): flag the file at point for deletion and move on.",
+                "Flag the entry at point or the entries in the region for deletion and move on. \
+                 Use \\<dir>\\[dir.do_flagged_delete] to review and confirm deletion.",
                 flag,
             ),
             (
                 "dir.toggle_marks",
-                "In a directory listing (`dir.open`): unmark the marked files and mark the others.",
+                "Toggle marks on visible entries. Deletion flags and other special marks stay in place.",
                 toggle,
             ),
             (
@@ -320,7 +321,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "dir.mark_directories",
-                "In a directory listing (`dir.open`): mark the directories; \\[prefix.universal] unmarks.",
+                "Mark visible directories, skipping symbolic links. With \\[prefix.universal], unmark them.",
                 mark_directories,
             ),
             (

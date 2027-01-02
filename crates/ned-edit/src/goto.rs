@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Line and column navigation with a live preview.
 
@@ -205,10 +205,12 @@ fn watch(
     let preview = move |cx: &mut Cx<'_>, _: &[Value]| {
         let ed = cx.editor();
         let typed = prompt::buffer::input(ed, prompt).unwrap_or_default();
-        if let Some((line, col)) = parse(&typed)
-            && let Some(buffer) = ed.views.get(view).map(|v| v.buffer)
-            && buffer == origin.buffer
+        // An empty or invalid answer also replaces the previous preview.
+        let buffer = origin.buffer;
+        clear_highlight(ed, buffer, &highlight);
+        if ed.views.get(view).is_some_and(|v| v.buffer == buffer)
             && origin.restore(ed, view).is_ok()
+            && let Some((line, col)) = parse(&typed)
             && let Some(text) = ed.buffers.get(buffer).map(|b| b.text().clone())
         {
             let at = position(&text, line, col);
@@ -241,7 +243,6 @@ fn highlight_line(
     let (Some(ns), Some(face)) = (ed.reg.namespaces.id(NAMESPACE), ed.reg.faces.id(PREVIEW_FACE)) else {
         return;
     };
-    clear_highlight(ed, buffer, highlight);
     ed.flush(buffer);
     let Some(b) = ed.buffers.get_mut(buffer) else {
         return;

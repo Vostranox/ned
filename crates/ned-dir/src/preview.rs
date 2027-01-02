@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Listings and pickers share preview providers. The last pane to stop waiting cancels the read.
 
@@ -44,9 +44,10 @@ pub(crate) async fn visit_file(core: &AsyncCx, path: PathBuf, how: Visit) -> Res
 }
 
 ned_core::declare_options! {
-    /// The program that lists an archive's members in previews (`bsdtar`). A path (`~` is your home
-    /// directory), or a name looked up in `PATH` (`env.path_prepend` included), run as `PROGRAM -tf FILE`;
-    /// `bsdtar` when empty. A change applies to the previews made from then on.
+    /// The `bsdtar` program for archive previews and formats such as 7z and RAR. Previews use
+    /// `PROGRAM -tf FILE`. Browsing and extraction also need the listing and extraction options
+    /// of `bsdtar`. Supply a path (`~` is your home directory) or a name to look up in `PATH`
+    /// (`env.path_prepend` included). An empty value uses `bsdtar`.
     pub ARCHIVE_PROGRAM: Arc<str> = "dir.archive_program", default Arc::from("bsdtar"), scopes GLOBAL,
         example Arc::from("/usr/local/bin/bsdtar"), apply ned_core::exec::program_applier("bsdtar");
     /// The program that shows a PDF's first page in previews (`pdftotext`). A path (`~` is your home

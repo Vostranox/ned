@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Windows uses pipes because its pseudoconsole redraws output. Echo input on pipes only,
 //! never passwords. Programs that read passwords directly from the console cannot be
@@ -7,37 +7,24 @@
 
 use std::cell::Cell;
 use std::collections::VecDeque;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::BufferId;
-use ned_core::command::args::{ArgSpec, ArgValue, Args, Initial};
+use ned_core::command::args::Args;
 use ned_core::command::invocation::Invocation;
 use ned_core::editor::Editor;
-use ned_core::prompt::{self, Asker, history};
 use ned_core::registry::{RegisterError, Registrar};
+use ned_core::shell::input;
+pub use ned_core::shell::input::asks_password;
 use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Handler};
-use ned_platform::pty::InputFailure;
 use ned_proc::{ExitInfo, JobHandle, OutputBatch, OutputSink, OutputStream};
-use regex::Regex;
 use tokio_util::bytes::Bytes;
 
 use crate::buffer;
 use crate::run;
 
 const HISTORY: &str = "compile-input";
-
-/// A prompt can include a URL or key path between the keyword and the final colon.
-static PASSWORD: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)\b(?:password|passwd|passphrase|pass phrase|passcode|pin|otp|secret|token|api[ _-]?key|(?:verification|one-time) code)\b[^\n]*[:：]\s*\z",
-    )
-    .ok()
-});
-
-pub fn asks_password(last_line: &str) -> bool {
-    PASSWORD.as_ref().is_some_and(|re| re.is_match(last_line))
-}
 
 #[derive(Clone)]
 pub(crate) struct Sender {
@@ -137,12 +124,6 @@ fn send_input(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'st
         })?;
         let (mut to, b, generation) =
             found.ok_or_else(|| CmdError::user("No compilation process is running"))?;
-        let secret = to.secret;
-        let spec = ArgSpec::Text {
-            prompt: Arc::from(if secret { "Password: " } else { "Send input: " }),
-            history: Some(Arc::from(if secret { history::NONE } else { HISTORY })),
-            initial: if secret { Initial::Masked } else { Initial::Empty },
-        };
         let job = to.job.clone();
         let checked = Cell::new(None);
         let hidden = move |ed: &mut Editor| {
@@ -154,60 +135,19 @@ fn send_input(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'st
                         checked.replace(version) != version && asks_password(&last_line(ed, b))
                     }))
         };
-        let (answer, masked) = prompt::ask_process_input(&core, Asker::of(&inv), &spec, hidden).await?;
+        let (line, masked) = input::read_line(&core, &inv, HISTORY, to.secret, hidden).await?;
         to.secret = masked;
-        let line = match answer {
-            ArgValue::Text(text) => text,
-            _ => return Err(CmdError::user("Input is a line of text")),
-        };
         write_line(&core, &to, &line)
     })
 }
 
-fn too_long(limit: usize) -> String {
-    format!("The program reads at most {limit} bytes in one line. Nothing was sent.")
-}
-
 pub(crate) fn write_line(core: &AsyncCx, to: &Sender, line: &str) -> CmdResult {
-    let oversized = to.job.is_pty()
-        && ned_platform::pty::CANONICAL_LINE_LIMIT
-            .is_some_and(|limit| line.len() > limit && line.split('\n').any(|part| part.len() > limit));
-    if oversized && let Some(limit) = to.job.line_limit() {
-        return Err(CmdError::user(too_long(limit)));
+    if !to.secret
+        && let Some(echo) = &to.echo
+    {
+        return echo.send(&to.job, format!("{line}\n").into());
     }
-    let mut bytes = Vec::with_capacity(line.len() + 1);
-    bytes.extend_from_slice(line.as_bytes());
-    bytes.push(b'\n');
-    let bytes = Bytes::from(bytes);
-    // Lua can send input synchronously in compile.started, before the PTY
-    // exists. Keep it in the job's FIFO and let the actor check the mode.
-    let receipt = if oversized {
-        to.job.write_if_raw(bytes, to.secret)
-    } else if to.secret {
-        to.job.write_secret(bytes)
-    } else if let Some(echo) = &to.echo {
-        return echo.send(&to.job, bytes);
-    } else {
-        to.job.write_confirmed(bytes)
-    }
-    .map_err(|err| CmdError::user(format!("Cannot send input: {err}")))?;
-    let notify = core.clone();
-    core.spawn(
-        ned_core::runtime::TaskScope::Detached,
-        "compile.input",
-        async move {
-            let message = match receipt.await {
-                Ok(()) => return,
-                Err(InputFailure::LineTooLong(limit)) => too_long(limit),
-                Err(err @ InputFailure::Echo) => {
-                    format!("Cannot send input: {err}. Stop the compilation and run it again.")
-                }
-                Err(err) => format!("Cannot send input: {err}."),
-            };
-            let _ = notify.update(|cx| cx.editor().message_literal(message));
-        },
-    );
-    Ok(())
+    input::write_line(core, &to.job, line, to.secret)
 }
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
@@ -217,27 +157,4 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         Handler::Async(send_input),
     ))?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn password_prompts_are_recognised() {
-        assert!(asks_password("[sudo] password for me: "));
-        assert!(asks_password("Password:"));
-        assert!(asks_password(
-            "Enter passphrase for key '/home/me/.ssh/id_ed25519': "
-        ));
-        assert!(asks_password("Enter PIN: "));
-        assert!(asks_password("Verification code: "));
-        assert!(asks_password("Paste your access token: "));
-        assert!(asks_password("API key: "));
-        assert!(asks_password("Password for 'https://me@example.org': "));
-        assert!(!asks_password("Name? "));
-        assert!(!asks_password("Host key: "));
-        assert!(!asks_password("password stored in keyring\n"));
-        assert!(!asks_password("spinning: "));
-    }
 }

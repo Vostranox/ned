@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Truncation and visual-line mode change which screen rows line commands operate on.
 
@@ -114,6 +114,18 @@ local first_row_end = t.lua "local _, e = ned.window.current():visual_line(0); r
 t.keys "C-k"
 t.eq(t.lua "return ned.window.current().buffer:text():sub(1, 4)", line:sub(first_row_end + 2, first_row_end + 5),
   "C-k killed the first row and the blank it wraps at")
+
+-- The later cuts rewrap the line. All three use the original row boundaries.
+t.open(t.file("overlap.txt", line .. "\n"))
+t.settle()
+local second = first_row_end + 1
+local second_end = t.lua(("local _, e = ned.window.current():visual_line(%d); return e"):format(second))
+t.lua(("ned.window.current():set_selections({1, 5, %d}, {primary=2})"):format(second + 2))
+t.keys "C-k"
+t.expect_text("overlap.txt", line:sub(1, 1) .. line:sub(second + 1, second + 2) .. line:sub(second_end + 2) .. "\n")
+t.keys "C-y"
+t.settle()
+t.expect_text("overlap.txt", line .. "\n")
 
 t.open(t.file("end.txt", "one\ntwo\nlast"))
 t.keys "M-x view.half_page_down RET"

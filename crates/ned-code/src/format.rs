@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply formatter and server output as minimal diffs so even whole-file replacements
 //! preserve anchors, cursors, folds and undo. Diff against the original snapshot, then
@@ -51,14 +51,14 @@ ned_core::option_enum! {
 }
 
 ned_core::declare_options! {
-    /// What `format.buffer`, `format.region` and `lsp.format_on_save` format with: `formatter`, the
-    /// language's formatter (the project's `[formatter.<mode>]` command, else clang-format for C, C++ and
-    /// GLSL, rustfmt for Rust) and the language server for a language without one; `server`, the language
-    /// server. When the chosen one is missing the other formats, and the message says why.
+    /// Which tool to try first for `format.buffer`, `format.region` and `lsp.format_on_save`.
+    /// `formatter` prefers a trusted project command, then the language's built-in formatter
+    /// (clang-format for C, C++ and GLSL, rustfmt for Rust). `server` prefers the running
+    /// language server. If the preferred tool is unavailable, ned tries the other one.
     pub FORMAT_WITH: FormatWith = "format.with", default FormatWith::Formatter, scopes GLOBAL | MODE,
         flags PERSIST, example FormatWith::Server;
-    /// Whether a buffer with a language server is formatted before each save, by the tool `format.with`
-    /// chooses, as `format.buffer` formats it.
+    /// Format buffers attached to a language server before saving, using `format.with`.
+    /// A formatting failure still allows the save. Server formatting has a three-second timeout.
     pub FORMAT_ON_SAVE: bool = "lsp.format_on_save", default false, scopes GLOBAL, flags PERSIST;
     /// The clang-format program. A path (`~` is your home directory), or a name looked up in `PATH`
     /// (`env.path_prepend` included). `format.buffer` and `format.region` run it for C, C++ and GLSL
@@ -78,13 +78,20 @@ const CLANG_FORMAT: &str = "clang-format";
 const RUSTFMT: &str = "rustfmt";
 
 pub fn minimal_change(old: &Text, new: &str) -> ChangeSet {
-    let lines = line_diff(old, &Text::from(new));
+    text_change(old, &Text::from(new))
+}
+
+fn text_change(old: &Text, new: &Text) -> ChangeSet {
     let mut out = ChangeSet::builder(old.len());
-    for edit in lines.edits() {
-        let before = old.slice(edit.at.clone()).to_cow();
-        refine(&mut out, edit.at.start, &before, &edit.text);
-    }
+    add_changes(&mut out, 0, old, new);
     out.build()
+}
+
+fn add_changes(out: &mut ChangeSetBuilder, start: Pos, old: &Text, new: &Text) {
+    for edit in line_diff(old, new).edits() {
+        let before = old.slice(edit.at.clone()).to_cow();
+        refine(out, start + edit.at.start, &before, &edit.text);
+    }
 }
 
 fn refine(out: &mut ChangeSetBuilder, start: Pos, before: &str, after: &str) {
@@ -199,38 +206,156 @@ pub fn bounded_change(old: &Text, change: &ChangeSet) -> Option<ChangeSet> {
     Some(out.build())
 }
 
+fn line_span(text: &Text, range: &Range<Pos>) -> Range<Pos> {
+    let lines = text.with_cr_lines();
+    lines.line_range(lines.line_of(range.start)).start..lines.line_range(lines.line_of(range.end)).end
+}
+
+fn outside_selection(tool: &str) -> CmdError {
+    CmdError::user(format!(
+        "{tool} changed lines outside the selection. No edits applied"
+    ))
+}
+
+fn external_change(
+    text: &Text,
+    output: &str,
+    ranges: &[Range<Pos>],
+    tool: &str,
+) -> Result<ChangeSet, CmdError> {
+    let Some((first, rest)) = ranges.split_first() else {
+        return Ok(minimal_change(text, output));
+    };
+    // Diff only between the outer selection boundaries. Identical adjacent
+    // lines can otherwise make a deletion appear on an unselected line.
+    let start = line_span(text, first).start;
+    let end = line_span(text, rest.last().unwrap_or(first)).end;
+    let tail = text.len() - end;
+    if output.len() < start + tail
+        || output
+            .get(..start)
+            .is_none_or(|s| text.rope().byte_slice(..start) != s)
+        || output
+            .get(output.len() - tail..)
+            .is_none_or(|s| text.rope().byte_slice(end..) != s)
+    {
+        return Err(outside_selection(tool));
+    }
+    let old = Text::from_rope(text.rope().byte_slice(start..end).into());
+    let new = Text::from(&output[start..output.len() - tail]);
+    let mut out = ChangeSet::builder(text.len());
+    add_changes(&mut out, start, &old, &new);
+    let mut change = out.build();
+    if !rest.is_empty() {
+        change = align_blank_lines(text, &change, ranges);
+    }
+    check_regions(text, output, &change, ranges, tool)?;
+    Ok(change)
+}
+
+/// A diff can drop the last of several identical line breaks in the gap
+/// between selections. Move the deletion inside the selection only if the
+/// bytes left behind are identical, including the order of CR and LF.
+fn align_blank_lines(text: &Text, change: &ChangeSet, ranges: &[Range<Pos>]) -> ChangeSet {
+    let mut out = ChangeSet::builder(text.len());
+    let mut spans = ranges.iter().map(|r| line_span(text, r)).peekable();
+    let mut span = 0..0;
+    let mut previous_end = 0;
+    for edit in change.edits() {
+        let mut at = edit.at.clone();
+        while let Some(next) = spans.next_if(|next| next.start <= at.start) {
+            span = next;
+        }
+        if edit.text.is_empty()
+            && at.end > span.end
+            && let Some(start) = span.end.checked_sub(at.len())
+            && start >= span.start.max(previous_end)
+            && let Some(run) = text.rope().get_byte_slice(start..at.end)
+            && run.bytes().all(|b| matches!(b, b'\r' | b'\n'))
+            && text.rope().byte_slice(start..at.start) == text.rope().byte_slice(span.end..at.end)
+        {
+            at = start..span.end;
+        }
+        previous_end = at.end;
+        out.replace_shared(at, &edit.text);
+    }
+    out.build()
+}
+
+/// A range formatter can reflow text across a boundary. Applying only the
+/// selected half of a move could lose text, so check the entire result first.
+fn check_regions(
+    text: &Text,
+    formatted: &str,
+    change: &ChangeSet,
+    ranges: &[Range<Pos>],
+    tool: &str,
+) -> CmdResult {
+    let mut edits = change.edits().iter().peekable();
+    for range in ranges {
+        let before = line_span(text, range);
+        while let Some(edit) = edits.next_if(|e| e.at.start <= before.end) {
+            if edit.at.start < before.start || edit.at.end > before.end {
+                return Err(outside_selection(tool));
+            }
+        }
+        // Unselected lines can hide an empty response for one of the requested regions.
+        let after = change.map(before.start, Assoc::Before)..change.map(before.end, Assoc::After);
+        if blank_result(text, before, &formatted[after]) {
+            return Err(CmdError::user(format!("{tool} erased a nonblank region")));
+        }
+    }
+    if edits.next().is_some() {
+        return Err(outside_selection(tool));
+    }
+    Ok(())
+}
+
+/// Tell the user when a region request had to be widened or restricted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Extent {
+    Requested,
+    WholeBuffer,
+    IndentationOnly,
+}
+
 fn server_change<'a>(
     text: &Text,
     encoding: ned_lsp::PositionEncoding,
     replies: impl IntoIterator<Item = &'a [TextEdit]>,
     server: &str,
     ranges: &[Range<Pos>],
-) -> Result<ChangeSet, CmdError> {
+) -> Result<(ChangeSet, Extent), CmdError> {
     let eof = encoding.position(text, text.len());
-    let lines = text.with_cr_lines();
     let mut candidates = Vec::new();
     let mut formatted = text.clone();
+    let mut document_edits = None;
     for (i, edits) in replies.into_iter().enumerate() {
         // Only a document request can use a single oversized edit as a whole-file replacement.
-        let whole = ranges.is_empty()
-            && matches!(edits, [e] if e.range.start == lsp_types::Position::default() && e.range.end >= eof);
-        if !whole && edits.iter().any(|edit| edit.range.end > eof) {
+        if ranges.is_empty()
+            && let [edit] = edits
+            && edit.range.start == lsp_types::Position::default()
+            && edit.range.end >= eof
+        {
+            formatted = Text::from(edit.new_text.as_str());
+            break;
+        }
+        if edits.iter().any(|edit| edit.range.end > eof) {
             return Err(CmdError::user(
                 "The server sent a formatting edit past the end of the file",
             ));
         }
         if ranges.is_empty() {
-            apply_edits(&mut formatted, encoding, edits)?;
+            document_edits = Some(apply_edits(&mut formatted, encoding, edits)?);
             break;
         }
-        let start = lines.line_range(lines.line_of(ranges[i].start)).start;
-        let end = lines.line_range(lines.line_of(ranges[i].end)).end;
+        let Range { start, end } = line_span(text, &ranges[i]);
         // Compose each reply separately so same-position insertions retain their server order.
         let change = apply_edits(&mut text.clone(), encoding, edits)?;
         let mut actual = ChangeSet::builder(text.len());
         for edit in change.edits() {
             let before = text.slice(edit.at.clone()).to_cow();
-            // Only split a block by line when each line retains its content.
+            // Keep each line's spacing edits together for the range check below.
             if spacing_only(&before, &edit.text) {
                 refine(&mut actual, edit.at.start, &before, &edit.text);
             } else {
@@ -242,15 +367,40 @@ fn server_change<'a>(
         }
     }
     if !ranges.is_empty() {
-        merge_replies(text, candidates)?.apply(&mut formatted);
+        let (change, extent) = merge_replies(text, candidates)?;
+        change.apply(&mut formatted);
+        // A whole-file diff could move edits to identical lines outside the range.
+        let output = formatted.slice(0..formatted.len()).to_cow();
+        check_regions(text, &output, &change, ranges, server)?;
+        return Ok((change, extent));
     }
     let output = formatted.slice(0..formatted.len()).to_cow();
-    if blank_result(text, &output) {
+    if blank_result(text, 0..text.len(), &output) {
         return Err(CmdError::user(format!(
             "{server} returned no text for nonblank input"
         )));
     }
-    Ok(minimal_change(text, &output))
+    let Some(change) = document_edits else {
+        return Ok((text_change(text, &formatted), Extent::Requested));
+    };
+    if text == &formatted {
+        return Ok((ChangeSet::empty(text.len()), Extent::Requested));
+    }
+    // Diff inside each replacement. A whole-file diff can move a deletion
+    // to an identical line and miss typing on the line the server removed.
+    let mut out = ChangeSet::builder(text.len());
+    for edit in change.edits() {
+        if edit.at.is_empty() || edit.text.is_empty() {
+            out.replace_shared(edit.at.clone(), &edit.text);
+        } else if !edit.text.contains('\n') {
+            let before = text.slice(edit.at.clone()).to_cow();
+            trimmed(&mut out, edit.at.start, &before, &edit.text);
+        } else {
+            let before = Text::from_rope(text.rope().byte_slice(edit.at.clone()).into());
+            add_changes(&mut out, edit.at.start, &before, &Text::from(edit.text.as_ref()));
+        }
+    }
+    Ok((out.build(), Extent::Requested))
 }
 
 fn spacing_only(before: &str, after: &str) -> bool {
@@ -258,7 +408,7 @@ fn spacing_only(before: &str, after: &str) -> bool {
     before.bytes().filter(content).eq(after.bytes().filter(content))
 }
 
-fn merge_replies(text: &Text, mut edits: Vec<(Edit, bool)>) -> Result<ChangeSet, CmdError> {
+fn merge_replies(text: &Text, mut edits: Vec<(Edit, bool)>) -> Result<(ChangeSet, Extent), CmdError> {
     edits.sort_unstable_by_key(|(e, _)| (e.at.start, e.at.end));
     edits.dedup_by(|(a, requested), (b, keep)| {
         if a != b {
@@ -271,17 +421,29 @@ fn merge_replies(text: &Text, mut edits: Vec<(Edit, bool)>) -> Result<ChangeSet,
         return Err(CmdError::user("The server sent overlapping edits"));
     }
 
-    // A reflow can remove an argument on one line and insert it on another. If part of
-    // the content change falls outside the requests, keep only independent spacing.
-    let spacing = |edit: &Edit| spacing_only(&text.slice(edit.at.clone()).to_cow(), &edit.text);
-    let complete = edits.iter().all(|(edit, requested)| *requested || spacing(edit));
+    // Even a space can move between adjacent string literals. Only indentation
+    // can be kept separately when part of the reflow falls outside the requests.
+    let lines = text.with_cr_lines();
+    let indentation = |edit: &Edit| {
+        let start = lines.line_range(lines.line_of(edit.at.start)).start;
+        let blanks = |s: &str| s.bytes().all(|b| matches!(b, b' ' | b'\t'));
+        blanks(&edit.text) && text.chunks(start..edit.at.end).all(blanks)
+    };
+    let complete = edits
+        .iter()
+        .all(|(edit, requested)| *requested || indentation(edit));
     let mut result = ChangeSet::builder(text.len());
     for (edit, requested) in edits {
-        if requested && (complete || spacing(&edit)) {
+        if requested && (complete || indentation(&edit)) {
             result.replace_shared(edit.at, &edit.text);
         }
     }
-    Ok(result.build())
+    let extent = if complete {
+        Extent::Requested
+    } else {
+        Extent::IndentationOnly
+    };
+    Ok((result.build(), extent))
 }
 
 /// Count each affected line once in the new text.
@@ -396,13 +558,47 @@ fn apply_planned(
     Ok(())
 }
 
+/// Changing a buffer's file or mode need not change its text version.
+#[derive(Clone)]
+enum FormatSource<'a> {
+    Server(&'a Prepared),
+    /// Two external snapshots share a buffer and version but disagree on the source.
+    Ambiguous,
+    External {
+        mode: ned_base::ModeId,
+        file: Option<PathBuf>,
+        dir: PathBuf,
+    },
+}
+
+impl FormatSource<'_> {
+    fn external(b: &ned_core::buffer::Buffer) -> FormatSource<'static> {
+        FormatSource::External {
+            mode: b.major,
+            file: ned_core::files::context::save_path(b).map(Path::to_owned),
+            dir: b.dir.clone(),
+        }
+    }
+
+    fn current(&self, ed: &Editor, buffer: BufferId) -> bool {
+        match self {
+            Self::Server(asked) => asked.same_document(ed),
+            Self::Ambiguous => false,
+            Self::External { mode, file, dir } => ed.buffers.get(buffer).is_some_and(|b| {
+                b.major == *mode && b.dir == *dir && ned_core::files::context::save_path(b) == file.as_deref()
+            }),
+        }
+    }
+}
+
 /// Returns the number of lines changed, zero if already formatted, or `None` for a stale change.
-pub(crate) async fn apply_change(
+async fn apply_change(
     core: &AsyncCx,
     buffer: BufferId,
     at: Version,
     change: ChangeSet,
     cancel: &CancelToken,
+    source: FormatSource<'_>,
 ) -> Result<Option<usize>, CmdError> {
     let found = core.read(|r| {
         let b = r.editor().buffers.get(buffer)?;
@@ -423,6 +619,9 @@ pub(crate) async fn apply_change(
     };
     core.update(|cx| {
         cancel.check()?;
+        if !source.current(cx.editor(), buffer) {
+            return Err(CmdError::user("The document changed while formatting"));
+        }
         apply_planned(cx, buffer, prepared, fine.as_ref())
     })??;
     Ok(Some(lines))
@@ -430,9 +629,12 @@ pub(crate) async fn apply_change(
 
 /// The texts [`snapshot`] kept, oldest first, for every buffer together.
 #[derive(Default)]
-struct Bases(VecDeque<(BufferId, Version, Text)>);
+struct Bases(VecDeque<(BufferId, Version, Text, FormatSource<'static>)>);
 
 const BASES_KEPT: usize = 16;
+
+/// Keep the source of the latest snapshot even if other buffers evict its text.
+struct LastSnapshot(Version, FormatSource<'static>);
 
 /// Take a snapshot before starting an external formatter. Pass its version to [`apply_formatted`]
 /// so intervening edits can be preserved.
@@ -440,27 +642,47 @@ pub fn snapshot(ed: &mut Editor, b: BufferId) -> Option<Version> {
     ed.flush(b);
     let buffer = ed.buffers.get(b)?;
     let (version, text) = (buffer.version(), buffer.text().clone());
+    // The public handle is only a version. Once two sources share it, neither
+    // result can be attributed safely, even if the mode later switches back.
+    let source = match buffer.ext.get::<LastSnapshot>() {
+        Some(LastSnapshot(at, previous)) if *at == version && !previous.current(ed, b) => {
+            FormatSource::Ambiguous
+        }
+        _ => FormatSource::external(buffer),
+    };
+    ed.buffers
+        .get_mut(b)?
+        .ext
+        .insert(LastSnapshot(version, source.clone()));
     let bases = &mut ed.ext.get_or_default::<Bases>().0;
-    bases.retain(|(id, v, _)| (*id, *v) != (b, version));
+    bases.retain(|(id, v, ..)| (*id, *v) != (b, version));
     if bases.len() == BASES_KEPT {
         bases.pop_front();
     }
-    bases.push_back((b, version, text));
+    bases.push_back((b, version, text, source));
     Some(version)
 }
 
 /// Concurrent formatters can share a snapshot, so reading it must leave it in the cache.
-fn base_text(ed: &mut Editor, b: BufferId, at: Version) -> Option<Text> {
-    let bases = &mut ed.ext.get_or_default::<Bases>().0;
-    let kept = bases
-        .iter()
-        .find(|(id, v, _)| (*id, *v) == (b, at))
-        .map(|(_, _, text)| text.clone());
-    let buffer = ed.buffers.get(b)?;
-    if buffer.version() == at {
-        return Some(buffer.text().clone());
+fn base_text(ed: &Editor, b: BufferId, at: Version) -> Option<(Text, FormatSource<'static>)> {
+    if let Some((_, _, text, source)) = ed
+        .ext
+        .get::<Bases>()
+        .and_then(|bases| bases.0.iter().find(|(id, v, ..)| (*id, *v) == (b, at)))
+    {
+        return Some((text.clone(), source.clone()));
     }
-    kept.or_else(|| attach::text_at(ed, b, at))
+    let buffer = ed.buffers.get(b)?;
+    let text = if buffer.version() == at {
+        buffer.text().clone()
+    } else {
+        attach::text_at(ed, b, at)?
+    };
+    let source = match buffer.ext.get::<LastSnapshot>() {
+        Some(LastSnapshot(version, source)) if *version == at => source.clone(),
+        _ => FormatSource::external(buffer),
+    };
+    Some((text, source))
 }
 
 /// The base version must still be current, cached by [`snapshot`], or retained by the server sync.
@@ -478,16 +700,31 @@ pub async fn apply_formatted(
             .is_some()
             .then(|| base_text(ed, buffer, at))
     })?;
-    let Some(base) = base.ok_or_else(|| CmdError::user("The buffer was killed"))? else {
+    let Some((base, source)) = base.ok_or_else(|| CmdError::user("The buffer was killed"))? else {
         return Err(CmdError::user(
             "The buffer changed while it was formatted, from a text no longer known",
         ));
     };
-    apply_output(core, buffer, at, base, &CancelToken::never(), move |_| {
-        Ok(formatted)
-    })
-    .await
-    .map(drop)
+    if matches!(source, FormatSource::Ambiguous) {
+        return Err(CmdError::user(
+            "Cannot match the formatting result to a file, directory or mode for this text version",
+        ));
+    }
+    apply_output(
+        core,
+        buffer,
+        at,
+        base,
+        &CancelToken::never(),
+        source,
+        move |input| {
+            let output = checked_output(input, formatted, "The formatter")?;
+            Ok(minimal_change(input, &output))
+        },
+    )
+    .await?
+    .ok_or_else(|| CmdError::user("Nothing formatted: the text changed meanwhile"))?;
+    Ok(())
 }
 
 /// Check and convert potentially large formatter output on the CPU pool.
@@ -497,18 +734,17 @@ async fn apply_output<F>(
     at: Version,
     base: Text,
     cancel: &CancelToken,
+    source: FormatSource<'_>,
     output: F,
 ) -> Result<Option<usize>, CmdError>
 where
-    F: FnOnce(&Text) -> Result<String, CmdError> + Send + 'static,
+    F: FnOnce(&Text) -> Result<ChangeSet, CmdError> + Send + 'static,
 {
     let pool = core.services().cpu.clone();
     let change = pool
-        .run(Prio::Interactive, cancel.clone(), move |_| {
-            output(&base).map(|formatted| minimal_change(&base, &formatted))
-        })
+        .run(Prio::Interactive, cancel.clone(), move |_| output(&base))
         .await??;
-    apply_change(core, buffer, at, change, cancel).await
+    apply_change(core, buffer, at, change, cancel, source).await
 }
 
 fn options(ed: &Editor, buffer: BufferId) -> lsp_types::FormattingOptions {
@@ -538,10 +774,10 @@ fn offers(prepared: &Prepared, range: bool) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Done {
     by: String,
+    version: Version,
     /// `None` means the edits no longer fit the current text.
     lines: Option<usize>,
-    /// A region was requested but the tool formats whole files.
-    whole: bool,
+    extent: Extent,
 }
 
 async fn format_with_server(
@@ -599,25 +835,35 @@ async fn format_with_server(
     {
         return Ok(Done {
             by,
+            version: prepared.synced.version,
             lines: Some(0),
-            whole: false,
+            extent: Extent::Requested,
         });
     }
-    let (text, encoding) = (prepared.synced.text, prepared.encoding);
+    let (text, encoding) = (prepared.synced.text.clone(), prepared.encoding);
     let server = by.clone();
     let pool = core.services().cpu.clone();
-    let change = pool
+    let (change, extent) = pool
         .run(Prio::Interactive, cancel.clone(), move |_| {
             let ranges = range.as_ref().map_or(&[][..], |r| r.ranges.as_slice());
             let edits = replies.iter().map(|reply| reply.as_deref().unwrap_or_default());
             server_change(&text, encoding, edits, &server, ranges)
         })
         .await??;
-    let lines = apply_change(core, buffer, prepared.synced.version, change, cancel).await?;
+    let lines = apply_change(
+        core,
+        buffer,
+        prepared.synced.version,
+        change,
+        cancel,
+        FormatSource::Server(&prepared),
+    )
+    .await?;
     Ok(Done {
         by,
+        version: prepared.synced.version,
         lines,
-        whole: false,
+        extent,
     })
 }
 
@@ -867,14 +1113,20 @@ fn formatter_output(finished: ned_proc::Finished, shown: &str) -> Result<Bytes, 
     Ok(finished.stdout)
 }
 
-fn blank_result(input: &Text, output: &str) -> bool {
-    output.trim().is_empty() && input.chunks(0..input.len()).any(|s| !s.trim().is_empty())
+fn blank_result(input: &Text, range: Range<Pos>, output: &str) -> bool {
+    // A wrapper can emit a UTF-8 byte order mark even when it produced no text.
+    output.chars().all(|c| c.is_whitespace() || c == '\u{feff}')
+        && input.chunks(range).any(|s| !s.trim().is_empty())
 }
 
 fn formatted_text(input: &Text, output: Bytes, shown: &str) -> Result<String, CmdError> {
     let text = String::from_utf8(Vec::from(output))
         .map_err(|_| CmdError::user(format!("{shown} printed text that is not UTF-8")))?;
-    if blank_result(input, &text) {
+    checked_output(input, text, shown)
+}
+
+fn checked_output(input: &Text, text: String, shown: &str) -> Result<String, CmdError> {
+    if blank_result(input, 0..input.len(), &text) {
         return Err(CmdError::user(format!(
             "{shown} printed no text for nonblank input"
         )));
@@ -948,7 +1200,8 @@ async fn run_formatter(
             stdout: Capture::Stream,
             stderr: Capture::Stream,
         },
-        input: Some(input),
+        // Bypass remote job relays. We need both a write receipt and stdout EOF.
+        input: None,
         label: format!("format with {shown}"),
         session: Session::Group,
         owner: Owner::Buffer(buffer),
@@ -962,6 +1215,8 @@ async fn run_formatter(
     }
     let handle = services.jobs.spawn(spec, collector.sink());
     let _running = handle.terminate_on_drop();
+    let write = handle.write_confirmed(input);
+    handle.close_stdin();
     match handle.started().await {
         Ok(_) => {}
         Err(JobError::Cancelled) => return Err(CmdError::Cancelled.into()),
@@ -977,10 +1232,27 @@ async fn run_formatter(
         Err(err) => return Err(CmdError::user(format!("{shown}: {err}")).into()),
     }
     let exit = handle.exited().await;
-    if cancel.is_cancelled() {
+    if cancel.is_cancelled() || handle.was_stopped() {
         return Err(CmdError::Cancelled.into());
     }
     let output = formatter_output(collector.finish(exit), &shown)?;
+    let delivered = match write {
+        Ok(receipt) => receipt.await.is_ok(),
+        Err(_) => false,
+    };
+    if !delivered {
+        return Err(CmdError::user(format!(
+            "{shown} closed its input before the whole buffer was written: nothing was changed"
+        ))
+        .into());
+    }
+    // A wrapper can exit successfully while its child still has output to write.
+    if !collector.stdout_ended() {
+        return Err(CmdError::user(format!(
+            "{shown} did not finish writing its output. Nothing was changed"
+        ))
+        .into());
+    }
     Ok((output, shown))
 }
 
@@ -1023,9 +1295,10 @@ async fn format_externally(
             .ok_or_else(|| CmdError::user("The buffer was killed"))?;
         let version = b.version();
         let formatter = formatter_for(ed, buffer, region.as_ref())?;
-        Ok::<_, Failed>((formatter, version, b.text().clone(), b.dir.clone()))
+        let source = FormatSource::external(b);
+        Ok::<_, Failed>((formatter, version, b.text().clone(), b.dir.clone(), source))
     })??;
-    let (mut formatter, version, text, dir) = found;
+    let (mut formatter, version, text, dir, source) = found;
     if let Some(progress) = progress {
         let tool = core.services().jobs.program(&formatter.program);
         core.update(|cx| progress.update(cx, buffer, tool.to_string_lossy().into_owned()))??;
@@ -1042,11 +1315,26 @@ async fn format_externally(
     let by = Path::new(&shown)
         .file_name()
         .map_or_else(|| shown.clone(), |name| name.to_string_lossy().into_owned());
-    let lines = apply_output(core, buffer, version, text, cancel, move |input| {
-        formatted_text(input, output, &shown)
+    let lines = apply_output(core, buffer, version, text, cancel, source, move |input| {
+        let output = formatted_text(input, output, &shown)?;
+        let ranges = region
+            .as_ref()
+            .filter(|_| !whole)
+            .map_or(&[][..], |r| r.ranges.as_slice());
+        external_change(input, &output, ranges, &shown)
     })
     .await?;
-    Ok(Done { by, lines, whole })
+    let extent = if whole {
+        Extent::WholeBuffer
+    } else {
+        Extent::Requested
+    };
+    Ok(Done {
+        by,
+        version,
+        lines,
+        extent,
+    })
 }
 
 fn server_formats(ed: &Editor, buffer: BufferId, range: bool) -> bool {
@@ -1104,13 +1392,18 @@ fn untrusted_note(language: &str) -> String {
 fn report(done: &Done, note: Option<&str>) -> String {
     let by = &done.by;
     let mut text = match done.lines {
+        Some(0) if done.extent == Extent::IndentationOnly => {
+            format!("No changes applied because {by} proposed edits outside the selection")
+        }
         Some(0) => format!("Already formatted ({by})"),
         Some(1) => format!("Formatted 1 line with {by}"),
         Some(n) => format!("Formatted {n} lines with {by}"),
         None => format!("Nothing formatted: the text changed meanwhile ({by})"),
     };
-    if done.whole {
+    if done.extent == Extent::WholeBuffer {
         text.push_str(&format!("; {by} formats the whole buffer"));
+    } else if done.extent == Extent::IndentationOnly && done.lines.is_some_and(|n| n > 0) {
+        text.push_str(" (indentation only, other edits crossed the selection boundary)");
     }
     match note {
         Some(note) => format!("{text}; {note}"),
@@ -1205,7 +1498,7 @@ async fn format(
         mut note,
         server,
     } = choice;
-    let done = match route {
+    let mut done = match route {
         Route::Server => serve(core, buffer, region, cancel, server_wait, progress).await?,
         Route::Formatter => {
             match format_externally(core, buffer, region.clone(), cancel, progress.as_deref_mut()).await {
@@ -1228,6 +1521,16 @@ async fn format(
             }
         }
     };
+    // An empty reply says nothing about text typed after the request.
+    if done.lines == Some(0)
+        && core.read(|r| {
+            let ed = r.editor();
+            ed.buffers.get(buffer).is_none_or(|b| b.version() != done.version)
+                || ned_core::edit::open_tx::has_text_edits(ed, buffer)
+        })?
+    {
+        done.lines = None;
+    }
     Ok(report(&done, note.as_deref()))
 }
 
@@ -1332,8 +1635,17 @@ fn format_region(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'
         let region = core.update(|cx| {
             let ed = cx.editor();
             ed.flush(inv.buffer);
-            let view = ed.views.get(inv.view)?;
-            let buffer = ed.buffers.get(inv.buffer)?;
+            // A command.pre hook can replace the window's buffer. Its missing
+            // selection must not turn a region request into a whole-file edit.
+            let view = ed
+                .views
+                .get(inv.view)
+                .filter(|view| view.buffer == inv.buffer)
+                .ok_or_else(|| CmdError::user("The window no longer shows the buffer to format"))?;
+            let buffer = ed
+                .buffers
+                .get(inv.buffer)
+                .ok_or_else(|| CmdError::user("The buffer was killed"))?;
             let text = buffer.text().with_cr_lines();
             let mut ranges: Vec<Range<Pos>> = Vec::new();
             for sel in view.sels.as_slice() {
@@ -1351,11 +1663,11 @@ fn format_region(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'
                     ranges.push(r);
                 }
             }
-            (!ranges.is_empty()).then(|| Region {
+            Ok::<_, CmdError>((!ranges.is_empty()).then(|| Region {
                 ranges,
                 version: buffer.version(),
-            })
-        })?;
+            }))
+        })??;
         format_for(&core, &inv, region, with).await
     })
 }
@@ -1419,15 +1731,21 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     install_options(reg)?;
     reg.command(CommandDef::anywhere(
         "format.buffer",
-        "Format this buffer with its language's formatter or its language server, as `format.with` chooses, or as \
-         its argument says (`\"formatter\"` or `\"server\"`, from Lua).",
+        "Format the whole buffer using the tool preferred by `format.with`. From Lua, pass \
+         `\"formatter\"` or `\"server\"` to change the preference for this request. If the preferred \
+         tool is unavailable, ned tries the other one.",
         Handler::Async(format_buffer),
     ))?;
     reg.command(CommandDef::anywhere(
         "format.region",
-        "Format the active regions or, without one, the whole buffer. \
-         Project commands and rustfmt always format the whole buffer.\n\n\
-         Pass `\"formatter\"` or `\"server\"` from Lua to override `format.with`. For example, \
+        "Format the lines touched by all active selections, excluding a final line reached only \
+         at its start. With no text selected, format the whole buffer. Project commands and rustfmt \
+         always format the whole buffer.\n\n\
+         Selections that share a line form one range. If clang-format changes an unselected line, \
+         ned leaves the buffer unchanged. If a language server changes more than indentation \
+         outside the requested lines, ned keeps only indentation changes inside them.\n\n\
+         Pass `\"formatter\"` or `\"server\"` from Lua to override the preference in `format.with`. \
+         If the preferred tool is unavailable, ned tries the other one. For example, \
          `ned.command.alias(\"format.prefer_external\", \"format.region\", { args = { \"formatter\" } })`.",
         Handler::Async(format_region),
     ))?;
@@ -1478,7 +1796,7 @@ mod tests {
 
     #[test]
     fn successful_but_blank_formatter_output_cannot_erase_code() {
-        for blank in ["", "\n", "  ", "\t\r\n", "\u{2003}"] {
+        for blank in ["", "\n", "  ", "\t\r\n", "\u{2003}", "\u{feff}", "\u{feff}\r\n"] {
             let output = formatter_output(finished(blank.as_bytes(), false), "wrapper").expect("exit zero");
             let code = Text::from("\nfn main() {}\n");
             let whitespace = Text::from(" \n");
@@ -1500,6 +1818,55 @@ mod tests {
                     .contains("server returned no text for nonblank input")
             );
             assert!(from_server(&whitespace).is_ok());
+        }
+    }
+
+    #[test]
+    fn a_formatter_must_preserve_unselected_lines_and_each_nonblank_region() {
+        let text = Text::from("x=1;\r\nkeep;\r\ny=2;\r\n");
+        let ranges = [1..3, 13..15];
+        let check = |output: &str| external_change(&text, output, &ranges, "formatter");
+        assert!(check("x = 1;\r\nkeep;\r\ny = 2;\r\n").is_ok());
+        assert!(check("x = 1;\r\nchanged;\r\ny = 2;\r\n").is_err());
+        assert!(check("x = 1; keep;\r\ny = 2;\r\n").is_err());
+        let err = check("x = 1;\r\nkeep;\r\n   \r\n").unwrap_err();
+        assert!(err.to_string().contains("erased a nonblank region"));
+        let err = check("x = 1;\r\nkeep;\r\n\u{feff}\r\n").unwrap_err();
+        assert!(err.to_string().contains("erased a nonblank region"));
+    }
+
+    #[test]
+    fn a_selected_blank_line_can_collapse_next_to_an_identical_line() {
+        let old = "a();\n\n\nint b;\n";
+        let region = 0..6;
+        let output = "a();\n\nint b;\n";
+        let change = external_change(
+            &Text::from(old),
+            output,
+            std::slice::from_ref(&region),
+            "formatter",
+        )
+        .unwrap();
+        assert_eq!(apply(old, &change), output);
+        assert!(change.edits().iter().all(|edit| edit.at.end <= region.end));
+    }
+
+    #[test]
+    fn a_blank_line_can_collapse_before_an_unselected_gap() {
+        for newline in ["\n", "\r\n"] {
+            let source = "a();\n\n\nint b;\nx=1;\n".replace('\n', newline);
+            let old = Text::from(source.as_str());
+            let first = 0..old.line_range(1).end;
+            let last = old.line_range(4);
+            let ranges = [first.clone(), last.clone()];
+            let check = |s: &str| external_change(&old, &s.replace('\n', newline), &ranges, "formatter");
+            let output = "a();\n\nint b;\nx = 1;\n";
+            let change = check(output).unwrap();
+            assert_eq!(apply(&source, &change), output.replace('\n', newline));
+            assert_eq!(change.edits()[0].at, 4..first.end);
+            assert!(change.edits()[1].at.start >= last.start);
+            assert!(check("a();\nint b;\nx = 1;\n").is_err());
+            assert!(check("a();\n\nint c;\nx = 1;\n").is_err());
         }
     }
 
@@ -1598,6 +1965,28 @@ mod tests {
     }
 
     #[test]
+    fn formatting_never_expands_a_bad_range_over_the_neighboring_character() {
+        let text = Text::from("x😀 y\r\nkeep\n");
+        for encoding in PositionEncoding::OFFERED {
+            let valid = TextEdit {
+                range: encoding.range(&text, 0..1),
+                new_text: "X".into(),
+            };
+            let mut invalid = vec![LspRange::new(Position::new(0, 1), Position::new(0, 80))];
+            if encoding != PositionEncoding::Utf32 {
+                invalid.push(LspRange::new(Position::new(0, 2), encoding.position(&text, 6)));
+            }
+            for range in invalid {
+                let edits = [valid.clone(), TextEdit::new(range, String::new())];
+                let region = 0..7;
+                for ranges in [&[][..], std::slice::from_ref(&region)] {
+                    assert!(server_change(&text, encoding, [&edits[..]], "server", ranges).is_err());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_partial_edit_past_eof_rejects_the_entire_format() {
         let text = Text::from("fn a() {\n  ping();\n}\nfn b() {}\n");
         let encoding = PositionEncoding::Utf16;
@@ -1625,7 +2014,7 @@ mod tests {
             )
         };
         assert!(region(&[first]).is_err());
-        assert!(region(&[edit(3, 4)]).unwrap().is_empty());
+        assert!(region(&[edit(3, 4)]).unwrap().0.is_empty());
     }
 
     #[test]
@@ -1653,10 +2042,83 @@ mod tests {
                 .unwrap()
             };
             for line in [0, 1] {
-                assert!(format(text.line_range(line)).is_empty());
+                let (change, extent) = format(text.line_range(line));
+                assert!(change.is_empty());
+                assert_eq!(extent, Extent::IndentationOnly);
             }
-            assert_eq!(apply(old, &format(0..old.len())), new);
+            let (change, extent) = format(0..old.len());
+            assert_eq!(extent, Extent::Requested);
+            assert_eq!(apply(old, &change), new);
         }
+    }
+
+    #[test]
+    fn a_region_cannot_drop_a_space_moved_between_string_literals() {
+        let enc = PositionEncoding::Utf16;
+        for eol in ["\n", "\r\n"] {
+            let old = format!("const char *s = \"hello \"{eol}    \"world\";");
+            let new = format!("const char *s = \"hello\"{eol}    \" world\";");
+            let text = Text::from(old.as_str());
+            let edit = |at, s: &str| TextEdit::new(enc.range(&text, at), s.to_owned());
+            let from = "const char *s = \"hello".len();
+            let to = text.line_range(1).start + "    \"".len();
+            let lines = [text.line_range(0), text.line_range(1)];
+            for reply in [
+                vec![edit(0..old.len(), &new)],
+                vec![edit(from..from + 1, ""), edit(to..to, " ")],
+            ] {
+                let format = |ranges: &[Range<Pos>]| {
+                    let replies = ranges.iter().map(|_| reply.as_slice());
+                    server_change(&text, enc, replies, "server", ranges).unwrap().0
+                };
+                for line in &lines {
+                    assert!(format(std::slice::from_ref(line)).is_empty());
+                }
+                assert_eq!(apply(&old, &format(&lines)), new);
+                let both = 0..old.len();
+                assert_eq!(apply(&old, &format(std::slice::from_ref(&both))), new);
+            }
+        }
+    }
+
+    #[test]
+    fn document_formatting_removes_the_duplicate_the_server_named() {
+        let old = "use foo;\nuse foo;\n";
+        let text = Text::from(old);
+        let enc = PositionEncoding::Utf16;
+        let first = 0..text.line_range(1).start;
+        let edits = [TextEdit::new(enc.range(&text, first.clone()), String::new())];
+        let (change, _) = server_change(&text, enc, [&edits[..]], "server", &[]).unwrap();
+        assert_eq!(change.edits()[0].at, first);
+
+        let mut typed = ChangeSet::builder(old.len());
+        typed.replace(4..7, "baz");
+        assert!(rebase(&change, &typed.build()).is_none());
+
+        let mut typed = ChangeSet::builder(old.len());
+        typed.replace(first.end + 4..first.end + 7, "baz");
+        let typed = typed.build();
+        let moved = rebase(&change, &typed).expect("the second import is untouched");
+        assert_eq!(apply(&apply(old, &typed), &moved), "use baz;\n");
+    }
+
+    #[test]
+    fn formatting_identical_lines_keeps_the_servers_edit_inside_the_selection() {
+        let old = "a\na\na\n";
+        let text = Text::from(old);
+        let enc = PositionEncoding::Utf16;
+        let selected = 0..3;
+        let edits = [TextEdit::new(enc.range(&text, selected.clone()), "a".into())];
+        let (change, _) = server_change(
+            &text,
+            enc,
+            [&edits[..]],
+            "server",
+            std::slice::from_ref(&selected),
+        )
+        .unwrap();
+        assert_eq!(apply(old, &change), "a\na\n");
+        assert_eq!(change.edits()[0].at, 1..3, "the third line keeps its anchors");
     }
 
     #[test]
@@ -1670,10 +2132,11 @@ mod tests {
         };
         let regions = [text.line_range(0), text.line_range(2)];
         let format = |first: &[TextEdit], last: &[TextEdit]| {
-            server_change(&text, enc, [first, last], "server", &regions)
+            server_change(&text, enc, [first, last], "server", &regions).map(|(change, _)| change)
         };
         let shared = [edit(1..1, ","), edit(1..1, " "), edit(7..8, "Z")];
         assert_eq!(apply(old, &format(&shared, &shared).unwrap()), "a, \nkeep\nZ\n");
+        assert!(format(&[edit(0..1, "  ")], &[edit(7..8, "Z")]).is_err());
         let block = [edit(0..old.len(), "  a\n  keep\n  z\n")];
         assert_eq!(apply(old, &format(&block, &block).unwrap()), "  a\nkeep\n  z\n");
         assert!(format(&shared, &[edit(1..1, ";")]).is_err());
@@ -1694,7 +2157,7 @@ mod tests {
                 "server",
                 &[],
             );
-            apply(old, &change.unwrap())
+            apply(old, &change.unwrap().0)
         };
         assert_eq!(format("a\nb\n", 1, 2, "x\ry\r\n"), "a\nx\ry\n");
         assert_eq!(format("a\r\nb\n", 1, 2, "x\r\n"), "a\r\nx\r\n");
@@ -1716,7 +2179,7 @@ mod tests {
         let format = |edits: &[TextEdit]| {
             let old = "a\nb\n";
             let change = server_change(&Text::from(old), PositionEncoding::Utf16, [edits], "server", &[]);
-            apply(old, &change.unwrap())
+            apply(old, &change.unwrap().0)
         };
         assert_eq!(format(std::slice::from_ref(&second)), "a\nb\n");
         assert_eq!(format(&[first, second]), "A\r\nb\r\n");
@@ -1729,9 +2192,12 @@ mod tests {
             range: LspRange::new(Position::new(0, 0), Position::new(2, 0)),
             new_text: "let a = 1;\nlet b = 2;\n".to_owned(),
         };
-        let change =
+        let (change, _) =
             server_change(&text, PositionEncoding::Utf16, [&[edit][..]], "server", &[]).expect("a change");
         assert!(change.edits().iter().all(|e| e.at.end <= 9), "line 2 untouched");
+        let mut typed = ChangeSet::builder(text.len());
+        typed.insert(text.line_range(1).end, " // note");
+        assert!(rebase(&change, &typed.build()).is_some());
         assert_eq!(
             apply("let  a=1;\nlet b = 2;\n", &change),
             "let a = 1;\nlet b = 2;\n"

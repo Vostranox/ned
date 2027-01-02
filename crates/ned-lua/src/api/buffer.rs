@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Flush pending edits before reads. Edits join the command's transaction for a single
 //! undo step. Inside `each`, route edits through the visited selection so the executor
@@ -504,6 +504,10 @@ fn rename(lua: &Lua, b: BufferId, name: &str) -> mlua::Result<()> {
 fn set_read_only(lua: &Lua, b: BufferId, on: bool) -> mlua::Result<()> {
     change(lua, b, |cx, _| {
         if let Some(buffer) = cx.editor().buffers.get_mut(b) {
+            if !on {
+                file_save::check_editable(buffer)
+                    .map_err(|err| (ErrorKind::PermissionDenied, err.to_string()))?;
+            }
             buffer.set_read_only(on);
         }
         Ok(())

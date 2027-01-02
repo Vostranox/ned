@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -123,6 +123,83 @@ mod menus {
             },
             MenuContext::default(),
         ]
+    }
+
+    #[test]
+    fn every_git_argument_key_selects_and_clears_its_values() {
+        use ned_core::menu::{MenuSpec, Pressed, edit};
+        use ned_core::registry::{OwnerClass, Registrar};
+
+        let mut h = harness();
+        let templates = h
+            .run(
+                "git menu keys",
+                |core| async move { edit::templates(&core, None) },
+            )
+            .expect("ran")
+            .expect("menu templates");
+        assert!(templates.contains_key("git.merge") && templates.contains_key("git.log_menu"));
+        h.update(|cx| {
+            let unit = cx.editor().units.open("git menu keys");
+            for (name, menu) in templates {
+                if !(name.starts_with("git.") || &*name == "dir.git")
+                    || (menu.switches.is_empty() && menu.options.is_empty())
+                {
+                    continue;
+                }
+                // Templates include both sides of repository conditions. Isolate their argument
+                // keys from conditional suffixes and start without any saved or default values.
+                let id = format!("keys.{name}");
+                let mut spec = MenuSpec::new(&id, &menu.title);
+                spec.detail = MAX_DETAIL;
+                spec.switches.clone_from(&menu.switches);
+                spec.options.clone_from(&menu.options);
+                let mut reg = Registrar::new(cx.editor(), unit, OwnerClass::Base);
+                engine::define_generated(&mut reg, spec).expect("menu definition");
+                engine::start(cx, &id).expect("open");
+                for s in &menu.switches {
+                    engine::press(cx, &s.key).expect("switch on");
+                    assert_eq!(
+                        engine::args(cx.editor()),
+                        std::slice::from_ref(&s.arg),
+                        "{name} {}",
+                        s.key
+                    );
+                    engine::press(cx, &s.key).expect("switch off");
+                    assert!(engine::args(cx.editor()).is_empty(), "{name} {}", s.key);
+                }
+                for (i, o) in menu.options.iter().enumerate() {
+                    if o.choices.is_empty() {
+                        let read = engine::press(cx, &o.key).expect("read option");
+                        assert!(
+                            matches!(read, Pressed::NeedsValue { option, multi, source, .. }
+                                if option == i && multi == o.several() && source == o.source),
+                            "{name} {}",
+                            o.key
+                        );
+                        let values = &["one value", "-another"][..if o.several() { 2 } else { 1 }];
+                        engine::set_option_values(cx, i, values).expect("set option");
+                        assert_eq!(o.values(&engine::args(cx.editor())), values, "{name} {}", o.key);
+                    }
+                    for choice in &o.choices {
+                        engine::press(cx, &o.key).expect("next choice");
+                        assert_eq!(
+                            o.values(&engine::args(cx.editor())),
+                            [&**choice],
+                            "{name} {}",
+                            o.key
+                        );
+                    }
+                    let pressed = engine::press(cx, &o.key).expect("clear or edit option");
+                    if o.several() {
+                        assert!(matches!(pressed, Pressed::NeedsValue { initial: Some(_), .. }));
+                        engine::set_option(cx, i, None).expect("clear option");
+                    }
+                    assert!(engine::args(cx.editor()).is_empty(), "{name} {}", o.key);
+                }
+                engine::close_all(cx);
+            }
+        });
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Frame layout in cells. Side slots span the frame and share the space left by the windows.
 //! The top slot takes spare rows first, reserving one for a selected bottom slot.
@@ -349,15 +349,15 @@ crate::declare_options! {
     /// `window-padding-balance`). On by default. A frame may have its own. Applies live.
     pub FRAME_PADDING_BALANCE: bool = "frame.padding_balance", default true, scopes GLOBAL | FRAME,
         flags EARLY | PERSIST, example false;
-    /// The graphics API the windows draw with, for debugging a driver. `auto` takes the backends
-    /// this platform has: Vulkan on Linux, Metal on macOS, on Windows DX12 on a hardware adapter, else
-    /// Vulkan (DX12's software adapter, WARP, only when nothing better answers). One the platform lacks is
-    /// refused. A change makes the device
-    /// again and draws every window on it at once; a backend whose driver gives no device falls back to
-    /// `auto`, and `Messages` names the adapter drawn on either way.
+    /// Choose the graphics API for all windows. Leave this at `auto` unless you are troubleshooting
+    /// a graphics driver. Linux uses Vulkan and macOS uses Metal. On Windows, `auto` prefers DX12
+    /// hardware, then Vulkan hardware, then software rendering.
+    ///
+    /// Changing this setting recreates the graphics device and redraws all windows. If the driver
+    /// cannot create a device, ned falls back to `auto`. Check `Messages` for the adapter in use.
     pub RENDER_BACKEND: Arc<str> = "render.backend", default Arc::from(RenderBackend::Auto.name()),
         scopes GLOBAL, flags EARLY | PERSIST, type render_backend_values(),
-        example Arc::from(RenderBackend::Vulkan.name()), apply apply_render_backend;
+        example Arc::from(gpu::BACKENDS[0]), apply apply_render_backend;
     /// Whether a changed frame may show at once, mid-refresh, rather than at the display's next refresh:
     /// a key reaches the screen up to a refresh sooner, at the cost of a tear line across the window while
     /// it changes. Only where the platform allows it (Windows with independent flip; Wayland through the
@@ -607,7 +607,7 @@ const EARLY_CACHE_FORMAT: &str = "ned-early";
 const EARLY_CACHE_VERSION: u64 = 1;
 
 /// The palette key of the background a window clears to before its first frame.
-const BACKGROUND: &str = "bg0";
+const BACKGROUND: &str = "bg";
 
 /// Window class is fixed at creation. Size can still be requested later, and the core
 /// cannot tell whether the window manager honoured the request.

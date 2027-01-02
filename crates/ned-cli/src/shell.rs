@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -158,8 +158,7 @@ async fn pwd(args: &[OsString], socket: Option<&Path>) -> Outcome {
     }
     let client = probe::connect(socket).await?;
     let dir = client.request::<DirectoryGet>(&Empty {}).await?;
-    println!("{}", dir.path);
-    Ok(exit::OK)
+    Ok(crate::report(format_args!("{}\n", dir.path)))
 }
 
 async fn yank(args: &[OsString], socket: Option<&Path>) -> Outcome {
@@ -207,10 +206,7 @@ pub fn init(args: &[OsString]) -> i32 {
         _ => return crate::usage("shell-init takes a shell: fish, bash or zsh"),
     };
     match init_script(&shell) {
-        Some(script) => {
-            print!("{script}");
-            exit::OK
-        }
+        Some(script) => crate::report(script),
         None => crate::usage(&format!("no shell-init for {shell}: fish, bash or zsh")),
     }
 }

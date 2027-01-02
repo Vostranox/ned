@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 name: macos
 
@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: The release's tag (v0.1.0), which must name the workspace version
+        description: Release tag matching the workspace version (vX.Y.Z)
         type: string
         required: true
 
@@ -116,11 +116,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Zig 0.16.0
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-          use-cache: false
       - name: Toolchain 1.99.0
         run: |
           rustup toolchain install 1.99.0 --profile minimal

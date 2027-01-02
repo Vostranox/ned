@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Case changes can alter the byte length of a word. Capitalization uses Unicode title case.
 
@@ -11,10 +11,10 @@ use ned_core::command::{Args, CmdError, CmdResult, Invocation};
 use ned_core::cx::Cx;
 use ned_core::option::{OptType, OptValue, opt};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{ops, run_each};
+use ned_core::select::{SelCx, ops, run_each};
 use ned_core::value::Value;
 use ned_lang::syntax::{Class, SyntaxTable};
-use ned_text::{Assoc, ChangeSet, SelectionSet};
+use ned_text::{Assoc, ChangeSet, Selection, SelectionSet};
 
 use crate::cursors::symbol_at;
 use crate::delete::Floor;
@@ -85,6 +85,12 @@ enum Change {
     Capitalize,
 }
 
+enum CaseTarget {
+    Convert(Selection),
+    Unchanged { advance: bool },
+    Blocked(CmdError),
+}
+
 impl Change {
     fn apply(self, syntax: &TextSyntax, range: Range<Pos>) -> Option<String> {
         let original = syntax.text.slice(range.clone()).to_cow();
@@ -94,6 +100,46 @@ impl Change {
             Change::Capitalize => capitalized(syntax, range, &original),
         };
         (new.as_str() != original.as_ref()).then_some(new)
+    }
+
+    fn replace(
+        self,
+        s: &mut SelCx<'_, '_>,
+        range: Range<Pos>,
+        targets: &mut [CaseTarget],
+    ) -> Result<bool, CmdError> {
+        let syntax = text_syntax(s).ok_or_else(ned_core::edit::prepared::changed)?;
+        // Marks within a shared replacement follow their own word offsets.
+        // Leave marks elsewhere to run_each, which also sees other groups' edits.
+        for target in &mut *targets {
+            if let CaseTarget::Convert(sel) = target {
+                sel.mark = sel.mark.filter(|p| (range.start..=range.end).contains(p));
+            }
+        }
+        let Some(new) = self.apply(&syntax, range.clone()) else {
+            return Ok(false);
+        };
+        // Shorter counts can end inside the merged replacement. The converted
+        // prefix gives the new byte position even when a character expands.
+        let map = |p| {
+            if p == range.end {
+                range.start + new.len()
+            } else if p == range.start {
+                p
+            } else {
+                self.apply(&syntax, range.start..p)
+                    .map_or(p, |s| range.start + s.len())
+            }
+        };
+        for target in targets {
+            if let CaseTarget::Convert(sel) = target {
+                sel.head = map(sel.head);
+                sel.mark = sel.mark.map(map);
+            }
+        }
+        drop(syntax);
+        s.replace(range, &new).map_err(edit_error)?;
+        Ok(true)
     }
 }
 
@@ -143,6 +189,84 @@ fn change_block(cx: &mut Cx<'_>, inv: &Invocation, change: Change, mut rows: Sel
     Ok(())
 }
 
+struct CaseGroup {
+    first: usize,
+    last: usize,
+    range: Range<Pos>,
+}
+
+/// Resolve word counts before any cursor can be moved by another cursor's replacement.
+/// Overlapping words are capitalized as one run, even when point is inside a word.
+fn word_targets(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    scope: Scope,
+    change: Change,
+) -> Result<(Vec<CaseTarget>, Vec<CaseGroup>), CmdError> {
+    let ed = cx.editor();
+    let b = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    let count = ed.views[inv.view].sels.len();
+    let guarded = count > 1 && ed.buffers.get(b).is_some_and(|buf| buf.spans().has_guards());
+    let syntax = TextSyntax::of(ed, b).ok_or_else(ned_core::edit::prepared::changed)?;
+    let floor = Floor::of(ed, inv.view);
+    let n = inv.prefix.numeric();
+    let mut targets = Vec::with_capacity(count);
+    let mut groups: Vec<CaseGroup> = Vec::new();
+    for i in 0..count {
+        inv.cancel.check()?;
+        let sels = &ed.views[inv.view].sels;
+        let sel = &sels.as_slice()[i];
+        let region = match scope {
+            Scope::RegionOrWords => ops::active_region(sels, sel),
+            _ => None,
+        };
+        let advance = n > 0 && region.is_none();
+        let (mut range, target) = if let Some(range) = region {
+            (range, *sel)
+        } else {
+            let to = floor.raise(syntax.forward_word(sel.head, n));
+            (
+                sel.head.min(to)..sel.head.max(to),
+                Selection {
+                    head: sel.head.max(to),
+                    ..*sel
+                },
+            )
+        };
+        // A protected prefix must not prevent another cursor from changing a
+        // writable suffix. Remember the refusal before that suffix can change size.
+        if guarded
+            && !range.is_empty()
+            && let Err(err) = ned_core::edit::readonly::check(ed, b, &range)
+        {
+            targets.push(if change.apply(&syntax, range).is_some() {
+                CaseTarget::Blocked(edit_error(err))
+            } else {
+                CaseTarget::Unchanged { advance }
+            });
+            continue;
+        }
+        targets.push(CaseTarget::Convert(target));
+        // A backward word count may reach past several shorter active regions.
+        let mut first = i;
+        while let Some(previous) = groups.last()
+            && previous.range.end > range.start
+            && previous.range.start < range.end
+        {
+            first = previous.first;
+            range.start = range.start.min(previous.range.start);
+            range.end = range.end.max(previous.range.end);
+            groups.pop();
+        }
+        groups.push(CaseGroup {
+            first,
+            last: i,
+            range,
+        });
+    }
+    Ok((targets, groups))
+}
+
 /// `Region` uses even an inactive mark. `RegionOrWords` requires an active, nonempty region.
 fn change_case(cx: &mut Cx<'_>, inv: &Invocation, change: Change, scope: Scope) -> CmdResult {
     if !matches!(scope, Scope::Words)
@@ -150,60 +274,66 @@ fn change_case(cx: &mut Cx<'_>, inv: &Invocation, change: Change, scope: Scope) 
     {
         return change_block(cx, inv, change, rows);
     }
-    let n = inv.prefix.numeric();
-    let floor = Floor::of(cx.editor(), inv.view);
+    let (mut targets, mut groups) = match scope {
+        Scope::Region => (Vec::new(), Vec::new()),
+        _ => word_targets(cx, inv, scope, change)?,
+    };
+    let active = if matches!(scope, Scope::Words) {
+        ops::SuspendedRegion::for_heads(cx, inv)?
+    } else {
+        None
+    };
+    let mut owner = None;
     let mut nonempty = false;
-    run_each(cx, inv, |s| {
-        let sel = s.selection();
-        let region = match scope {
-            Scope::Words => None,
-            Scope::Region => Some(ops::region_or_mark(&sel)?),
-            Scope::RegionOrWords => {
-                let view = s.view();
-                s.cx()
-                    .editor()
-                    .views
-                    .get(view)
-                    .and_then(|v| ops::active_region(&v.sels, &sel))
-            }
+    let result = run_each(cx, inv, |s| {
+        let mut sel = CaseTarget::Convert(s.selection());
+        let i = s.index();
+        // Inactive marks can be anywhere, so explicit region commands keep
+        // using the live selection. Word groups are visited right to left.
+        let group = match scope {
+            Scope::Region => Some((
+                ops::region_or_mark(&s.selection())?,
+                std::slice::from_mut(&mut sel),
+            )),
+            _ => groups
+                .pop_if(|g| g.last == i)
+                .map(|g| (g.range, &mut targets[g.first..=i])),
         };
-        let (range, new) = {
-            let Some(syntax) = text_syntax(s) else {
+        if let Some((range, members)) = group {
+            owner = Some(i);
+            if !change.replace(s, range.clone(), members)? {
+                owner = None;
+            }
+            nonempty |= !range.is_empty();
+        }
+        let target = match targets.get(i).unwrap_or(&sel) {
+            CaseTarget::Blocked(err) => return Err(err.clone()),
+            CaseTarget::Unchanged { advance } => {
+                // No write is needed. A writable suffix may have changed byte length.
+                if *advance && let Some(syntax) = text_syntax(s) {
+                    s.set_head(syntax.forward_word(s.selection().head, inv.prefix.numeric()));
+                }
+                nonempty = true;
                 return Ok(());
-            };
-            let range = region.clone().unwrap_or_else(|| {
-                let to = floor.raise(syntax.forward_word(sel.head, n));
-                sel.head.min(to)..sel.head.max(to)
-            });
-            let new = change.apply(&syntax, range.clone());
-            (range, new)
-        };
-        let end = if let Some(new) = new {
-            s.replace(range.clone(), &new).map_err(edit_error)?;
-            range.start + new.len()
-        } else {
-            range.end
-        };
-        nonempty |= !range.is_empty();
-        match region {
-            // The region keeps covering the changed text, the way it was oriented.
-            Some(_) if sel.mark.is_some_and(|m| m > sel.head) => {
-                s.set_head(range.start);
-                s.set_mark(Some(end));
             }
-            Some(_) => {
-                s.set_mark(Some(range.start));
-                s.set_head(end);
-            }
-            None => s.set_head(end),
+            CaseTarget::Convert(target) => target,
+        };
+        if owner.is_some_and(|index| index != i && Some(index) != s.last_edit_index()) {
+            return Err(CmdError::user(ned_core::select::each::OVERLAP));
+        }
+        s.set_head(target.head);
+        if target.mark.is_some() {
+            s.set_mark(target.mark);
         }
         Ok(())
-    })?;
+    });
     // The post-edit hook deactivates only after a commit. Equal text skips the commit.
-    if nonempty {
+    if nonempty && result.is_ok() {
         ops::deactivate(cx.editor(), inv.view);
+    } else if let Some(saved) = active {
+        saved.restore(cx.editor(), inv.view);
     }
-    Ok(())
+    result
 }
 
 fn upcase_dwim(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
@@ -426,8 +556,18 @@ fn cycle_forms(mut forms: Vec<Inflection>, table: &SyntaxTable) -> Vec<Inflectio
 
 fn inflect_symbols(cx: &mut Cx<'_>, inv: &Invocation, change: impl Fn(&str) -> Option<String>) -> CmdResult {
     let mut found = false;
+    let mut transformed = None;
     run_each(cx, inv, |s| {
         let head = s.selection().head;
+        // Visits run right to left. Points in the same symbol now sit at
+        // its start. Follow the accepted edit without cycling it again.
+        if let Some((owner, start, end)) = transformed
+            && s.last_edit_index() == Some(owner)
+            && head >= start
+        {
+            s.set_head(end);
+            return Ok(());
+        }
         let (range, new) = {
             let Some(syntax) = text_syntax(s) else {
                 return Ok(());
@@ -443,7 +583,9 @@ fn inflect_symbols(cx: &mut Cx<'_>, inv: &Invocation, change: impl Fn(&str) -> O
             }
         };
         s.replace(range.clone(), &new).map_err(edit_error)?;
-        s.set_head(range.start + new.len());
+        let end = range.start + new.len();
+        transformed = Some((s.index(), range.start, end));
+        s.set_head(end);
         Ok(())
     })?;
     if !found {
@@ -499,12 +641,12 @@ fn capital_snake_case(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdRes
 const COMMANDS: &[crate::SyncCommand] = &[
     (
         "case.upcase_word",
-        "Uppercase the next word at every cursor.",
+        "Uppercase the next N words at every cursor (the previous ones for a negative count).",
         |cx, inv, _| change_case(cx, inv, Change::Up, Scope::Words),
     ),
     (
         "case.downcase_word",
-        "Lowercase the next word at every cursor.",
+        "Lowercase the next N words at every cursor (the previous ones for a negative count).",
         |cx, inv, _| change_case(cx, inv, Change::Down, Scope::Words),
     ),
     (
@@ -524,17 +666,20 @@ const COMMANDS: &[crate::SyncCommand] = &[
     ),
     (
         "case.upcase_dwim",
-        "Upcase the region at every cursor, else the next N words.",
+        "Uppercase each active selection. At cursors without a selection, uppercase the next N words \
+         (the previous ones for a negative count).",
         upcase_dwim,
     ),
     (
         "case.downcase_dwim",
-        "Downcase the region at every cursor, else the next N words.",
+        "Lowercase each active selection. At cursors without a selection, lowercase the next N words \
+         (the previous ones for a negative count).",
         downcase_dwim,
     ),
     (
         "case.capitalize_dwim",
-        "Capitalize the region at every cursor, else the next N words.",
+        "Capitalize each active selection. At cursors without a selection, capitalize the next N words \
+         (the previous ones for a negative count).",
         capitalize_dwim,
     ),
     (

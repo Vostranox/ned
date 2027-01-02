@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A local `/bin/sh` stands in for a costly first hop such as `wsl.exe` and logs each start.
 
@@ -132,12 +132,20 @@ impl Drop for Host {
 const HANG: Duration = Duration::from_secs(120);
 
 fn ran(rt: &tokio::runtime::Runtime, jobs: &Jobs, spec: JobSpec) -> (String, ExitStatus) {
-    let record = Record::default();
-    let handle = jobs.spawn(spec, record.sink());
+    let collector = ned_proc::Collector::limited(4096);
+    let handle = jobs.spawn(spec, collector.sink());
     let exit = rt
         .block_on(async { tokio::time::timeout(HANG, handle.exited()).await })
         .expect("the job ends");
-    (record.output(), exit.status)
+    assert!(
+        collector.stdout_ended(),
+        "all stdout arrived before the job ended"
+    );
+    let out = collector.finish(exit);
+    (
+        String::from_utf8(out.stdout.to_vec()).expect("UTF-8 from the test shell"),
+        out.exit.status,
+    )
 }
 
 fn check_debug(rt: &tokio::runtime::Runtime, host: &Host) {

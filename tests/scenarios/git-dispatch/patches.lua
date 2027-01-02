@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Patch export and application distinguish commit series from plain worktree changes.
 -- ext: git
@@ -221,6 +221,15 @@ git("remote", "add", "origin", "../remote.git")
 git("push", "-q", "origin", "main")
 t.file("patches/repo/b.txt", "b1\nb2\nunpushed B3\n")
 git("commit", "-q", "-am", "Unpushed")
+-- Force request-pull to borrow an existing window, even on a fast machine.
+press "C-x 1"
+t.lua [[
+  local status = ned.window.current()
+  local other = status:split("below")
+  other:set_buffer(ned.buffer.get("a.txt"))
+  other:set_selections({ 2 })
+  status:select()
+]]
 press "M-x jump.clear RET"
 press "W"
 press "r"
@@ -239,6 +248,9 @@ press "M-x jump.forward RET"
 t.eq(current(), "request-pull: repo")
 press "q"
 t.eq(current(), "repo", "quit returns to status")
+t.eq(t.lua "return ned.window.list()[2].buffer.name", "a.txt", "the borrowed window gets its file back")
+t.eq(t.lua "return ned.window.list()[2]:selections()[1].head", 2, "the file keeps its cursor")
+press "C-x 1"
 press "$"
 local log = t.buffer("process: repo")
 t.ok(log:find("request-pull origin/main ../remote.git HEAD", 1, true), log)

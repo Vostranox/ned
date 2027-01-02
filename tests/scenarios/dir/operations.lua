@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Dired file and shell commands act on marked files or the entry at point.
 
@@ -11,6 +11,13 @@ local dir = first:match("^(.*)/alpha%.txt$")
 t.file("ops/beta.txt", "beta\n")
 t.file("ops/sub/inner.txt", "inner\n")
 t.symlink("alpha.txt", dir .. "/link")
+local long = ("z"):rep(249) .. ".txt"
+local copy = ("z"):rep(246) .. "_copy.txt"
+local windows = t.lua [[ return ned.os ]] == "windows"
+if not windows then
+  t.file("ops/" .. long, "original")
+  t.file("ops/" .. copy, "earlier")
+end
 
 local listing = t.lua(([[ return ned.dir.open(%q).name ]]):format(dir))
 t.settle()
@@ -78,6 +85,14 @@ goto_name "gamma.txt"
 t.keys "C-,"
 t.settle()
 t.ok(exists("gamma_copy2.txt"), "and then gamma_copy2.txt")
+
+if not windows then
+  goto_name(long)
+  t.keys "C-,"
+  t.settle()
+  t.eq(t.proc.run("cat", dir .. "/" .. copy).stdout, "earlier")
+  t.eq(t.proc.run("cat", dir .. "/" .. ("z"):rep(245) .. "_copy2.txt").stdout, "original")
+end
 
 goto_name "gamma_copy.txt"
 t.keys "d"

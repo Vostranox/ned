@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The format tables are ported from GNU Emacs's lisp/dired-aux.el (Emacs 31.1, GPL-3.0-or-later;
 //! docs/legal/THIRD_PARTY.d/editor-ports.md).
@@ -16,11 +16,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures_util::future::LocalBoxFuture;
 use ned_core::command::{ArgSpec, ArgValue, Args, CmdResult, Invocation, StaticPlace};
+use ned_core::files::visit::moves::same_entry;
 use ned_core::prompt::{Asker, ask, ask_file_in};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::{AsyncCx, CmdError};
 
-use crate::archive::{self, Format, member::Directory};
+use crate::archive::member::{Directory, Reserved};
+use crate::archive::{self, Format};
 use crate::attrs::Tools;
 use crate::buffer::{self, expand};
 use crate::listing::Entry;
@@ -43,8 +45,8 @@ impl Rule {
     }
 }
 
-/// Suffix, replacement and operation. Compressed tar archives expand in the listing's
-/// directory. Zip and 7z each get their own subdirectory.
+/// Suffix, replacement and operation. Unpacked tar archives expand beside the archive.
+/// Zip and 7z each get their own subdirectory.
 const UNCOMPRESS: &[(&str, &str, Rule)] = &[
     (".tar.gz", "", Rule::Unpack(Format::TarGz)),
     (".tar.xz", "", Rule::Unpack(Format::Program)),
@@ -72,7 +74,8 @@ const ARCHIVES: &[(&str, &str)] = &[
     (".tar.zst", "tar -cf - %i | zstd -19 -o %o"),
     (".tar.lz", "tar -cf - %i | lzip -c9 > %o"),
     (".tar.lzo", "tar -cf - %i | lzop -c9 > %o"),
-    (".zip", "zip %o -r --filesync %i"),
+    // Without -MM, zip can silently succeed with only the inputs still present.
+    (".zip", "zip %o -r -MM -nw --filesync %i"),
     (".pax", "pax -wf %o %i"),
 ];
 
@@ -130,6 +133,12 @@ pub fn step(path: &Path, is_dir: bool) -> Step {
     }
 }
 
+/// A POSIX pipeline only reports its last exit status. The producer must
+/// also leave a success marker in the private staging directory.
+fn checked_pipeline(producer: &str, consumer: &str) -> String {
+    format!(r#"({producer} && : > "$ok") | {consumer} && test -f "$ok""#)
+}
+
 fn archive_line(archive: &Path, file_list: bool) -> Option<String> {
     let name = archive.as_os_str().as_encoded_bytes();
     let (suffix, template) = ARCHIVES
@@ -142,14 +151,13 @@ fn archive_line(archive: &Path, file_list: bool) -> Option<String> {
         (_, true) => "--null -T -",
     };
     let template = if *suffix == ".zip" && (!ned_platform::RUNNING_ON_WINDOWS || ssh::is_remote(archive)) {
-        "zip %o -ry --filesync %i"
+        "zip %o -ry -MM -nw --filesync %i"
     } else {
         template
     };
     let command = template.replace("%i", inputs).replace("%o", r#""$out""#);
-    // A POSIX pipeline only reports its last exit status. Check both programs before publication.
     let line = match command.split_once(" | ") {
-        Some((tar, compressor)) => format!(r#"({tar} && : > "$ok") | {compressor} && test -f "$ok""#),
+        Some((tar, compressor)) => checked_pipeline(tar, compressor),
         None => command,
     };
     Some(format!("out=$1; ok=$2; shift 2; {line}"))
@@ -160,12 +168,7 @@ pub struct FilePlan {
     source: Arc<Entry>,
     rule: Rule,
     destination: Option<Arc<Destination>>,
-}
-
-impl FilePlan {
-    pub(crate) fn compresses(&self) -> bool {
-        self.rule.compresses()
-    }
+    reserved: Option<Arc<Reserved>>,
 }
 
 /// Keep the compression direction confirmed by the user.
@@ -232,22 +235,29 @@ pub(crate) async fn apply(core: &AsyncCx, tools: &Tools, op: &Op, index: usize) 
                     } else {
                         Directory::Chosen(&dir)
                     };
-                    return archive::listing::unpack(core, &item.from, format, into, &tools.cancel)
-                        .await
-                        .map(|(written, kept)| {
-                            if written == 0 && kept > 0 {
-                                ItemResult::Skipped
-                            } else {
-                                ItemResult::Unpacked { kept }
-                            }
-                        })
-                        .map_err(|err| match err {
-                            CmdError::Cancelled | CmdError::Quit => {
-                                tools.cancel.cancel();
-                                io::ErrorKind::Interrupted.into()
-                            }
-                            err => io::Error::other(err.to_string()),
-                        });
+                    return archive::listing::unpack(
+                        core,
+                        &item.from,
+                        format,
+                        into,
+                        plan.reserved.as_deref(),
+                        &tools.cancel,
+                    )
+                    .await
+                    .map(|(written, kept)| {
+                        if written == 0 && kept > 0 {
+                            ItemResult::Skipped
+                        } else {
+                            ItemResult::Unpacked { kept }
+                        }
+                    })
+                    .map_err(|err| match err {
+                        CmdError::Cancelled | CmdError::Quit => {
+                            tools.cancel.cancel();
+                            io::ErrorKind::Interrupted.into()
+                        }
+                        err => io::Error::other(err.to_string()),
+                    });
                 }
                 Rule::Expand(command) => {
                     let input = argument(item.from.file_name().ok_or(io::ErrorKind::InvalidInput)?);
@@ -258,7 +268,12 @@ pub(crate) async fn apply(core: &AsyncCx, tools: &Tools, op: &Op, index: usize) 
                 }
                 Rule::Gzip { keep } => {
                     let dest = plan.destination.as_deref().ok_or(io::ErrorKind::InvalidInput)?;
-                    archive(tools, &dir, dest.path(), Pack::Gzip(&from, &stat), Some(dest)).await?;
+                    let pack = Pack::Gzip {
+                        path: &from,
+                        stat: &stat,
+                        keep,
+                    };
+                    archive(tools, &dir, dest.path(), pack, Some(dest)).await?;
                     if !keep && !tools.cancel.is_cancelled() {
                         tools.vfs.remove_known(&from, &stat).await?;
                     }
@@ -303,7 +318,17 @@ async fn check_output(
     let mut real_parent = None;
     let stats = vfs.stat_many_checked(paths.to_vec()).await?;
     for (path, stat) in paths.iter().zip(stats) {
-        let stat = stat?;
+        let stat = match stat {
+            Ok(stat) => stat,
+            Err(err) if err.kind() == io::ErrorKind::NotFound && vfs.lstat(path).await?.is_link() => {
+                // Pack the link itself. A parent alias could still make it the output.
+                if same_entry(vfs, path, to).await {
+                    return Err(conflict(path));
+                }
+                continue;
+            }
+            Err(err) => return Err(err),
+        };
         if stat.kind == FileKind::Dir {
             if real_parent.is_none() {
                 real_parent = Some(vfs.canonicalize(&parent).await?);
@@ -328,7 +353,23 @@ async fn check_output(
 
 enum Pack<'a> {
     Archive(&'a [PathBuf]),
-    Gzip(&'a PathBuf, &'a Stat),
+    Gzip {
+        path: &'a PathBuf,
+        stat: &'a Stat,
+        keep: bool,
+    },
+}
+
+fn gzip_command(stat: &Stat, keep: bool) -> String {
+    let pack = r#"gzip -9c "$1" > "$2""#;
+    if !keep && stat.entry_time.is_none() {
+        // Some hosts report only whole-second mtimes. Compare on that host
+        // before publishing the archive or giving up the original.
+        let verify = checked_pipeline(r#"gzip -dc < "$2""#, r#"cmp - "$1""#);
+        format!("ok=$3; {pack} && {verify}")
+    } else {
+        pack.to_owned()
+    }
 }
 
 /// Give the archiver a private empty directory on the destination volume.
@@ -342,7 +383,7 @@ async fn archive(
 ) -> io::Result<()> {
     let paths = match pack {
         Pack::Archive(paths) => paths,
-        Pack::Gzip(path, _) => std::slice::from_ref(path),
+        Pack::Gzip { path, .. } => std::slice::from_ref(path),
     };
     let vfs = &*tools.vfs;
     ned_core::command::args::cancellable(&tools.cancel, check_output(vfs, root, to, paths))
@@ -404,14 +445,15 @@ async fn pack_into(
     let home = crate::jobs::home(tools.hosts.as_deref(), to);
     let operand = |p: &Path| crate::jobs::operand(p, home.as_deref());
     let (args, input) = match pack {
-        Pack::Gzip(path, _) => {
+        Pack::Gzip { path, stat, keep } => {
             let input = argument(path.file_name().ok_or(io::ErrorKind::InvalidInput)?);
             let args = vec![
                 "-c".into(),
-                r#"gzip -9c "$1" > "$2""#.into(),
+                gzip_command(stat, keep).into(),
                 "sh".into(),
                 input,
                 operand(&staged)?,
+                operand(&stage.join("gzip-ok"))?,
             ];
             (args, None)
         }
@@ -451,8 +493,8 @@ async fn pack_into(
         }
     };
     tools.run_with_input("sh", args, root, input).await?;
-    if let Pack::Gzip(path, stat) = pack {
-        if !vfs.stat(path).await?.is_unchanged(stat) {
+    if let Pack::Gzip { path, stat, .. } = pack {
+        if !vfs.stat(path).await?.unchanged_in_place(stat) {
             return Err(io::Error::other(ned_platform::fs::REPLACED));
         }
         if let Some(time) = stat.mtime {
@@ -479,13 +521,15 @@ async fn confirmed(
     let error = |err: io::Error| CmdError::user(err.to_string());
     let mut parents = rustc_hash::FxHashMap::default();
     let mut outputs = Vec::new();
-    for (_, from, step) in &steps {
-        if !step.compresses {
-            continue;
-        }
-        // remove_known walks physical parents only. Bind both siblings to the
-        // same directory before asking, even under an expanded directory link.
-        let to = if matches!(step.rule, Rule::Gzip { keep: false }) {
+    let mut reserved = (steps.len() > 1 && steps.iter().any(|(_, _, s)| matches!(s.rule, Rule::Unpack(_))))
+        .then(Reserved::default);
+    let selected = ops::selected_names(steps.iter().map(|(_, path, _)| path.as_path()));
+    for (i, (_, from, step)) in steps.iter().enumerate() {
+        // Bind siblings to the same physical parent for remove_known and for
+        // extraction through a different spelling of an expanded directory.
+        let remove = matches!(step.rule, Rule::Gzip { keep: false });
+        let mut to = step.result.clone();
+        if remove || reserved.is_some() {
             let parent = ssh::parent(from).ok_or_else(|| error(io::ErrorKind::InvalidInput.into()))?;
             if !parents.contains_key(&parent) {
                 let real = ned_core::command::cancellable(&inv.cancel, vfs.canonicalize(&parent))
@@ -493,10 +537,34 @@ async fn confirmed(
                     .map_err(error)?;
                 parents.insert(parent.clone(), real);
             }
-            parents[&parent].join(step.result.file_name().unwrap_or_default())
-        } else {
-            step.result.clone()
-        };
+            let real = &parents[&parent];
+            if let Some(names) = &mut reserved {
+                names.reserve(real, from);
+                if !matches!(step.rule, Rule::Unpack(_)) {
+                    names.reserve(real, &step.result);
+                }
+            }
+            if remove {
+                to = real.join(step.result.file_name().unwrap_or_default());
+            }
+        }
+        if !step.compresses {
+            continue;
+        }
+        // A mixed selection can include both a file and the archive it would replace.
+        if let Some(name) = step.result.file_name()
+            && let Some(indices) = selected.get(&name.to_string_lossy().to_lowercase())
+        {
+            for &other in indices.iter().filter(|&&other| other != i) {
+                let check = same_entry(vfs, &steps[other].1, &step.result);
+                if ned_core::command::cancellable(&inv.cancel, check).await? {
+                    return Err(CmdError::user(format!(
+                        "Cannot compress {}: destination is another selected source",
+                        ned_platform::path::shown(from)
+                    )));
+                }
+            }
+        }
         outputs.push(to);
     }
     let found = ned_core::command::cancellable(&inv.cancel, vfs.lstat_many_checked(outputs.clone()))
@@ -538,11 +606,20 @@ async fn confirmed(
             source,
             rule: step.rule,
             destination,
+            reserved: None,
         });
         items.push(Item {
             from,
             to: Some(step.result),
         });
+    }
+    if let Some(names) = reserved {
+        let names = Arc::new(names);
+        for plan in &mut commands {
+            if matches!(plan.rule, Rule::Unpack(_)) {
+                plan.reserved = Some(Arc::clone(&names));
+            }
+        }
     }
     Ok((items, commands))
 }
@@ -666,8 +743,11 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.compress",
-                "In a directory listing (`dir.open`): compress or uncompress the marked files (or the file at point), by \
-                 their suffixes.",
+                "Compress or expand each marked entry or the entry at point according to its suffix. \
+                 Ordinary files become .gz files and the originals are removed. On hosts without \
+                 file status timestamps, this also requires cmp to verify the compressed copy. Directories become \
+                 .tar.gz archives and the originals remain. ZIP and 7z archives unpack into their own \
+                 subdirectories. To browse an archive, open it with \\<dir>\\[list.visit].",
                 compress,
             ),
             (
@@ -681,7 +761,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
                  (`src/main.rs` stays `src/main.rs`), and a directory goes in with everything under \
                  it.\n\nIt runs in the background as one directory operation: the mode line counts it, \
                  `Directory operations` keeps its log and `\\[dir.ops_cancel]` stops it. To gzip each file \
-                 on its own, or to unpack an archive, use `dir.compress` (`Z`).",
+                 on its own, or to unpack an archive, use `\\<dir>\\[dir.compress]`.",
                 compress_to,
             ),
         ],
@@ -693,10 +773,50 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unix_zip_stores_links_even_with_a_file_list() {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "run the exact command against a temporary file"
+    )]
+    fn gzip_compares_the_bytes_before_removing_a_file_without_a_status_time() {
+        if !ned_platform::test_tools::unix_only("Uses sh, gzip and cmp") {
+            return;
+        }
+        let command = gzip_command(&Stat::default(), false);
+        let run = |before: &str| {
+            let dir = ned_platform::test_tools::Scratch::new("gzip-compare").unwrap();
+            std::process::Command::new("sh")
+                .current_dir(&*dir)
+                .args([
+                    "-c",
+                    &format!("printf first > \"$1\"\n{before}\n{command}"),
+                    "sh",
+                    "a b",
+                    "a b.gz",
+                    "gzip-ok",
+                ])
+                .output()
+                .unwrap()
+                .status
+                .success()
+        };
+        assert!(run(""));
+        assert!(!run(r#"gzip() { command gzip "$@" || exit 1
+            if [ "$1" = -9c ]; then printf later > "$2"; fi
+        }"#));
+        // Even if cmp receives all expected bytes, a checksum error is fatal.
+        assert!(!run(r#"gzip() { command gzip "$@" && [ "$1" != -dc ]; }"#));
+    }
+
+    #[test]
+    fn zip_requires_every_literal_input_and_stores_unix_links() {
         for list in [true, false] {
-            let line = archive_line(Path::new("/ssh:host:/out.zip"), list).expect("zip");
-            assert!(line.contains(" -ry "), "{line}");
+            for output in ["out.zip", "/ssh:host:/out.zip"] {
+                let line = archive_line(Path::new(output), list).expect("zip");
+                assert!(line.contains(" -MM ") && line.contains(" -nw "), "{line}");
+                if ssh::is_remote(Path::new(output)) {
+                    assert!(line.contains(" -ry "), "{line}");
+                }
+            }
         }
     }
 

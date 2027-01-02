@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::any::{Any, TypeId};
 use std::fmt;
@@ -12,8 +12,8 @@ use lsp_types::{
     CompletionResponse, DiagnosticClientCapabilities, DiagnosticTag, DidChangeWatchedFilesClientCapabilities,
     DocumentSymbolClientCapabilities, DynamicRegistrationClientCapabilities, FailureHandlingKind,
     GeneralClientCapabilities, GotoCapability, HoverClientCapabilities, InitializeParams,
-    InlayHintClientCapabilities, InlayHintWorkspaceClientCapabilities, MarkupKind,
-    ParameterInformationSettings, PublishDiagnosticsClientCapabilities, RenameClientCapabilities,
+    InlayHintClientCapabilities, InlayHintWorkspaceClientCapabilities, InsertTextMode, InsertTextModeSupport,
+    MarkupKind, ParameterInformationSettings, PublishDiagnosticsClientCapabilities, RenameClientCapabilities,
     ResourceOperationKind, SemanticTokenModifier, SemanticTokenType, SemanticTokensClientCapabilities,
     SemanticTokensClientCapabilitiesRequests, SemanticTokensFullOptions,
     SemanticTokensWorkspaceClientCapabilities, ShowDocumentClientCapabilities,
@@ -203,8 +203,12 @@ fn text_document_capabilities(snippets: bool) -> TextDocumentClientCapabilities 
             did_save: Some(true),
         }),
         completion: Some(CompletionClientCapabilities {
+            insert_text_mode: Some(InsertTextMode::ADJUST_INDENTATION),
             completion_item: Some(CompletionItemCapability {
                 snippet_support: Some(snippets),
+                insert_text_mode_support: Some(InsertTextModeSupport {
+                    value_set: vec![InsertTextMode::AS_IS, InsertTextMode::ADJUST_INDENTATION],
+                }),
                 documentation_format: markup(),
                 deprecated_support: Some(true),
                 tag_support: Some(TagSupport {

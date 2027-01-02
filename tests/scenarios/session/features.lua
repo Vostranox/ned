@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Restoring terminal and compilation buffers must never rerun their saved commands automatically.
 -- ext: proc, api
@@ -122,7 +122,12 @@ if engine then
 end
 
 if engine and not t.windows then
-  t.lua(([[ ned.spawn(function() ned.buffer.get(%q):kill() end) ]]):format(term_name))
+  -- The command can print its answer before it gives the terminal back to sh.
+  t.lua(([[
+    local shell = ned.terminal.of(ned.buffer.get(%q))
+    shell:send_text("exit")
+    shell:send_keys("RET")
+  ]]):format(term_name))
   wait_for(function() return t.lua(("return ned.buffer.get(%q) == nil"):format(term_name)) end, "closing sh")
   local home = t.file("home/.bashrc", "PS1='plain> '\n"):match("^(.*)/%.bashrc$")
   t.lua(([[

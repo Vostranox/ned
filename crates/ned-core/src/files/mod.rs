@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Files visited by buffers, with no file I/O on the core.
 
@@ -28,6 +28,13 @@ use ned_platform::fs::Stat;
 use crate::registry::{RegisterError, Registrar};
 
 pub const DIFF_KIND: &str = "diff";
+
+/// Local files whose text is only available through the GnuPG viewer.
+pub fn local_gpg(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(std::ffi::OsStr::new("gpg")))
+        && !ned_platform::fs::ssh::is_remote(path)
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileBinding {

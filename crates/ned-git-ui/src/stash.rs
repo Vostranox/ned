@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Git expects the base as the first stash parent, the index second and any untracked files third.
 //! A stash of the work tree alone uses `pre-stash index` as its base to exclude staged changes.
@@ -1418,15 +1418,17 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.stash_pop",
-            "Apply a stash and drop it; one that applies only without its index is kept. The stash defaults \
-             to the stash at point.",
+            "Apply a stash and drop its checked entry only after a successful application with the index. \
+             Conflicts or a retry without the index leave the stash intact. The default is the stash at \
+             point. In a remote repository use `git.stash_apply` instead.",
             |c, i, _| Box::pin(apply_command(c, i, true)),
         ),
         (
             "git.stash_drop",
             "Drop a stash or the stashes selected in Git status or the stashes list (`git.stash_list`). \
-             In status, marked stashes (`git.mark`) take precedence. On the stashes heading, drop all \
-             stashes.\n\nThe stash defaults to the stash at point.",
+             In status, marked stashes (`git.mark`) take precedence over the selection. File and hunk \
+             marks are ignored.\n\nWith no marked or selected stashes, the default is the stash at point. \
+             On the Stashes heading this asks whether to drop all stashes.",
             |c, i, a| Box::pin(drop_or_clear(c, i, a)),
         ),
         (
@@ -1441,18 +1443,19 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.stash_branch",
-            "Create a branch from a stash's base and apply the stash there. The stash defaults to the stash at point.",
+            "Create a branch from a stash's base, apply the stash there and drop its checked entry on \
+             success. This requires a local repository. The default is the stash at point.",
             |c, i, a| Box::pin(branch_command(c, i, a)),
         ),
         (
             "git.stash_branch_here",
-            "Create a branch from the current one and apply a stash there. The stash defaults to the stash at point.",
+            "Create a branch at HEAD and apply a stash there, keeping the stash. The default is the stash at point.",
             |c, i, a| Box::pin(branch_here_command(c, i, a)),
         ),
         (
             "git.stash_format_patch",
-            "Write a stash as a patch file in the repository's top level, asking before it replaces one. The \
-             stash defaults to the stash at point.",
+            "Write a patch at the repository's top level, including binary changes and untracked files \
+             saved in the stash. Ask before replacing an existing file. The default is the stash at point.",
             |c, i, a| Box::pin(format_patch_command(c, i, a)),
         ),
         ("git.stash_clear", "Drop every stash after asking.", |c, i, _| {

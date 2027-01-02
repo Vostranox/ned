@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 
 -- ZIP navigation returns to the archive in Dired. Members open read-only and marked files extract.
@@ -70,6 +70,23 @@ t.eq(t.lua "return ned.buffer.current().read_only", true, "read-only")
 t.lua(("ned.view.current():set_buffer(ned.buffer.get(%q))"):format(zip))
 t.settle()
 t.eq(t.lua "return ned.buffer.current().name", zip)
+
+goto_name(zip, "main.rs")
+t.keys "m"
+goto_name(zip, "notes.txt")
+t.keys "s"
+t.settle()
+point = t.lua "return ned.view.current():selections()[1].head"
+t.eq(t.buffer(zip):sub(point + 1, point + 9), "notes.txt", "sorting keeps point on the same member")
+t.ok(t.buffer(zip):find("\n%* [^\n]* main%.rs\n"), "sorting preserves the mark")
+goto_name(zip, "main.rs")
+t.keys "u"
+t.settle()
+t.ok(not t.buffer(zip):find("\n%* "), "the selected mark was removed")
+goto_name(zip, "main.rs")
+t.keys "m m U"
+t.settle()
+t.ok(not t.buffer(zip):find("\n%* "), "all marks were removed before extraction")
 
 goto_name(zip, "docs")
 t.keys "m"

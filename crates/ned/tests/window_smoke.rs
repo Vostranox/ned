@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Window smoke tests under private headless sway. Register the virtual keyboard
 //! before the first window opens.
@@ -16,8 +16,8 @@ use ned_render::Image;
 use serde_json::{Value, json};
 use support::{Gui, Keyboard, OUTPUT, Private, Sway, frames, has, shots_dir, tools_present, wait_for_file};
 
-/// A cell of the pinned font at scale 1.
-const CELL: (u32, u32) = (8, 20);
+/// The pinned font's row height at scale 1.
+const ROW_HEIGHT: u32 = 20;
 
 /// Glyphs must differ from the background by more than this many luma levels.
 const INK: i32 = 48;
@@ -33,7 +33,7 @@ fn smoke_slice() {
     }
     let private = Private::new("slice").expect("a private directory");
     let readme = private
-        .file("README.md", "# The window smoke\n\nThe slice types here.\n")
+        .file("README.md", "The window smoke\n\nThe slice types here.\n")
         .expect("the fixture is written");
     let sway = Sway::start(&private).expect("a private sway");
     let mut keyboard = Keyboard::start(&sway, &private).expect("the virtual keyboard registers");
@@ -205,11 +205,14 @@ fn smoke_crash_loop() {
         echo_ink(&image, background(&image)),
         "the echo area shows the safe-mode banner"
     );
-    // Without init.lua, `C-c` is no prefix: it is undefined and `h` inserts itself.
-    keyboard.keys("C-c h C-x C-s").expect("the keys are typed");
+    // Safe mode falls back to Emacs keys, where C-c is a prefix.
+    keyboard.keys("C-c h").expect("try the user's binding");
+    gui.wait_echo(Duration::from_secs(10), "C-c h is undefined")
+        .expect("safe mode skipped the binding in init.lua");
+    keyboard.keys("x C-x C-s").expect("insert and save");
     assert!(
         wait_for_file(&readme, Duration::from_secs(10), |text| text
-            .starts_with("h# The crash loop")),
+            .starts_with("x# The crash loop")),
         "init.lua did not run: {:?}",
         fs::read_to_string(&readme)
     );
@@ -296,14 +299,30 @@ fn check_typed_text(before: &Path, after: &Path) {
         "the window fills the output"
     );
     let background = background(&after);
-    let first_row = 0..CELL.1;
-    let changed = (0..after.width())
+    let first_row = 0..ROW_HEIGHT;
+    let text_x = (0..after.width())
         .find(|&x| first_row.clone().any(|y| before.pixel(x, y) != after.pixel(x, y)))
         .expect("typing changed the first line");
-    let text_x = changed / CELL.0 * CELL.0;
+    // The original line shifts by the full width of the insertion. Measure that
+    // shift once so rounding a fractional glyph advance can't accumulate drift.
+    let rightmost_ink = |image: &Image| {
+        (text_x..image.width())
+            .rev()
+            .find(|&x| first_row.clone().any(|y| ink(image.pixel(x, y), background)))
+            .expect("the original first line is visible")
+    };
+    let width = rightmost_ink(&after)
+        .checked_sub(rightmost_ink(&before))
+        .expect("the original line moved to the right");
+    let cells = TYPED.chars().count() as u32;
+    let boundary = |i: usize| text_x + (i as u32 * width + cells / 2) / cells;
     for (i, c) in TYPED.chars().enumerate() {
-        let x = text_x + i as u32 * CELL.0;
-        let inked = (x..x + CELL.0).any(|x| first_row.clone().any(|y| ink(after.pixel(x, y), background)));
+        let x = boundary(i);
+        let end = boundary(i + 1);
+        // Sample the middle half to exclude adjacent glyphs and the caret.
+        let inset = (end - x) / 4;
+        let inked =
+            (x + inset..end - inset).any(|x| first_row.clone().any(|y| ink(after.pixel(x, y), background)));
         assert_eq!(
             inked,
             !c.is_whitespace(),
@@ -322,11 +341,11 @@ fn check_typed_text(before: &Path, after: &Path) {
 
 /// The window's background: the end of its first row, where no text reaches.
 fn background(image: &Image) -> [u8; 4] {
-    image.pixel(image.width() - 4, CELL.1 / 2)
+    image.pixel(image.width() - 4, ROW_HEIGHT / 2)
 }
 
 fn echo_ink(image: &Image, background: [u8; 4]) -> bool {
-    let echo = image.height() - CELL.1..image.height();
+    let echo = image.height() - ROW_HEIGHT..image.height();
     (0..image.width()).any(|x| echo.clone().any(|y| ink(image.pixel(x, y), background)))
 }
 

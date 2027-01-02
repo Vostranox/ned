@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- ext: proc
 -- Checkers run on visible buffers after an edit delay and discard superseded results.
@@ -43,6 +43,7 @@ local root = a:match("^(.*)/src/a%.rs$")
 local runs = root .. "/runs.txt"
 local release = runs .. ".release"
 local hold = runs .. ".hold"
+local pending = runs .. ".pending"
 local slow = runs .. ".slow"
 local function read(path)
   local f = io.open(path)
@@ -81,6 +82,10 @@ if [ -f %q ]; then
   while [ ! -f %q ]; do sleep 0.02; done
   printf '1mmanifest\033[0m error\n'; exit 2
 fi
+if [ -f %q ]; then
+  (while [ -f %q ]; do sleep 0.02; done; echo "<stdin>:1:1: error: late") &
+  exit 0
+fi
 case "$text" in
   *slow*)
     echo "<stdin>:1:1: error: slow"
@@ -88,7 +93,7 @@ case "$text" in
     exec sleep 60 ;;
   *fast*) printf "\033[31m<stdin>:1:1: error: quick ${#text}\033[0m\n"; exit 1 ;;
   *) printf "\033[33m<stdin>:1:1: warning: quick ${#text}\033[0m\n" ;;
-esac]]):format(runs, hold, release, slow)
+esac]]):format(runs, hold, release, pending, pending, slow)
 t.lua(([[ ned.lsp.diagnostics.checker { name = "lines", languages = { "rust" }, command = { "sh", "-c", %q },
                                         problem_exits = { 1 } }
           ned.option.set("lsp.diagnostics", true)
@@ -177,6 +182,37 @@ t.advance(800)
 wait_for(function() return not checking() end, "the checkers to finish")
 t.eq(b_checks(), before_insert + 1, "the same edit must not trigger another check on idle")
 
+-- The wrapper exits successfully before its child reports a diagnostic.
+assert(io.open(pending, "w")):close()
+t.keys "M-x lsp.diagnostics_check RET"
+local function incomplete()
+  return (t.buffer("Messages") or ""):find("incomplete output", 1, true)
+end
+wait_for(function() return incomplete() or messages() == "" end, "the wrapper's exit")
+assert(os.remove(pending))
+t.eq(messages(), "quick 17", "incomplete output must not clear the verified set")
+t.ok(incomplete(), "the checker reports incomplete output")
+t.ok(t.screen():find("[stale] quick 17", 1, true), "the last diagnostic is marked stale")
+
+-- Open before registering so no stdin checker watches this buffer yet.
+t.open(t.file("src/first.lua", "return 0\n"))
+t.settle()
+t.lua(([[ ned.lsp.diagnostics.checker { name = "first", languages = { "lua" }, command = { "sh", "-c", %q } }
+  ned.command.define("test.check_then_insert", {
+    doc = "Edit immediately after requesting the first check.",
+    run = function()
+      ned.command.run("lsp.diagnostics_check")
+      ned.buffer.current():insert(0, "--")
+    end,
+  })
+]]):format(script))
+t.keys "M-x test.check_then_insert RET"
+wait_for(function() return messages() == "quick 8" end, "the first snapshot", function() t.advance(0) end)
+t.advance(800)
+wait_for(function() return messages() == "quick 10" end, "the edit made during checker discovery")
+t.eq(select(2, checked():gsub("first%.lua\n", "")), 2, "one follow-up check for the edit")
+
+t.open(b)
 put(1, 16)
 t.keys "t"
 t.type " slow"

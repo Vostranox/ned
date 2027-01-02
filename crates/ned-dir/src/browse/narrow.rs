@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The narrowing prompt filters file names as you type and highlights each matching component.
 //! Accepting an empty pattern clears the filter. Cancelling restores the previous pattern.
@@ -234,7 +234,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         StaticPlace::Modes(&["dir"]),
         &[(
             "dir.narrow",
-            "In a directory listing (`dir.open`): narrow the listing to the files matching the input, as it is typed.",
+            "Filter the directory listing as you type. Submit empty input to clear the filter. \
+             Hidden entries keep their marks, but file operations skip them.",
             narrow,
         )],
     )

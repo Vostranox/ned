@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The `inline` layout shows only the current candidate's documentation.
 //! Filtering and export use the full annotation from [`text`].
@@ -108,7 +108,11 @@ pub fn text(fields: &[Field]) -> String {
         if shown.peek().is_none() {
             break;
         }
-        out.extend(std::iter::repeat_n(' ', field.column_cells() - cells(&text)));
+        if let FieldKind::Value { width } = field.kind
+            && width > 0
+        {
+            out.extend(std::iter::repeat_n(' ', width.saturating_sub(cells(&text))));
+        }
         out.push_str(separator_after(field));
     }
     out.truncate(out.trim_end().len());
@@ -124,4 +128,21 @@ pub fn cells(text: &str) -> usize {
 /// Use the same grapheme boundaries for measuring and displaying a shortened column.
 pub fn cut(text: &str, most: usize) -> String {
     crate::redisplay::cut(text, most)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_fixed_width_values_pad_the_following_column() {
+        let fields = [
+            Field::key("C-f"),
+            Field::value("界", 3),
+            Field::value("", 2),
+            Field::value("long", 1),
+            Field::doc("Forward"),
+        ];
+        assert_eq!(text(&fields), "(C-f) 界       long  Forward");
+    }
 }

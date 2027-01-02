@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-//! `t.git.wait` waits for Git to go idle and all visible Git buffers to refresh.
+//! `t.git.wait` waits for Git to go idle, checkpoint decisions to finish and visible Git buffers to refresh.
 use std::rc::Rc;
 
 use mlua::chunk::ChunkMode;

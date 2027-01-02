@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Identify terminal agents and evaluate their screens. Only one pass runs per terminal.
 //! A running command can silently exec another program, so keep probing until it finishes.
@@ -78,7 +78,7 @@ struct Tracker {
     pid: Option<u32>,
     /// Its process start token distinguishes a reused foreground PID.
     start_token: Option<u64>,
-    /// The content sequence after which OSC reports count, to exclude reports from a previous PTY occupant.
+    /// Ignore activity from an earlier PTY occupant or conversation.
     reports_since: u64,
     /// Last feed confirmed to belong to this process by a foreground probe.
     confirmed: u64,
@@ -673,6 +673,16 @@ pub(crate) fn watch(cx: &mut Cx<'_>, b: BufferId, session: Option<SessionId>) {
     recheck(cx, b);
 }
 
+pub(crate) fn session_changed(cx: &mut Cx<'_>, b: BufferId) {
+    let now = cx.services().clock.now();
+    let seq = manager::terminal(cx.editor(), b).map_or(0, |term| term.content_seq());
+    if let Some(t) = tracker(cx.editor(), b) {
+        t.reports_since = seq;
+        t.hysteresis = Hysteresis::identified(now);
+        recheck(cx, b);
+    }
+}
+
 /// Force a fresh report even for an unchanged blocker. Returns whether the terminal is watched.
 pub(crate) fn recheck(cx: &mut Cx<'_>, b: BufferId) -> bool {
     let watched = cx
@@ -824,6 +834,7 @@ async fn passes(core: AsyncCx, b: BufferId) {
         };
         let generation = input.generation;
         let revision = input.revision;
+        let since = input.reports_since;
         let scanned = core
             .services()
             .cpu
@@ -832,6 +843,7 @@ async fn passes(core: AsyncCx, b: BufferId) {
         let again = core
             .update(|cx| {
                 if detector(cx.editor()).revision != revision
+                    || reports_since(cx.editor(), b) != since
                     || hub::for_buffer(cx.editor(), b).map(|s| (s.id, s.turn, s.request)) != Some(generation)
                 {
                     return finish(cx, b);
@@ -1239,6 +1251,16 @@ fn apply(cx: &mut Cx<'_>, b: BufferId, id: SessionId, out: ScanOutput, forced: b
     let Some(detection) = out.detection else {
         return true;
     };
+    // Rechecking the previous conversation's spinner cannot start a new turn.
+    // A visible question still blocks input until it leaves the screen.
+    if out.scanned <= t.reports_since
+        && matches!(
+            detection.state,
+            AgentState::Working | AgentState::Error | AgentState::Done
+        )
+    {
+        return false;
+    }
     let decision = t.hysteresis.decide(&detection, now);
     let published = t.hysteresis.published();
     let in_sight = detection.visible_blocker && !detection.skip;
@@ -1388,6 +1410,81 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restarting_an_overridden_program_resumes_the_original_conversation() {
+        use ned_core::option::OptScope;
+        use std::collections::BTreeMap;
+        use std::ffi::OsString;
+
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        let option = h.update(|cx| cx.editor().reg.options.id(hub::EXECUTABLES.name).unwrap());
+        h.run("configure", move |core| async move {
+            let programs = BTreeMap::from([("codex".into(), Value::from("custom-codex"))]);
+            core.set_option(option, OptScope::Global, Value::Map(Rc::new(programs)))
+                .await
+                .expect("override");
+        });
+        let cwd = h.fixture().dir().to_owned();
+        h.update(|cx| {
+            let id = hub::start(
+                cx,
+                hub::AgentSpec {
+                    kind: "codex".into(),
+                    argv: ["codex", "resume", "abc"].map(OsString::from).into(),
+                    cwd,
+                    project: None,
+                    placement: manager::Placement::Hidden,
+                },
+            )
+            .expect("terminal");
+            let b = hub::surface_of(cx.editor(), id).unwrap().buffer().unwrap();
+            assert_eq!(
+                manager::launch_spec(cx.editor(), b).unwrap().argv[0],
+                "custom-codex"
+            );
+            hub::link_native(cx, id, "other");
+            on_restart(cx, &[Value::Handle(Handle::Buffer(b))]).expect("restart");
+            let restarted = hub::for_buffer(cx.editor(), b).expect("new agent");
+            assert_ne!(restarted.id, id);
+            assert_eq!(restarted.native_id.as_deref(), Some("abc"));
+            assert_eq!(restarted.resume.as_ref().unwrap().argv[0], "codex");
+        });
+    }
+
+    #[test]
+    fn a_cached_spinner_cannot_start_a_turn_in_the_new_conversation() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        h.update(|cx| {
+            let b = cx.editor().buffers.by_name("scratch").expect("scratch");
+            let id = hub::attach(cx, b, "claude".into());
+            detector(cx.editor()).trackers.insert(
+                b,
+                Tracker {
+                    session: Some(id),
+                    reports_since: 3,
+                    ..Tracker::default()
+                },
+            );
+            let screen = |scanned, state| ScanOutput {
+                scanned,
+                digest: None,
+                can_submit: false,
+                detection: Some(Detection {
+                    state,
+                    visible_idle: state == AgentState::Idle,
+                    visible_working: state == AgentState::Working,
+                    ..Detection::default()
+                }),
+            };
+            apply(cx, b, id, screen(3, AgentState::Working), true);
+            apply(cx, b, id, screen(4, AgentState::Idle), false);
+            assert_eq!(hub::state_of(cx.editor(), id), Some(AgentState::Idle));
+            apply(cx, b, id, screen(5, AgentState::Working), false);
+            apply(cx, b, id, screen(6, AgentState::Idle), false);
+            assert_eq!(hub::state_of(cx.editor(), id), Some(AgentState::Done));
+        });
+    }
 
     #[test]
     fn settling_with_live_open_skips_polls_but_keeps_ordinary_deadlines() {

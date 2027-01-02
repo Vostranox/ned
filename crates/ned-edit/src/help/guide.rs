@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Built-in guides resolve `\[command]` in the invoking window's key scheme.
 
@@ -501,7 +501,7 @@ fn packages(cx: &mut Cx<'_>, _inv: &Invocation, _args: &Args) -> CmdResult {
 const SYNC: &[crate::SyncCommand] = &[
     (
         "help.describe_position",
-        "Describe the character at point: its code, place, face and decorations.",
+        "Show the character at point, its character code, position, face and decorations.",
         describe_position,
     ),
     (
@@ -516,7 +516,7 @@ const SYNC: &[crate::SyncCommand] = &[
     ),
     (
         "help.packages",
-        "List the load units (packages, features) and what they registered.",
+        "List loaded packages and features and what they registered.",
         packages,
     ),
 ];
@@ -524,12 +524,12 @@ const SYNC: &[crate::SyncCommand] = &[
 const ASYNC: &[crate::AsyncCommand] = &[
     (
         "help.describe_event",
-        "Describe an input event read and what it runs here.",
+        "Read an input event and show what it runs here.",
         describe_event,
     ),
     (
         "help.describe_package",
-        "Describe a load unit (a package) and what it registered.",
+        "Show what a package registered when it loaded.",
         describe_package,
     ),
 ];
@@ -566,9 +566,30 @@ mod tests {
     }
 
     #[test]
+    fn the_guide_index_links_to_each_listed_page_once() {
+        let index = shown_text(page_named("index").expect("guide index"));
+        let mut links: Vec<_> = guide_links(&index)
+            .iter()
+            .map(|link| index[link.range.clone()].trim_matches('`'))
+            .collect();
+        let mut listed: Vec<_> = PAGES
+            .iter()
+            .filter(|page| page.listed())
+            .map(|page| page.name)
+            .collect();
+        links.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(links, listed);
+    }
+
+    #[test]
     fn links_name_pages_that_exist() {
         for page in PAGES {
             let text = shown_text(page);
+            assert_eq!(
+                text.lines().next().and_then(|line| line.strip_prefix("# ")),
+                Some(page.title)
+            );
             for (at, _) in text.match_indices("` page").chain(text.match_indices("` guide")) {
                 let name = text[..at].rsplit('`').next().unwrap_or_default();
                 assert!(page_named(name).is_some(), "{} links to page {name}", page.name);

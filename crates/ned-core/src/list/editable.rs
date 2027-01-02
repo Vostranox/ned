@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Editable lists protect the gaps between fields. Only an open session takes edits.
 //! Commit and abort queue outstanding changes and close the list before the first wait.
 //! Dropping the wait leaves the operation running.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, VecDeque};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
@@ -19,16 +20,17 @@ use ned_base::{
     SubId, UnitId,
 };
 use ned_display::Key;
+use ned_platform::fs::Stat;
 use ned_text::{
     AnchorTree, ChangeSet, Chunks, Decoration, Gravity, MergeKey, Selection, SpanKeys, SpanPatch, SpanProps,
     SpanTree, Sticky, Text,
 };
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use tokio::sync::{mpsc, oneshot};
 
 use super::{REJECTED_FACE, behavior_of, grammar, provider};
-use crate::buffer::lifecycle::PLAIN;
+use crate::buffer::lifecycle::{KeepUnsaved, PLAIN};
 use crate::buffer::provider::Refresh;
 use crate::buffer::{Buffer, BufferFlags};
 use crate::command::StaticPlace;
@@ -120,20 +122,28 @@ impl CommitReport {
         files: Vec<(EditedFile, Vec<usize>)>,
         cancel: &CancelToken,
         command: &str,
-    ) {
+    ) -> Vec<(BufferId, Stat)> {
+        let mut written = Vec::new();
         for (file, fields) in files {
-            if let Err(err) = file.save(core, cancel).await {
-                report(core, command, &err);
-                let why: Arc<str> = Arc::from(err.to_string());
-                self.unsaved
-                    .extend(fields.into_iter().map(|field| (field, Arc::clone(&why))));
+            let id = file.buffer;
+            match file.save_with_stat(core, cancel).await {
+                Ok((_, Some(stat))) => written.push((id, stat)),
+                Ok((_, None)) => {}
+                Err(err) => {
+                    report(core, command, &err);
+                    let why: Arc<str> = Arc::from(err.to_string());
+                    self.unsaved
+                        .extend(fields.into_iter().map(|field| (field, Arc::clone(&why))));
+                }
             }
         }
+        written
     }
 }
 
 pub trait EditTarget {
     /// Fields may arrive unsorted. Invalid ranges and overlaps are skipped.
+    /// Leave a gap between fields. A shared insertion point makes setup fail.
     fn fields(&self, cx: &ReadCx<'_>, buf: BufferId) -> Vec<FieldSpec>;
 
     /// Called once the session's guards are in place, before the first edit.
@@ -147,6 +157,16 @@ pub trait EditTarget {
 
     fn commit(&self, cx: AsyncCx, edits: Vec<FieldEdit>) -> LocalBoxFuture<'static, CommitReport>;
 
+    /// After a successful commit closes the session, finish any work that depends on it.
+    fn committed(&self, _cx: AsyncCx, _cancel: CancelToken) -> LocalBoxFuture<'static, CmdResult> {
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Check whether the target can still undo its edits before restoring the list.
+    fn check_abort(&self, _ed: &Editor) -> CmdResult {
+        Ok(())
+    }
+
     /// Propagates one edit of a `Live` target; called from the session's queue with no borrow held.
     fn live(&self, cx: AsyncCx, e: FieldEdit) -> LocalBoxFuture<'static, Result<(), CmdError>> {
         let _ = (cx, e);
@@ -154,8 +174,8 @@ pub trait EditTarget {
     }
 
     /// Called only after a successful reversal and the end of the session.
-    fn aborted(&self, _cx: AsyncCx) -> LocalBoxFuture<'static, ()> {
-        Box::pin(async {})
+    fn aborted(&self, _cx: &mut Cx<'_>) -> CmdResult {
+        Ok(())
     }
 
     /// Runs before any deferred refresh, when text outside fields can change again.
@@ -221,7 +241,7 @@ const ANCHOR_SLICE: usize = 4096;
 /// The 16 ms budget includes mapping edits into anchors, spans, decorations and items.
 const RESTORE_SLICE: usize = 2048;
 
-type Accepted = BTreeMap<usize, FieldEdit>;
+type Accepted = RefCell<BTreeMap<usize, FieldEdit>>;
 
 enum Reversal {
     Reverted,
@@ -239,7 +259,12 @@ enum LiveMsg {
     Barrier(oneshot::Sender<BTreeMap<usize, Arc<str>>>),
 }
 
-type LiveQueue = mpsc::UnboundedSender<LiveMsg>;
+#[derive(Clone)]
+struct LiveQueue {
+    sender: mpsc::UnboundedSender<LiveMsg>,
+    /// Only values actually accepted by the target, distinct from the last queued values.
+    accepted: Rc<Accepted>,
+}
 
 struct EditSession {
     target: Rc<dyn EditTarget>,
@@ -259,6 +284,8 @@ struct EditSession {
     phase: Phase,
     listening: Option<SubId>,
     live: Option<LiveQueue>,
+    /// Live fields refused at the last commit, until a newer value is queued.
+    retry_live: FxHashSet<usize>,
     deferred: Option<Refresh>,
 }
 
@@ -291,10 +318,18 @@ pub fn edited_text(buffer: &Buffer) -> Option<Text> {
     (buffer.text() != original).then(|| buffer.text().clone())
 }
 
-/// Live edits already reached their targets. Review lists keep their own recovery drafts.
+/// Refused or pending live edits can still have their only copy in the list.
 pub fn unwritten_text(buffer: &Buffer) -> Option<Text> {
-    session_of(buffer).filter(|s| s.target.policy() == EditPolicy::OnCommit)?;
-    edited_text(buffer)
+    let s = session_of(buffer)?;
+    match s.target.policy() {
+        EditPolicy::OnCommit => edited_text(buffer),
+        EditPolicy::Live | EditPolicy::LiveRetry => {
+            s.undelivered(buffer).next().map(|_| buffer.text().clone())
+        }
+        // Proposal reviews make a recovery copy. Checkpoint reviews keep only the list.
+        EditPolicy::Retry if buffer.ext.get::<KeepUnsaved>().is_some() => None,
+        EditPolicy::Retry => s.changes(buffer).next().map(|_| buffer.text().clone()),
+    }
 }
 
 /// Keep the exact text covered by an exit answer, including edits in an open transaction.
@@ -313,7 +348,12 @@ pub async fn confirm_discard(core: &AsyncCx, asker: &Asker, buf: BufferId) -> Re
         let b = ed.buffers.get(buf)?;
         let text = unwritten_text(b)?;
         let s = session_of(b)?;
-        Some((text, s.changes(b).count()))
+        let count = if s.live.is_some() {
+            s.undelivered(b).count()
+        } else {
+            s.changes(b).count()
+        };
+        Some((text, count))
     })?;
     let Some((text, count)) = pending else {
         return Ok(true);
@@ -517,6 +557,23 @@ impl EditSession {
         })
     }
 
+    /// Typing a field back to its original value still matters if the target saw the earlier edit.
+    fn edited_or_queued(&self, buffer: &Buffer) -> impl Iterator<Item = usize> + '_ {
+        let edited = self.possibly_changed(buffer.text());
+        (0..self.fields.len()).filter(move |at| edited.contains(at) || self.fields[*at].last.is_some())
+    }
+
+    fn undelivered<'a>(&'a self, buffer: &'a Buffer) -> impl Iterator<Item = Changed> + 'a {
+        let accepted = self.live.as_ref().map(|queue| queue.accepted.borrow());
+        self.edited_or_queued(buffer).filter_map(move |at| {
+            let last = accepted
+                .as_ref()?
+                .get(&self.fields[at].index)
+                .map(|edit| &edit.new);
+            self.change(buffer, at, last)
+        })
+    }
+
     /// Compare against `last` when present, otherwise the original. Flush the buffer first.
     fn change(&self, buffer: &Buffer, at: usize, last: Option<&Arc<str>>) -> Option<Changed> {
         let field = self.fields.get(at)?;
@@ -553,7 +610,6 @@ fn changed(ed: &mut Editor, buf: BufferId) -> Vec<Changed> {
     session.changes(buffer).collect()
 }
 
-/// Typing a field back to its original value still matters if the target saw the earlier edit.
 fn pending(ed: &mut Editor, buf: BufferId, which: Option<Range<usize>>) -> Vec<Changed> {
     ed.flush(buf);
     let Some(buffer) = ed.buffers.get(buf) else {
@@ -565,13 +621,7 @@ fn pending(ed: &mut Editor, buf: BufferId, which: Option<Range<usize>>) -> Vec<C
     let since_last = |at: usize| session.change(buffer, at, session.fields.get(at)?.last.as_ref());
     match which {
         Some(which) => which.filter_map(since_last).collect(),
-        None => {
-            let edited = session.possibly_changed(buffer.text());
-            (0..session.fields.len())
-                .filter(|at| edited.contains(at) || session.fields[*at].last.is_some())
-                .filter_map(since_last)
-                .collect()
-        }
+        None => session.edited_or_queued(buffer).filter_map(since_last).collect(),
     }
 }
 
@@ -592,8 +642,10 @@ fn queue_changes(ed: &mut Editor, buf: BufferId, which: Option<Range<usize>>) ->
             continue;
         }
         let new = Arc::clone(&c.edit.new);
-        if queue.send(LiveMsg::Edit(c.edit)).is_ok() {
+        let field = c.edit.field;
+        if queue.sender.send(LiveMsg::Edit(c.edit)).is_ok() {
             session.fields[c.at].last = Some(new);
+            session.retry_live.remove(&field);
         }
     }
     refused
@@ -657,6 +709,7 @@ fn set_up(cx: &mut Cx<'_>, buf: BufferId, target: Rc<dyn EditTarget>) -> Result<
         phase: Phase::Arming,
         listening: None,
         live: None,
+        retry_live: FxHashSet::default(),
         deferred: None,
     });
     Ok(specs)
@@ -682,7 +735,8 @@ fn nothing_to_edit() -> CmdError {
 /// Preserve the target's original field indices when sorting by position.
 fn usable(text: &Text, specs: Vec<FieldSpec>) -> Vec<(usize, FieldSpec)> {
     let mut fields: Vec<(usize, FieldSpec)> = specs.into_iter().enumerate().collect();
-    fields.sort_by_key(|(_, f)| f.range.start);
+    // Keep empty fields at the same start visible to the shared-edge check in begin.
+    fields.sort_by_key(|(_, f)| (f.range.start, !f.range.is_empty()));
     let mut boundaries = Boundaries::new(text);
     let mut end = 0;
     fields.retain(|(_, f)| {
@@ -753,6 +807,11 @@ fn begin(
         return Err(nothing_to_edit());
     }
     let ranges: Vec<Range<Pos>> = usable.iter().map(|(_, f)| f.range.clone()).collect();
+    // Both ends take insertions. At a shared edge both fields would claim
+    // the same text, even when replacing just one field up to that edge.
+    if ranges.windows(2).any(|pair| pair[0].end == pair[1].start) {
+        return Err(CmdError::user("Editable fields must be separated by text"));
+    }
     let guards = guards(buffer.spans(), &ranges, text.len());
     let fields: Vec<Field> = usable
         .into_iter()
@@ -776,12 +835,10 @@ fn begin(
     session.overwrites = overwrites;
     let target = Rc::clone(&session.target);
     let live = matches!(target.policy(), EditPolicy::Live | EditPolicy::LiveRetry).then(|| {
-        let (queue, inbox) = mpsc::unbounded_channel();
         // Share one undo group per source, even for sessions started outside a command.
         // Saving a source or committing another edit there starts a new undo group.
         let id = started_by.unwrap_or_else(|| cx.editor().cmdloop.new_invocation());
-        spawn_deliveries(cx, Rc::clone(&target), inbox, MergeKey::Invocation(id, 0));
-        queue
+        spawn_deliveries(cx, Rc::clone(&target), MergeKey::Invocation(id, 0))
     });
     let ed = cx.editor();
     let listening = live.is_some().then(|| listen(ed, buf));
@@ -1250,10 +1307,29 @@ struct Work {
 
 /// Queue all changes before closing the list, even if change events have yet to arrive.
 fn occupy(ed: &mut Editor, buf: BufferId, what: Phase) -> Result<Work, CmdError> {
-    if let Some(why) = session(ed, buf).ok_or_else(not_editing)?.phase.refusal() {
+    let active = session(ed, buf).ok_or_else(not_editing)?;
+    if let Some(why) = active.phase.refusal() {
         return Err(CmdError::user(why));
     }
+    if what == Phase::Aborting {
+        active.target.check_abort(ed)?;
+    }
     commit::commit(ed, buf).map_err(|e| CmdError::user(e.to_string()))?;
+    // A second commit can retry a refusal even without typing. Compare only
+    // those fields against the accepted values. Newer edits may still be in flight.
+    if what == Phase::Committing
+        && let Some(s) = session_mut(ed, buf)
+        && !s.retry_live.is_empty()
+        && let Some(queue) = &s.live
+    {
+        let accepted = queue.accepted.borrow();
+        for field in &mut s.fields {
+            if s.retry_live.contains(&field.index) {
+                field.last = accepted.get(&field.index).map(|edit| Arc::clone(&edit.new));
+            }
+        }
+        s.retry_live.clear();
+    }
     let refused = queue_changes(ed, buf, None);
     let session = session_mut(ed, buf).ok_or_else(not_editing)?;
     session.phase = what;
@@ -1271,6 +1347,7 @@ fn delivery_stopped() -> CmdError {
 async fn drained(queue: &LiveQueue) -> Result<BTreeMap<usize, Arc<str>>, CmdError> {
     let (done, wait) = oneshot::channel();
     queue
+        .sender
         .send(LiveMsg::Barrier(done))
         .map_err(|_| delivery_stopped())?;
     wait.await.map_err(|_| delivery_stopped())
@@ -1280,6 +1357,7 @@ async fn drained(queue: &LiveQueue) -> Result<BTreeMap<usize, Arc<str>>, CmdErro
 async fn reverse(queue: &LiveQueue) -> Result<Reversal, CmdError> {
     let (reply, verdict) = oneshot::channel();
     queue
+        .sender
         .send(LiveMsg::Revert(reply))
         .map_err(|_| delivery_stopped())?;
     verdict.await.map_err(|_| delivery_stopped())
@@ -1289,11 +1367,17 @@ async fn reverse(queue: &LiveQueue) -> Result<Reversal, CmdError> {
 /// Retry policies leave refused fields open for correction.
 pub async fn commit(core: &AsyncCx, buf: BufferId) -> Result<CommitReport, CmdError> {
     let work = core.update(|cx| occupy(cx.editor(), buf, Phase::Committing))??;
-    core.run_to_end("list.commit", commit_closed(core.clone(), buf, work))
+    let cancel = core.work_cancel().unwrap_or_else(CancelToken::detached);
+    core.run_to_end("list.commit", commit_closed(core.clone(), buf, work, cancel))
         .await
 }
 
-async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<CommitReport, CmdError> {
+async fn commit_closed(
+    core: AsyncCx,
+    buf: BufferId,
+    work: Work,
+    cancel: CancelToken,
+) -> Result<CommitReport, CmdError> {
     let core = &core;
     let mut rejected = match &work.queue {
         None => BTreeMap::new(),
@@ -1309,7 +1393,7 @@ async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<Commi
     );
     let policy = work.target.policy();
     let mut accepted = Vec::new();
-    let edits = core
+    let edits: Vec<_> = core
         .update(|cx| changed(cx.editor(), buf))?
         .into_iter()
         .filter(|c| !rejected.contains_key(&c.edit.field))
@@ -1320,7 +1404,19 @@ async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<Commi
             c.edit
         })
         .collect();
-    let apply = async { work.target.commit(core.clone(), edits).await };
+    // Do not save a partial live batch. Abort still needs to be able to undo accepted fields,
+    // and the refused text may exist only in the list.
+    let refused_live = !rejected.is_empty();
+    let apply = async {
+        if refused_live {
+            CommitReport {
+                applied: edits.len(),
+                ..CommitReport::default()
+            }
+        } else {
+            work.target.commit(core.clone(), edits).await
+        }
+    };
     let mut report = match AssertUnwindSafe(apply).catch_unwind().await {
         Ok(report) => report,
         Err(panic) => {
@@ -1333,7 +1429,7 @@ async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<Commi
     // The refused fields are marked while the session's anchors still find them.
     report.rejected.extend(rejected);
     core.update(|cx| mark_rejected(cx.editor(), buf, &report))?;
-    let retry = matches!(policy, EditPolicy::Retry | EditPolicy::LiveRetry);
+    let retry = refused_live || matches!(policy, EditPolicy::Retry | EditPolicy::LiveRetry);
     let deferred = if retry && !report.rejected.is_empty() {
         // Live delivery already tracks accepted values. Only a partial commit moves
         // the originals that a retry or abort uses.
@@ -1346,6 +1442,9 @@ async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<Commi
                     if !refused.contains(&field.index) {
                         field.last = Some(text);
                     }
+                }
+                if refused_live {
+                    s.retry_live = refused;
                 }
             }
         })?;
@@ -1367,6 +1466,9 @@ async fn commit_closed(core: AsyncCx, buf: BufferId, work: Work) -> Result<Commi
         super::look::reread_context(cx, buf);
     })?;
     refresh_later(core, buf, deferred);
+    if report.rejected.is_empty() {
+        work.target.committed(core.clone(), cancel).await?;
+    }
     Ok(report)
 }
 
@@ -1425,10 +1527,14 @@ async fn abort_closed(core: AsyncCx, buf: BufferId, work: Work) -> CmdResult {
         }
     })?;
     let deferred = finish(core, buf).await?;
-    work.target.aborted(core.clone()).await;
+    let result = core.update(|cx| work.target.aborted(cx))?;
     refresh_later(core, buf, deferred);
-    core.update(|cx| cx.editor().message("Edits abandoned"))?;
-    Ok(())
+    match &result {
+        Ok(()) => core.update(|cx| cx.editor().message("Edits abandoned"))?,
+        // The command that requested the abort may no longer be waiting.
+        Err(err) => report(core, "list.edit_abort", err),
+    }
+    result
 }
 
 /// Check the final size before restoring any field. If a slice would overflow, restore
@@ -1493,9 +1599,18 @@ fn restore(cx: &mut Cx<'_>, buf: BufferId, edits: &[Changed]) -> CmdResult {
     let buffer = ed.buffers.get(buf).ok_or_else(not_editing)?;
     let session = session_of(buffer).ok_or_else(not_editing)?;
     let mut change = ChangeSet::builder(buffer.text().len());
+    let mut previous_end = 0;
     for c in edits {
         let ends = session.anchors.get(c.at).ok_or_else(not_editing)?;
-        change.replace_shared(range_of(buffer.anchors(), *ends), &c.edit.old);
+        let range = range_of(buffer.anchors(), *ends);
+        // A writable provider can replace the protected gaps after setup.
+        if range.start < previous_end || range.end > buffer.text().len() {
+            return Err(CmdError::user(
+                "Cannot restore overlapping or invalid list fields",
+            ));
+        }
+        previous_end = range.end;
+        change.replace_shared(range, &c.edit.old);
     }
     cx.edit_session(buf, Caps::WRITABLE)
         .and_then(|mut tx| tx.apply_changes(&change.build()))
@@ -1602,26 +1717,33 @@ fn send_live(ed: &mut Editor, change: &BufferChange, alone: bool) {
     queue_changes(ed, buf, Some(which));
 }
 
-fn spawn_deliveries(
-    cx: &mut Cx<'_>,
-    target: Rc<dyn EditTarget>,
-    inbox: mpsc::UnboundedReceiver<LiveMsg>,
-    key: MergeKey,
-) {
+fn spawn_deliveries(cx: &mut Cx<'_>, target: Rc<dyn EditTarget>, key: MergeKey) -> LiveQueue {
+    let (sender, inbox) = mpsc::unbounded_channel();
+    let queue = LiveQueue {
+        sender,
+        accepted: Rc::default(),
+    };
+    let accepted = Rc::clone(&queue.accepted);
     cx.spawn(TaskScope::Detached, "list.live", move |core| {
         Box::pin(async move {
-            let deliveries = Box::pin(deliver(core.clone(), target, inbox));
+            let deliveries = Box::pin(deliver(core.clone(), target, inbox, accepted));
             task::merging(&core, key, deliveries).await;
         })
     });
+    queue
 }
 
 /// Merge queued edits per field, keeping the first `old` and last `new`.
-async fn deliver(core: AsyncCx, target: Rc<dyn EditTarget>, mut inbox: mpsc::UnboundedReceiver<LiveMsg>) {
-    // Keep the source's accepted changes separate from the text queued by the list.
-    let mut accepted = Accepted::new();
+async fn deliver(
+    core: AsyncCx,
+    target: Rc<dyn EditTarget>,
+    mut inbox: mpsc::UnboundedReceiver<LiveMsg>,
+    accepted: Rc<Accepted>,
+) {
     let mut refused = BTreeMap::<usize, Arc<str>>::new();
     let mut held: Option<LiveMsg> = None;
+    let mut batch = Vec::new();
+    let mut positions = FxHashMap::default();
     loop {
         let msg = match held.take() {
             Some(msg) => msg,
@@ -1632,21 +1754,26 @@ async fn deliver(core: AsyncCx, target: Rc<dyn EditTarget>, mut inbox: mpsc::Unb
         };
         match msg {
             LiveMsg::Edit(first) => {
-                let mut batch = VecDeque::from([first]);
+                merge(&mut batch, &mut positions, first);
                 while let Ok(next) = inbox.try_recv() {
                     match next {
-                        LiveMsg::Edit(e) => merge(&mut batch, e),
+                        LiveMsg::Edit(e) => merge(&mut batch, &mut positions, e),
                         other => {
                             held = Some(other);
                             break;
                         }
                     }
                 }
-                for mut e in batch {
-                    let entry = accepted.entry(e.field).or_insert_with(|| FieldEdit {
-                        new: Arc::clone(&e.old),
-                        ..e.clone()
-                    });
+                positions.clear();
+                for mut e in batch.drain(..) {
+                    let mut entry = accepted
+                        .borrow()
+                        .get(&e.field)
+                        .cloned()
+                        .unwrap_or_else(|| FieldEdit {
+                            new: Arc::clone(&e.old),
+                            ..e.clone()
+                        });
                     e.old = Arc::clone(&entry.new);
                     if e.old != e.new
                         && let Err(err) = target.live(core.clone(), e.clone()).await
@@ -1657,32 +1784,44 @@ async fn deliver(core: AsyncCx, target: Rc<dyn EditTarget>, mut inbox: mpsc::Unb
                         entry.new = e.new;
                         refused.remove(&e.field);
                     }
+                    accepted.borrow_mut().insert(e.field, entry);
                 }
             }
             LiveMsg::Revert(reply) => {
-                let outcome = revert(&core, &target, &mut accepted).await;
+                let outcome = revert(&core, &target, &accepted).await;
                 // The list will either close or restore what the target kept.
                 refused.clear();
                 let _ = reply.send(outcome);
             }
             LiveMsg::Barrier(done) => {
-                let _ = done.send(refused.clone());
+                // The session now owns these refusals. Returning to an accepted
+                // value before the next commit needs no delivery to clear one.
+                let _ = done.send(std::mem::take(&mut refused));
             }
         }
     }
 }
 
-fn merge(batch: &mut VecDeque<FieldEdit>, e: FieldEdit) {
-    match batch.iter_mut().find(|b| b.field == e.field) {
-        Some(queued) => queued.new = e.new,
-        None => batch.push_back(e),
+// Keep the order and source text of the first edits without rescanning the
+// whole batch for each cursor in a large list.
+fn merge(batch: &mut Vec<FieldEdit>, positions: &mut FxHashMap<usize, usize>, e: FieldEdit) {
+    let at = *positions.entry(e.field).or_insert(batch.len());
+    if let Some(queued) = batch.get_mut(at) {
+        queued.new = e.new;
+    } else {
+        batch.push(e);
     }
 }
 
 /// Undo accepted edits. On refusal, reapply those already undone and tell the list
 /// exactly which values the target kept.
-async fn revert(core: &AsyncCx, target: &Rc<dyn EditTarget>, accepted: &mut Accepted) -> Reversal {
-    let edits: Vec<_> = accepted.values().filter(|e| e.new != e.old).cloned().collect();
+async fn revert(core: &AsyncCx, target: &Rc<dyn EditTarget>, accepted: &Accepted) -> Reversal {
+    let edits: Vec<_> = accepted
+        .borrow()
+        .values()
+        .filter(|e| e.new != e.old)
+        .cloned()
+        .collect();
     for (i, e) in edits.iter().enumerate() {
         let back = FieldEdit {
             field: e.field,
@@ -1693,15 +1832,19 @@ async fn revert(core: &AsyncCx, target: &Rc<dyn EditTarget>, accepted: &mut Acce
         if let Err(why) = target.live(core.clone(), back).await {
             for e in &edits[..i] {
                 if let Err(err) = target.live(core.clone(), e.clone()).await {
-                    accepted.remove(&e.field);
+                    accepted.borrow_mut().remove(&e.field);
                     report(core, "list.live", &err);
                 }
             }
-            let kept = accepted.values().map(|e| (e.field, Arc::clone(&e.new))).collect();
+            let kept = accepted
+                .borrow()
+                .values()
+                .map(|e| (e.field, Arc::clone(&e.new)))
+                .collect();
             return Reversal::Refused { why, kept };
         }
     }
-    accepted.clear();
+    accepted.borrow_mut().clear();
     Reversal::Reverted
 }
 
@@ -1762,6 +1905,26 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interleaved_live_edits_keep_the_first_order_and_last_text() {
+        let mut batch = Vec::new();
+        let mut positions = FxHashMap::default();
+        for (field, old, new) in [(4, "a", "b"), (1, "x", "y"), (4, "b", "c"), (1, "y", "x")] {
+            merge(
+                &mut batch,
+                &mut positions,
+                FieldEdit {
+                    field,
+                    item: None,
+                    old: Arc::from(old),
+                    new: Arc::from(new),
+                },
+            );
+        }
+        let edits: Vec<_> = batch.iter().map(|e| (e.field, &*e.old, &*e.new)).collect();
+        assert_eq!(edits, [(4, "a", "c"), (1, "x", "x")]);
+    }
 
     #[test]
     fn abort_makes_room_across_slices_and_keeps_a_refused_session_open() {
@@ -1834,7 +1997,11 @@ mod tests {
 
     #[test]
     fn a_dead_live_queue_never_acknowledges_commit_or_abort() {
-        let (queue, inbox) = mpsc::unbounded_channel();
+        let (sender, inbox) = mpsc::unbounded_channel();
+        let queue = LiveQueue {
+            sender,
+            accepted: Rc::default(),
+        };
         drop(inbox);
         let t = crate::server::tests::TestCore::new();
         tokio::task::LocalSet::new().block_on(&t.rt, async {
@@ -1868,15 +2035,15 @@ mod tests {
             }
         }
         let t = crate::server::tests::TestCore::new();
-        let (queue, inbox) = mpsc::unbounded_channel();
         tokio::task::LocalSet::new().block_on(&t.rt, async {
-            t.update(|cx| {
+            let queue = t.update(|cx| {
                 let id = cx.editor().cmdloop.new_invocation();
-                spawn_deliveries(cx, Rc::new(Target), inbox, MergeKey::Invocation(id, 0));
+                spawn_deliveries(cx, Rc::new(Target), MergeKey::Invocation(id, 0))
             });
             for (old, new, errors) in [("a", "b", 1), ("b", "c", 0)] {
                 assert!(
                     queue
+                        .sender
                         .send(LiveMsg::Edit(FieldEdit {
                             field: 0,
                             item: None,

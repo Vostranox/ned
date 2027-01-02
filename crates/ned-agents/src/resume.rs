@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Resume sessions from saved commands or agent transcripts. Always validate a saved command
 //! before launch so a session file cannot start an arbitrary program.
@@ -117,7 +117,7 @@ fn restore_with_names(
         }
         return Ok(id);
     }
-    let id = hub::start_with_names(
+    hub::start_with_names(
         cx,
         AgentSpec {
             kind: kind.into(),
@@ -129,14 +129,46 @@ fn restore_with_names(
             placement,
         },
         saved,
-    )?;
-    // The session can be saved or reviewed before the agent's first event.
-    let key = review_key(kind, native, &spec.cwd);
-    let base =
-        preferences::review_base(&cx.services().store, &key).filter(|at| at.session.as_ref() == native);
+    )
+}
+
+/// Restart reuses the buffer and the resolved executable, even if the override
+/// or the active conversation changed since launch.
+struct LaunchSession(Arc<str>);
+
+pub(crate) fn remember_command(ed: &mut Editor, b: BufferId, kind: &str, spec: &ResumeSpec) {
+    if let Some((agent, native)) = validated_session(spec)
+        && agent == kind
+        && let Some(buffer) = ed.buffers.get_mut(b)
+    {
+        buffer.ext.insert(LaunchSession(native.into()));
+    }
+}
+
+pub(crate) fn restore_review(cx: &mut Cx<'_>, id: SessionId, native: &str) {
+    let ed = cx.editor();
+    let key = hub::session_ref(ed, id).and_then(|s| {
+        let cwd = hub::cwd(ed, id).or(s.project.as_deref())?;
+        Some(review_key(&s.kind, native, cwd))
+    });
+    let base = key
+        .and_then(|key| preferences::review_base(&cx.services().store, &key))
+        .filter(|at| at.session.as_ref() == native);
     hub::restore_review_base(cx.editor(), id, base);
-    hub::link_native(cx, id, native);
-    Ok(id)
+}
+
+/// A direct launch or restart can be saved or reviewed before the agent's first event.
+pub(crate) fn link_command(cx: &mut Cx<'_>, id: SessionId, b: BufferId) {
+    if let Some(native) = cx
+        .editor()
+        .buffers
+        .get(b)
+        .and_then(|buffer| buffer.ext.get::<LaunchSession>())
+        .map(|session| Arc::clone(&session.0))
+    {
+        restore_review(cx, id, &native);
+        hub::link_native(cx, id, &native);
+    }
 }
 
 pub fn command_line(spec: &ResumeSpec, kind: ShellKind) -> String {
@@ -852,6 +884,81 @@ mod tests {
         h.update(|cx| {
             assert_eq!(running(cx.editor(), "codex", "process"), None);
             assert_eq!(running(cx.editor(), "codex", "fake-session-1"), None);
+        });
+    }
+
+    #[test]
+    fn a_direct_codex_resume_can_be_saved_before_the_first_report() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        let cwd = h.fixture().dir().to_owned();
+        h.update(|cx| {
+            let id = hub::start(
+                cx,
+                AgentSpec {
+                    kind: "codex".into(),
+                    argv: ["codex", "resume", "abc"].map(OsString::from).into(),
+                    cwd,
+                    project: None,
+                    placement: Placement::Hidden,
+                },
+            )
+            .expect("terminal");
+            let session = hub::session_ref(cx.editor(), id).expect("session");
+            assert_eq!(session.native_id.as_deref(), Some("abc"));
+            let b = session.surface.buffer().expect("terminal buffer");
+            assert_eq!(
+                save(cx.editor(), b).expect("resume recipe")["argv"],
+                json!(["codex", "resume", "abc"])
+            );
+            hub::link_native(cx, id, "actual");
+            assert_eq!(
+                save(cx.editor(), b).expect("updated recipe")["argv"],
+                json!(["codex", "resume", "actual"])
+            );
+        });
+    }
+
+    #[test]
+    fn switching_terminal_conversations_isolates_checkpoints_and_restores_the_saved_base() {
+        let mut h = ned_app::headless::Harness::new(Default::default()).expect("editor");
+        let spec = spec("claude", "first", Some(h.fixture().dir())).expect("resume command");
+        h.update(|cx| {
+            let id = restore(cx, &spec, Placement::Hidden).expect("resumed terminal");
+            let at = CheckpointRef {
+                worktree: "side".into(),
+                session: hub::checkpoint_key(cx.editor(), id).expect("first key"),
+                n: 1,
+            };
+            hub::remember_worktree(cx.editor(), id, &at, &spec.cwd);
+            hub::record_checkpoint(cx, id, at.clone());
+            hub::set_review_base(cx, id, &at);
+            remember_review(cx, id, &at);
+            let pending = CancelToken::detached();
+            hub::begin_prompt(cx.editor(), id, pending.clone());
+            let turn = hub::review_turn(cx.editor(), id);
+            hub::link_native(cx, id, "first");
+            assert!(!pending.is_cancelled());
+            assert_eq!(hub::review_base(cx.editor(), id).unwrap(), at);
+
+            hub::link_native(cx, id, "second");
+            assert!(pending.is_cancelled());
+            assert_ne!(hub::review_turn(cx.editor(), id), turn);
+            assert_eq!(hub::checkpoint_key(cx.editor(), id).as_deref(), Some("second"));
+            assert!(hub::review_base(cx.editor(), id).is_err());
+            assert!(hub::needs_review_base(cx.editor(), id));
+            assert!(!crate::review::checkpoint::owns(cx.editor(), id, &at));
+
+            // A Git write for the first conversation completed after the switch.
+            hub::remember_worktree(cx.editor(), id, &at, &spec.cwd);
+            hub::record_checkpoint(cx, id, at.clone());
+            hub::set_review_base(cx, id, &at);
+            assert!(hub::checkpoint_root(cx.editor(), id, &at).is_none());
+            assert!(hub::session_ref(cx.editor(), id).unwrap().checkpoints.is_empty());
+            assert!(hub::review_base(cx.editor(), id).is_err());
+
+            hub::link_native(cx, id, "first");
+            assert_eq!(hub::review_base(cx.editor(), id).unwrap(), at);
+            assert!(!hub::needs_review_base(cx.editor(), id));
         });
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Accepting a completion edits the prompt. The command runs only when the user sends it.
 
@@ -11,23 +11,47 @@ use agent_client_protocol_schema::v1::AvailableCommand;
 use ned_base::{BufferId, InvocationId, Pos, SessionId, ViewId};
 use ned_complete::inbuffer::{self, Acceptance, CompletionProvider, CompletionRequest, popup, trigger};
 use ned_complete::source::{Candidate, CandidateBatch, CandidateSink, deliver};
-use ned_core::command::{CmdResult, CommandDef, Invocation, InvocationObserver, kbd_macro};
+use ned_core::command::{ArgValue, CmdResult, CommandDef, Invocation, InvocationObserver, kbd_macro};
+use ned_core::prompt::{Asker, ask_about_buffer};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::{CmdError, Cx, Editor};
+use ned_core::{AsyncCx, CmdError, Cx, Editor};
 
 use super::session::{self, Phase};
-use super::{buffer, draft};
-use crate::hub;
+use super::{buffer, draft, options, sessions, status};
+use crate::{composer, hub};
 
-const FRESH: [&str; 2] = ["/clear", "/new"];
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Local {
+    Fresh,
+    Model,
+    Quit,
+}
+
+const LOCAL: [(&str, Local, &str); 4] = [
+    ("/clear", Local::Fresh, "ned · Start a fresh conversation"),
+    ("/new", Local::Fresh, "ned · Start a fresh conversation"),
+    (
+        "/model",
+        Local::Model,
+        "ned · Choose a model and reasoning effort",
+    ),
+    (
+        "/quit",
+        Local::Quit,
+        "ned · End the agent and keep the conversation",
+    ),
+];
 
 #[derive(Default)]
 pub(super) struct Commands {
     slash: Vec<Candidate>,
     skills: Vec<Candidate>,
-    before: Option<(InvocationId, String)>,
     waiting: Option<(ViewId, usize, u64)>,
 }
+
+/// A stopped thread can still complete /clear and /new without a connection.
+#[derive(Default)]
+struct Before(Option<(InvocationId, String)>);
 
 fn same(a: &[Candidate], b: &[Candidate]) -> bool {
     a.len() == b.len()
@@ -39,13 +63,10 @@ fn same(a: &[Candidate], b: &[Candidate]) -> bool {
 fn candidates(ed: &Editor, b: BufferId, prefix: char) -> CandidateBatch {
     let mut matches = rows(ed, b, prefix).to_vec();
     if prefix == '/' {
-        for name in FRESH {
-            if starts_fresh(ed, b, name) {
-                matches.push(
-                    Candidate::new(name)
-                        .with_key(name)
-                        .with_annotation("ned · Start a fresh conversation"),
-                );
+        let running = sessions::running(ed, b);
+        for (name, command, description) in LOCAL {
+            if (running || command == Local::Fresh) && local(ed, b, name).is_some() {
+                matches.push(Candidate::new(name).with_key(name).with_annotation(description));
             }
         }
     }
@@ -65,8 +86,58 @@ fn rows(ed: &Editor, b: BufferId, prefix: char) -> &[Candidate] {
     }
 }
 
-pub(super) fn starts_fresh(ed: &Editor, b: BufferId, text: &str) -> bool {
-    FRESH.contains(&text) && !rows(ed, b, '/').iter().any(|row| row.text.as_ref() == text)
+/// Exact, standalone commands only. An adapter's own commands take precedence.
+pub(super) fn local(ed: &Editor, b: BufferId, text: &str) -> Option<Local> {
+    let (_, command, _) = LOCAL.iter().find(|(name, _, _)| *name == text)?;
+    (!rows(ed, b, '/').iter().any(|row| row.text.as_ref() == text)).then_some(*command)
+}
+
+impl Local {
+    pub(super) async fn run(self, core: &AsyncCx, inv: &Invocation, text: &str) -> CmdResult {
+        let b = inv.buffer;
+        if self == Self::Fresh {
+            return sessions::start_fresh(core, inv, Some(text)).await;
+        }
+        let (id, conn) = core
+            .read(|r| {
+                let id = hub::session_in(r.editor(), b)?;
+                Some((id, session::recipient(r.editor(), id)?.conn))
+            })?
+            .ok_or_else(session::disconnected)?;
+        let asker = Asker::of(inv);
+        let model = if self == Self::Model {
+            Some(options::pick_model(core, id, asker).await?)
+        } else {
+            if ask_about_buffer(core, asker, b, hub::kill_question).await? != ArgValue::Bool(true) {
+                return Ok(());
+            }
+            None
+        };
+        let followup = core.update(|cx| {
+            let ed = cx.editor();
+            if hub::session_in(ed, b) != Some(id)
+                || session::recipient(ed, id).is_none_or(|link| link.conn != conn)
+                || buffer::prompt(ed, b).as_deref() != Some(text)
+                || local(ed, b, text.trim()) != Some(self)
+            {
+                return Err(CmdError::user("The conversation changed. Try again."));
+            }
+            composer::check_clear(ed, b)?;
+            let reply = model.map(|model| model.apply(cx, id)).transpose()?;
+            // Remove only the command. Keep attachments for the user's next message.
+            composer::rewrite(cx, b, "")?;
+            status::refresh_thread(cx, b);
+            ned_core::session::record::changed(cx);
+            if self == Self::Quit {
+                session::quit(cx, id);
+            }
+            Ok(reply)
+        })??;
+        if let Some(reply) = followup {
+            options::pick_effort(core, inv, id, conn, reply).await?;
+        }
+        Ok(())
+    }
 }
 
 /// Replace the list even during a turn. A user may have started typing before the first list arrived.
@@ -79,7 +150,11 @@ pub(super) fn update(cx: &mut Cx<'_>, id: SessionId, commands: Vec<AvailableComm
     let mut next = Commands::default();
     for command in commands {
         let name = command.name;
-        if name.is_empty() || name.chars().any(char::is_whitespace) || buffer::shown(&name) != name {
+        if name.trim_start_matches('/').is_empty()
+            || name == "$"
+            || name.chars().any(char::is_whitespace)
+            || buffer::shown(&name) != name
+        {
             continue;
         }
         let description = buffer::first_line(&command.description);
@@ -101,7 +176,7 @@ pub(super) fn update(cx: &mut Cx<'_>, id: SessionId, commands: Vec<AvailableComm
     link.commands.slash = next.slash;
     link.commands.skills = next.skills;
     if let Some(b) = session::buffer_of(ed, id) {
-        suggest(cx, b, id, false);
+        suggest(cx, b, false);
     }
 }
 
@@ -113,13 +188,20 @@ const PROVIDER: &str = "agent-commands";
 fn word(ed: &Editor, b: BufferId) -> Option<(char, Range<Pos>)> {
     let (_, start) = buffer::boundaries(ed, b)?;
     let text = ed.buffers.get(b)?.text();
-    let mut chars = text.chunks(start..text.len()).flat_map(str::chars);
-    let sigil = chars.next()?;
+    let sigil = text.chunks(start..text.len()).next()?.chars().next()?;
     if !matches!(sigil, '/' | '$') {
         return None;
     }
-    let len: usize = chars.take_while(|c| !c.is_whitespace()).map(char::len_utf8).sum();
-    Some((sigil, start..start + 1 + len))
+    Some((sigil, start..word_end(text, start + 1)))
+}
+
+fn word_end(text: &ned_text::Text, from: Pos) -> Pos {
+    from + text
+        .chunks(from..text.len())
+        .flat_map(str::chars)
+        .take_while(|c| !c.is_whitespace())
+        .map(char::len_utf8)
+        .sum::<usize>()
 }
 
 /// Match up to point. Acceptance also replaces the rest of the word.
@@ -162,9 +244,18 @@ impl CompletionProvider for AgentCommands {
     ) -> Result<Acceptance, CmdError> {
         let ed = cx.editor();
         ed.flush(req.buffer);
-        let (_, range) = word(ed, req.buffer).ok_or(CmdError::Cancelled)?;
+        let (_, mut range) = word(ed, req.buffer).ok_or(CmdError::Cancelled)?;
+        let b = ed.buffers.get(req.buffer).ok_or(CmdError::Cancelled)?;
+        // M-SPC splits the command at point. Replace the filter and the
+        // original command suffix, leaving the arguments after it alone.
+        if req.filter_len() > 0 {
+            if req.pos.checked_sub(req.filter_len()) != Some(range.end) {
+                return Err(CmdError::Cancelled);
+            }
+            range.end = word_end(b.text(), req.pos);
+        }
         let mut req = req.clone();
-        req.version = ed.buffers.get(req.buffer).ok_or(CmdError::Cancelled)?.version();
+        req.version = b.version();
         req.prefix = range;
         inbuffer::insert_candidate(cx, &req, candidate)?;
         Ok(Acceptance::Done)
@@ -178,7 +269,6 @@ impl InvocationObserver for AgentCommands {
         if depth != 1 || buffer::thread(ed, b).is_none() {
             return;
         }
-        let Some(id) = hub::session_in(ed, b) else { return };
         // An open popup follows edits itself. Its acceptance must not trigger another popup.
         if popup::active_provider(ed, b, PROVIDER) {
             return;
@@ -187,8 +277,8 @@ impl InvocationObserver for AgentCommands {
         let before = word(ed, b)
             .and_then(|(_, range)| ed.buffers.get(b).map(|buf| buf.text().slice(range).to_string()))
             .unwrap_or_default();
-        if let Some(link) = hub::acp_link(ed, id) {
-            link.commands.before = Some((inv.id, before));
+        if let Some(buf) = ed.buffers.get_mut(b) {
+            buf.ext.get_or_default::<Before>().0 = Some((inv.id, before));
         }
     }
 
@@ -198,9 +288,13 @@ impl InvocationObserver for AgentCommands {
         if depth != 1 || result.is_err() || buffer::thread(ed, b).is_none() {
             return;
         }
-        let Some(id) = hub::session_in(ed, b) else { return };
-        let Some(link) = hub::acp_link(ed, id) else { return };
-        let Some((_, before)) = link.commands.before.take_if(|(key, _)| *key == inv.id) else {
+        let Some(buf) = ed.buffers.get_mut(b) else { return };
+        let Some((_, before)) = buf
+            .ext
+            .get_or_default::<Before>()
+            .0
+            .take_if(|(key, _)| *key == inv.id)
+        else {
             return;
         };
         ed.flush(b);
@@ -208,16 +302,16 @@ impl InvocationObserver for AgentCommands {
             && let Some(buf) = ed.buffers.get(b)
             && buf.text().slice(range).to_cow() != before
         {
-            suggest(cx, b, id, true);
+            suggest(cx, b, true);
         }
     }
 }
 
-fn suggest(cx: &mut Cx<'_>, b: BufferId, id: SessionId, just_typed: bool) {
+fn suggest(cx: &mut Cx<'_>, b: BufferId, just_typed: bool) {
     let quit = cx.services().interrupt.quit.get();
     let ed = cx.editor();
-    let Some(link) = hub::acp_link(ed, id) else { return };
-    let waiting = link.commands.waiting.take();
+    let id = hub::session_in(ed, b);
+    let waiting = id.and_then(|id| hub::acp_link(ed, id)?.commands.waiting.take());
     if kbd_macro::recording(ed) || kbd_macro::replay_pending(ed) {
         return;
     }
@@ -233,16 +327,25 @@ fn suggest(cx: &mut Cx<'_>, b: BufferId, id: SessionId, just_typed: bool) {
     let Some(window) = ed.views.get(view).filter(|v| v.buffer == b) else {
         return;
     };
+    // M-SPC leaves point in a filter beyond the command word. The open
+    // provider owns that filter and keeps the highlighted command by key.
+    if !just_typed && popup::active_provider(ed, b, PROVIDER) {
+        if let Some((prefix, _)) = word(ed, b) {
+            let batch = candidates(ed, b, prefix);
+            popup::replace_candidates(cx, b, PROVIDER, batch);
+        }
+        return;
+    }
     let pos = window.sels.primary().head;
     let Some((prefix, word)) = at(ed, b, pos) else {
         return;
     };
     let here = (view, word.len(), quit);
     if !just_typed && waiting != Some(here) {
-        let batch = candidates(ed, b, prefix);
-        popup::replace_candidates(cx, b, PROVIDER, batch);
-    } else if prefix != '/' && rows(ed, b, prefix).is_empty() {
-        if let Some(link) = hub::acp_link(ed, id) {
+        return;
+    }
+    if prefix != '/' && rows(ed, b, prefix).is_empty() {
+        if let Some(link) = id.and_then(|id| hub::acp_link(ed, id)) {
             link.commands.waiting = Some(here);
         }
     } else {

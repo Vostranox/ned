@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use super::*;
 
@@ -308,27 +308,27 @@ pub(super) fn role_faces() -> [(&'static str, FaceSpec); 11] {
         ..FaceSpec::default()
     };
     [
-        ("modeline-text", fg("fg0")),
-        ("modeline-muted", fg("quartz0")),
-        ("modeline-accent", fg("niagara2")),
+        ("modeline-text", fg("fg")),
+        ("modeline-muted", fg("fg-dim")),
+        ("modeline-accent", fg("accent")),
         ("modeline-warn", fg("yellow")),
         ("modeline-inactive-lsp", fg("modeline_inactive_lsp")),
         // A prompt dims the warning but keeps it distinct from the rest of the muted text.
         ("modeline-warn-dimmed", fg("modeline_warn_dimmed")),
         // Inherit the editor background unless the theme sets one for the bar.
         ("modeline-bar", FaceSpec::default()),
-        ("modeline-state", bg("bg1")),
+        ("modeline-state", bg("bg-alt")),
         (
             "modeline-state-pill",
             FaceSpec {
                 pill: Some(true),
-                ..bg("bg1")
+                ..bg("bg-alt")
             },
         ),
         (
             "modeline-name",
             FaceSpec {
-                fg: parse_color("fg0"),
+                fg: parse_color("fg"),
                 weight: Some(Weight(500)),
                 ..FaceSpec::default()
             },

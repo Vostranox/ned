@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 # Gruber Darker (https://github.com/rexim/gruber-darker-theme)
 # Palette and roles from Mehedi Hasan's runtime/themes/gruber-darker.toml in Helix
@@ -29,11 +29,9 @@ inherits = "neutral"
 "keyword" = "#ffdd33"
 "function" = "#96a6c8"
 "type" = "#95a99f"
-"string" = "#73c936"
 "number" = "#9e95c7"
 "constant" = "#95a99f"
 "comment" = "#cc8c3c"
 "macro" = "#96a6c8"
 "diff-added" = "#b8bb26"
-"diff-removed" = "#f43841"
 "diff-changed" = "#fe8019"

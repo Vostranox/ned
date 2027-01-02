@@ -20,3 +20,7 @@ t.eq(t.lua "return ned.pkg.get('far').error", "far needs the ned API >=9, and th
 t.eq(t.lua "return ned.command.describe('far.hello')", nil, "none of its code ran")
 t.ok(t.buffer("Messages"):find("package far refused: far needs the ned API >=9", 1, true), "the reason is logged")
 t.ok(config, "the configuration directory")
+
+t.keys "M-x pkg.status RET"
+local status = t.buffer("ned-packages: status")
+t.ok(status:find("\nfar%s+failed") and status:find("far needs the ned API >=9", 1, true), status)

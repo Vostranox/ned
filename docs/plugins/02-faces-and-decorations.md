@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # 2. Faces and decorations
 
-To make directories stand out in a listing, define a face and apply it to each visible
-directory name. A face sets the style. A decoration says where it appears.
+Give directory names a distinctive colour in a listing. A face sets the style.
+A decoration says which bytes to style.
 
 Save this module in `lua/diredcolors/init.lua` under your configuration directory.
 
@@ -51,8 +51,8 @@ keep their usual appearance.
 
 - `ned.dir.entries` reads rows from the listing. The first line is 1.
   Use `ned.dir.entry_at` for a single entry.
-- The name's column offsets are relative to the entry. Add `entry.start` to get byte
-  positions in the buffer. Ranges start at zero and exclude the end.
+- Add `entry.start` to the name's two column offsets to get its byte range in the
+  buffer. Byte positions start at zero. The end is exclusive.
 - Check for a column before using it. Try colouring another column, then toggle details
   with `\<dir>\[dir.details_toggle]`.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ops::Range;
 use std::path::Path;
@@ -17,7 +17,7 @@ use crate::buffer;
 
 const STUBS: &str = r#"
 fn ned.dir.open(dir: string): ned.Buffer -- Lists directory `dir` (relative to the current buffer's directory, `~` for the home directory) in the selected window (its dir buffer, made if needed) and returns the buffer.
-fn ned.dir.marked(buf?: ned.Buffer): string[] -- The paths of the files marked `*` in a dir buffer (the current one by default), in listing order.
+fn ned.dir.marked(buf?: ned.Buffer): string[] -- The paths of the visible entries marked `*` in a dir buffer (the current one by default), in listing order.
 afn ned.dir.refresh(buf?: ned.Buffer) -- Lists the directory of a dir buffer (the current one by default) again; returns once the buffer shows it.
 fn ned.dir.entries(buf: ned.Buffer, first: integer, last: integer): ned.ListingEntry[] -- The files a dir buffer lists on lines `first` to `last` (from 1, as `ned.decor.provider`'s `on_visible` gives them), in listing order.
 fn ned.dir.entry_at(buf: ned.Buffer, pos: integer): ned.ListingEntry? -- The file whose line holds byte `pos` (from 0) of a dir buffer, if any.

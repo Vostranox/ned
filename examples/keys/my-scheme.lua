@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 Vostranox
 
--- Save as ~/.config/ned/keys/my-scheme.lua and set
--- ned.opt.keys.scheme = "my-scheme" in init.lua.
+-- Save as keys/my-scheme.lua in your configuration directory.
+-- Set ned.opt.keys.scheme = "my-scheme" in init.lua.
 
 return {
   inherits = "emacs",

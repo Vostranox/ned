@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `act.at_point` runs an action on the thing at point or the highlighted candidate.
 //! Only `prompt.*` commands stay in the prompt. Other actions on a candidate run in its origin window.
@@ -39,42 +39,42 @@ const HIGHLIGHT_FACE: &str = "highlight";
 const MAPS: [(&str, &str, &[&str]); 8] = [
     (
         "actions",
-        "The actions on any thing act.at_point acts on, under every kind's map.",
+        "Common actions available for every kind of selection.",
         &[],
     ),
     (
         "actions:file",
-        "The actions on a file act.at_point acts on.",
+        "Open, copy, rename or delete a file.",
         &["actions"],
     ),
     (
         "actions:dir",
-        "The actions on a directory act.at_point acts on: a file's and the searches in it.",
+        "Find files or search their contents in the selected directory.",
         &["actions:file"],
     ),
     (
         "actions:buffer",
-        "The actions on a buffer act.at_point acts on.",
+        "Inspect, rename or kill a buffer.",
         &["actions"],
     ),
     (
         "actions:command",
-        "The actions on a command act.at_point acts on.",
+        "Run a command or look up its help.",
         &["actions"],
     ),
     (
         "actions:location",
-        "The actions on a place in a file act.at_point acts on: a grep hit, a compiler's FILE:LINE.",
+        "Visit a location such as a search match or a compiler error.",
         &["actions"],
     ),
     (
         "actions:url",
-        "The actions on a URL act.at_point acts on.",
+        "Open a URL in the default application.",
         &["actions"],
     ),
     (
         "actions:symbol",
-        "The actions on the identifier act.at_point acts on.",
+        "Navigate between occurrences of an identifier.",
         &["actions"],
     ),
 ];
@@ -570,7 +570,7 @@ fn act_at_point(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'stat
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::anywhere(
         "act.at_point",
-        "Act on the thing at point or the current candidate: one key of its kind's map runs the action.",
+        "Choose an action for the item at point or the highlighted candidate.",
         Handler::Async(act_at_point),
     ))?;
     for (name, doc, parents) in MAPS {

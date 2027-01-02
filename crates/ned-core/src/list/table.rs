@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Table decorations leave the underlying text intact for marks, editing and copying.
 //! Row and group header proportions follow Zed's tab switcher and list headers.
@@ -414,8 +414,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     };
     let faces = Faces {
         icon: reg.face("list-table-icon", fg("fg-muted")),
-        detail: reg.face("list-table-detail", fg("quartz0")),
-        column: reg.face("list-table-column", fg("quartz0")),
+        detail: reg.face("list-table-detail", fg("fg-dim")),
+        column: reg.face("list-table-column", fg("fg-dim")),
         current: reg.face(
             "list-table-current",
             FaceSpec {
@@ -426,15 +426,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         modified: reg.face(
             "list-table-modified",
             FaceSpec {
-                fg: Some(ColorRef::Palette(Arc::from("niagara2"))),
+                fg: Some(ColorRef::Palette(Arc::from("accent"))),
                 ..FaceSpec::default()
             },
         ),
         read_only: reg.face("list-table-read-only", fg("fg-muted")),
-        group_title: reg.face("list-table-group", bold("quartz1")),
-        group_count: reg.face("list-table-group-count", fg("quartz0")),
+        group_title: reg.face("list-table-group", bold("cyan")),
+        group_count: reg.face("list-table-group-count", fg("fg-dim")),
         marks: [
-            tint_bar(reg, "marked", "niagara0", "niagara2"),
+            tint_bar(reg, "marked", "bg-accent", "accent"),
             tint_bar(reg, "flagged", "bg-red-muted", "red"),
         ],
     };

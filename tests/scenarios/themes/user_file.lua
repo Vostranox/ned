@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Theme files reload on changes and retain the last working theme when a file becomes invalid.
 -- ext: api
@@ -153,3 +153,37 @@ t.settle()
 t.ok(not t.screen():find("themes/dusk.toml", 1, true), "the file is not credited:\n" .. t.screen())
 t.ok(t.screen():find("defined", 1, true), "the Lua definition:\n" .. t.screen())
 t.keys "C-g"
+
+-- Both Gruber variants use the inherited function role. A face can override just calls.
+for _, parent in ipairs { "gruber-material-dark-intense", "gruber-material-dark" } do
+  t.lua(([[ ned.opt.ui.theme = %q ]]):format(parent))
+  t.settle()
+  t.eq(t.lua [[ return ned.face.get("syntax-function-call").fg ]], "#96a6c8", parent)
+  local name = "plain-" .. parent
+  local child = write(name .. ".toml", ([[
+[theme]
+name = "%s"
+inherits = "%s"
+
+[palette]
+"function" = "#c8c8d5"
+]]):format(name, parent))
+  t.ext("watch", "inject", child, "created")
+  t.advance(600)
+  t.settle()
+  t.lua(([[ ned.opt.ui.theme = %q ]]):format(name))
+  t.settle()
+  t.eq(bound(), name)
+  for _, face in ipairs { "syntax-function-call", "syntax-function-name" } do
+    t.eq(t.lua(([[ return ned.face.get(%q).fg ]]):format(face)), "#c8c8d5", name .. " " .. face)
+  end
+end
+t.lua [[
+  ned.theme.define("plain-calls", { inherits = "gruber-material-dark",
+    faces = { ["syntax-function-call"] = { fg = "fg" } } })
+  ned.opt.ui.theme = "plain-calls"
+]]
+t.settle()
+t.eq(bound(), "plain-calls")
+t.eq(t.lua [[ return ned.face.get("syntax-function-call").fg ]], "#c8c8d5")
+t.eq(t.lua [[ return ned.face.get("syntax-function-name").fg ]], "#96a6c8")

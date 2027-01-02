@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -53,8 +53,9 @@ fn wrap_command(cx: &mut Cx<'_>, view: ViewId, name: &str, prefix: Prefix) {
 }
 
 #[test]
-fn overlapping_visual_kills_keep_only_the_successful_cursor() {
+fn overlapping_visual_kills_cut_the_shared_suffix_once() {
     let t = TestCore::new();
+    let c = commands(&t);
     let (b, view) = setup(
         &t,
         "abcdef",
@@ -65,8 +66,46 @@ fn overlapping_visual_kills_keep_only_the_successful_cursor() {
         wrap_command(cx, view, "edit.kill_visual_line", Prefix::None);
         ned_core::edit::commit::commit_buffer(cx, b);
     });
+    assert_eq!(t.text(b), "a");
+    assert_eq!(ring(&t), ["bcdef"]);
+    yank(&t, view, c.yank, None).expect("one paste at the merged cursor");
+    assert_eq!(t.text(b), "abcdef");
+}
+
+#[test]
+fn a_read_only_visual_kill_keeps_only_the_successful_cursor() {
+    let t = TestCore::new();
+    let c = commands(&t);
+    let (b, view) = setup(
+        &t,
+        "abcdef",
+        &[Selection::at(1), Selection::at(4)],
+        RegionState::Inactive,
+    );
+    common::update(&t, |cx| {
+        let protected = SpanPatch {
+            keys: SpanKeys::READ_ONLY,
+            props: SpanProps {
+                read_only: Some(true),
+                ..SpanProps::default()
+            },
+        };
+        cx.edit(b)
+            .expect("writable")
+            .set_span(2..3, protected)
+            .expect("inside");
+        ned_core::edit::commit::commit_buffer(cx, b);
+        wrap_command(cx, view, "edit.kill_visual_line", Prefix::None);
+        ned_core::edit::commit::commit_buffer(cx, b);
+    });
     assert_eq!(t.text(b), "abcd");
     assert_eq!(ring(&t), ["ef"]);
+    let last = t
+        .core
+        .read(|r| r.editor().reg.commands.id("edit.kill_visual_line"))
+        .expect("free");
+    yank(&t, view, c.yank, last).expect("yank at the successful cursor only");
+    assert_eq!(t.text(b), "abcdef");
 }
 
 #[test]
@@ -255,6 +294,82 @@ fn an_empty_kill_after_motion_cannot_start_a_run_with_an_old_copy() {
     });
     assert_eq!(ring(&t), ["B", "A"]);
     assert_eq!(clipboard_text(&t).as_deref(), Some("B"));
+}
+
+#[test]
+fn copying_several_regions_preserves_plain_and_overridden_parts_for_yank() {
+    for override_text in [false, true] {
+        let t = TestCore::new();
+        let c = commands(&t);
+        let at = |head, mark| Selection {
+            head,
+            mark: Some(mark),
+            goal: None,
+        };
+        let (b, view) = setup(&t, "ab cd", &[at(2, 0), at(3, 5)], RegionState::Active);
+        common::update(&t, |cx| {
+            if override_text {
+                cx.editor()
+                    .buffers
+                    .get_mut(b)
+                    .expect("scratch")
+                    .ext
+                    .insert(kill::CopyText(|_, _, range| {
+                        (range == (3..5)).then(|| "c\td".to_owned())
+                    }));
+            }
+            let inv = invocation(cx, c.other, view, None);
+            kill::copy_regions(cx, &inv).expect("copy");
+            let sels = &mut cx.editor().views[view].sels;
+            *sels = SelectionSet::new(0);
+            sels.add(Selection::at(5));
+        });
+        let second = if override_text { "c\td" } else { "cd" };
+        assert_eq!(clipboard_text(&t), Some(format!("ab\n{second}")));
+        yank(&t, view, c.yank, None).expect("yank one part at each cursor");
+        assert_eq!(t.text(b), format!("abab cd{second}"));
+    }
+}
+
+#[test]
+fn an_immediate_yank_skips_missed_cursors_after_touching_kills_merge() {
+    for missing_mark in [true, false] {
+        let t = TestCore::new();
+        let c = commands(&t);
+        let region = |mark, head| Selection {
+            mark: Some(mark),
+            ..Selection::at(head)
+        };
+        // The first unmarked cursor merges with the two touching cuts. The
+        // middle one survives and should not receive any of their text.
+        let sels = [
+            Selection::at(0),
+            region(0, 2),
+            region(2, 3),
+            Selection::at(6),
+            region(7, 10),
+        ];
+        let text = "éx α 界!";
+        let (b, view) = setup(&t, text, &sels, RegionState::Active);
+        common::update(&t, |cx| {
+            let inv = invocation(cx, c.kill, view, None);
+            if missing_mark {
+                kill::kill_regions(cx, &inv).expect("the marked regions");
+            } else {
+                kill::kill_each(cx, &inv, false, |s| Ok(s.selection().range())).expect("skip bare cursors");
+            }
+            ned_core::edit::commit::commit_buffer(cx, b);
+            let sels = &mut cx.editor().views[view].sels;
+            sels.set_region(RegionState::Inactive);
+            assert_eq!(sels.len(), 3);
+        });
+        assert_eq!(t.text(b), " α !");
+        assert_eq!(ring(&t), ["éx\n界"]);
+        assert_eq!(clipboard_text(&t).as_deref(), Some("éx\n界"));
+        yank(&t, view, c.yank, Some(c.kill)).expect("restore both parts");
+        assert_eq!(t.text(b), text);
+        assert_eq!(ring(&t), ["éx\n界"]);
+    }
 }
 
 #[test]

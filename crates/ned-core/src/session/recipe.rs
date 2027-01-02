@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The highest-priority recipe claiming a buffer saves it. Ties go to the last defined.
 //! Placeholders keep their saved entries. Unclaimed buffers are omitted.
@@ -138,6 +138,10 @@ pub fn recipe_for(ed: &Editor, b: BufferId) -> Option<BufferRecipe> {
 
 pub(super) fn selected(ed: &Editor, b: BufferId) -> Option<(RecipeId, &BufferRecipe)> {
     let buffer = ed.buffers.get(b)?;
+    // A mode's recipe may save the entire buffer as plaintext.
+    if buffer.is_decrypted() {
+        return None;
+    }
     let recipes = ed.ext.get::<Recipes>()?;
     recipes
         .active(ed)

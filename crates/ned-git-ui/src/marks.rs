@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Marks for nonadjacent sections survive status refreshes by section identity.
 
@@ -303,8 +303,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             "git.mark",
             "In git's status buffer (`git.status_dwim`): mark the section at point, a file, a hunk, a stash \
              or a commit, and move to the next one, as `\\<dir>\\[dir.mark]` does in a directory listing; with a selection, \
-             mark the selected sections.\n\nStage, Unstage, Discard and Reverse act on marked files and hunks. \
-             If none are marked, Discard drops marked stashes. Stash Drop ignores file and hunk marks.",
+             mark the selected sections.\n\nStage, Unstage and Reverse act on marked files and hunks. \
+             On a stash row, Discard uses `git.stash_drop`, which ignores file and hunk marks. Elsewhere, \
+             Discard takes marked files and hunks first, then marked stashes if no files or hunks are marked.",
             |cx, inv, _| set_marks(cx, inv, true),
         ),
         (

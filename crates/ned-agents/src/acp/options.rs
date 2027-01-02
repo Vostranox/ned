@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply startup settings one at a time before the first prompt. Each reply can replace
 //! the available choices, including the efforts a model supports.
@@ -15,8 +15,9 @@ use agent_client_protocol_schema::v1::{
 pub(super) use ned_acp::conn::option_category as category;
 use ned_acp::conn::{Command, Ready};
 use ned_base::SessionId;
-use ned_complete::session::pick_row;
+use ned_complete::session::{pick_row, pick_row_with_default};
 use ned_complete::source::Candidate;
+use ned_core::command::args::cancellable;
 use ned_core::command::def::{CmdResult, CommandDef, Handler};
 use ned_core::command::invocation::Invocation;
 use ned_core::keymap::describe::KeyNames;
@@ -30,12 +31,14 @@ use ned_core::redisplay::modeline::WorkerActivity;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::value::Value;
 use ned_core::{AsyncCx, CmdError, Cx, Editor};
+use tokio::sync::oneshot;
 
 use super::buffer::{self, first_line};
 use super::preferences::{self, Preference};
 use super::session::{self, Link, Phase};
 use super::{prompt, sessions, status};
 use crate::hub;
+use crate::session::AgentState;
 
 pub(super) type Defaults = BTreeMap<Arc<str>, SettingValue>;
 
@@ -144,11 +147,18 @@ fn setting(option: &SessionConfigOption) -> Option<Setting<'_>> {
 }
 
 fn offered(ready: &Ready) -> Vec<Setting<'_>> {
-    let mut settings: Vec<_> = ready
-        .config_options
+    let options = ready.config_options.as_deref().unwrap_or_default();
+    let mode = ned_acp::conn::mode_option(options).map(|option| &*option.id.0);
+    let mut settings: Vec<_> = options
         .iter()
-        .flatten()
         .filter_map(setting)
+        .map(|mut s| {
+            // Other selectors such as approval_mode stay independently editable.
+            if s.category == Some(Category::Mode) && mode != Some(s.id) {
+                s.category = None;
+            }
+            s
+        })
         .collect();
     // Some agents put the model in configOptions but still use session/set_mode.
     if let Some(modes) = &ready.modes
@@ -229,6 +239,7 @@ impl Setting<'_> {
             mode: self.category == Some(Category::Mode),
             preference: self.preference(),
             implicit,
+            model_applied: None,
         }
     }
 
@@ -293,6 +304,13 @@ fn current(ed: &Editor, id: SessionId) -> Result<(&Ready, Option<&str>), CmdErro
             "Wait for the turn to end before changing settings",
         ));
     }
+    // An asynchronous question can outlive its turn. A serial adapter may wait for the
+    // answer before reading a setting, and the setting request could time out the session.
+    if !link.forms.is_empty() {
+        return Err(CmdError::user(
+            "Answer or cancel the agent's question before changing settings",
+        ));
+    }
     if link.changing.is_some() {
         return Err(CmdError::user("The agent is still changing a setting"));
     }
@@ -350,11 +368,85 @@ async fn change_setting(core: AsyncCx, inv: Invocation) -> CmdResult {
     })?
 }
 
+pub(super) struct ModelChoice {
+    ready: Ready,
+    key: String,
+    value: SettingValue,
+}
+
+pub(super) async fn pick_model(core: &AsyncCx, id: SessionId, asker: Asker) -> Result<ModelChoice, CmdError> {
+    let ready = core.read(|r| current(r.editor(), id).map(|(ready, _)| ready.clone()))??;
+    let model = offered(&ready)
+        .into_iter()
+        .find(|s| s.preference() == Some(Preference::Model) && !s.choices.is_empty())
+        .ok_or_else(|| CmdError::user("This agent offers no models for this conversation"))?;
+    let value = pick_value(core, asker, &model).await?;
+    let key = model.id.to_owned();
+    Ok(ModelChoice { ready, key, value })
+}
+
+impl ModelChoice {
+    pub(super) fn apply(self, cx: &mut Cx<'_>, id: SessionId) -> Result<oneshot::Receiver<Ready>, CmdError> {
+        if current(cx.editor(), id)?.0 != &self.ready {
+            return Err(CmdError::user("The agent's settings changed. Choose again."));
+        }
+        request(cx, id, &self.key, &self.value, None)?;
+        let (notify, reply) = oneshot::channel();
+        let link = hub::acp_link(cx.editor(), id).ok_or_else(hub::gone)?;
+        if let Some(change) = &mut link.changing {
+            change.model_applied = Some(notify);
+        } else {
+            // Selecting the current model needs no round trip.
+            let _ = notify.send(self.ready);
+        }
+        Ok(reply)
+    }
+}
+
+pub(super) async fn pick_effort(
+    core: &AsyncCx,
+    inv: &Invocation,
+    id: SessionId,
+    conn: u64,
+    reply: oneshot::Receiver<Ready>,
+) -> CmdResult {
+    let Ok(ready) = cancellable(&inv.cancel, reply).await? else {
+        // The session already reports a refused change or a disconnect.
+        return Ok(());
+    };
+    let Some(effort) = offered(&ready)
+        .into_iter()
+        .find(|s| s.preference() == Some(Preference::Effort) && s.choices.len() > 1)
+    else {
+        return Ok(());
+    };
+    // A slow reply must not take focus from a new draft or another conversation.
+    let still_here = |ed: &mut Editor| {
+        ed.focused_frame() == Some(inv.frame)
+            && ed.focused_view(inv.frame) == Some(inv.view)
+            && ed.views.get(inv.view).is_some_and(|v| v.buffer == inv.buffer)
+            && hub::session_in(ed, inv.buffer) == Some(id)
+            && session::recipient(ed, id).is_some_and(|link| link.conn == conn)
+            && current(ed, id).is_ok_and(|(now, _)| now == &ready)
+            && buffer::prompt(ed, inv.buffer).as_deref() == Some("")
+    };
+    if !core.update(|cx| still_here(cx.editor()))? {
+        return Ok(());
+    }
+    let value = pick_value(core, Asker::of(inv), &effort).await?;
+    core.update(|cx| {
+        if !still_here(cx.editor()) {
+            return Err(CmdError::user("The conversation changed. Try again."));
+        }
+        request(cx, id, effort.id, &value, None)
+    })?
+}
+
 async fn pick_value(core: &AsyncCx, asker: Asker, setting: &Setting<'_>) -> Result<SettingValue, CmdError> {
     if setting.choices.is_empty() {
         return Err(CmdError::user("The agent offers no values for this setting"));
     }
-    let rows = setting
+    let rows: Vec<_> = setting
         .choices
         .iter()
         .map(|choice| {
@@ -365,8 +457,17 @@ async fn pick_value(core: &AsyncCx, asker: Asker, setting: &Setting<'_>) -> Resu
             Candidate::new(first_line(choice.name)).with_fields(Arc::from([Field::doc(annotation)]))
         })
         .collect();
-    let title = format!("{} ({}): ", first_line(setting.name), setting.current_name());
-    let index = pick_row(core, asker, &title, rows).await?;
+    let current = setting.current_name();
+    let title = format!("{} ({current}): ", first_line(setting.name));
+    // Return can keep the current model to go straight to effort. Labels need not be unique.
+    let default = (matches!(setting.preference(), Some(Preference::Model | Preference::Effort))
+        && setting
+            .choices
+            .iter()
+            .any(|choice| choice.value == setting.current)
+        && rows.iter().filter(|row| *row.text == current).count() == 1)
+        .then(|| Arc::from(current));
+    let index = pick_row_with_default(core, asker, &title, rows, default).await?;
     Ok(setting.choices[index].value.clone())
 }
 
@@ -434,7 +535,7 @@ pub(super) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     ))?;
     reg.command(CommandDef::anywhere(
         "agents.next_mode",
-        "Switch the current ACP session to the next known mode that asks for permission, or choose a mode when the agent's permissions are unknown.",
+        "Cycle through known Codex modes, skipping Full access. For other ACP agents or when there is no other known mode, choose from the modes the agent offers.",
         Handler::Async(|core, inv, _| Box::pin(next_mode(core, inv))),
     ))?;
     Ok(())
@@ -447,6 +548,8 @@ pub(super) struct Change {
     pub(super) preference: Option<Preference>,
     /// A stored preference may have expired. Only explicit settings report refusals.
     pub(super) implicit: bool,
+    /// Only /model needs the choices returned with the confirmed model.
+    pub(super) model_applied: Option<oneshot::Sender<Ready>>,
 }
 
 fn request(
@@ -543,7 +646,7 @@ fn defaults(cx: &mut Cx<'_>, id: SessionId) {
         let model = key(Category::Model).unwrap_or("model");
         let mode = saved_mode
             .as_deref()
-            .or_else(|| key(Category::Mode))
+            .or_else(|| ned_acp::conn::mode_option(options).map(|option| &*option.id.0))
             .unwrap_or("mode");
         let pending = &mut link.adapter.settings;
         if !pending.contains_key(model)
@@ -559,6 +662,7 @@ fn defaults(cx: &mut Cx<'_>, id: SessionId) {
             pending.remove_entry(key.as_deref().unwrap_or(mode))
         });
         let Some((key, value)) = next else {
+            sessions::snapshot_model_and_effort(cx, id);
             return session::ready(cx, id);
         };
         if let Err(err) = request(cx, id, &key, &value, None) {
@@ -578,7 +682,8 @@ pub(super) fn replace(cx: &mut Cx<'_>, id: SessionId, list: Vec<SessionConfigOpt
     }
     // An effort change can also turn off Ultracode.
     let mut changed = Vec::new();
-    for s in offered(ready) {
+    let settings = offered(ready);
+    for s in &settings {
         if s.preference().is_some_and(|kind| !kind.per_agent())
             && link.changing.as_ref().is_none_or(|change| &*change.key != s.id)
             && let Some(old) = previous.iter().find(|o| &*o.id.0 == s.id).and_then(setting)
@@ -587,11 +692,13 @@ pub(super) fn replace(cx: &mut Cx<'_>, id: SessionId, list: Vec<SessionConfigOpt
             changed.push(s.change(&s.current, false));
         }
     }
-    let current: Defaults = offered(ready)
+    let current: Defaults = settings
         .into_iter()
         .map(|s| (Arc::from(s.id), s.current))
         .collect();
     sessions::reconcile(cx.editor(), id, &current);
+    sessions::snapshot_model_and_effort(cx, id);
+    preferences::reconcile(cx, id, &current);
     for change in changed {
         confirmed(cx, id, change);
     }
@@ -664,7 +771,7 @@ pub(super) fn applied(cx: &mut Cx<'_>, id: SessionId) {
     let Some(link) = hub::acp_link(cx.editor(), id) else {
         return;
     };
-    let Some(change) = link.changing.take() else {
+    let Some(mut change) = link.changing.take() else {
         return;
     };
     let applied = link.ready.as_ref().is_some_and(|ready| {
@@ -676,6 +783,11 @@ pub(super) fn applied(cx: &mut Cx<'_>, id: SessionId) {
         })
     });
     if applied {
+        if let Some(notify) = change.model_applied.take()
+            && let Some(ready) = &link.ready
+        {
+            let _ = notify.send(ready.clone());
+        }
         confirmed(cx, id, change);
     } else if !change.implicit {
         refused(
@@ -708,8 +820,13 @@ fn finished(cx: &mut Cx<'_>, id: SessionId) {
         defaults(cx, id);
     } else {
         link.activity = None;
-        if link.turn.is_none() && !hub::was_killed(cx.editor(), id) {
-            prompt::send_next(cx, id);
+        if link.turn.is_none()
+            && link.next.is_some()
+            && !hub::was_killed(cx.editor(), id)
+            && !prompt::send_next(cx, id)
+        {
+            // A refused mode gave the queued draft back without starting a turn.
+            session::report(cx, id, AgentState::Idle, None);
         }
     }
 }

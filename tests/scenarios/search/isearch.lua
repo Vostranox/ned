@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Incremental search tracks match counts, direction and query history through edits and cancellation.
 
@@ -213,3 +213,53 @@ t.lua [[
 t.keys "C-s f o o M-c M-c RET"
 t.type "x"
 t.eq(t.lua "return ned.buffer.current():text()", "FOO x x", "a failed toggle keeps both retry positions")
+
+local function search_from(text, first, second, primary)
+  t.lua(([[
+    local b = ned.buffer.current()
+    b:replace(0, b:len(), %q)
+    ned.view.current():set_selections({%d, %d}, {primary = %d})
+  ]]):format(text, first, second, primary or 1))
+end
+
+-- Edits inside a match must not become part of the selection accepted by RET.
+-- The other cursor can still select its hit. DEL restores an earlier query,
+-- whose saved hits must follow the same rules, including both boundary cases.
+local sample = "foo ABC foo DEF"
+for _, case in ipairs {
+  {9, 9, "KEEP", "RET",     "x ABC fKEEPoox DEF"},
+  {1, 1, "KEEP", "RET",     "fKEEPoox ABC x DEF"},
+  {9, 10, "Z",   "RET",     "x ABC fZox DEF"},
+  {8, 8, "KEEP", "RET",     "x ABC KEEPx DEF"},
+  {11, 11, "KEEP", "RET",   "x ABC xKEEP DEF"},
+  {9, 9, "KEEP", "DEL RET", "xo ABC fKEEPoxo DEF"},
+  {10, 10, "KEEP", "DEL RET", "xo ABC xKEEPo DEF"},
+} do
+  local from, to, inserted, keys, expected = table.unpack(case)
+  search_from(sample, 0, 8)
+  t.keys "C-s f o o"
+  t.settle()
+  t.lua(("ned.buffer.current():replace(%d, %d, %q)"):format(from, to, inserted))
+  t.settle()
+  t.keys(keys)
+  t.type "x"
+  t.eq(t.lua "return ned.buffer.current():text()", expected, keys .. " after edit at " .. from)
+end
+
+-- Backward partial matches grow as far as each cursor's original position.
+for primary = 1, 2 do
+  search_from(sample, 3, 11, primary)
+  t.keys "C-r f o o RET"
+  t.type "x"
+  t.eq(t.lua "return ned.buffer.current():text()", "x ABC x DEF", "backward search at both cursors")
+end
+
+search_from("foo foo foo", 3, 10)
+t.keys "C-r f o o RET"
+t.type "x"
+t.eq(t.lua "return ned.buffer.current():text()", "x x foo", "no growth past a cursor inside the last word")
+
+search_from("foo foo foo foo", 7, 15)
+t.keys "C-r f C-r o o RET"
+t.type "x"
+t.eq(t.lua "return ned.buffer.current():text()", "x foo x foo", "extending a repeat keeps the earlier hit")

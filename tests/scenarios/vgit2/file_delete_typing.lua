@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- Deleting a file through Git leaves its buffer open if unsaved edits arrive during the operation.
+-- A Git deletion preserves unsaved edits and refuses to remove a replacement file.
 -- ext: git
 
 local t = ned.test
@@ -45,8 +45,8 @@ delete("src/lib.rs")
 t.git.lock(g.dir)
 t.keys "y"
 t.ok(t.git.busy(10000), "git rm waits for the index")
+-- Settling here can advance the retry clock past its deadline while we hold the lock.
 t.lua [[ ned.spawn(function() ned.command.run("file.set_encoding", { "utf-16le" }) end) ]]
-t.settle()
 t.expect_messages("^The buffer is saved in UTF%-16 LE with BOM from now on$")
 t.eq(t.lua "return ned.buffer.current().modified", false)
 t.git.unlock(g.dir)
@@ -58,6 +58,41 @@ t.expect_messages("^Deleted src/lib%.rs; its changed buffer stays open$")
 t.open(g.dir .. "/b.py")
 delete("b.py")
 t.keys "y"
-g.wait(function() return gone("b.py") end, "git removes the third file")
+g.wait(function() return gone("b.py") end, "git removes the unchanged file")
 t.ok(t.git.wait(20000))
 t.eq(t.buffer("b.py"), nil, "an unchanged buffer goes with its file")
+
+local function refused(name, staged, contents)
+  local why = name .. " changed since it was shown: nothing was deleted"
+  g.wait(function() return tostring(t.echo()):find(why, 1, true) end, why)
+  t.ok(t.git.wait(20000))
+  t.eq(g.git("show", ":" .. name), staged)
+  local f = assert(io.open(g.dir .. "/" .. name, "rb"))
+  t.eq(f:read("a"), contents)
+  f:close()
+  t.ok(t.buffer(name), "the visited buffer stays open")
+end
+
+t.file(g.dir .. "/ask.txt", "before\n")
+t.file(g.dir .. "/retry.txt", "before\n")
+g.git("add", "ask.txt", "retry.txt")
+g.git("commit", "-qm", "Add files", "--", "ask.txt", "retry.txt")
+
+-- A replacement committed during the question looks clean to git rm.
+t.open(g.dir .. "/ask.txt")
+delete("ask.txt")
+t.file(g.dir .. "/ask.txt", "replacement\n")
+g.git("commit", "-qm", "Replace file", "--", "ask.txt")
+t.keys "y"
+refused("ask.txt", "replacement", "replacement\n")
+
+-- An edit hidden from Git must still stop the retry once the index is free.
+g.git("update-index", "--assume-unchanged", "retry.txt")
+t.open(g.dir .. "/retry.txt")
+delete("retry.txt")
+t.git.lock(g.dir)
+t.keys "y"
+t.ok(t.git.busy(10000), "git rm waits for the index")
+t.file(g.dir .. "/retry.txt", "edited\n")
+t.git.unlock(g.dir)
+refused("retry.txt", "before", "edited\n")

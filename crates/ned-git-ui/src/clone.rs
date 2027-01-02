@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Init and clone run outside repository lanes until the repository exists.
 
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -14,6 +15,7 @@ use ned_git::cli::{GitOutput, Invocation as GitInvocation, Watcher};
 use ned_git::parse::progress::{ProgressEvent, ProgressParser};
 use ned_git::repo::class::Classes;
 use ned_git::{GitError, RepoHandle, Scopes};
+use ned_platform::file_uri;
 use ned_platform::fs::FileKind;
 use ned_proc::OutputStream;
 use tokio::sync::watch;
@@ -25,41 +27,87 @@ use crate::{remote, sections, status};
 
 const MENU: &str = "git.clone";
 
-const SOURCE_QUESTION: &str = "Clone from [u]rl or name, [p]ath, [l]ocal url, or [b]undle ";
+const SOURCE_QUESTION: &str = "Clone from [u] URL or name, [p]ath, [l]ocal URL, or [b]undle ";
 
-/// Sourcehut URLs omit the `.git` suffix.
+/// SourceHut URLs omit the `.git` suffix.
 const HOSTS: [(&[&str], &str, &str, &str); 3] = [
     (&["github:", "gh:", ""], "github.com", "github.user", ".git"),
     (&["gitlab:", "gl:"], "gitlab.com", "gitlab.user", ".git"),
     (&["sourcehut:", "sh:"], "git.sr.ht", "sourcehut.user", ""),
 ];
 
-fn name_to_url(name: &str, user_of: impl Fn(&str) -> Option<String>) -> Option<String> {
-    HOSTS.iter().find_map(|(prefixes, host, variable, suffix)| {
-        let rest = prefixes.iter().find_map(|p| name.strip_prefix(p))?;
-        if rest.is_empty() || rest.contains(':') {
-            return None;
-        }
-        let path = if rest.contains('/') {
-            rest.to_owned()
-        } else {
-            format!("{}/{rest}", user_of(variable)?)
+async fn name_to_url(core: &AsyncCx, inv: &Invocation, dir: &Path, name: &str) -> Result<OsString, CmdError> {
+    let name = name.trim_end_matches('/');
+    for (prefixes, host, variable, suffix) in HOSTS {
+        let Some(repo) = prefixes.iter().find_map(|p| name.strip_prefix(p)) else {
+            continue;
         };
-        Some(format!("git@{host}:{path}{suffix}"))
-    })
+        if repo.is_empty() || repo.contains(':') {
+            continue;
+        }
+        let suffix = if repo.ends_with(suffix) { "" } else { suffix };
+        if repo.contains('/') {
+            return Ok(format!("git@{host}:{repo}{suffix}").into());
+        }
+        let user = config_in(core, dir, variable, inv.cancel.clone())
+            .await?
+            .ok_or_else(|| CmdError::user(format!("Enter owner/repository or set {variable} in Git")))?;
+        return Ok(format!("git@{host}:{user}/{repo}{suffix}").into());
+    }
+    Err(CmdError::user(
+        "Enter a URL or a GitHub, GitLab or SourceHut name",
+    ))
 }
 
-fn url_to_name(url: &str) -> Option<String> {
+fn clone_name(source: &OsStr) -> Option<OsString> {
+    let local = source.to_str().and_then(file_uri::to_path);
+    let path = local.as_deref().unwrap_or_else(|| Path::new(source));
+    if path.has_root() {
+        let path = if path.ends_with(".git") {
+            path.parent()?
+        } else {
+            path
+        };
+        return if path.extension() == Some(OsStr::new("git")) {
+            path.file_stem()
+        } else {
+            path.file_name()
+        }
+        .map(OsStr::to_owned);
+    }
+    let url = source.to_str()?;
     let trimmed = url.trim_end_matches('/');
     let trimmed = trimmed
         .strip_suffix(".git")
         .unwrap_or(trimmed)
         .trim_end_matches('/');
     let name = trimmed.rsplit(['/', ':']).next()?;
-    (!name.is_empty()).then(|| name.to_owned())
+    (!name.is_empty()).then(|| OsString::from(name))
 }
 
-async fn read_source(core: &AsyncCx, inv: &Invocation, dir: &Path) -> Result<String, CmdError> {
+struct Source {
+    arg: OsString,
+    name: Option<OsString>,
+}
+
+impl Source {
+    fn new(arg: OsString) -> Self {
+        Self {
+            name: clone_name(&arg),
+            arg,
+        }
+    }
+
+    fn into_local_url(mut self) -> Result<Self, CmdError> {
+        // Git decodes escapes in a file URL. Keep the native name even when it isn't UTF-8.
+        self.arg = file_uri::from_path(Path::new(&self.arg))
+            .ok_or_else(|| CmdError::user("Choose an absolute path for a local URL"))?
+            .into();
+        Ok(self)
+    }
+}
+
+async fn read_source(core: &AsyncCx, inv: &Invocation, dir: &Path) -> Result<Source, CmdError> {
     let kind = ask(core, Asker::of(inv), &ArgSpec::Char, Some(SOURCE_QUESTION)).await?;
     match kind {
         ArgValue::Char(kind @ ('p' | 'l' | 'b')) => {
@@ -69,35 +117,26 @@ async fn read_source(core: &AsyncCx, inv: &Invocation, dir: &Path) -> Result<Str
                 _ => "Clone repository: ",
             };
             let path = read_path(core, inv, prompt, true, kind != 'b').await?;
-            let path = git_path(dir, &path)?;
-            let prefix = if kind == 'l' { "file://" } else { "" };
-            Ok(format!("{prefix}{}", path.to_string_lossy()))
+            let source = Source::new(git_path(dir, &path)?);
+            if kind == 'l' {
+                source.into_local_url()
+            } else {
+                Ok(source)
+            }
         }
         ArgValue::Char('u') => {
-            let read = read_text(core, inv, "Clone from url or name: ", "", None).await?;
+            let read = read_text(core, inv, "Clone from URL or name: ", "", None).await?;
             let read = read.trim();
             if read.contains("://") || read.contains('@') {
-                return Ok(read.to_owned());
+                return Ok(Source::new(read.into()));
             }
-            let mut users = Vec::new();
-            for (_, _, variable, _) in &HOSTS {
-                users.push((
-                    *variable,
-                    config_in(core, dir, variable, inv.cancel.clone()).await?,
-                ));
-            }
-            name_to_url(read, |variable| {
-                users
-                    .iter()
-                    .find_map(|(v, user)| (*v == variable).then(|| user.clone()).flatten())
-            })
-            .ok_or_else(|| CmdError::user("Not an url and no matching name of GitHub, GitLab or sourcehut"))
+            name_to_url(core, inv, dir, read).await.map(Source::new)
         }
         _ => Err(CmdError::user("Abort")),
     }
 }
 
-async fn target_dir(core: &AsyncCx, source: &str, chosen: PathBuf) -> Result<PathBuf, CmdError> {
+async fn target_dir(core: &AsyncCx, name: Option<OsString>, chosen: PathBuf) -> Result<PathBuf, CmdError> {
     let vfs = Arc::clone(&core.services().vfs);
     let Ok(stat) = vfs.stat(&chosen).await else {
         return Ok(chosen);
@@ -116,7 +155,7 @@ async fn target_dir(core: &AsyncCx, source: &str, chosen: PathBuf) -> Result<Pat
     if empty {
         return Ok(chosen);
     }
-    let below = url_to_name(source).map(|name| chosen.join(name));
+    let below = name.map(|name| chosen.join(name));
     match below {
         Some(dir) if vfs.stat(&dir).await.is_err() => Ok(dir),
         Some(dir) => Err(CmdError::user(format!("{} already exists", dir.display()))),
@@ -180,7 +219,7 @@ async fn repo_at(core: &AsyncCx, dir: &Path) -> Result<RepoHandle, CmdError> {
 
 async fn clone_with(core: &AsyncCx, inv: &Invocation, first: Vec<String>) -> CmdResult {
     let cwd = work_dir(core, inv)?;
-    let source = read_source(core, inv, &cwd).await?;
+    let Source { arg: source, name } = read_source(core, inv, &cwd).await?;
     let chosen = read_path(core, inv, "Clone to: ", false, true).await?;
     let mut args = first;
     args.extend(args_of(core, inv, MENU)?);
@@ -214,15 +253,15 @@ async fn clone_with(core: &AsyncCx, inv: &Invocation, first: Vec<String>) -> Cmd
     };
     let push_default =
         checkout && confirm(core, inv, &format!("Set `remote.pushDefault' to \"{remote}\"? ")).await?;
-    let dir = target_dir(core, &source, chosen).await?;
-    let mut argv = vec!["clone".to_owned(), "--progress".to_owned()];
-    argv.extend(args);
-    argv.push("--".to_owned());
-    argv.push(source.clone());
-    argv.push(git_path(&cwd, &dir)?.to_string_lossy().into_owned());
+    let dir = target_dir(core, name, chosen).await?;
+    let mut argv = vec![OsString::from("clone"), OsString::from("--progress")];
+    argv.extend(args.into_iter().map(OsString::from));
+    argv.extend(["--".into(), source.clone(), git_path(&cwd, &dir)?]);
     core.update(|cx| {
-        cx.editor()
-            .message_literal(format!("Cloning {}...", ned_git::cli::display::operand(&source)))
+        cx.editor().message_literal(format!(
+            "Cloning {}...",
+            ned_git::cli::display::operand(&source.to_string_lossy())
+        ))
     })?;
     let git = GitInvocation::new(Classes::NETWORK | Classes::REFS, argv).new_session();
     let mut job = core.update(|cx| LoggedJob::clone_from(cx, inv.buffer, &git, inv.cancel.clone()))??;
@@ -399,4 +438,30 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
         ],
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_local_url_keeps_the_native_clone_name() {
+        use ned_platform::remote::names::host_path_of_bytes;
+
+        let path = host_path_of_bytes(b"/tmp/caf\xe9%20.git");
+        let source = Source::new(path.into_os_string())
+            .into_local_url()
+            .expect("absolute path");
+        assert!(source.arg.to_str().unwrap().ends_with("%2520.git"));
+        assert_eq!(
+            source.name,
+            Some(host_path_of_bytes(b"caf\xe9%20").into_os_string())
+        );
+    }
+
+    #[test]
+    fn a_typed_file_url_decodes_the_clone_name_once() {
+        let source = Source::new("file:///tmp/repo%20copy%2520.git".into());
+        assert_eq!(source.name.as_deref(), Some(OsStr::new("repo copy%20")));
+    }
 }

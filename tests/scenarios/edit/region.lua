@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 -- Normal-state edits respect the active region and preserve marks across line operations.
@@ -272,12 +272,89 @@ t.open(t.file("split.txt", "ab34\n\t99\nab34\n"))
 t.keys "C-f C-x SPC C-n C-n C-f X"
 t.expect_text("split.txt", "aX34\n X  99\naX34\n", "both edges fall inside the same tab")
 
+for i, case in ipairs {
+  { tabs, "aX2340\naX  99\naX2340\n", 9, 16 },
+  { "ab34\n\t99\nab34\n", "aX34\n X  99\naX34\n", 7, 14 },
+} do
+  local name = ("tab-yank%d.txt"):format(i)
+  t.open(t.file(name, case[1]))
+  t.lua [[ ned.kill.new("X") ]]
+  t.keys "C-f C-x SPC C-n C-n C-f C-y"
+  t.settle()
+  t.expect_text(name, case[2], "yank keeps the unselected columns of a tab")
+  t.eq(t.lua("return ned.view.current():selections()[2].head"), case[3], "point follows the inserted text")
+  t.eq(t.lua("return ned.view.current():selections()[2].mark"), case[3] - 1, "mark excludes the padding")
+  t.eq(state().head, case[4], "the last row still leads")
+  t.keys "C-/"
+  t.expect_text(name, case[1], "one undo restores the tab")
+end
+
+t.lua [[
+  ned.keymap.set("global", "<f11>", "edit.kill_line_above")
+  ned.keymap.set("global", "<f12>", "edit.kill_whole_line")
+]]
 local six = "one\ntwo\nthree\nfour\nfive\nsix\n"
 for i, case in ipairs {
   { six, "{mark=0,head=8}", "M-x edit.join_previous RET", "one two\nthree\nfour\nfive\nsix\n" },
   { six, "{mark=4,head=0}", "M-x edit.join_previous RET", six },
   { six, "{mark=0,head=6}", "M-x edit.join_previous RET", "one two\nthree\nfour\nfive\nsix\n" },
   { six, "4", "M-x edit.join_previous RET", "one two\nthree\nfour\nfive\nsix\n" },
+  { six, "8,10", "M-x edit.join_previous RET", "one\ntwo three\nfour\nfive\nsix\n" },
+  { six, "4,6", "M-x edit.join_next RET", "one\ntwo three\nfour\nfive\nsix\n" },
+  { six, "4,6", "C-u M-x edit.join_previous RET", "one\ntwo three\nfour\nfive\nsix\n" },
+  { six, "4,8,10", "M-x edit.join_previous RET", "one two three\nfour\nfive\nsix\n" },
+  { six, "8,10", "M-x edit.kill_line_above RET", "one\nthree\nfour\nfive\nsix\n" },
+  { "one\na\nlong line\n", "11,14", "M-x edit.kill_line_above RET", "one\nlong line\n" },
+  { six, "8,10", "C-u - 1 M-x edit.kill_whole_line RET", "one\ntwo\nfour\nfive\nsix\n" },
+  { six, "8,10", "C-u - 1 M-x edit.kill_whole_line RET C-y" },
+  { six, "4,8", "C-u 2 M-x edit.kill_whole_line RET", "one\nfive\nsix\n" },
+  { six, "4,8", "C-u 2 M-x edit.kill_whole_line RET C-y" },
+  { "ab\r\ncd\r\nef", "0,3", "C-u 0 <f12> C-y" },
+  { "ab\r\n\r\ncd", "0,4,5", "C-u 0 <f12> C-y" },
+  { "ab\r\ncd\r\nef", "3,7", "C-u - 1 <f12> C-y" },
+  -- C-k follows the visual-line remap, while M-x uses the logical line.
+  { "ab\r\ncd\r\nef", "3,7", "C-k", "abcdef" },
+  { "ab\r\ncd\r\nef", "3,7", "C-k C-y" },
+  { "ab\r\ncd\r\nef", "3,7", "M-x edit.kill_line RET", "abcdef" },
+  { "ab\r\ncd\r\nef", "3,7", "C-u 1 C-k", "abcdef" },
+  { "ab\r\ncd\r\nef", "3,7", "M-d", "ab" },
+  { "ab\r\ncd\r\nef", "3,7", "M-DEL", "ef" },
+  { "ab\r\ncd\r\nef", "3,7", "C-M-k", "ab" },
+  { "ab\r\ncd\r\nef", "3,7", "C-u - C-M-k", "ef" },
+  { "ab\r\ncd\r\nef", "3,7", "C-u 1 C-d", "abcdef" },
+  { "ab\r\ncd\r\nef", "3,7", "C-u 1 DEL", "abcdef" },
+  { "ab\r\ncd\r\nef", "3,7", "M-z d", "ab\r\nef" },
+  { "ab\r\ncd\r\nef", "3,7", "M-SPC", "ab \r\ncd \r\nef" },
+  { "ab  \r\ncd  \r\nef", "5,11", "M-\\", "ab\r\ncd\r\nef" },
+  { "ab\r\ncd\r\nef", "0,3", "C-u 0 C-k C-y" },
+  { "abcd\r\nef\r\n", "1,3", "C-k", "a\r\nef\r\n" },
+  { "abcd\r\nef\r\n", "1,3", "C-u 1 C-k", "aef\r\n" },
+  { "abcd\r\nef\r\n", "1,3", "C-k C-y" },
+  -- Keep buffer order even when the first kill merges every cursor.
+  { "abcdef\nxyz", "1,4", "C-k <f12> C-y" },
+  { "abcdef\nxyz", "1,4", "C-k C-k <f12> C-y" },
+  { "abcdef\nxyz", "1,4,8", "C-k <f12> C-y" },
+  { "aa bb cc\n", "0,3,6", "M-d <f12> C-y" },
+  { "aa bb cc\n", "1,4", "M-d <f12> C-y" },
+  { "aa bb\ncc dd\n", "3,9", "M-d C-u 0 <f12> C-y" },
+  { "aa bb\ncc dd\n", "3,9,12", "C-k <f12> C-y" },
+  { "aa bb\ncc dd\n", "3,9,12", "C-k C-u 0 <f12> C-y" },
+  { "aa bb cc\n", "2,5", "M-DEL C-u - <f12> C-y" },
+  { "aa bb cc\n", "2,5", "M-DEL <f12> C-y" },
+  { "aa bb cc\n", "1,4", "C-u 1 C-d <f12> C-y" },
+  { "aa bb cc\n", "2,5", "C-u 1 DEL <f12> C-y" },
+  { "abcdef", "0", "C-u 1 C-d C-d C-u 1 C-d C-y", "cdef" },
+  { "aa\nbb\ncc\ndd\nee\nff\n", "7,16", "<f11> <f11> C-y", "bb\naa\ncc\nee\ndd\nff\n" },
+  { "keep delete end", "7,11", "M-DEL", "keep  end" },
+  { "keep delete end", "10,11", "C-u 3 DEL", "keep de end" },
+  { "keep delete end", "10,11", "C-u 3 DEL C-y" },
+  { "keep delete end", "5,7", "M-d C-y" },
+  { "keep ABCD 12.", "4,5", "M-d", "keep 12." },
+  { "keep ABCD 12.", "2,4", "C-u 3 C-d", "keCD 12." },
+  { "keep ABCD 12.", "2,4", "C-u 3 C-d C-y" },
+  { "A猫👀bcé!", "4,8,9", "C-u 2 C-d", "A猫!" },
+  { "A猫👀bcé!", "4,8,9", "C-u 2 C-d C-y" },
+  { "A猫👀bcé!", "4,8,9", "C-u 2 C-d C-/" },
   { six, "0,4,8", "M-x edit.move_lines_down RET", "four\none\ntwo\nthree\nfive\nsix\n" },
   { six, "4,8,14", "M-x edit.move_lines_up RET", "two\nthree\nfour\none\nfive\nsix\n" },
   { six, "0", "C-u 2 M-x edit.move_lines_down RET", "two\nthree\none\nfour\nfive\nsix\n" },
@@ -299,6 +376,15 @@ for i, case in ipairs {
   t.settle()
   t.eq(t.buffer(name), case[4] or case[1], case[3])
 end
+
+t.open(t.file("switched.txt", "a b\nc"))
+t.lua [[ ned.view.current():set_selections({0,5}) ]]
+t.keys "C-k C-u 1 DEL"
+t.eq(state().ring[1], "c", "only the second cursor killed this time")
+t.eq(state().ring[2], "a b", "the first cursor's kill stays separate")
+t.keys "C-y"
+t.settle()
+t.expect_text("switched.txt", "\nc", "paste only at the cursor that made the latest cut")
 
 t.open(t.file("partial.txt", "one\ntwo\n"))
 t.lua [[ ned.view.current():set_selections({0,4,8}) ]]
@@ -349,3 +435,62 @@ t.eq(state().ring[2], "a\nb", "a fresh touching kill leaves the two-part copy in
 t.lua [[ ned.view.current():set_selections({0, 2}) ]]
 t.keys "C-y M-y"
 t.expect_text("kill-shape.txt", "aa bb ")
+
+t.open(t.file("cycle-face.txt", "abc"))
+t.lua [[
+  ned.kill.new("other")
+  ned.face.define("test.mark", {fg="#ff0000"})
+  ned.buffer.current():set_span(1, 2, {face="test.mark", field="source"})
+  ned.view.current():set_selections({{mark=0, head=3}}, {region="active"})
+]]
+local function pasted_face()
+  return t.lua [[
+    local s = ned.buffer.current():span_at(1)
+    return s and s.face .. ":" .. tostring(s.field)
+  ]]
+end
+t.keys "C-w C-y"
+t.eq(pasted_face(), "test.mark:nil", "paste restores the face without the field")
+t.keys "M-y"
+t.eq(pasted_face(), nil, "the plain entry has no face")
+t.keys "M-- M-y"
+t.expect_text("cycle-face.txt", "abc")
+t.eq(pasted_face(), "test.mark:nil", "cycling restores the same properties as paste")
+t.keys "C-/"
+t.expect_text("cycle-face.txt", "other")
+t.eq(pasted_face(), nil, "undo reverts the text and face together")
+
+t.open(t.file("cycle-partial.txt", "one\ntwo\n"))
+t.lua [[ ned.kill.new({"é","界","Z"}); ned.view.current():set_selections({0,4,8}) ]]
+t.keys "C-k C-u C-y M-y"
+t.expect_text("cycle-partial.txt", "é\n界\nZ")
+t.eq(t.lua("return ned.view.current():selections()[3].head"), 7, "the skipped cursor keeps reverse orientation")
+t.keys "M-- M-y"
+t.expect_text("cycle-partial.txt", "one\ntwo\n", "cycling back skips the missed EOF cursor")
+t.eq(state().ring[1], "one\ntwo", "the ring itself has no empty placeholder")
+
+-- Copy three parts including an empty one. Replacing adjacent regions puts
+-- two heads on the same byte until another entry fills the empty part.
+for i, yank in ipairs { "C-y", "C-u C-y" } do
+  local name = ("cycle-empty%d.txt"):format(i)
+  t.open(t.file(name, "A C abc"))
+  t.lua [[
+    ned.kill.new({"é","界","Z"})
+    ned.view.current():set_selections({{head=1,mark=0},{head=2,mark=2},{head=3,mark=2}}, {region="active"})
+  ]]
+  t.keys "M-w"
+  t.lua [[
+    ned.view.current():set_selections({{head=5,mark=4},{head=6,mark=5},{head=7,mark=6}},
+                                      {region="active",primary=2})
+  ]]
+  t.keys(yank)
+  t.expect_text(name, "A C AC")
+  t.eq(t.lua("return #ned.view.current():selections()"), 2)
+  t.keys "M-y"
+  t.expect_text(name, "A C é界Z", "restore all three parts in buffer order")
+  t.eq(region(), i == 1 and "9 6 false" or "6 9 false", "the middle part is still primary")
+  t.keys "M-- M-y"
+  t.expect_text(name, "A C AC", "cycling back merges the same two heads")
+  t.keys "C-/"
+  t.expect_text(name, "A C é界Z", "one undo restores the previous yank")
+end

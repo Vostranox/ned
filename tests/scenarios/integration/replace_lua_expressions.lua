@@ -1,11 +1,14 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Replacement templates evaluate Lua per match and expand references only outside Lua strings.
 
 local t = ned.test
 t.area_keys()
-t.config [[ ned.opt.regex.syntax = "emacs" ]]
+t.config [[
+  ned.opt.regex.syntax = "emacs"
+  ned.keymap.set("global", "<f6>", "replace.regexp")
+]]
 
 local function set_text(text)
   t.lua(([[
@@ -60,3 +63,52 @@ t.keys "RET"
 t.keys "y"
 t.eq(text(), "q\n", "nothing was replaced")
 t.ok((t.echo() or ""):find("no way", 1, true), t.echo())
+
+-- Automatic replacements search the original text, even when a deletion
+-- exposes a new match at the start of a line.
+set_text "aaa\naaa\n"
+t.keys "<f6>"
+t.type "^a"
+t.keys "RET"
+t.type [[\,("")]]
+t.keys "RET"
+t.settle()
+t.eq(text(), "aa\naa\n")
+t.keys "M-x undo.undo RET"
+t.settle()
+t.eq(text(), "aaa\naaa\n", "one undo restores both lines")
+
+-- A zero-width match at the end of a replacement must not count twice.
+set_text "aaa"
+t.keys "<f6>"
+t.type "a*"
+t.keys "RET"
+t.type [[\,(\#)]]
+t.keys "RET"
+t.settle()
+t.eq(text(), "0")
+
+for _, command in ipairs { "<f6>", "C-M-%" } do
+  set_text "a a a"
+  t.keys(command .. " a RET")
+  t.type [[\,(\# < 2 and "x" or error("last failed"))]]
+  t.keys "RET"
+  if command == "C-M-%" then t.keys "y !" end
+  t.settle()
+  t.expect_echo_match "last failed"
+  t.eq(text(), command == "C-M-%" and "x a a" or "a a a", "only individually approved edits remain")
+end
+
+-- Even after yielding to the editor, a protected last match blocks the batch.
+local many = string.rep("a ", 70) .. "a"
+set_text(many)
+t.lua [[
+  local b = ned.buffer.current()
+  b:set_span(b:len() - 1, b:len(), { read_only = true })
+]]
+t.keys "<f6> a RET"
+t.type [[\,(\#)]]
+t.keys "RET"
+t.settle()
+t.expect_echo_match "read%-only"
+t.eq(text(), many)

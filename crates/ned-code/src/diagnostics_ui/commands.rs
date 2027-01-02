@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -108,7 +108,8 @@ fn walk(cx: &mut Cx<'_>, inv: &Invocation, reset: bool, n: i64) -> CmdResult {
     let view = ed
         .views
         .get_mut(inv.view)
-        .ok_or_else(|| CmdError::user("No window"))?;
+        .filter(|v| v.buffer == inv.buffer)
+        .ok_or_else(|| CmdError::user("The window no longer shows the buffer with diagnostics"))?;
     let diags = snapshot.of(inv.buffer);
     let to = if reset {
         diags.first().map(|d| d.range.start)
@@ -183,7 +184,8 @@ fn clear(cx: &mut Cx<'_>, inv: &Invocation, _: &Args) -> CmdResult {
 fn messages_at_point(cx: &mut Cx<'_>, inv: &Invocation) -> Option<(String, String)> {
     let ed = cx.editor();
     ed.flush(inv.buffer);
-    let at = ed.views.get(inv.view).map_or(0, |v| v.sels.primary().head);
+    let view = ed.views.get(inv.view).filter(|v| v.buffer == inv.buffer)?;
+    let at = view.sels.primary().head;
     let snapshot = map::current(ed);
     let text = ed.buffers.get(inv.buffer)?.text();
     let here = super::echo::at_point(text, snapshot.of(inv.buffer), at);

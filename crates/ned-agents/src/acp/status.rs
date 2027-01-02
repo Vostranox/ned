@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The stop hint depends on whether the prompt is empty, even while the agent is working.
 
@@ -142,6 +142,7 @@ fn lines(ed: &Editor, b: BufferId, id: SessionId) -> Option<String> {
     if link.phase == Phase::Ended {
         return Some(stopped_lines(ed, b));
     }
+    let question = super::elicitation::open(ed, id);
     if matches!(link.phase, Phase::LoggingIn | Phase::LoginTerminal(_)) {
         if link.awaiting_login() {
             let answer = KeyNames::new(ed, b).key("agents.answer");
@@ -153,6 +154,7 @@ fn lines(ed: &Editor, b: BufferId, id: SessionId) -> Option<String> {
         let _ = writeln!(out, "{label} waits for your review of {}.", review.name);
     } else if let Some(turn) = &link.turn
         && permission::open(ed, id).is_none()
+        && question.is_none()
     {
         if turn.stop_timed_out {
             let kill = KeyNames::new(ed, b).key("agents.kill");
@@ -190,6 +192,9 @@ fn lines(ed: &Editor, b: BufferId, id: SessionId) -> Option<String> {
     }
     attachments(ed, b, &mut out);
     super::options::status(link, &mut out);
+    if let Some(question) = question {
+        out.push_str(&question.text);
+    }
     Some(out)
 }
 

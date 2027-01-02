@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, pointer, proc
 
 -- A staging comparison keeps unedited bytes and shows an unsafe index side read-only.
@@ -188,7 +188,13 @@ t.eq(t.buffer("mark.txt"), work, "raw escapes cannot be copied to the work tree"
 t.keys "C-x o"
 local raw = g.git("rev-parse", ":mark.txt")
 g.command "buffer.read_only_toggle"
-insert_in_index("mark.txt", "five\n")
+t.expect_messages "The index is read%-only"
+t.eq(t.lua [[ return ned.buffer.get("mark.txt @ index").read_only ]], true, "a toggle leaves raw bytes protected")
+t.eq(t.lua [[
+  local b = ned.buffer.get("mark.txt @ index")
+  return (pcall(function() b.read_only = false end))
+]], false, "Lua cannot unlock a raw index view")
+t.ok(not pcall(insert_in_index, "mark.txt", "five\n"), "the raw index still rejects edits")
 t.ok(t.git.wait(20000))
 t.eq(g.git("rev-parse", ":mark.txt"), raw, "a toggle cannot make raw escapes into index text")
 t.keys "Q"

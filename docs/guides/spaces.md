@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Spaces
 
@@ -24,12 +24,14 @@ when you leave a space. Use `\[space.rename]` to label it or `\[space.kill]` to 
 and keep its buffers.
 
 By default, `\[buffer.switch]` lists this space's buffers first, followed by the others.
-To list only this space's buffers, put this in `init.lua`.
+To limit that picker, `\[terminal.switch]` and `\[buffer.list]` to the current space,
+put this in `init.lua`.
 
 ```lua
 ned.opt.space.buffers = "own"
 ```
 
+You can still use `\[live.switch]` to find terminals and agents across all spaces.
 Showing a buffer in a space adds it there. A buffer can belong to several spaces.
 Use `\[space.add_buffer]` to share it or `\[space.move_buffer]` to move it.
 See the `buffers` guide for hidden buffers.
@@ -41,5 +43,6 @@ See the `buffers` guide for hidden buffers.
 3. To return later, choose *Visit worktree* with *In a space* enabled.
    You can rename the space and still reach it this way.
 
-To start with the switch enabled, set `git.worktree_space`.
-For space names in the bar, look up `modeline.spaces` with `\[help.search]`.
+The switch applies to one run. To keep it on by default, set `git.worktree_space`
+to `true`. This also gives `\[agents.new_worktree]` its own space.
+See the `modeline` guide to show the current space's name.

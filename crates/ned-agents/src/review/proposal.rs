@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Agent proposals use the visiting buffer as their base, including unsaved changes.
 //! A review can quote the original file, so `Proposal::withheld` also hides the review from agents.
@@ -332,6 +332,7 @@ async fn find_base(core: &AsyncCx, target: &ProposalTarget) -> Result<Visit, Cmd
     let (id, file_id, new_file) = match target {
         ProposalTarget::Buffer { id, .. } => (*id, None, false),
         ProposalTarget::Path(path) => {
+            save::check_text_destination(core, path, &CancelToken::detached()).await?;
             let stat = file_version(core, path).await?;
             let Some(id) = visit::showing(core, path, stat.as_ref(), &CancelToken::detached()).await? else {
                 return disk_base(core, path).await.map(Visit::Ready);
@@ -346,6 +347,9 @@ async fn find_base(core: &AsyncCx, target: &ProposalTarget) -> Result<Visit, Cmd
             .buffers
             .get(id)
             .ok_or_else(|| CmdError::user("The buffer of the proposal is gone"))?;
+        if b.is_decrypted() {
+            return Err(CmdError::user("Decrypted buffers are read-only"));
+        }
         Ok(match LoadingFile::of(b, file_id) {
             Some(file) => Visit::Loading(file, new_file),
             None => Visit::Ready(snapshot(b, target, new_file)),
@@ -1047,6 +1051,7 @@ async fn into_file(
     let target = save::WriteTarget::synced(path, version);
     let cancel = CancelToken::detached();
     let (turn, request) = target.lock(core, &cancel).await.map_err(|_| changed())?;
+    save::check_text_destination(core, path, &cancel).await?;
     if visit::showing(core, path, target.stat(), &cancel)
         .await?
         .is_some()

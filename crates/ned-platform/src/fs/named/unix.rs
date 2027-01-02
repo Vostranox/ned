@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A save's file system calls on Unix. Every step after the walk is relative to the open directory the name
 //! led to, so renaming that directory or replacing one above it cannot redirect the write.
@@ -96,6 +96,10 @@ fn file_type(stat: &libc::stat) -> libc::mode_t {
     stat.st_mode & libc::S_IFMT
 }
 
+fn timestamp(secs: impl TryInto<u64>, nanos: impl TryInto<u32>) -> Option<SystemTime> {
+    SystemTime::UNIX_EPOCH.checked_add(Duration::new(secs.try_into().ok()?, nanos.try_into().ok()?))
+}
+
 /// The widths of these fields differ between the systems. They widen as std's metadata does.
 #[allow(
     clippy::unnecessary_cast,
@@ -104,11 +108,7 @@ fn file_type(stat: &libc::stat) -> libc::mode_t {
 )]
 fn found(stat: &libc::stat) -> Found {
     // As `stat_of` reads them.
-    let mtime = u64::try_from(stat.st_mtime)
-        .ok()
-        .zip(u32::try_from(stat.st_mtime_nsec).ok())
-        .and_then(|(secs, nanos)| SystemTime::UNIX_EPOCH.checked_add(Duration::new(secs, nanos)))
-        .filter(|at| *at > SystemTime::UNIX_EPOCH);
+    let mtime = timestamp(stat.st_mtime, stat.st_mtime_nsec).filter(|at| *at > SystemTime::UNIX_EPOCH);
     Found {
         revision: Revision {
             id: Some(FileId {
@@ -350,7 +350,7 @@ pub(in crate::fs) mod direct {
     use std::os::unix::ffi::OsStrExt as _;
     use std::path::{Component, Path};
 
-    use super::{c_name, done, found, make_dir, open_at, open_dir, stat_at};
+    use super::{c_name, done, found, make_dir, open_at, open_dir, stat_at, timestamp};
     use crate::fs::vfs::changed_meanwhile;
     use crate::fs::{FileKind, Stat, ops};
 
@@ -380,12 +380,14 @@ pub(in crate::fs) mod direct {
     }
 
     fn stat(dir: &OwnedFd, name: &CStr) -> io::Result<Stat> {
-        let entry = found(&stat_at(dir, name)?);
+        let raw = stat_at(dir, name)?;
+        let entry = found(&raw);
         Ok(Stat {
             kind: entry.kind,
             id: entry.revision.id,
             len: entry.revision.len,
             mtime: entry.revision.mtime,
+            entry_time: timestamp(raw.st_ctime, raw.st_ctime_nsec),
             ..Stat::default()
         })
     }
@@ -422,7 +424,7 @@ pub(in crate::fs) mod direct {
     pub(in crate::fs) fn remove(path: &Path, known: &Stat) -> io::Result<()> {
         ops::checked(&[path])?;
         let (dir, name) = entry(path, false)?;
-        if !stat(&dir, &name)?.is_unchanged(known) {
+        if !stat(&dir, &name)?.unchanged_in_place(known) {
             return Err(changed_meanwhile());
         }
         // SAFETY: dir is open, name is NUL-terminated and zero flags cannot remove a directory.

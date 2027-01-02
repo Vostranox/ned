@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Zoxide directory picker and visit tracking. Skip remote paths for metadata
 //! and tracking.
@@ -33,10 +33,11 @@ use crate::session::{self, Choice, EmptyInput, PathForm, PickerContext, SessionS
 use crate::source::{Candidate, CandidateBatch, CandidateSink, Category, Source, SourceRequest, deliver};
 
 ned_core::declare_options! {
-    /// The zoxide program. A path (`~` is your home directory), or a name looked up in `PATH`
-    /// (`env.path_prepend` included). `dir.zoxide` (`\[dir.zoxide]`) queries it, and every visited file's directory and
-    /// directory listing is added to its database with it; `zoxide` when empty. A change applies to the
-    /// commands started from then on.
+    /// Choose the zoxide executable. Enter a path (`~` means home) or a name on `PATH`,
+    /// including `env.path_prepend`. An empty value uses `zoxide`.
+    ///
+    /// ned records directories you visit or open files in. Use `\[dir.zoxide]` to search
+    /// the database. Changes apply to new commands.
     pub PROGRAM: Arc<str> = "zoxide.program", default Arc::from("zoxide"), scopes GLOBAL,
         example Arc::from("~/.cargo/bin/zoxide"), apply program_applier("zoxide");
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -237,11 +237,12 @@ fn a_language_whose_grammar_failed_is_not_pending_and_not_built_again() {
     let cache = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ned-lang-failed-builds");
     let _ = fs::remove_dir_all(&cache);
     let compiler = Arc::new(FailingCompiler::default());
-    let engine = Engine::with(
+    let mut engine = Engine::with(
         GrammarConfig::new(Some(cache), compiler.clone()),
         QueryFiles::embedded(),
         &["rust"],
     );
+    engine.define("regex", "injection = 'regex'\n[grammar]\nlink = 'dynamic'");
     let source = "fn f() { let r = Regex::new(r\"a+b\").unwrap(); }\n";
     let text = Text::from(source);
     let first = engine.parse("rust", &text);

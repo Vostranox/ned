@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The Claude screens come from `tests/data/agents/claude`. Both `idle` and `done` show an idle prompt.
 //! The reply fixtures in `tests/data/oracles/agents/replies/` show Codex and Gemini CLI against a mock API.
@@ -87,6 +87,19 @@ mod detect {
         for (kind, title, screen, expected) in [
             ("amp", "Plugin confirmation needed", "", Permission),
             (
+                "copilot",
+                "",
+                "❯ Yes, allow\nEnter sel\nect · Esc cancel",
+                Permission,
+            ),
+            (
+                "copilot",
+                "",
+                "│ Esc cancel │\n│ Enter sel\nect │\n╰────╯",
+                NeedsInput,
+            ),
+            ("copilot", "", "E\nnter sele\nct · Es\nc cancel", NeedsInput),
+            (
                 "droid",
                 "",
                 "> Yes, allow\n↑↓ to navigate · Enter to select · Esc to cancel",
@@ -116,6 +129,29 @@ mod detect {
                 "{kind}: {screen}"
             );
         }
+    }
+
+    #[test]
+    fn copilot_recognizes_activity_above_the_composer_and_wrapped_interrupt_hints() {
+        let manifest = bundled("copilot").expect("Copilot manifest");
+        for screen in [
+            "run · ● Waiting for background agents\n1\n2\n3\n4\n5\n6\n7",
+            "⠼ Waiting for background agents · 1 running",
+            "◉ Searching (Ctrl+C interrupt)",
+            "plan · ○ Reading files\n · 2.1 KiB (Esc Esc interrupt)",
+        ] {
+            let result = manifest.evaluate(Input {
+                screen,
+                ..Input::default()
+            });
+            assert_eq!(result.state, AgentState::Working, "{screen}");
+            assert!(result.visible_working, "{screen}");
+        }
+        let unrelated = manifest.evaluate(Input {
+            screen: "Enter select\nThe previous message mentioned Esc cancel",
+            ..Input::default()
+        });
+        assert_ne!(unrelated.state, AgentState::Blocked);
     }
 
     #[test]

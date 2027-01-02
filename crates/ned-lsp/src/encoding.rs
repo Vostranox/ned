@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Convert UTF-8 byte offsets to and from LSP positions in the negotiated encoding.
 //! ned counts a lone CR as a column, but LSP treats it as a line break. Document sync
@@ -76,6 +76,13 @@ impl PositionEncoding {
     pub fn byte_range(self, text: &Text, r: lsp_types::Range) -> Range<Pos> {
         let start = self.offset(text, r.start);
         start..self.offset(text, r.end).max(start)
+    }
+
+    /// Edits must identify exact character boundaries. Clamping a cursor is
+    /// useful for navigation, but clamping a replacement can erase extra text.
+    pub fn edit_range(self, text: &Text, r: lsp_types::Range) -> Option<Range<Pos>> {
+        let bytes = self.byte_range(text, r);
+        (self.range(text, bytes.clone()) == r).then_some(bytes)
     }
 
     fn column_offset(self, text: &Text, start: Pos, column: usize) -> Option<Pos> {
@@ -293,6 +300,32 @@ mod tests {
         assert_eq!(at(7, 0), text.len(), "past the last line: the end");
         let range = lsp_types::Range::new(Position::new(1, 2), Position::new(0, 1));
         assert_eq!(PositionEncoding::Utf16.byte_range(&text, range), 6..6);
+    }
+
+    #[test]
+    fn edits_require_exact_positions_in_the_negotiated_encoding() {
+        let text = Text::from("a😀\r\nb\rc");
+        for enc in ALL {
+            for span in [0..0, 1..5, 5..7, 7..9, 9..text.len()] {
+                let range = enc.range(&text, span.clone());
+                assert_eq!(enc.edit_range(&text, range), Some(span));
+            }
+            let line = Position::new(1, 0);
+            for invalid in [Position::new(0, 12), Position::new(3, 0)] {
+                assert_eq!(
+                    enc.edit_range(&text, lsp_types::Range::new(invalid, invalid)),
+                    None
+                );
+            }
+            assert_eq!(
+                enc.edit_range(&text, lsp_types::Range::new(line, Position::default())),
+                None
+            );
+            if enc != PositionEncoding::Utf32 {
+                let split = Position::new(0, 2);
+                assert_eq!(enc.edit_range(&text, lsp_types::Range::new(split, line)), None);
+            }
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Agreement between the syntax table and the tree for comment and string faces. A language in
 //! [`LANGUAGES`] must have `[fontify] syntactic` on exactly when it passes all three comparisons.
@@ -46,18 +46,61 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn theme_colours() -> HashMap<String, String> {
-    let source = fs::read_to_string(root().join(THEME)).expect("the theme");
-    let theme: toml::Table = toml::from_str(&source).expect("a TOML theme");
-    let palette = theme["palette"].as_table().expect("a palette");
-    let faces = theme["faces"].as_table().expect("faces");
+/// Look up each face and palette entry in the child first, including colours
+/// referenced by an inherited face.
+fn theme_layers() -> Vec<toml::Table> {
+    let mut path = root().join(THEME);
+    let mut layers = Vec::new();
+    loop {
+        assert!(
+            layers.len() <= 8,
+            "theme inheritance too deep at {}",
+            path.display()
+        );
+        let source = fs::read_to_string(&path).expect("the theme");
+        let theme: toml::Table = toml::from_str(&source).expect("a TOML theme");
+        layers.push(theme);
+        let parent = layers
+            .last()
+            .and_then(|theme| theme["theme"].get("inherits")?.as_str());
+        let Some(parent) = parent else { return layers };
+        path.set_file_name(format!("{parent}.toml"));
+    }
+}
+
+/// The construct colours use literals and aliases (a colour mixed with itself).
+fn palette_colour<'a>(layers: &'a [toml::Table], mut key: &'a str) -> Option<&'a str> {
+    for _ in 0..8 {
+        if key.starts_with('#') {
+            return Some(key);
+        }
+        let value = layers.iter().find_map(|theme| {
+            theme
+                .get("derived")
+                .and_then(|entries| entries.get(key))
+                .or_else(|| theme.get("palette")?.get(key))
+        })?;
+        if let Some(literal) = value.as_str() {
+            return Some(literal);
+        }
+        let [a, b] = value.get("mix")?.as_array()?.as_slice() else {
+            return None;
+        };
+        assert_eq!(a, b, "{key} must be a palette alias");
+        key = a.as_str()?;
+    }
+    None
+}
+
+fn theme_colours(layers: &[toml::Table]) -> HashMap<String, String> {
+    let lookup = |name: &str| layers.iter().find_map(|theme| theme.get("faces")?.get(name));
     let colour = |name: &str| -> Option<String> {
-        let mut face = faces.get(name)?.as_table()?;
+        let mut face = lookup(name)?;
         for _ in 0..8 {
             if let Some(fg) = face.get("fg").and_then(|v| v.as_str()) {
-                return Some(palette.get(fg).and_then(|v| v.as_str()).unwrap_or(fg).to_owned());
+                return palette_colour(layers, fg).map(str::to_owned);
             }
-            face = faces.get(face.get("inherit")?.as_str()?)?.as_table()?;
+            face = lookup(face.get("inherit")?.as_str()?)?;
         }
         None
     };
@@ -70,6 +113,25 @@ fn theme_colours() -> HashMap<String, String> {
             )
         })
         .collect()
+}
+
+#[test]
+fn gruber_constructs_use_the_child_palette_even_for_inherited_faces() {
+    let layers = theme_layers();
+    let colours = theme_colours(&layers);
+    for (face, key) in [
+        ("syntax-comment", "orange"),
+        ("syntax-comment-delimiter", "orange"),
+        ("syntax-doc", "green"),
+        ("syntax-string", "green"),
+        ("syntax-escape", "red"),
+    ] {
+        assert_eq!(
+            colours[face],
+            layers[0]["palette"][key].as_str().expect("Gruber colour"),
+            "{face}"
+        );
+    }
 }
 
 struct Env {
@@ -86,7 +148,7 @@ impl Env {
             languages: Arc::new(Languages::builtin().expect("built-in languages")),
             grammars: Grammars::new(GrammarConfig::new(Some(cache), Arc::new(LocalRunner))),
             queries: Arc::new(Queries::new(QueryFiles::embedded())),
-            colours: theme_colours(),
+            colours: theme_colours(&theme_layers()),
         }
     }
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 
 local t = ned.test
@@ -27,6 +27,9 @@ end
 member("raw.txt", "caf\xe9\n")
 t.eq(t.lua "return ned.buffer.current().read_only", true, "a raw display cannot accept edits")
 t.expect_messages "Cannot encode a raw view"
+t.eq(t.lua [[
+  return (pcall(function() ned.buffer.current().read_only = false end))
+]], false, "Lua cannot unlock a raw archive member")
 
 local dir = member("private.txt", "text\n")
 t.eq(t.lua "return ned.buffer.current().read_only", false, "decoded text can be edited")

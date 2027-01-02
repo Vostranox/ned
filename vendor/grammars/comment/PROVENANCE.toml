@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 #
 # Provenance of the vendored tree-sitter grammar tree `comment`. Only the
 # generated C sources and headers a build needs are kept; everything else upstream is left out.
@@ -12,7 +12,7 @@ licence_file = "LICENSE"
 fetched = "2026-10-15"
 fetched_with = "curl https://codeload.github.com/stsewd/tree-sitter-comment/tar.gz/66272d2b6c73fb61157541b69dd0a7ce7b42a5ad"
 modified = false
-link = "dynamic"
+link = "static"
 
 [[grammar]]
 name = "comment"

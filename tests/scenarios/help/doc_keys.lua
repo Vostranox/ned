@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Documentation and errors show the current binding or fall back to the command name.
 
@@ -22,16 +22,18 @@ local function page()
   return t.buffer "Help" or ""
 end
 
-local function mx_row()
+local function mx_row(name)
+  name = name or "buffer.switch"
   t.keys "M-x"
-  t.type "buffer.switch"
+  t.type(name)
   t.settle()
   t.keys "C-f"
   t.settle()
   local rows = t.buffer "completions" or ""
   t.keys "C-g"
   t.settle()
-  return rows:match("buffer%.switch [^\n]*") or rows
+  local at = rows:find(name, 1, true)
+  return at and rows:match("[^\n]*", at) or rows
 end
 
 t.ok(page():find("Switch to a buffer; with C-/ also to recent files", 1, true), t.buffer "Help")
@@ -61,6 +63,14 @@ t.ok(mx_row():find("with C-M-/ also", 1, true), mx_row())
 t.config [[ ned.keys.set("global", "C-M-/", false) ]]
 t.ok(page():find("with M-x prefix.universal also", 1, true), t.buffer "Help")
 t.ok(mx_row():find("with M-x prefix.universal also", 1, true), mx_row())
+
+-- Redefining a command can reuse its ID before the palette sees the removal.
+for _, doc in ipairs { "Original documentation", "Updated documentation" } do
+  t.lua(([[summary_cmd = ned.command.define("user.summary", { doc = %q, run = function() end })]]):format(doc))
+  local row = mx_row("user.summary")
+  t.ok(row:find(doc, 1, true), row)
+  t.lua "summary_cmd:remove()"
+end
 
 t.lua [[ ned.option.set("keys.scheme", "area-keys") ]]
 t.settle()

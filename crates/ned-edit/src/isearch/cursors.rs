@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Search from the non-primary cursors with the time left after the primary search.
 
@@ -18,6 +18,7 @@ pub(super) fn other_cursors(sels: &ned_text::SelectionSet) -> OtherCursors {
         .map(|(_, s)| OtherCursor {
             point: s.head,
             mark: s.mark,
+            backward_limit: s.head,
             matched: None,
             retry_origin: None,
         })
@@ -38,7 +39,7 @@ pub(super) fn other_origin(cursor: &OtherCursor, step: Option<bool>, forward: bo
         Some(true) => m.end,
         Some(false) => m.start,
         None if forward => m.start,
-        None => m.end,
+        None => cursor.backward_limit,
     }
 }
 
@@ -510,6 +511,14 @@ pub(super) fn apply_others(s: &mut Session, found: OthersFound, retyped: bool) {
             // rediscover the same empty match. It did not advance.
             Some(m) if !retyped && cursor.matched.as_ref() == Some(&m) => {}
             Some(m) => {
+                if forward {
+                    // Turning around can revisit this match.
+                    cursor.backward_limit = m.end;
+                } else if !retyped {
+                    // Only a successful repeat advances the limit. A missed
+                    // repeat keeps the old hit available for further typing.
+                    cursor.backward_limit = cursor.matched.as_ref().map_or(cursor.point, |old| old.start);
+                }
                 cursor.point = if forward { m.end } else { m.start };
                 cursor.matched = Some(m);
                 cursor.retry_origin = None;

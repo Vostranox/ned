@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Each ACP conversation has a thread buffer. The buffer can outlive the connection in `ned-acp`.
 
@@ -9,6 +9,8 @@ mod checkpoint;
 mod commands;
 pub(crate) mod confirm;
 pub(crate) mod draft;
+pub(crate) mod elicitation;
+mod form;
 pub(crate) mod fs;
 pub(crate) mod images;
 mod input;
@@ -86,7 +88,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let commands: [(&str, &str, Handler); 4] = [
         (
             "agents.new_conversation",
-            "Start a fresh conversation with this ACP agent in the same buffer. Keep the folder, model, effort and mode. Use \\[agents.resume] to return to the old conversation if the agent lists saved sessions.",
+            "Start a fresh conversation with this ACP agent in the same buffer. Keep the draft and attachments, folder, model, effort and mode. Use \\[agents.resume] to return to the old conversation if the agent lists saved sessions.",
             Handler::Async(|core, inv, _| {
                 Box::pin(async move { sessions::new_conversation(&core, &inv).await })
             }),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 pub mod collapse;
 pub mod export;
@@ -45,8 +45,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         &[
             (
                 "dir.layout_toggle",
-                "In a directory listing (`dir.open`): toggle the 3-pane layout: the parent directory, the listing and a \
-                 preview that follows point.",
+                "Toggle a layout with the listing and a preview that follows point. Show the parent \
+                 directory on the left when there is one.",
                 layout_toggle,
             ),
             (

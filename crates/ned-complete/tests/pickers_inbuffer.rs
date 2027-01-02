@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -394,6 +394,25 @@ mod pickers {
         }
 
         #[test]
+        fn a_second_filter_is_removed_even_at_an_unrelated_cursor() {
+            let mut h = harness(&[]);
+            let dir = h.path("");
+            let b = buffer(&mut h, "notes", &dir, "itemOne itemTwo\nitem\nother\nitem", None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({20, 26, 31}, {primary = 3})",
+            );
+            h.keys("<f5>").keys("M-SPC").type_text("Two");
+            let filtered = text(&h, b);
+            assert_eq!(filtered, "itemOne itemTwo\nitem Two\nother Two\nitem Two");
+            h.keys("RET");
+            assert_eq!(text(&h, b), "itemOne itemTwo\nitemTwo\nother\nitemTwo");
+            h.keys("C-/");
+            assert_eq!(text(&h, b), filtered);
+        }
+
+        #[test]
         fn a_case_sensitive_index_retry_keeps_smart_case_matches() {
             use ned_complete::symbol_index::{Symbol, SymbolAt, SymbolIndex, SymbolSource};
 
@@ -520,6 +539,151 @@ mod pickers {
             h.keys("<f5>");
             h.keys("TAB").type_text("!");
             assert_eq!(text(&h, b), "print\nprint!\nprint!\nzz!");
+        }
+
+        #[test]
+        fn a_unicode_suffix_and_an_overlapping_cursor_are_counted_once() {
+            let mut h = harness(&[]);
+            let dir = h.path("");
+            let b = buffer(&mut h, "notes", &dir, "résumé\nrésmé\nréé\nz", None);
+            show_at_end(&mut h, b);
+            // r|és|mé has two cursors in one symbol. The second owns the completion.
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({10, 13, 20, 24}, {primary = 2})",
+            );
+            h.keys("<f5>").keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "résumé\nrésumé!\nrésumé!\nz!");
+        }
+
+        #[test]
+        fn completing_a_file_reuses_the_extension_but_skips_a_different_name() {
+            let mut h = harness(&[("src/módèle.txt", "")]);
+            let dir = h.path("");
+            let original = "src/m.txt\nsrc/mó.txt\nsrc/more.txt\nother/m";
+            let b = buffer(&mut h, "notes", &dir, original, None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({5, 17, 27, 42}, {primary = 2})",
+            );
+            h.keys("<f5>").keys("TAB");
+            assert_eq!(
+                text(&h, b),
+                "src/módèle.txt\nsrc/módèle.txt\nsrc/more.txt\nother/m"
+            );
+            h.keys("C-/");
+            assert_eq!(text(&h, b), original);
+        }
+
+        #[test]
+        fn a_directory_reuses_the_slash_and_keeps_the_next_component() {
+            let mut h = harness(&[("src/subdir/test", ""), ("src/subtree/test", "")]);
+            let dir = h.path("");
+            let b = buffer(&mut h, "notes", &dir, "src/su/test\nsrc/subdir/test", None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({6, 16, 18}, {primary = 3})",
+            );
+            h.keys("<f5>").keys("M-TAB").keys("M-TAB");
+            assert_eq!(text(&h, b), "src/sub/test\nsrc/subdir/test");
+            h.keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "src/subdir/!test\nsrc/subdir/!test");
+        }
+
+        #[test]
+        fn an_existing_filename_can_contain_a_space() {
+            let mut h = harness(&[("src/mixed name.txt", "")]);
+            let dir = h.path("");
+            let b = buffer(
+                &mut h,
+                "notes",
+                &dir,
+                "src/mixed name.txt\nsrc/mix name.txt",
+                None,
+            );
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({7, 26}, {primary = 1})",
+            );
+            h.keys("<f5>").keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "src/mixed name.txt!\nsrc/mixed name.txt!");
+        }
+
+        #[test]
+        fn the_shared_prefix_can_advance_without_duplicating_a_filename() {
+            let mut h = harness(&[("src/shared1", ""), ("src/shared2", "")]);
+            let dir = h.path("");
+            let original = "src/shared1\nsrc/sh1";
+            let b = buffer(&mut h, "notes", &dir, original, None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({6, 18}, {primary = 1})",
+            );
+            h.keys("<f5>").keys("M-TAB");
+            assert_eq!(text(&h, b), original);
+            assert_eq!(popup(&h).expect("still open"), ["shared1", "shared2"]);
+            h.keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "src/shared1!\nsrc/shared1!");
+        }
+
+        #[test]
+        fn a_path_completion_keeps_the_popup_and_only_uses_its_own_directory() {
+            let mut h = harness(&[("src/model.rs", ""), ("src/module.rs", "")]);
+            let dir = h.path("");
+            let b = buffer(&mut h, "notes", &dir, "src/m\nlib/m\nsrc/mo\nsrc/m", None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                "ned.view.current():set_selections({5, 11, 18, 24}, {primary = 3})",
+            );
+            h.keys("<f5>").keys("M-TAB");
+            assert_eq!(text(&h, b), "src/mod\nlib/m\nsrc/mod\nsrc/mod");
+            assert_eq!(popup(&h).expect("still open"), ["model.rs", "module.rs"]);
+            h.keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "src/model.rs!\nlib/m!\nsrc/model.rs!\nsrc/model.rs!");
+        }
+
+        #[test]
+        fn a_shared_prefix_respects_the_directory_only_when_a_path_contributes() {
+            for (file, expected) in [
+                ("src/module.rs", "src/mod\nlib/mo\nsrc/mod"),
+                ("src/other.rs", "src/mode\nlib/mode\nsrc/mode"),
+            ] {
+                let mut h = harness(&[(file, "")]);
+                let dir = h.path("");
+                let b = buffer(&mut h, "notes", &dir, "src/mo\nlib/mo\nsrc/mo", None);
+                show_at_end(&mut h, b);
+                eval(
+                    &mut h,
+                    r#"ned.snippet.define{ key = "model", body = "one" }
+                       ned.snippet.define{ key = "modern", body = "two" }
+                       ned.view.current():set_selections({6, 13, 20}, {primary = 3})"#,
+                );
+                h.keys("<f5>").keys("M-TAB");
+                assert_eq!(text(&h, b), expected, "{file}");
+            }
+        }
+
+        #[test]
+        fn inline_acceptance_keeps_matching_unicode_cursors() {
+            let mut h = harness(&[]);
+            let dir = h.path("");
+            let b = buffer(&mut h, "notes", &dir, "résumé\nr\nr", None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                r#"
+                ned.opt.completion.auto = "inline"
+                ned.view.current():set_selections({10, 12}, {primary = 2})
+            "#,
+            );
+            h.type_text("és").settle();
+            h.keys("TAB").type_text("!");
+            assert_eq!(text(&h, b), "résumé\nrésumé!\nrésumé!");
         }
 
         #[test]
@@ -817,6 +981,100 @@ mod pickers {
                         .await;
                     core.update(|cx| ned_complete::inbuffer::insert_candidate(cx, &req, &candidate))?
                 })))
+            }
+        }
+
+        fn waiting_for_a_filtered_completion() -> (Harness, BufferId) {
+            let mut h = harness(&[]);
+            register(&mut h, Rc::new(Waiting));
+            let dir = h.path("");
+            let b = buffer(&mut h, "words", &dir, "co\nreal", None);
+            show_at_end(&mut h, b);
+            eval(&mut h, "ned.view.current():set_selections({2,7})");
+            h.keys("<f5>").keys("M-SPC").type_text("ter").keys("TAB");
+            assert_eq!(text(&h, b), "co ter\nreal ter");
+            (h, b)
+        }
+
+        #[test]
+        fn a_delayed_completion_never_deletes_text_that_shifted_into_a_filter() {
+            let (mut h, b) = waiting_for_a_filtered_completion();
+            // The old secondary filter range 11..15 now covers the word "real".
+            h.update(|cx| cx.edit(b).expect("writable").insert(7, "abcd").expect("insert"));
+            h.advance(std::time::Duration::from_millis(100));
+            assert_eq!(text(&h, b), "co ter\nabcdreal ter");
+        }
+
+        #[test]
+        fn a_delayed_completion_can_clean_a_filter_without_its_cursor() {
+            let (mut h, b) = waiting_for_a_filtered_completion();
+            h.update(|cx| {
+                let ed = cx.editor();
+                let view = ed.view_showing(b).expect("a window");
+                ed.views[view].sels = ned_text::SelectionSet::new(6);
+            });
+            h.advance(std::time::Duration::from_millis(100));
+            assert_eq!(text(&h, b), "counter\nreal");
+            h.type_text("!");
+            assert_eq!(text(&h, b), "counter!\nreal");
+        }
+
+        fn waiting_for_a_word(primary: usize) -> (Harness, BufferId) {
+            let mut h = harness(&[]);
+            register(&mut h, Rc::new(Waiting));
+            let dir = h.path("");
+            let b = buffer(&mut h, "words", &dir, "co\nco\nco", None);
+            show_at_end(&mut h, b);
+            eval(
+                &mut h,
+                &format!("ned.view.current():set_selections({{2,5}}, {{primary={primary}}})"),
+            );
+            h.keys("<f5>").keys("TAB");
+            assert_eq!(text(&h, b), "co\nco\nco");
+            (h, b)
+        }
+
+        #[test]
+        fn a_delayed_word_only_completes_the_original_destinations() {
+            for (cursor, to, result) in [(1, 8, "counter!\nco\nco!"), (0, 1, "c!o\nco!\nco")] {
+                let (mut h, b) = waiting_for_a_word(1);
+                // Move the secondary to an identical prefix, or the primary
+                // backwards inside its old prefix. Neither move changes the text.
+                h.update(|cx| {
+                    let ed = cx.editor();
+                    let view = ed.view_showing(b).expect("a window");
+                    ed.views[view].sels.set(cursor, ned_text::Selection::at(to));
+                });
+                h.advance(std::time::Duration::from_millis(100));
+                h.type_text("!");
+                assert_eq!(text(&h, b), result);
+            }
+        }
+
+        #[test]
+        fn a_delayed_word_follows_only_an_untouched_prefix() {
+            for (range, value, result) in [
+                (0..0, "x ", "x co\ncounter\nco"),
+                (3..3, "x ", "co\nx co\nco"),
+                (4..4, "x", "co\ncxo\nco"),
+                (5..5, "!", "co\nco!\nco"),
+                (3..5, "xy", "co\nxy\nco"),
+            ] {
+                let (mut h, b) = waiting_for_a_word(2);
+                let point = 5 + value.len() - range.len();
+                h.update(|cx| {
+                    cx.edit(b)
+                        .expect("writable")
+                        .replace(range, value)
+                        .expect("change");
+                    let ed = cx.editor();
+                    ed.flush(b);
+                    let view = ed.view_showing(b).expect("a window");
+                    // Even the mapped point can now be at a different word.
+                    ed.views[view].sels.set(1, ned_text::Selection::at(point));
+                });
+                h.advance(std::time::Duration::from_millis(100));
+                assert_eq!(text(&h, b), result);
             }
         }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Review and checkpoint methods for the thin client.
 //! Agents default to their own session for new checkpoints and numbered turns.
@@ -410,7 +410,7 @@ fn restore(core: AsyncCx, called: Called, p: Json) -> LocalBoxFuture<'static, Re
         })
         .map_err(|e| failure(&CmdError::from(e)))?;
         checkpoints
-            .reverse_apply_diff(&changed)
+            .reverse_apply_diff(&changed, &saved.commit)
             .await
             .map_err(|e| failure(&checkpoint::git_error(e)))?;
         let restored: Vec<_> = touched.into_iter().map(ToString::to_string).collect();

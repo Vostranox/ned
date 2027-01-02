@@ -1,33 +1,35 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Lua
 
 Use `\[settings.open_init]` to open `init.lua`. The first time, ned creates a file with
 examples. Save your changes and run `\[settings.reload]`. If a line fails, check
-`\[messages.show]`. See `examples/settings/init.lua` for an ordinary one.
+`\[messages.show]`. For a commented example, see `examples/settings/init.lua`.
 
 ## Change a setting
 
 Look up an option with `\[help.describe_option]`. Click `init.lua` for an assignment
-to copy. For example, this keeps long lines on one row except in Markdown.
+to copy. In `init.lua` and `settings.toml`, use `\[complete.at_point]` to complete
+option names and see choices such as `"relative"`, `"absolute"` and `"off"` for
+`ui.line_numbers`.
+
+To keep long lines on one row except in Markdown, add these lines to `init.lua`.
 
 ```lua
 ned.opt.ui.truncate_lines = true
 ned.option.set("ui.truncate_lines", false, { mode = "markdown" })
 ```
 
-- For changes made in `\[settings.menu]`, run `\[settings.save]`. Use `\[settings.open_file]`
-  to see the resulting `settings.toml`. New files put `version = 1` above the option tables.
-  Use `[format]` for formatter options.
-- At startup, ned reads `settings.toml` before `init.lua`. Reloading Lua skips `settings.toml`.
-- Put machine-specific choices in `local.lua`. It runs after `init.lua`.
-  For settings shared by a project, see the `projects` guide.
-
 ## Choose where to save a value
 
-For a simple default, copy the `settings.toml` form from the option's help.
-Here is how to show the actual line number on every line.
+At startup, ned reads `settings.toml`, then `init.lua`, then `local.lua`.
+Keep machine-specific choices in `local.lua`. For settings shared by a project,
+see the `projects` guide.
+
+Use `\[settings.save]` to save changes from `\[settings.menu]`. Open the resulting
+`settings.toml` with `\[settings.open_file]`. You can also copy an assignment
+from the option's help. To show absolute line numbers, add this section to the file.
 
 ```toml
 # settings.toml
@@ -35,8 +37,9 @@ Here is how to show the actual line number on every line.
 line_numbers = "absolute"
 ```
 
-If the file already has a `[ui]` section, add the setting there. Restart ned.
-If an earlier choice returns, check the option's page for a later assignment in Lua.
+If `[ui]` already exists, add just the `line_numbers` line there. Restart ned
+after editing `settings.toml`. Reloading Lua skips that file. If your choice
+doesn't take effect, check the option's help for a later assignment in Lua.
 
 ## Add a command
 
@@ -54,6 +57,10 @@ To try a command in a separate Lua buffer, run `\[lua.eval_buffer]`.
 Evaluating the buffer again replaces its earlier definitions.
 The `keys` guide shows how to bind a command.
 
+Use `run` to act once or `each` to act on every selection. An `each` callback
+must finish without yielding. See `user.insert_date` in `examples/settings/init.lua`
+for a command that inserts the date at every cursor.
+
 For a command that only makes sense in certain buffers, add `modes` to the definition.
 For example, `modes = { "markdown" }` limits the command to Markdown.
 Use `\[help.describe_command]` after reloading to check where the command works.
@@ -63,9 +70,9 @@ List one or more values of `ned.os` (`"linux"`, `"macos"`, `"windows"`).
 
 ## Get completion while writing Lua
 
-Run `\[help.setup_lua_ls]` in ned. It writes `.luarc.json` in your configuration
-directory for lua-language-server. To include your own commands and options,
-run `ned --gen-meta` in a shell first.
+To include your own commands and options, run `ned --gen-meta` in a shell first.
+Then run `\[help.setup_lua_ls]` in ned. It writes `.luarc.json` in your configuration
+directory for lua-language-server and backs up an existing file if its contents differ.
 
 Search for `ned.command.define` in `\[help.search]` for the Lua API.
 See the `extending` guide to load a plugin.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use ned_core::command::StaticPlace;
 use ned_core::keymap::resolve::KeyCtx;
@@ -82,8 +82,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "git.remote_unshallow",
-                "Convert a shallow remote into a full one (git fetch --unshallow). The remote prompt defaults to \
-             the remote at point.",
+                "Fetch the missing history of this shallow clone with `git fetch --unshallow`.\n\n\
+                 ned uses the configured fetch remote or asks you to choose one. If the clone tracks a single branch, \
+                 ned may also offer to fetch all branches.",
                 |c, i, a| Box::pin(remote_unshallow(c, i, a)),
             ),
             (

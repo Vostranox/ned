@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Listing and editing the lines of a buffer that match a pattern.
 //! Stream batches from a snapshot and map source positions through intervening edits.
@@ -395,9 +395,23 @@ fn plural<'a>(n: usize, one: &'a str, many: &'a str) -> &'a str {
 
 struct LineHit {
     source: BufferId,
+    /// Inward anchors meet when the row disappears, even if its neighbour is identical.
+    row: (Anchor, Anchor),
     first: Anchor,
     len: usize,
 }
+
+/// An empty line has only its terminator to distinguish it from the next line.
+fn row_end(text: &Text, start: Pos, len: usize) -> Pos {
+    if len == 0 {
+        text.line_range(text.line_of(start) + 1).start
+    } else {
+        start + len
+    }
+}
+
+/// Only a list edit can leave a valid row with neither text nor a line break.
+struct EmptiedLast(ItemKey);
 
 struct LinesSearch {
     source: BufferId,
@@ -458,6 +472,10 @@ fn prepare(
     range: Option<Range<Pos>>,
 ) -> Result<BufferId, CmdError> {
     let ed = cx.editor();
+    // Results is an ordinary, reusable buffer that can outlive its source.
+    if ed.buffers.get(source).is_some_and(|b| b.is_decrypted()) {
+        return Err(CmdError::user("Use in-buffer search for decrypted text"));
+    }
     let dir = ned_core::view::directory_of(ed, view, source)
         .ok_or_else(|| CmdError::user("The buffer was killed"))?
         .to_owned();
@@ -536,6 +554,7 @@ fn erase(cx: &mut Cx<'_>, occur: BufferId) -> CmdResult {
     ed.flush(occur);
     if let Some(b) = ed.buffers.get_mut(occur) {
         b.derived().items.clear();
+        b.ext.remove::<EmptiedLast>();
         align::reset(b);
     }
     Ok(())
@@ -774,8 +793,12 @@ fn source_moved(ed: &Editor, job: &Job, lines: &[ListedLine]) -> Result<Option<C
     let unchanged = |line: &ListedLine| {
         let start = changes.map(line.start, Assoc::After);
         let end = start + line.text.len();
-        text.line_range(text.line_of(start)).start == start
-            && end <= text.len()
+        let old_end = row_end(&job.text, line.start, line.text.len());
+        let mapped_end = changes.map(old_end, Assoc::Before);
+
+        start < mapped_end
+            && mapped_end == row_end(text, start, line.text.len())
+            && text.line_range(text.line_of(start)).start == start
             && text.line_range(text.line_of(end)).end == end
             && text
                 .get_slice(start..end)
@@ -822,9 +845,15 @@ fn add_items(
         .zip(&rendered.items)
         .map(|(line, range)| {
             let start = moved.map_or(line.start, |changes| changes.map(line.start, Assoc::After));
+            let end = row_end(&job.text, line.start, line.text.len());
+            let end = moved.map_or(end, |changes| changes.map(end, Assoc::Before));
             let first = line.matches.first().map_or(0..0, Clone::clone);
             let hit = LineHit {
                 source: job.source,
+                row: (
+                    anchors.hold(start, Gravity::Right),
+                    anchors.hold(end, Gravity::Left),
+                ),
                 first: anchors.hold(start + first.start, Gravity::Right),
                 len: first.len(),
             };
@@ -963,6 +992,8 @@ struct Written {
     source: BufferId,
     start: Anchor,
     end: Anchor,
+    /// On an emptied line, track its terminator so abort can detect a deleted row.
+    through_break: bool,
     original_hit: Option<OriginalHit>,
 }
 
@@ -1045,12 +1076,7 @@ impl EditTarget for LinesEdit {
     fn armed(&self, ed: &mut Editor, buf: BufferId) {
         self.list.set(Some(buf));
         // Even a quick commit or abort must not let a late batch replace these rows.
-        if ed
-            .buffers
-            .get(buf)
-            .is_some_and(|b| b.ext.get::<LinesSearch>().is_some())
-            && let Some(token) = provider::current(ed, buf).and_then(|g| provider::token(ed, buf, g))
-        {
+        if let Some(token) = provider::current(ed, buf).and_then(|g| provider::token(ed, buf, g)) {
             token.cancel();
         }
     }
@@ -1090,23 +1116,19 @@ impl EditTarget for LinesEdit {
         })
     }
 
-    fn aborted(&self, cx: AsyncCx) -> LocalBoxFuture<'static, ()> {
+    fn aborted(&self, cx: &mut Cx<'_>) -> CmdResult {
         let sources = std::mem::take(&mut self.changes.borrow_mut().sources);
-        Box::pin(async move {
-            // The editor is free between turns, so this update can't fail due to a borrow.
-            let _ = cx.update(|cx| {
-                let ed = cx.editor();
-                for (source, Source { original, saved, .. }) in sources {
-                    ed.flush(source);
-                    if let Some(b) = ed.buffers.get_mut(source)
-                        && b.saved_version() == saved
-                        && original.is_some_and(|text| text.rope() == b.text().rope())
-                    {
-                        b.set_unmodified();
-                    }
-                }
-            });
-        })
+        let ed = cx.editor();
+        for (source, Source { original, saved, .. }) in sources {
+            ed.flush(source);
+            if let Some(b) = ed.buffers.get_mut(source)
+                && b.saved_version() == saved
+                && original.is_some_and(|text| text.rope() == b.text().rope())
+            {
+                b.set_unmodified();
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1143,15 +1165,50 @@ fn source_range(
 ) -> Option<(BufferId, Range<Pos>, Option<PathBuf>)> {
     if let Some(written) = written {
         ed.flush(written.source);
-        let anchors = ed.buffers.get(written.source)?.anchors();
+        let buffer = ed.buffers.get(written.source)?;
+        let anchors = buffer.anchors();
         let start = anchors.pos(written.start.id())?;
         let end = anchors.pos(written.end.id())?;
+
+        // An empty replacement must still be at the beginning of its own line.
+        // At EOF the preceding line break can be its only boundary.
+        if start == end || written.through_break {
+            let text = buffer.text();
+            let line = text.line_of(start);
+            if text.line_range(line).start != start {
+                return None;
+            }
+            if written.through_break
+                && (text.line_of(end) != line + 1 || text.line_range(line + 1).start != end)
+            {
+                return None;
+            }
+            return Some((written.source, start..start, None));
+        }
+
         return Some((written.source, start..end, None));
     }
-    if let Some((source, start, _)) = anchored(ed, list, item) {
-        let text = ed.buffers.get(source)?.text();
-        return Some((source, text.line_range(text.line_of(start)), None));
+
+    if let Some(hit) = line_hit(ed, list, item) {
+        let source = hit.source;
+        let (left, right) = (hit.row.0.id(), hit.row.1.id());
+        ed.flush(source);
+
+        let buffer = ed.buffers.get(source)?;
+        let start = buffer.anchors().pos(left)?;
+        let end = buffer.anchors().pos(right)?;
+        let text = buffer.text();
+        let row = text.line_range(text.line_of(start));
+        if start == end && start == text.len() && row.is_empty() {
+            let last = ed.buffers.get(list)?.ext.get::<EmptiedLast>()?;
+            return (last.0 == item).then_some((source, row, None));
+        }
+        if start >= end || end > row_end(text, row.start, row.len()) {
+            return None;
+        }
+        return Some((source, row, None));
     }
+
     // A picker export has a location but no occurrence anchor.
     let b = ed.buffers.get(list)?;
     let Target::Location { file, at, .. } = b.items.get(item)?.target.as_ref()? else {
@@ -1177,10 +1234,10 @@ fn source_range(
 
 fn propagate(cx: &mut Cx<'_>, list: BufferId, changes: &mut Changes, e: &FieldEdit) -> CmdResult {
     let ed = cx.editor();
-    let (source, range, name) = e
-        .item
-        .and_then(|item| source_range(ed, list, changes.written.get(&e.field), item))
-        .ok_or_else(|| CmdError::user("The occurrence's source is gone"))?;
+    let gone = || CmdError::user("The occurrence's source is gone");
+    let item = e.item.ok_or_else(gone)?;
+    let (source, range, name) =
+        source_range(ed, list, changes.written.get(&e.field), item).ok_or_else(gone)?;
     let killed = || CmdError::user("The occurrence's source was killed");
     let buffer = ed.buffers.get(source).ok_or_else(killed)?;
     let text = buffer.text();
@@ -1215,7 +1272,8 @@ fn propagate(cx: &mut Cx<'_>, list: BufferId, changes: &mut Changes, e: &FieldEd
     }
     // Keep match anchors and other cursors in the unchanged parts of the line.
     let (changed, replacement) = ned_core::files::diff::changed_text(&e.old, &e.new);
-    let hit = e.item.and_then(|item| line_hit(ed, list, item));
+    let hit = line_hit(ed, list, item);
+    let row = hit.map(|h| (h.row.0.id(), h.row.1.id()));
     let offset = hit.and_then(|h| buffer.anchors().pos(h.first.id())?.checked_sub(start));
     let original_hit = match changes.written.get(&e.field) {
         Some(written) => written.original_hit.clone(),
@@ -1239,10 +1297,20 @@ fn propagate(cx: &mut Cx<'_>, list: BufferId, changes: &mut Changes, e: &FieldEd
     }
     let ed = cx.editor();
     ed.flush(source);
-    let anchors = ed.buffers.get_mut(source).ok_or_else(killed)?.derived().anchors;
+    let buffer = ed.buffers.get_mut(source).ok_or_else(killed)?;
+    let end = row_end(buffer.text(), start, e.new.len());
+    let anchors = buffer.derived().anchors;
+
+    // A replacement of the whole field can collapse both anchors. Keep the
+    // replacement editable in the next session, including after an abort.
+    if let Some((left, right)) = row {
+        anchors.set(left, start);
+        anchors.set(right, end);
+    }
     if let Some((anchor, at)) = moved {
         anchors.set(anchor, at);
     }
+
     // An empty replacement has one position. Keep it before any text added there.
     let gravity = if e.new.is_empty() {
         Gravity::Left
@@ -1254,10 +1322,21 @@ fn propagate(cx: &mut Cx<'_>, list: BufferId, changes: &mut Changes, e: &FieldEd
         Written {
             source,
             start: anchors.hold(start, gravity),
-            end: anchors.hold(start + e.new.len(), Gravity::Left),
+            end: anchors.hold(end, Gravity::Left),
+            through_break: e.new.is_empty() && end > start,
             original_hit,
         },
     );
+
+    if row.is_some()
+        && let Some(list) = ed.buffers.get_mut(list)
+    {
+        if start == end {
+            list.ext.insert(EmptiedLast(item));
+        } else if list.ext.get::<EmptiedLast>().is_some_and(|last| last.0 == item) {
+            list.ext.remove::<EmptiedLast>();
+        }
+    }
     Ok(())
 }
 

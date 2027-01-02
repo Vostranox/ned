@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `prompt.export` turns a session's candidates into a buffer.
 //! Resolve modes by name because `ned-complete` cannot depend on `ned-edit`.
@@ -26,6 +26,7 @@ use ned_core::keymap::map::{self, Predicate};
 use ned_core::keymap::resolve::KeyCtx;
 use ned_core::list::align;
 use ned_core::list::buffers::{self, Row};
+use ned_core::list::editable::is_editing;
 use ned_core::list::header::{Count, Noun, Place, search_header};
 use ned_core::list::index::{FileRef, Item, ItemKind, Target};
 use ned_core::list::table::{self, TableRow};
@@ -339,8 +340,16 @@ fn export_buffer(cx: &mut Cx<'_>, kind: ListKind, shown: &str, export: &Export) 
     let title = if shown.is_empty() { &*export.source } else { shown };
     let name = format!("{}: {title}", kind.mode());
     let ed = cx.editor();
+
     // Two unfiltered pickers can answer different questions, e.g. references to different symbols.
-    match ed.buffers.find(EXPORT_KIND, &name).filter(|_| !shown.is_empty()) {
+    let existing = if shown.is_empty() {
+        None
+    } else {
+        ed.buffers
+            .find_matching(&name, |b| &*b.props.kind == EXPORT_KIND && !is_editing(ed, b.id))
+    };
+
+    match existing {
         Some(b) => {
             // A location list and a list of help rows of the same input share the name.
             if let Some(buffer) = ed.buffers.get_mut(b) {
@@ -507,13 +516,14 @@ fn fill(
     done: Option<oneshot::Sender<()>>,
 ) -> Result<(), CmdError> {
     // Synchronous buffer lists also need a generation for the next refresh.
-    let cancel = CancelToken::detached();
+    let generation = CancelToken::detached();
     cx.editor()
         .buffers
         .get_mut(buffer)
         .ok_or(CmdError::Cancelled)?
         .ext
-        .insert(CancelOnDrop(cancel.clone()));
+        .insert(CancelOnDrop(generation.clone()));
+
     if kind == ListKind::Buffers {
         fill_buffers(cx, buffer, heading, &candidates)?;
         if let Some(done) = done {
@@ -521,6 +531,9 @@ fn fill(
         }
         return Ok(());
     }
+
+    // Stopping the stream for a list edit must leave the next refresh usable.
+    let cancel = generation.child();
     let header = heading.line(candidates.len());
     reset_list(cx, buffer, kind, &header)?;
     let ed = cx.editor();
@@ -749,9 +762,14 @@ impl StreamStep for FillStream {
     }
 
     fn step(&mut self, cx: &mut Cx<'_>) -> Progress {
+        // Editing fixes the set of fields. Later rows would be outside that set.
+        if is_editing(cx.editor(), self.buffer) {
+            self.cancel.cancel();
+        }
         if self.cancel.is_cancelled() {
             return Progress::Done;
         }
+
         let progress = self.inner.step(cx);
         if let Some(lines) = cx.editor().ext.get_mut::<Parked>().and_then(|p| p.0.take()) {
             self.append(cx, lines);
@@ -895,6 +913,9 @@ impl BufferProvider for Rerun {
             };
             cx.update(|cx| {
                 previous.check()?;
+                if is_editing(cx.editor(), buf) {
+                    return Err(CmdError::user("Finish editing the results before refreshing"));
+                }
                 fill(cx, buf, rerun.kind, &heading, candidates, Some(filled))
             })??;
             // Killing the list also ends the wait.
@@ -1067,15 +1088,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::States(&[PICKING]),
         "prompt.export",
-        "In a picker (such as `\\[command.execute]`): export the prompt's candidates to a buffer (a location or buffer list, \
-         or the picker's own).",
+        "Open the current picker results in a separate buffer.",
         Handler::Async(export_command),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::States(&[PICKING_FILES]),
         "prompt.index_files",
-        "In `act.at_point`'s maps (`\\[act.at_point]`) in a file picker: index the definitions of the prompt's candidates \
-         as the project's indexed files.",
+        "Use the files in the current picker results for the project's symbol index.",
         Handler::Async(index_files_command),
     ))?;
     map::define_predicate(reg, PICKING, Predicate::Key(picking))?;

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Revisiting replacements preserves undo history without applying a replacement twice.
 
@@ -177,6 +177,35 @@ t.lua [[local b = ned.buffer.get("scratch"); b:insert(b:len(), " foo")]]
 t.keys "RET !"
 t.settle()
 t.expect_text("scratch", "foo bar foo")
+
+-- The replacement must use the search rules from its preview, even after a reload.
+set_text "a (a)"
+t.keys "M-x replace.regexp RET"
+t.type "(a)"
+t.keys "RET b"
+t.lua [[ ned.opt.regex.syntax = "emacs" ]]
+t.keys "RET"
+t.settle()
+t.expect_text("scratch", "b (b)")
+t.lua [[ ned.opt.regex.syntax = "python" ]]
+
+set_text "foo FOO"
+t.keys "M-% f o o RET b a r"
+t.lua [[ ned.opt.search.case_fold = false ]]
+t.keys "RET !"
+t.settle()
+t.expect_text("scratch", "bar BAR")
+t.lua [[ ned.opt.search.case_fold = true ]]
+
+-- A rejected template must not overwrite the previous usable default.
+set_text "foo"
+ask("C-M-%", "foo", [[\g<2>]])
+t.expect_echo_match "invalid group reference"
+t.keys "C-M-%"
+t.ok(t.screen():find("default foo → bar", 1, true), t.screen())
+t.keys "RET !"
+t.settle()
+t.expect_text("scratch", "bar")
 
 t.file("fresh.txt", "foo foo\n")
 for _, key in ipairs { "M-%", "C-M-%" } do

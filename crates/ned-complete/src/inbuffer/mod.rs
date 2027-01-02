@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! In-buffer completion uses the first provider in descending priority with a match.
 
 mod doc;
+mod insert;
 pub mod item;
 mod menu;
 pub mod popup;
@@ -23,12 +24,13 @@ use ned_core::buffer::BufferKind;
 use ned_core::command::{Args, CmdResult, CommandDef, Handler, Initial, Invocation, cancellable, kbd_macro};
 use ned_core::prompt::Asker;
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{ops, run_each};
 use ned_core::{AsyncCx, CmdError, Cx, Editor};
 use ned_match::Pattern;
 use ned_text::{Assoc, Text};
 use tokio::sync::oneshot;
 
+pub(crate) use insert::apply as apply_completions;
+pub use insert::{matches_prefix, matching_symbols, word_suffix};
 pub use item::{CodeLabel, ItemInfo, ItemKind};
 
 use crate::session::{self, Choice, SessionSpec, SortOrder};
@@ -66,6 +68,15 @@ pub struct CompletionRequest {
     pub version: Version,
     pub pos: Pos,
     pub prefix: Range<Pos>,
+    /// The selection set and its explicit moves, refreshed when the popup accepts.
+    pub(crate) cursors: (u64, u64),
+    /// Trailing filter components added with M-SPC belong to the replacement,
+    /// but are not part of the word the provider should scan.
+    filter_len: usize,
+    /// Verified secondary filters in document order, including any whose cursor moved.
+    filters: Arc<[Range<Pos>]>,
+    /// Expanding the only matching path finishes its name without accepting the argument.
+    whole_path: bool,
     pub manual: bool,
     /// Cancelled when the popup asks again or closes, including when point leaves the completion.
     pub cancel: CancelToken,
@@ -74,6 +85,49 @@ pub struct CompletionRequest {
 }
 
 impl CompletionRequest {
+    /// Bytes of temporary filter text after the prefix at each matching cursor.
+    pub fn filter_len(&self) -> usize {
+        self.filter_len
+    }
+
+    /// All temporary filter text, in document order, including the primary cursor.
+    pub fn filter_ranges(&self) -> Vec<Range<Pos>> {
+        if self.filter_len == 0 {
+            return Vec::new();
+        }
+        let mut ranges = self.filters.to_vec();
+        let at = ranges.partition_point(|r| r.end < self.pos);
+        ranges.insert(at, self.pos.saturating_sub(self.filter_len)..self.pos);
+        ranges
+    }
+
+    /// Remove temporary filters even at cursors that cannot use the chosen
+    /// candidate. The provider's edits take precedence, including LSP imports.
+    pub fn unused_filters<'a>(&self, occupied: impl Iterator<Item = &'a Range<Pos>>) -> Vec<Range<Pos>> {
+        if self.filters.is_empty() {
+            return Vec::new();
+        }
+
+        let mut ranges: Vec<_> = occupied.collect();
+        ranges.sort_by_key(|r| (r.start, r.end));
+        self.filters
+            .iter()
+            .filter(|filter| {
+                let next = ranges.partition_point(|r| r.end <= filter.start);
+                ranges.get(next).is_none_or(|r| r.start >= filter.end)
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn filter_start(&self, head: Pos) -> Option<Pos> {
+        if self.filter_len == 0 {
+            return Some(head);
+        }
+        let i = self.filters.binary_search_by_key(&head, |r| r.end).ok()?;
+        Some(self.filters[i].start)
+    }
+
     pub fn mark_incomplete(&self) {
         self.incomplete.store(true, std::sync::atomic::Ordering::Relaxed);
     }
@@ -84,8 +138,35 @@ impl CompletionRequest {
 
     fn current_prefix(&self, ed: &mut Editor) -> Result<Range<Pos>, CmdError> {
         ed.flush(self.buffer);
-        current_range(ed, self.buffer, self.version, &self.prefix)
-            .ok_or_else(|| CmdError::user("The text to complete is gone"))
+        let b = ed.buffers.get(self.buffer).ok_or(CmdError::Cancelled)?;
+        let v = ed.views.get(self.view).ok_or(CmdError::Cancelled)?;
+        let mut prefix = self.prefix.clone();
+        let mut point = self.pos;
+
+        if b.version() != self.version {
+            // The popup already included typing up to acceptance. A delayed
+            // reply can follow edits elsewhere, but neither edge may be touched.
+            // Verified filter ranges belong only to the accepted version.
+            if self.filter_len > 0 {
+                return Err(CmdError::Cancelled);
+            }
+            let steps = b.changes().steps_since(self.version).ok_or(CmdError::Cancelled)?;
+            for step in steps {
+                let edits = step.edits();
+                let first = edits.partition_point(|e| e.at.end < prefix.start);
+                if edits.get(first).is_some_and(|e| e.at.start <= prefix.end) {
+                    return Err(CmdError::Cancelled);
+                }
+                let start = step.map(prefix.start, Assoc::Before);
+                prefix = start..start + prefix.len();
+                point = step.map(point, Assoc::Before);
+            }
+        }
+
+        if v.buffer != self.buffer || point != v.sels.primary().head {
+            return Err(CmdError::Cancelled);
+        }
+        Ok(prefix)
     }
 }
 
@@ -126,6 +207,24 @@ pub trait CompletionProvider {
         self.bounds(ed, buffer, pos).map(|bounds| bounds.start)
     }
 
+    /// The second cursor must be in a context where this candidate applies.
+    fn secondary_bounds(&self, ed: &Editor, req: &CompletionRequest, pos: Pos) -> Option<Range<Pos>> {
+        self.bounds(ed, req.buffer, pos)
+    }
+
+    /// Heads in one field share a temporary filter even when only one
+    /// of their prefixes can trigger completion.
+    fn filter_bounds(&self, ed: &Editor, buffer: BufferId, pos: Pos) -> Option<Range<Pos>> {
+        self.bounds(ed, buffer, pos)
+    }
+
+    /// Bytes of the existing suffix already included in the replacement.
+    /// `after` is bounded to the candidate length and a lookahead character.
+    /// Return `None` to skip an incompatible field. A shared prefix is partial.
+    fn suffix(&self, _typed: &str, _after: &str, _value: &str, _partial: bool) -> Option<usize> {
+        Some(0)
+    }
+
     /// Close the sink when done. On error the popup still asks other providers.
     fn complete(&self, cx: &mut Cx<'_>, req: CompletionRequest, sink: CandidateSink) -> Result<(), CmdError>;
 
@@ -139,10 +238,16 @@ pub trait CompletionProvider {
         Cow::Borrowed(text)
     }
 
-    /// Return the replacement range and quoted common prefix.
-    /// A shell may need to put the directory and name in the same quotes.
-    fn requote(&self, _ed: &Editor, req: &CompletionRequest, text: &str) -> (Range<Pos>, String) {
-        (req.prefix.clone(), text.to_owned())
+    /// A merged list can include candidates with stricter insertion rules.
+    /// Use their provider when they contribute to the shared prefix.
+    fn prefix_delegate(&self, _candidate: &Candidate) -> Option<Rc<dyn CompletionProvider>> {
+        None
+    }
+
+    /// Insert the shared prefix without finishing the word. Shell arguments
+    /// may need different quoting at each cursor.
+    fn insert_common(&self, cx: &mut Cx<'_>, req: &CompletionRequest, text: &str) -> CmdResult {
+        insert::plain(cx, req, text, self, true)
     }
 
     /// Prompt lists can supply extra columns, such as file metadata.
@@ -162,7 +267,7 @@ pub trait CompletionProvider {
         req: &CompletionRequest,
         candidate: &Candidate,
     ) -> Result<Acceptance, CmdError> {
-        insert_candidate(cx, req, candidate).map(|()| Acceptance::Done)
+        insert::plain(cx, req, &candidate.text, self, false).map(|()| Acceptance::Done)
     }
 
     /// With `None`, the annotation appears only on request via `completion.doc_toggle`.
@@ -224,82 +329,12 @@ pub fn insert_candidate(
     req: &CompletionRequest,
     candidate: &Candidate,
 ) -> Result<(), CmdError> {
-    let range = req.current_prefix(cx.editor())?;
-    replace_prefix(cx, req, range, &candidate.text)
+    insert_word(cx, req, &candidate.text)
 }
 
-/// Only providers of plain words can match prefixes independently at other cursors.
+/// Apply a word completion to each matching symbol before a cursor.
 pub fn insert_word(cx: &mut Cx<'_>, req: &CompletionRequest, replacement: &str) -> CmdResult {
-    let core = cx.core();
-    let ed = cx.editor();
-    let range = req.current_prefix(ed)?;
-    if let Some(view) = ed.views.get(req.view)
-        && view.buffer == req.buffer
-        && view.sels.len() > 1
-        && view.sels.primary().head == range.end
-        && symbol_before(ed, req.buffer, range.end).as_ref() == Some(&range)
-        && let Some(inv) = core
-            .invocation()
-            .filter(|i| i.view == req.view && i.buffer == req.buffer)
-    {
-        let primary = view.sels.primary_index();
-        let text = ed
-            .buffers
-            .get(req.buffer)
-            .ok_or(CmdError::Cancelled)?
-            .text()
-            .clone();
-        let typed = text.slice(range.clone()).to_cow();
-        run_each(cx, &inv, |s| {
-            let word = symbol_range(&text, s.selection().head);
-            if s.index() != primary {
-                if word.is_empty() || (word.start < range.end && word.end > range.start) {
-                    return Ok(());
-                }
-                // Identical input can also have matched by case folding or fuzzy matching.
-                let prefix = text.slice(word.clone()).to_cow();
-                if prefix != typed && !replacement.starts_with(prefix.as_ref()) {
-                    return Ok(());
-                }
-            }
-            let end = word.start + replacement.len();
-            s.replace(word, replacement)
-                .map_err(|err| CmdError::user(err.to_string()))?;
-            s.set_head(end);
-            s.set_mark(None);
-            Ok(())
-        })?;
-        ops::deactivate(cx.editor(), req.view);
-        return Ok(());
-    }
-    replace_prefix(cx, req, range, replacement)
-}
-
-fn replace_prefix(
-    cx: &mut Cx<'_>,
-    req: &CompletionRequest,
-    range: Range<Pos>,
-    replacement: &str,
-) -> CmdResult {
-    cx.edit(req.buffer)
-        .and_then(|mut tx| tx.replace(range.clone(), replacement))
-        .map_err(|err| CmdError::user(err.to_string()))?;
-    let ed = cx.editor();
-    ed.flush(req.buffer);
-    place_point(ed, req, range.start, range.start + replacement.len());
-    Ok(())
-}
-
-/// Leave point alone if the user has moved away from the completed text.
-fn place_point(ed: &mut Editor, req: &CompletionRequest, from: Pos, end: Pos) {
-    if let Some(view) = ed.views.get_mut(req.view)
-        && view.buffer == req.buffer
-        && (from..=end).contains(&view.sels.primary().head)
-    {
-        view.sels
-            .set(view.sels.primary_index(), ned_text::Selection::at(end));
-        ops::deactivate(ed, req.view);
-    }
+    insert::plain(cx, req, replacement, &providers::Words, false)
 }
 
 #[derive(Default)]
@@ -394,16 +429,25 @@ pub(crate) fn requests_at(
 ) -> Result<Vec<Asked>, CmdError> {
     let ed = cx.editor();
     ed.flush(buffer);
-    let pos = ed
-        .views
-        .get(view)
-        .map(|v| v.sels.primary().head)
-        .ok_or_else(|| CmdError::user("No window"))?;
-    let version = ed
+    let b = ed
         .buffers
         .get(buffer)
-        .ok_or_else(|| CmdError::user("No buffer"))?
-        .version();
+        .ok_or_else(|| CmdError::user("No buffer"))?;
+    let v = ed
+        .views
+        .get_mut(view)
+        .filter(|v| v.buffer == buffer)
+        .ok_or_else(|| CmdError::user("No window"))?;
+
+    // Resolve byte positions inside CRLF before providers capture the
+    // prefix and cursor generation. Passive suggestions must not move point.
+    if manual {
+        ned_core::select::ops::align_insertion_heads(b.text(), &mut v.sels);
+    }
+    let pos = v.sels.primary().head;
+    let cursors = (v.sels.generation(), v.sels.writes());
+    let version = b.version();
+
     let parts: Vec<Asked> = providers(ed)
         .into_iter()
         .filter(|p| p.applies(ed, buffer))
@@ -415,6 +459,10 @@ pub(crate) fn requests_at(
                 version,
                 pos,
                 prefix,
+                cursors,
+                filter_len: 0,
+                filters: Arc::default(),
+                whole_path: false,
                 manual,
                 cancel: cancel.child(),
                 incomplete: Default::default(),
@@ -457,6 +505,21 @@ fn offer(candidates: &[Candidate], pattern: &Pattern) -> Offer {
 async fn complete_in_child(core: &AsyncCx, inv: &Invocation) -> CmdResult {
     let cancel = CancelToken::detached();
     let parts = core.update(|cx| requests(cx, inv, &cancel))??;
+
+    // Both listing and picking can yield. A new destination invalidates the
+    // request even if the primary cursor and the prompt text stayed put.
+    let current = |ed: &mut Editor, req: &CompletionRequest| {
+        ed.flush(req.buffer);
+        ed.buffers
+            .get(req.buffer)
+            .is_some_and(|b| b.version() == req.version)
+            && ed.views.get(req.view).is_some_and(|v| {
+                v.buffer == req.buffer
+                    && v.sels.primary().head == req.pos
+                    && (v.sels.generation(), v.sels.writes()) == req.cursors
+            })
+    };
+
     for (provider, req) in parts {
         let mut candidates = match collect(core, &provider, req.clone(), &inv.cancel).await {
             Ok(candidates) => candidates,
@@ -468,31 +531,44 @@ async fn complete_in_child(core: &AsyncCx, inv: &Invocation) -> CmdResult {
         let (typed, config) = core
             .update(|cx| {
                 let ed = cx.editor();
-                ed.flush(req.buffer);
-                let b = ed.buffers.get(req.buffer)?;
-                let v = ed.views.get(req.view)?;
-                if b.version() != req.version || v.buffer != req.buffer || v.sels.primary().head != req.pos {
+                if !current(ed, &req) {
                     return None;
                 }
                 if let Some(keep) = provider.candidate_filter(ed, &req) {
                     candidates.retain(keep);
                 }
-                let text = b.text().get_slice(req.prefix.clone())?.to_cow();
+                let text = ed
+                    .buffers
+                    .get(req.buffer)?
+                    .text()
+                    .get_slice(req.prefix.clone())?
+                    .to_cow();
                 Some((
                     provider.unquote(ed, &req, &text).into_owned(),
                     crate::input::pattern_config(ed),
                 ))
             })?
             .ok_or(CmdError::Cancelled)?;
+
         let pattern = Pattern::compile(&typed, &config);
-        match offer(&candidates, &pattern) {
-            Offer::Nothing => {}
-            Offer::Sole(only) => {
-                let accepted = core.update(|cx| provider.accept(cx, &req, &candidates[only]))??;
-                return accepted.finish().await;
+        let chosen = match offer(&candidates, &pattern) {
+            Offer::Nothing => continue,
+            Offer::Sole(only) => candidates.swap_remove(only),
+            Offer::Several => {
+                let Some(chosen) = choose(core, inv, typed, candidates).await? else {
+                    return Ok(());
+                };
+                chosen
             }
-            Offer::Several => return choose(core, inv, &provider, &req, typed, candidates).await,
-        }
+        };
+
+        let accepted = core.update(|cx| {
+            if !current(cx.editor(), &req) {
+                return Err(CmdError::Cancelled);
+            }
+            provider.accept(cx, &req, &chosen)
+        })??;
+        return accepted.finish().await;
     }
     Err(CmdError::user("No match"))
 }
@@ -501,11 +577,9 @@ async fn complete_in_child(core: &AsyncCx, inv: &Invocation) -> CmdResult {
 async fn choose(
     core: &AsyncCx,
     inv: &Invocation,
-    provider: &Rc<dyn CompletionProvider>,
-    req: &CompletionRequest,
     typed: String,
     candidates: Vec<Candidate>,
-) -> CmdResult {
+) -> Result<Option<Candidate>, CmdError> {
     let source = StaticSource::new("at-point", Category::Text, candidates);
     let spec = SessionSpec {
         initial: Initial::Text(Arc::from(typed.as_str())),
@@ -515,14 +589,12 @@ async fn choose(
         keymap: Some(Arc::from(CHILD_MAP)),
         ..SessionSpec::new(CHILD_LABEL, Rc::new(source))
     };
-    let chosen = match session::pick(core, Asker::of(inv), spec).await {
-        Ok(Choice::Candidate(candidate)) => candidate,
-        Ok(Choice::Input(text)) if *text != *typed => Candidate::new(text),
-        Ok(Choice::Input(_)) | Err(CmdError::Quit) => return Ok(()),
-        Err(err) => return Err(err),
-    };
-    let accepted = core.update(|cx| provider.accept(cx, req, &chosen))??;
-    accepted.finish().await
+    match session::pick(core, Asker::of(inv), spec).await {
+        Ok(Choice::Candidate(candidate)) => Ok(Some(candidate)),
+        Ok(Choice::Input(text)) if *text != *typed => Ok(Some(Candidate::new(text))),
+        Ok(Choice::Input(_)) | Err(CmdError::Quit) => Ok(None),
+        Err(err) => Err(err),
+    }
 }
 
 async fn collect(
@@ -554,7 +626,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     session::child_map(reg, CHILD_MAP, session::SESSION_MAP);
     let at_point = CommandDef::anywhere(
         "complete.at_point",
-        "Complete the text before point in a popup.",
+        "Offer completions for the primary cursor and insert the chosen candidate at matching \
+         prefixes. If replacements overlap, the primary cursor takes precedence.",
         Handler::Async(at_point),
     );
     reg.command(at_point.on_text())?;

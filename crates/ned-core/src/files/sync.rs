@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Watch both the visited symlink and its target. Either can change independently.
 //! Reload clean buffers and flag conflicts for edits or pending format changes.
@@ -196,8 +196,9 @@ impl FileStamp {
 pub struct FileSync {
     /// Last synced text, used as the three-way merge base.
     pub(crate) base: Text,
-    /// Cleanup reached disk but typing kept it out of the undo history.
-    pub(super) cleanup_source: Option<(Version, Text)>,
+    /// Original offsets when encoding converted line breaks or typing prevented
+    /// the saved cleanup from entering the buffer's undo history.
+    pub(super) draft_source: Option<(Version, Text)>,
     pub(crate) disk: FileForm,
     /// A raw base contains escapes and cannot supply text for a merge or restore.
     pub(crate) raw_base: bool,
@@ -280,12 +281,12 @@ impl FileSync {
 
     /// A concurrent check can stand in for this read only if it verified the same revision.
     pub(super) fn verified(&self, stat: Option<&Stat>, hash: Option<u128>) -> bool {
-        self.unverified.is_none() && self.stat.as_ref() == stat && self.fingerprint == hash
+        self.unverified.is_none() && self.stat.as_ref() == stat && self.fingerprint == hash && !self.unread()
     }
 
     /// Count a possible write during a switch to polling just like a named write.
     /// It stays unread until a check that started afterwards reads the bytes.
-    fn report_count(&self) -> u64 {
+    pub(super) fn report_count(&self) -> u64 {
         if let Some(watch) = &self.watch {
             for sub in &watch.subs {
                 if sub.take_missed_writes() {
@@ -314,7 +315,7 @@ impl FileSync {
     /// fixing the final break leave the start of each surviving line intact.
     /// The exact saved text for notifications and merges is always `base`.
     pub fn saved_source(&self, b: &Buffer) -> Option<(Version, &Text)> {
-        if let Some((version, draft)) = &self.cleanup_source {
+        if let Some((version, draft)) = &self.draft_source {
             return Some((*version, draft));
         }
         Some((b.saved_version()?, &self.base))
@@ -533,7 +534,7 @@ pub(crate) fn resynced(cx: &mut Cx<'_>, buffer: BufferId, synced: Synced) {
     };
     // Free the last reference to a large base or conflict off the core.
     defer_drop(std::mem::replace(&mut sync.base, synced.text));
-    defer_drop(sync.cleanup_source.take());
+    defer_drop(sync.draft_source.take());
     sync.accepted = FileStamp::new(synced.stat.as_ref(), synced.hash);
     sync.disk = synced.form;
     sync.raw_base = false;
@@ -1691,6 +1692,8 @@ fn settle_state(cx: &mut Cx<'_>, buffer: BufferId, found: &Found) -> Option<Now>
     if !sync.follows(&found.path)
         || sync.generation != found.generation
         || sync.observed != found.observed
+        // Stale matching bytes would mark a draft saved, letting the next report reload over it.
+        || sync.report_count() != found.reports
         || busy
     {
         requeue(cx, buffer);
@@ -2438,6 +2441,56 @@ mod tests {
                 settle(cx, b, found);
             });
             t.read(|ed| assert_eq!(state(ed, b).unwrap().stat.as_ref(), Some(&new)));
+        });
+    }
+
+    #[test]
+    fn a_write_report_during_a_read_keeps_the_matching_draft_modified() {
+        crate::files::visit::tests::with_file("sync-reported", async |t, b, path, cancel| {
+            t.update(|cx| {
+                cx.edit(b).unwrap().insert(0, "mine ").unwrap();
+                commit_buffer(cx, b);
+            });
+            let pending = t.update(|cx| queue(cx, false));
+            std::fs::write(path, "mine saved\n").unwrap();
+            let seen = t.update(|cx| Seen::of(cx.editor(), b).unwrap());
+            let stat = t.core.services().vfs.stat(path).await.unwrap();
+            let by = (Attribution::External, SystemTime::now());
+            let found = examine(seen, stat, (b"mine saved\n", None), by, cancel).unwrap();
+            std::fs::write(path, "other\n").unwrap();
+            let written = change(path.to_str().unwrap(), ChangeKind::Modified);
+            t.core.services().watch.inject(batch(vec![written]));
+            assert_eq!(pending.pop(), Some(b));
+            assert_eq!(t.update(|cx| settle(cx, b, found)), Checked::Unverified);
+            assert_eq!(pending.pop(), Some(b));
+            assert_eq!(check(&t.core, b).await.unwrap(), Checked::Conflict);
+            t.read(|ed| {
+                let buffer = ed.buffers.get(b).unwrap();
+                assert!(buffer.modified());
+                assert_eq!(buffer.text(), &Text::from("mine saved\n"));
+            });
+        });
+    }
+
+    #[test]
+    fn a_write_report_during_a_read_invalidates_a_matching_conflict() {
+        crate::files::visit::tests::with_file("sync-banner", async |t, b, path, cancel| {
+            t.update(|cx| {
+                cx.edit(b).unwrap().insert(0, "mine ").unwrap();
+                commit_buffer(cx, b);
+            });
+            std::fs::write(path, "other\n").unwrap();
+            assert_eq!(check_contents(&t.core, b).await.unwrap(), Checked::Conflict);
+            let sides = t.read(|ed| conflict::Sides::of(ed.buffers.get(b).unwrap(), state(ed, b).unwrap()));
+            let seen = t.update(|cx| Seen::of(cx.editor(), b).unwrap());
+            let stat = seen.stat.clone().unwrap();
+            let by = (Attribution::External, SystemTime::now());
+            let found = examine(seen, stat, (b"other\n", None), by, cancel).unwrap();
+            std::fs::write(path, "newer\n").unwrap();
+            let written = change(path.to_str().unwrap(), ChangeKind::Modified);
+            t.core.services().watch.inject(batch(vec![written]));
+            t.read(|ed| assert!(sides.check(ed.buffers.get(b).unwrap()).is_err()));
+            assert_eq!(t.update(|cx| settle(cx, b, found)), Checked::Unverified);
         });
     }
 

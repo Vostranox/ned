@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Option values and configuration examples for help pages.
 
@@ -39,8 +39,11 @@ fn shape(ty: &OptType) -> String {
             format!("one of {}", names.join(", "))
         }
         OptType::Either(a, b) => format!("{} or {}", shape(a), shape(b)),
-        OptType::List(item) => format!("a list {{ … }} of items that are each {}", shape(item)),
-        OptType::Map(item) => format!("a table {{ name = … }} of values that are each {}", shape(item)),
+        OptType::List(item) => format!(
+            "a list ({{ … }} in Lua, [ … ] in TOML). Each item is {}",
+            shape(item)
+        ),
+        OptType::Map(item) => format!("a table {{ name = … }}. Each value is {}", shape(item)),
         OptType::Optional(inner) => format!("{}, or nil (in settings.toml: no key)", shape(inner)),
         OptType::Auto(inner) => format!("{}, or {}", lua_string(AUTO), shape(inner)),
         OptType::OrFalse(inner) => format!("{}, or false for none", shape(inner)),
@@ -104,7 +107,7 @@ pub(crate) fn setting(def: &OptionDef, example: &Value) -> Vec<String> {
         if let Some(toml) = &toml {
             let table = name
                 .split_once('.')
-                .map_or_else(String::new, |(group, _)| format!(", under [{group}]"));
+                .map_or_else(String::new, |(group, _)| format!(", under [{}]", toml_key(group)));
             lines.push(format!("or in settings.toml{table}:"));
             lines.push(format!("  {}", toml_assignment(name, toml)));
         }

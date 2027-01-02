@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 #![allow(
@@ -127,6 +127,131 @@ mod archive {
         });
     }
 
+    fn find(h: &mut Harness, path: PathBuf) -> Result<ned_base::BufferId, ned_core::CmdError> {
+        let view = h.update(|cx| ned_core::list::target::selected_window(cx.editor()).expect("a window"));
+        let found = finish(h, move |core| async move {
+            ned_core::files::visit::find(&core, view, &path, &CancelToken::never()).await
+        })
+        .expect("visit completed");
+        h.settle();
+        found
+    }
+
+    #[test]
+    fn a_tar_over_four_gib_opens_by_header_and_seeks_past_the_large_member() {
+        use ned_core::files::visit::MAX_TEXT_BYTES;
+        use ned_platform::test_tools::allocated_bytes;
+        use std::io::{Seek, SeekFrom};
+
+        let dir = TestDir::new("large");
+        let archive = dir.path("backup");
+        let mut file = fs::File::create(&archive).expect("archive");
+        // Avoid a multi-gigabyte allocation on volumes without sparse files.
+        file.set_len(1 << 20).expect("probe");
+        if !matches!(allocated_bytes(&archive), Ok(Some(0))) {
+            return;
+        }
+        let mut header = tar::Header::new_gnu();
+        header.set_path("large").expect("path");
+        header.set_mode(0o600);
+        header.set_size(MAX_TEXT_BYTES);
+        header.set_cksum();
+        file.write_all(header.as_bytes()).expect("header");
+        file.seek(SeekFrom::Start(MAX_TEXT_BYTES + 512)).expect("seek");
+        let mut builder = tar::Builder::new(file);
+        header.set_size(4);
+        builder
+            .append_data(&mut header, "end", &b"tail"[..])
+            .expect("tail");
+        builder.finish().expect("finished");
+        drop(builder);
+
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        find(&mut h, archive.clone()).expect("recognized by header");
+        open(&mut h, "backup/", "large");
+        assert!(!has_buffer(&h, "large (backup)"));
+        assert!(h.echo().unwrap_or_default().contains("archive.extract"));
+        open(&mut h, "backup/", "end");
+        assert_eq!(h.buffer("end (backup)"), "tail");
+
+        let named = dir.path("backup.TAR");
+        fs::rename(&archive, &named).expect("rename");
+        find(&mut h, named.clone()).expect("recognized by suffix");
+        open(&mut h, "backup.TAR/", "end");
+        assert_eq!(h.buffer("end (backup.TAR)"), "tail");
+        let out = dir.path("out");
+        assert_eq!(
+            extract(&mut h, (&named, Format::Tar), &out, &["end"], &[]),
+            Some(Ok(1))
+        );
+        assert_eq!(fs::read(out.join("end")).expect("extracted"), b"tail");
+
+        let damaged = dir.path("damaged.tar");
+        let mut file = fs::File::create(&damaged).expect("damaged archive");
+        file.write_all(b"broken").expect("broken header");
+        file.set_len(MAX_TEXT_BYTES).expect("large archive");
+        let err = find(&mut h, damaged).expect_err("damaged").to_string();
+        assert!(err.contains("Cannot read") && !err.contains("4 GiB"), "{err}");
+    }
+
+    #[test]
+    fn a_tar_without_a_compression_suffix_keeps_the_reader_for_its_members() {
+        let dir = TestDir::new("compressed");
+        let archive = dir.path("compressed.tar");
+        tar_gz(&archive, &[("message", b"compressed", 0o600)]);
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        find(&mut h, archive).expect("detected gzip");
+        open(&mut h, "compressed.tar/", "message");
+        assert_eq!(h.buffer("message (compressed.tar)"), "compressed");
+    }
+
+    #[test]
+    fn a_damaged_gzip_trailer_prevents_opening_or_overwriting_a_member() {
+        let dir = TestDir::new("bad-gzip");
+        let archive = dir.path("files.tgz");
+        tar_gz(&archive, &[("note", b"archived", 0o600)]);
+        let out = dir.path("out");
+        fs::create_dir(&out).expect("destination");
+        fs::write(out.join("note"), "keep me").expect("original");
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        assert!(visit(&mut h, &archive, Format::TarGz));
+        h.keys("M-x archive.extract RET")
+            .type_text("out")
+            .keys("RET")
+            .settle();
+        assert!(asks_to_overwrite(&h.screen()), "{}", h.screen());
+        // Change only the gzip checksum. The tar header, name and size still match.
+        let mut bytes = fs::read(&archive).expect("gzip");
+        let crc = bytes.len() - 8;
+        bytes[crc] ^= 1;
+        fs::write(&archive, bytes).expect("damaged gzip");
+        ned_platform::test_tools::set_modified(
+            &archive,
+            std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        )
+        .expect("a distinct timestamp");
+        answer_overwrite(&mut h, "y");
+        assert_eq!(fs::read(out.join("note")).expect("kept"), b"keep me");
+        open(&mut h, "files.tgz/", "note");
+        assert!(!has_buffer(&h, "note (files.tgz)"));
+        assert!(
+            !visit(&mut h, &archive, Format::TarGz),
+            "a fresh index checks the trailer"
+        );
+    }
+
+    #[test]
+    fn an_invalid_hard_link_is_skipped_without_losing_its_neighbors() {
+        let dir = TestDir::new("bad-link");
+        let archive = dir.path("links.tar");
+        tar_of(&archive, &[("valid", b"ok")], &[("broken", "../missing")]);
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        assert!(visit(&mut h, &archive, Format::Tar));
+        assert!(!h.buffer("links.tar/").contains("broken"));
+        open(&mut h, "links.tar/", "valid");
+        assert_eq!(h.buffer("valid (links.tar)"), "ok");
+    }
+
     #[test]
     fn extraction_writes_the_members_and_keeps_what_it_is_told_to() {
         let dir = TestDir::new("extract");
@@ -230,6 +355,55 @@ mod archive {
     }
 
     #[test]
+    fn an_oversized_zip_link_never_visits_its_prefix_or_replaces_a_file() {
+        let dir = TestDir::new("zip-link");
+        let archive = dir.path("links.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).expect("archive"));
+        let options = zip::write::SimpleFileOptions::default().system(zip::System::Unix);
+        zip.start_file("note", options).expect("member");
+        zip.write_all(b"contents").expect("data");
+        zip.add_symlink("good", "note", options).expect("link");
+
+        // The first 4096 bytes alone resolve to the existing member.
+        let long = format!("{}note-extra", "./".repeat(2046));
+        zip.add_symlink("long", long, options).expect("long link");
+        zip.finish().expect("zip");
+
+        let out = dir.path("out");
+        fs::create_dir(&out).expect("destination");
+        fs::write(out.join("long"), "keep").expect("existing file");
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        assert!(visit(&mut h, &archive, Format::Zip));
+        let listing = h.buffer("links.zip/");
+        point_at(&mut h, name_at(&listing, "long"));
+        h.keys("M-x archive.extract RET")
+            .type_text("out")
+            .keys("RET")
+            .settle();
+        assert!(asks_to_overwrite(&h.screen()), "{}", h.screen());
+        answer_overwrite(&mut h, "y");
+        assert!(
+            h.buffer("Messages")
+                .contains("Cannot read the link target of long")
+        );
+        assert_eq!(fs::read(out.join("long")).expect("original"), b"keep");
+
+        open(&mut h, "links.zip/", "long");
+        assert!(!has_buffer(&h, "note (links.zip)"));
+        assert!(!has_buffer(&h, "long (links.zip)"));
+        open(&mut h, "links.zip/", "good -> note");
+        assert_eq!(h.buffer("note (links.zip)"), "contents");
+
+        if makes_symlinks(&dir) {
+            assert_eq!(
+                extract(&mut h, (&archive, Format::Zip), &out, &["good", "note"], &[]),
+                Some(Ok(2))
+            );
+            assert_eq!(fs::read_link(out.join("good")).expect("link"), Path::new("note"));
+        }
+    }
+
+    #[test]
     fn hard_links_open_and_extract_with_their_targets_bytes() {
         let dir = TestDir::new("hardlink");
         let archive = dir.path("h.tar");
@@ -286,8 +460,86 @@ mod archive {
         assert_eq!(fs::read(both.join("twin.txt")).expect("read link"), b"changed");
     }
 
+    #[test]
+    fn appending_a_tar_keeps_earlier_hard_links_on_their_original_bytes() {
+        let dir = TestDir::new("appended-links");
+        let archive = dir.path("notes.tar");
+        tar_with_links(
+            &archive,
+            &[
+                ("forward", Entry::HardLink("report")),
+                ("report", Entry::File(b"before")),
+                ("alias", Entry::HardLink("report")),
+                ("report", Entry::File(b"middle")),
+                ("saved", Entry::HardLink("report")),
+                ("report", Entry::File(b"after")),
+                ("chain", Entry::HardLink("alias")),
+                ("current", Entry::HardLink("report")),
+            ],
+        );
+        let mut h = Harness::new(HarnessOpts::default()).expect("a harness");
+        assert!(visit(&mut h, &archive, Format::Tar));
+        open(&mut h, "notes.tar/", "alias");
+        assert_eq!(h.buffer("alias (notes.tar)"), "before");
+
+        let out = dir.path("out");
+        let names = ["report", "forward", "alias", "chain", "saved", "current"];
+        assert_eq!(
+            extract(&mut h, (&archive, Format::Tar), &out, &names, &[]),
+            Some(Ok(names.len()))
+        );
+        assert_eq!(fs::read(out.join("report")).expect("latest version"), b"after");
+        assert_eq!(fs::read(out.join("saved")).expect("middle version"), b"middle");
+        fs::write(out.join("report"), "updated").expect("edit latest version");
+        assert_eq!(fs::read(out.join("current")).expect("latest link"), b"updated");
+        assert_eq!(fs::read(out.join("alias")).expect("first version"), b"before");
+        fs::write(out.join("alias"), "edited").expect("edit first version");
+        for name in ["forward", "chain"] {
+            assert_eq!(fs::read(out.join(name)).expect("first link"), b"edited");
+        }
+    }
+
     fn write_as(h: &mut Harness, name: &str) {
         h.keys("M-x file.write RET").type_text(name).keys("RET").settle();
+    }
+
+    #[test]
+    fn saving_a_tar_hard_link_keeps_the_targets_private_mode() {
+        let dir = TestDir::new("hardlink-save");
+        let archive = dir.path("private.tar");
+        let mut tar = tar::Builder::new(Vec::new());
+        let mut file = tar::Header::new_gnu();
+        file.set_mode(0o600);
+        file.set_mtime(1_700_000_000);
+        file.set_size(6);
+        tar.append_data(&mut file, "original", &b"secret"[..])
+            .expect("file");
+
+        let mut alias = tar::Header::new_gnu();
+        alias.set_entry_type(tar::EntryType::Link);
+        alias.set_mode(0o644);
+        alias.set_mtime(0);
+        alias.set_size(0);
+        tar.append_link(&mut alias, "alias", "original")
+            .expect("hard link");
+        let data = tar.into_inner().expect("tar");
+        let index = ned_dir::archive::index::read_tar_stream(&*data)
+            .expect("index")
+            .expect("ordinary tar");
+        let link = index.get("alias").expect("alias");
+        assert_eq!(link.mode, 0o600);
+        assert_eq!(link.mtime, 1_700_000_000);
+
+        fs::write(&archive, data).expect("archive");
+        let mut h = Harness::new(HarnessOpts::default()).expect("a harness");
+        assert!(visit(&mut h, &archive, Format::Tar));
+        open(&mut h, "private.tar/", "alias");
+        write_as(&mut h, "copy");
+        let copy = dir.path("copy");
+        assert_eq!(fs::read(&copy).expect("saved copy"), b"secret");
+        if let Some(mode) = ned_platform::test_tools::mode(&copy).expect("mode") {
+            assert_eq!(mode, 0o600);
+        }
     }
 
     #[test]
@@ -397,6 +649,58 @@ mod archive {
     }
 
     #[test]
+    fn sparse_pax_members_use_their_real_names_sizes_and_contents() {
+        let dir = TestDir::new("pax-sparse");
+        let archive = dir.path("sparse.tar");
+        let mut builder = tar::Builder::new(Vec::new());
+        for (name, hole) in [("large", 1u64 << 32), ("small", 16)] {
+            builder
+                .append_pax_extensions([
+                    ("GNU.sparse.major", b"1".as_slice()),
+                    ("GNU.sparse.minor", b"0"),
+                    ("GNU.sparse.name", name.as_bytes()),
+                    ("GNU.sparse.realsize", (hole + 4).to_string().as_bytes()),
+                ])
+                .expect("PAX extensions");
+            // One data extent, beginning after the hole. The map fills the first block.
+            let mut bytes = format!("1\n{hole}\n4\n").into_bytes();
+            bytes.resize(512, 0);
+            bytes.extend_from_slice(b"tail");
+            let mut header = tar::Header::new_ustar();
+            // libarchive requires the explicit regular-file type for a sparse PAX member.
+            header.set_entry_type(tar::EntryType::Regular);
+            header.set_mode(0o600);
+            header.set_size(bytes.len() as u64);
+            builder
+                .append_data(&mut header, format!("GNUSparseFile.1/{name}"), &*bytes)
+                .expect("member");
+        }
+        let data = builder.into_inner().expect("tar");
+        assert!(
+            ned_dir::archive::index::read_tar_stream(&*data)
+                .expect("index")
+                .is_none()
+        );
+        if !has_bsdtar() {
+            return;
+        }
+        fs::write(&archive, data).expect("file");
+        let mut h = with_processes();
+        find(&mut h, archive.clone()).expect("listed");
+        open(&mut h, "sparse.tar/", "large");
+        assert!(h.echo().unwrap_or_default().contains("archive.extract"));
+        let out = dir.path("out");
+        assert_eq!(
+            extract(&mut h, (&archive, Format::Tar), &out, &["small"], &[]),
+            Some(Ok(1))
+        );
+        assert_eq!(
+            fs::read(out.join("small")).expect("extracted"),
+            [&[0; 16][..], b"tail"].concat()
+        );
+    }
+
+    #[test]
     fn extracting_a_sparse_tar_keeps_the_holes_on_disk() {
         use ned_platform::test_tools::allocated_bytes;
         use std::io::{Seek, SeekFrom};
@@ -490,6 +794,53 @@ mod archive {
         );
         open(&mut h, "s.tar/", "a.txt");
         assert_eq!(h.buffer("a.txt (s.tar)"), "AAAA");
+    }
+
+    #[test]
+    fn a_truncated_tar_member_neither_opens_nor_replaces_a_complete_file() {
+        let dir = TestDir::new("short-member");
+        let archive = dir.path("short.tar");
+        tar_of(&archive, &[("note", b"an entire note")], &[]);
+        let out = dir.path("out");
+        fs::create_dir(&out).expect("destination");
+        fs::write(out.join("note"), "keep me").expect("original");
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        assert!(visit(&mut h, &archive, Format::Tar));
+        h.keys("M-x archive.extract RET")
+            .type_text("out")
+            .keys("RET")
+            .settle();
+        assert!(asks_to_overwrite(&h.screen()), "{}", h.screen());
+        // Keep the header and the first three bytes of the member.
+        fs::File::options()
+            .write(true)
+            .open(&archive)
+            .expect("tar")
+            .set_len(512 + 3)
+            .expect("truncate");
+        answer_overwrite(&mut h, "y");
+        assert_eq!(fs::read(out.join("note")).expect("kept"), b"keep me");
+        assert!(h.buffer("Messages").contains("changed since it was listed"));
+        open(&mut h, "short.tar/", "note");
+        assert!(!has_buffer(&h, "note (short.tar)"));
+    }
+
+    #[test]
+    fn extraction_never_offers_to_overwrite_its_source_archive() {
+        let dir = TestDir::new("same-name");
+        let archive = dir.path("backup.tar");
+        tar_of(&archive, &[("backup.tar", b"an older backup")], &[]);
+        let original = fs::read(&archive).expect("tar");
+        let mut h = Harness::new(HarnessOpts::default()).expect("harness");
+        assert!(visit(&mut h, &archive, Format::Tar));
+        h.keys("M-x archive.extract RET RET").settle();
+        assert!(!asks_to_overwrite(&h.screen()), "{}", h.screen());
+        assert!(
+            h.buffer("Messages").contains("would replace the source archive"),
+            "{}",
+            h.screen()
+        );
+        assert_eq!(fs::read(&archive).expect("kept"), original);
     }
 
     #[test]
@@ -1089,25 +1440,143 @@ mod archive {
     }
 
     #[test]
+    fn bsdtar_extracts_both_children_of_a_repeated_directory() {
+        if !has_bsdtar() {
+            return;
+        }
+        let dir = TestDir::new("repeated-directory");
+        let archive = dir.path("docs.tar");
+        tar_with_links(
+            &archive,
+            &[
+                ("docs/", Entry::Dir),
+                ("docs/a", Entry::File(b"first")),
+                ("docs/", Entry::Dir),
+                ("docs/b", Entry::File(b"second")),
+            ],
+        );
+        let mut h = with_processes();
+        assert!(visit(&mut h, &archive, Format::Program));
+        let listing = h.buffer("docs.tar/");
+        point_at(&mut h, name_at(&listing, "docs"));
+        h.keys("M-x archive.extract RET").type_text("out").keys("RET");
+        h.wait_for(
+            |h| has_buffer(h, "Messages") && h.buffer("Messages").contains("Extracted docs"),
+            Duration::from_secs(10),
+        )
+        .expect("directory extraction finished");
+        assert_eq!(fs::read(dir.path("out/docs/a")).expect("first child"), b"first");
+        assert_eq!(fs::read(dir.path("out/docs/b")).expect("second child"), b"second");
+    }
+
+    fn read_report(h: &mut Harness, archive: &Path) -> Result<Bytes, ned_core::CmdError> {
+        let path = archive.to_owned();
+        finish(h, move |core| async move {
+            let cancel = CancelToken::detached();
+            let index = member::read_index(&core, &path, Format::Program, &cancel)
+                .await
+                .expect("listed");
+            let file = index.get("report").expect("a listed report");
+            member::read_member(&core, (&path, Format::Program), &index, file, &cancel).await
+        })
+        .expect("read finished")
+    }
+
+    #[test]
+    fn a_successful_program_must_return_the_listed_number_of_bytes() {
+        if !ned_platform::test_tools::unix_only("The archive reader fixture is a shell script.") {
+            return;
+        }
+        let dir = TestDir::new("short-program");
+        let fake = dir.path("fake-bsdtar");
+        fs::write(
+            &fake,
+            "#!/bin/sh\ncase \"$1\" in\n-tvf) echo '-rw-r--r--  0 me me 8 Nov 18 10:00 report';;\n-xOf) cat \"$2\";;\nesac\n",
+        )
+        .expect("the fake");
+        ned_platform::test_tools::set_mode(&fake, 0o755).expect("runnable");
+        let mut h = with_processes();
+        h.update(|cx| {
+            cx.services()
+                .env
+                .set_program("bsdtar", Some(fake.into_os_string()))
+        });
+        let archive = dir.path("x.7z");
+        fs::write(&archive, b"complete").expect("fixture");
+        assert_eq!(
+            &read_report(&mut h, &archive).expect("the entire file")[..],
+            b"complete"
+        );
+        for data in ["cut", "extra bytes"] {
+            fs::write(&archive, data).expect("fixture");
+            let err = read_report(&mut h, &archive).expect_err("size mismatch");
+            assert!(err.to_string().contains("changed since it was listed"), "{err}");
+        }
+    }
+
+    #[test]
+    fn repeated_member_names_cannot_mix_versions_or_extract_the_wrong_one() {
+        if !has_bsdtar() {
+            return;
+        }
+        let dir = TestDir::new("appended");
+        let archive = dir.path("appended.tar");
+        tar_of(
+            &archive,
+            &[("report", b"before"), ("other", b"ok"), ("report", b"after")],
+            &[("alias", "report")],
+        );
+        let mut h = with_processes();
+        let out = dir.path("out");
+        let err = read_report(&mut h, &archive).expect_err("ambiguous name");
+        assert!(err.to_string().contains("occurs more than once"), "{err}");
+        for name in ["report", "alias"] {
+            let result = extract(&mut h, (&archive, Format::Program), &out, &[name], &[]);
+            assert!(matches!(result, Some(Err(_))), "{result:?}");
+            assert!(!out.join(name).exists());
+        }
+        let selection = ["other", "alias"];
+        let err = extract(&mut h, (&archive, Format::Program), &out, &selection, &[])
+            .expect("extraction finished")
+            .expect_err("the ambiguous hard link must stop the whole selection");
+        assert!(err.contains("report occurs more than once"), "{err}");
+        assert!(!out.join("other").exists());
+        assert!(!out.join("alias").exists());
+        assert_eq!(
+            extract(&mut h, (&archive, Format::Program), &out, &["other"], &[]),
+            Some(Ok(1))
+        );
+        assert_eq!(fs::read(out.join("other")).expect("unique entry"), b"ok");
+        assert_eq!(
+            extract(&mut h, (&archive, Format::Tar), &out, &["report"], &[]),
+            Some(Ok(1))
+        );
+        assert_eq!(fs::read(out.join("report")).expect("last entry"), b"after");
+    }
+
+    #[test]
     fn bsdtar_separates_link_annotations_from_both_operands() {
         if !has_bsdtar() {
             return;
         }
         let dir = TestDir::new("link-boundary");
         let archive = dir.path("notes.tar");
-        tar_of(
+        tar_with_links(
             &archive,
             &[
-                ("report", b"original"),
-                ("base", b"base"),
-                ("copy link to base", b"other"),
+                ("report", Entry::File(b"original")),
+                ("base", Entry::File(b"base")),
+                ("copy link to base", Entry::File(b"other")),
+                ("report link to copy", Entry::HardLink("base")),
+                ("twin", Entry::HardLink("copy link to base")),
+                ("report -> copy", Entry::Symlink(Path::new("base"))),
             ],
-            &[("report link to copy", "base"), ("twin", "copy link to base")],
         );
         let mut h = with_processes();
         assert!(visit(&mut h, &archive, Format::Program));
         let listing = h.buffer("notes.tar/");
         assert!(listing.contains(" report link to copy\n"), "{listing}");
+        assert!(listing.contains(" report -> copy"), "{listing}");
         let out = dir.path("out");
         for (name, data) in [
             ("report", "original"),

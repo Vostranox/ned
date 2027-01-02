@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Completion sessions match a prompt's input against a source and return the choice.
 //! To avoid flicker, the previous run's rows normally stay shown until the new one has an answer.
@@ -620,6 +620,7 @@ const PICKER_COMMANDS: &[&str] = &[
     "mark.pick_global",
     "outline.pick",
     "pin.list",
+    "symbol.definition",
     "symbol.pick_project",
     "symbol.references",
     "symbol.search",
@@ -3146,7 +3147,9 @@ impl Session {
         {
             return Matching::Files(files);
         }
-        Matching::Candidates((0..rows.len()).filter_map(|k| rows.get(k).cloned()).collect())
+        let mut candidates = Vec::with_capacity(rows.len());
+        candidates.extend((0..rows.len()).filter_map(|k| rows.get(k).cloned()));
+        Matching::Candidates(candidates)
     }
 
     /// Escape a region seed before using it as an fd or rg pattern.
@@ -3314,13 +3317,25 @@ impl Session {
         if !self.expand_paths(cx) {
             self.send_query();
         }
-        if revealing || self.shown.is_some() || self.reveal_waits {
+        if revealing || self.reveal_waits || (self.shown.is_some() && !self.keep_page_on_edit()) {
             self.withhold_revealed_rows(cx);
+        } else if self.shown.is_some() {
+            // Give a local filter the usual chance to paint with the edit. If it
+            // takes longer, the prompt still has a full page to display.
+            self.hold_frame(cx);
         }
         self.render(cx);
     }
 
-    /// A pending query must not inherit the previous rows or their count.
+    /// Filtering the same feed and re-ranking a cached index can leave the last
+    /// page painted until its replacement arrives. A new directory or debounced
+    /// search must hide unrelated results. Only current rows can be acted on.
+    fn keep_page_on_edit(&self) -> bool {
+        !self.debouncing
+            && (!self.shown_previous || self.mode == Mode::Async && self.spec.source.debounce().is_zero())
+    }
+
+    /// Withhold both the rows and their count until the first answer.
     fn withhold_revealed_rows(&mut self, cx: &mut Cx<'_>) {
         self.reveal_waits = self.debouncing || self.feed.as_ref().is_some_and(|feed| !feed.answered());
         if self.reveal_waits {
@@ -3796,6 +3811,7 @@ impl Session {
         if self.shown_previous
             && !self.refreshing
             && !file
+            && !self.keep_page_on_edit()
             && self.run.as_ref().is_none_or(|run| run.location_buffer.is_none())
             && let Some(previous) = &self.previous
         {
@@ -3834,8 +3850,13 @@ impl Session {
             if (self.wsl_listing.is_some() || self.command_view.is_some()) && !shared.answered() {
                 return;
             }
-            // An incomplete empty result can predate the first batch. Showing it would blank the list for a frame.
-            if self.shown_previous && snapshot.is_empty() && !snapshot.is_complete() {
+            // A new search or a new filter on a running search may only match a later batch.
+            // Leave the old page visible and non-actionable until then or a final empty result.
+            if snapshot.is_empty()
+                && !snapshot.is_complete()
+                && (self.shown_previous
+                    || self.is_async() && self.shown.as_ref().is_some_and(|s| s.epoch() != snapshot.epoch()))
+            {
                 self.release();
                 return;
             }
@@ -3867,12 +3888,13 @@ impl Session {
             self.failed_before = None;
             // During the debounce these rows still answer an earlier input.
             self.reveal_waits &= self.debouncing;
+            presenter::chips::publish_counts(cx.editor(), self.prompt);
             self.show(cx, snapshot, keep_page);
             if !failed && self.needs_partial() {
                 self.start_partial(cx);
             }
             self.release();
-        } else if self.shown_previous {
+        } else if self.shown_previous && !self.keep_page_on_edit() {
             let same = self.shown.as_ref().is_some_and(|s| s.epoch() == snapshot.epoch());
             self.show(cx, snapshot, same);
         }
@@ -4436,9 +4458,10 @@ impl Session {
         let annotate = self.shows_annotations();
         let note = self.note();
         let count_face = self.count_face_id(cx.editor());
+        let retained = self.shows_rows() && self.shown.is_some() && !self.rows_current();
         let waiting =
             self.awaiting_search() || (self.slow && (self.shown_previous || self.failed_before.is_some()));
-        let dimmed = (waiting && !self.refreshing) || self.stale_rows().is_some();
+        let dimmed = (waiting && !self.refreshing && (self.slow || !retained)) || self.stale_rows().is_some();
         let mut presenter = self.presenter.take();
         if let Some(presenter) = &mut presenter {
             let rows = if self.shows_rows() {
@@ -4468,7 +4491,11 @@ impl Session {
             presenter.render(cx, &model, card);
         }
         self.presenter = presenter;
-        self.preview_current(cx);
+        // Keep the preview too. A previous feed's positions cannot be resolved
+        // against the new run, which would clear the pane between keystrokes.
+        if !retained {
+            self.preview_current(cx);
+        }
         if self.feed.as_ref().is_none_or(Feed::answered) {
             self.release_frame(cx);
         }
@@ -5186,7 +5213,9 @@ impl Session {
         {
             return true;
         }
-        matches!(self.mode, Mode::File { .. }) && self.location_input().is_some()
+        // A typed directory component has a meaning even when it also matches a row.
+        matches!(self.mode, Mode::File { .. })
+            && (matches!(self.query.as_str(), "." | "..") || self.location_input().is_some())
     }
 
     /// The complete location belonging to a selected file. A literal candidate wins.

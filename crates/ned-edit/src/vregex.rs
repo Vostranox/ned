@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Live regexp feedback for isearch and query-replace.
 //! Decorate only the searching window's visible ranges, falling back to lines near point.
@@ -482,8 +482,8 @@ pub(crate) fn error_line(error: &impl std::fmt::Display) -> String {
 }
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
-    reg.face(GROUP_FACES[0], palette_face(Some("bg0"), Some("wisteria")));
-    reg.face(GROUP_FACES[1], palette_face(Some("bg0"), Some("niagara2")));
+    reg.face(GROUP_FACES[0], palette_face(Some("bg"), Some("magenta")));
+    reg.face(GROUP_FACES[1], palette_face(Some("bg"), Some("accent")));
     reg.face(PREVIEW_FACE, palette_face(Some("green"), Some("bg-green")));
     ned_core::decor::namespace(reg.editor(), NAMESPACE);
     ned_core::decor::namespace(reg.editor(), ERROR_NAMESPACE);

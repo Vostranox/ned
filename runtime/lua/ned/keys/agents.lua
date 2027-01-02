@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 local transcript = {
   ["RET"]                        = ned.cmd.agents.visit,
@@ -10,7 +10,7 @@ local transcript = {
 ned.keymap.set_many("on-agent-transcript", transcript)
 ned.keymap.set_many("on-agent-tool-output", transcript)
 
--- Only the options of the current permission question have this key.
+-- Only the options of the current question have this key.
 ned.keymap.set("on-agent-permission", "RET", ned.cmd.agents.answer)
 
 ned.keymap.set_many("agent-composer", {
@@ -27,6 +27,7 @@ ned.keymap.set_many("agent-conversation", {
   ["S-RET"]                  = ned.cmd.edit.newline,
   ["M-RET"]                  = ned.cmd.edit.newline,
   ["C-j"]                    = ned.cmd.edit.newline,
+  ["C-c C-l"]                = ned.cmd.agents.copy_code,
   ["C-c C-y"]                = ned.cmd.agents.allow,
   ["C-c C-a"]                = ned.cmd.agents.allow_always,
   ["C-c C-d"]                = ned.cmd.agents.deny,

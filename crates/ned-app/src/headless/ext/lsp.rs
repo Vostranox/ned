@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! LSP scenarios run `ned-test-lsp` as a real child process. Server waits use wall time.
 //! Server numbers belong to one harness on one thread.
@@ -97,6 +97,10 @@ pub fn call(h: &mut Harness, call: &str, args: Vec<Value>) -> Result<Value, Stri
         "wall_ms" => {
             static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
             Ok(millis(START.get_or_init(Instant::now).elapsed()))
+        }
+        "reset_worst" => {
+            h.core().stalls().reset_worst();
+            Ok(Value::Nil)
         }
         // Measuring the first visible edit requires screen recording and the manual clock.
         "edit_ms" => {

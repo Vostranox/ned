@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Keep the static grammar table sorted for binary search and in sync with `build.rs`.
 
@@ -25,17 +25,21 @@ static_core! {
     "bash" => tree_sitter_bash,
     "c" => tree_sitter_c,
     "cmake" => tree_sitter_cmake,
+    "comment" => tree_sitter_comment,
     "cpp" => tree_sitter_cpp,
     "diff" => tree_sitter_diff,
     "gitcommit" => tree_sitter_gitcommit,
     "glsl" => tree_sitter_glsl,
     "go" => tree_sitter_go,
+    "hlsl" => tree_sitter_hlsl,
     "json" => tree_sitter_json,
     "lua" => tree_sitter_lua,
     "markdown" => tree_sitter_markdown,
     "markdown_inline" => tree_sitter_markdown_inline,
     "python" => tree_sitter_python,
+    "regex" => tree_sitter_regex,
     "rust" => tree_sitter_rust,
+    "slang" => tree_sitter_slang,
     "toml" => tree_sitter_toml,
     "yaml" => tree_sitter_yaml,
     "zig" => tree_sitter_zig,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Unscoped reads use the focused context. Unscoped writes set the global value.
 //! An assignment must wait for appliers and roll back before raising an applier's error.
@@ -877,7 +877,7 @@ fn edit_list(lua: &Lua, name: &str, item: mlua::Value, add: bool) -> mlua::Resul
         .read(|r| {
             let ed = r.editor();
             let id = option_id(lua, ed, name)?;
-            let item = match live(ed, id).and_then(|d| item_type(&d.ty)) {
+            let item = match live(ed, id).and_then(|d| d.ty.list_item()) {
                 Some(ty) => ty.normalize(item),
                 None => item,
             };
@@ -903,14 +903,6 @@ fn edit_list(lua: &Lua, name: &str, item: mlua::Value, add: bool) -> mlua::Resul
         Rollback::Each,
         false,
     )
-}
-
-fn item_type(ty: &OptType) -> Option<&OptType> {
-    match ty {
-        OptType::List(item) => Some(item),
-        OptType::Optional(inner) => item_type(inner),
-        _ => None,
-    }
 }
 
 fn opt_table(lua: &Lua) -> mlua::Result<Table> {

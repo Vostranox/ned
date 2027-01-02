@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Tests that need `ned-test-lsp` pass without running if the binary is missing.
 
@@ -53,7 +53,7 @@ fn harness() -> Option<(Harness, String)> {
 #[derive(Default)]
 struct Storage {
     hold: std::sync::atomic::AtomicBool,
-    /// Holds the next rename once the file has moved, or the next removal before it starts.
+    /// Holds the next rename after the move, or a creation or removal before it starts.
     hold_operation: std::sync::atomic::AtomicBool,
     /// Refuse `taken.rs` synchronously, without yielding to the pool.
     refuse_taken: std::sync::atomic::AtomicBool,
@@ -168,7 +168,11 @@ impl Vfs for Observed {
         if self.1.refuse_taken.load(Ordering::SeqCst) && p.ends_with("taken.rs") {
             return Box::pin(std::future::ready(Err(io::ErrorKind::AlreadyExists.into())));
         }
-        self.0.create_direct(p, kind)
+        let p = p.to_owned();
+        Box::pin(async move {
+            self.1.operation().await;
+            self.0.create_direct(&p, kind).await
+        })
     }
 
     fn rename_known(&self, from: &Path, to: &Path, known: &Stat) -> BoxFuture<'_, io::Result<()>> {
@@ -2347,6 +2351,45 @@ fn answered(h: &mut Harness, slot: &Slot) -> serde_json::Value {
     answer["result"].take()
 }
 
+#[test]
+fn a_server_create_preserves_an_encoding_chosen_in_an_empty_buffer() {
+    for during_create in [false, true] {
+        let Some((mut h, server, storage)) = observed_server() else {
+            return;
+        };
+        let main = attach(&mut h, &server, &["--quiet"]);
+        lua(&mut h, "ned.opt.file.auto_revert = false");
+        let new = show(&mut h, "src/new.txt");
+        show(&mut h, "src/main.rs");
+        let changes = serde_json::json!([{"kind": "create", "uri": uri_of(&h, "src/new.txt")}]);
+        let (_, slot) = server_edit(&mut h, main, &changes);
+        if during_create {
+            storage.hold_operation.store(true, Ordering::SeqCst);
+            h.keys("M-y");
+            storage.wait(&mut h);
+        }
+        h.run("choose encoding", move |core| async move {
+            ned_core::files::encoding::set_encoding(&core, new, "utf-16le", &CancelToken::detached()).await
+        })
+        .expect("finished")
+        .expect("chosen");
+        if during_create {
+            storage.release.notify_one();
+        } else {
+            h.keys("M-y");
+        }
+        let answer = answered(&mut h, &slot);
+        assert_eq!(answer["applied"], during_create, "{answer}");
+        assert_eq!(exists(&h, "src/new.txt"), during_create);
+        h.update(|cx| {
+            let b = cx.editor().buffers.get(new).expect("the new file is open");
+            assert!(!b.modified() && b.unsaved_file());
+            assert_eq!(b.meta().encoding.name(), "UTF-16LE");
+            assert!(b.meta().bom);
+        });
+    }
+}
+
 /// The save starts after the disk move while the buffer still has the old path.
 #[test]
 fn a_save_during_a_server_s_rename_never_brings_the_old_name_back() {
@@ -2578,6 +2621,69 @@ fn a_delete_leaves_what_took_the_file_s_place() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test thread checks the private fixture while removal is paused"
+)]
+fn a_rewrite_after_the_last_read_stops_a_server_delete_even_with_the_same_mtime() {
+    let Some((mut h, server, storage)) = observed_server() else {
+        return;
+    };
+    let main = attach(&mut h, &server, &["--quiet"]);
+    let path = h.path("src/old");
+    let stat = || ned_platform::fs::local::stat_of(&path.metadata().unwrap());
+    h.fixture().write("src/old", "old\n").unwrap();
+    let before = stat();
+    if before.entry_time.is_none() {
+        return;
+    }
+    let changes = serde_json::json!([{"kind": "delete", "uri": uri_of(&h, "src/old")}]);
+    let (_, slot) = server_edit(&mut h, main, &changes);
+    storage.hold_operation.store(true, Ordering::SeqCst);
+    h.keys("M-y");
+    storage.wait(&mut h);
+    h.fixture().write("src/old", "new\n").unwrap();
+    run_until(&mut h, "a distinct status change time", |_| {
+        ned_platform::test_tools::set_modified(&path, before.mtime.unwrap()).unwrap();
+        stat().entry_time != before.entry_time
+    });
+    assert!(
+        stat().is_unchanged(&before),
+        "only the status change time gives it away"
+    );
+    storage.release.notify_one();
+    let answer = answered(&mut h, &slot);
+    assert_eq!(answer["applied"], false, "{answer}");
+    assert_eq!(h.fixture().read("src/old").as_deref(), Some("new\n"));
+}
+
+#[test]
+fn a_server_can_rename_one_hard_link_and_delete_the_others() {
+    let Some((mut h, server, _)) = observed_server() else {
+        return;
+    };
+    let main = attach(&mut h, &server, &["--quiet"]);
+    h.fixture().write("src/first", "kept\n").unwrap();
+    for other in ["src/second", "src/third"] {
+        ned_platform::fs::ops::hard_link(&h.path("src/first"), &h.path(other)).unwrap();
+    }
+    let uri = |name| uri_of(&h, name);
+    let changes = serde_json::json!([
+        {"kind": "rename", "oldUri": uri("src/first"), "newUri": uri("src/moved")},
+        {"kind": "delete", "uri": uri("src/second")},
+        {"kind": "delete", "uri": uri("src/third")},
+    ]);
+    let (_, slot) = server_edit(&mut h, main, &changes);
+    h.keys("M-y");
+    let answer = answered(&mut h, &slot);
+    assert_eq!(answer["applied"], true, "{answer}");
+    for name in ["src/first", "src/second", "src/third"] {
+        assert!(!exists(&h, name), "{name}");
+    }
+    assert_eq!(h.fixture().read("src/moved").as_deref(), Some("kept\n"));
+}
+
+#[test]
 fn an_edit_in_a_renamed_directory_is_of_the_text_the_server_had() {
     let Some((mut h, server)) = harness() else { return };
     one_project(&h);
@@ -2707,6 +2813,40 @@ fn a_slow_save_tells_the_server_the_text_it_wrote() {
         assert_eq!(mapped_line(source, *version, text, 1), Some(2));
         assert_eq!(mapped_line(source, *version, text, 3), Some(4));
     });
+}
+
+#[test]
+fn a_cleaned_save_is_not_a_revision_of_an_edited_draft() {
+    let Some((mut h, server, storage)) = observed_server() else {
+        return;
+    };
+    h.fixture().write("src/main.rs", "a \nb").unwrap();
+    let b = attach(&mut h, &server, &["--quiet", "--capability", SAVE_ONLY]);
+    assert_eq!(served(&mut h, b).as_deref(), Some("a \nb"));
+    insert(&mut h, b, 4, "c");
+    storage.pause();
+    h.keys("C-x C-s");
+    storage.wait(&mut h);
+    insert(&mut h, b, 5, "d");
+    storage.release.notify_one();
+    run_until(&mut h, "didSave", |h| stat(h, b, "saved") == 1);
+    // Cleanup moved one space to a final newline. The lengths still match,
+    // but the server's offset for 'b' points at the draft's first newline.
+    assert_eq!(served(&mut h, b).as_deref(), Some("a\nbc\n"));
+    let uri = uri_of(&h, "src/main.rs");
+    let edit = apply_edit(&serde_json::json!([document_edit(
+        &uri,
+        None,
+        &[text_edit(1, 0, 1, "B")]
+    )]));
+    let ask = |h: &mut Harness| request(h, b, "ned-test/ask", edit.clone())["result"]["applied"].clone();
+    assert_eq!(ask(&mut h), false);
+    assert_eq!(h.buffer("main.rs"), "a \nbcd");
+
+    h.keys("C-x C-s");
+    run_until(&mut h, "the matching save", |h| stat(h, b, "saved") == 2);
+    assert_eq!(ask(&mut h), true);
+    assert_eq!(h.buffer("main.rs"), "a\nBcd\n");
 }
 
 /// Delay `shutdown` so the old connection is still closing when the buffer follows the move.
@@ -2951,6 +3091,30 @@ fn complete_at(h: &mut Harness, b: BufferId, at: usize, name: &str) {
     complete(h, name);
 }
 
+#[test]
+fn a_completion_after_a_crlf_save_uses_the_drafts_byte_offsets() {
+    let Some((mut h, server)) = harness() else { return };
+    h.fixture().write("src/main.rs", "xy\r\n").unwrap();
+    let edits = serde_json::json!([text_edit(1, 0, 1, "X")]);
+    let answer = format!("textDocument/completion=[{}]", item_with("HashMap", &edits));
+    let b = attach(
+        &mut h,
+        &server,
+        &["--quiet", "--capability", SAVE_ONLY, "--answer", &answer],
+    );
+    assert_eq!(served(&mut h, b).as_deref(), Some("xy\r\n"));
+    insert(&mut h, b, 0, "Ha\n");
+    h.keys("C-x C-s");
+    run_until(&mut h, "didSave", |h| stat(h, b, "saved") == 1);
+    // The server's byte offset for x points at y in the draft.
+    assert_eq!(served(&mut h, b).as_deref(), Some("Ha\r\nxy\r\n"));
+    assert_eq!(h.buffer("main.rs"), "Ha\nxy\r\n");
+    complete_at(&mut h, b, 2, "HashMap");
+    h.keys("TAB");
+    h.settle();
+    assert_eq!(h.buffer("main.rs"), "HashMap\nXy\r\n");
+}
+
 /// Only typing at point extends the completion prefix. Edits by another client must survive.
 #[test]
 fn accepting_a_completion_replaces_no_text_added_meanwhile() {
@@ -3153,6 +3317,713 @@ fn disabling_snippets_removes_postfix_templates_and_their_edits() {
 }
 
 #[test]
+fn disabling_server_snippets_keeps_user_snippets_in_the_merged_popup() {
+    let Some((mut h, server)) = harness() else { return };
+    init_lua(
+        &mut h,
+        r#"ned.opt.lsp.snippets = true
+           ned.snippet.define{ key = "call_local", body = "local(${1:arg})$0" }"#,
+    );
+    let template = snippet_item("call_server", 15, "server(${1:arg})$0", 10);
+    let function = snippet_item("calculate", 3, "calculate(${1:count})$0", 10);
+    let answer = format!("textDocument/completion=[{template},{function}]");
+    completion_buffer(&mut h, &server, &["--answer", &answer], &["    ca", "ca"]);
+    lua(&mut h, "ned.view.current():set_selections({16,19})");
+    complete(&mut h, "call_server");
+    lua(&mut h, "ned.opt.lsp.snippets = false");
+    h.settle();
+    let rows = h.buffer(POPUP);
+    assert!(
+        rows.contains("call_local") && rows.contains("calculate"),
+        "{rows}"
+    );
+    assert!(!rows.contains("call_server"), "{rows}");
+    h.keys("TAB");
+    wait_for_text(&mut h, &unimported("    local(arg)\nlocal(arg)"));
+}
+
+#[test]
+fn a_completion_import_is_shared_by_matching_cursors_in_one_undo_step() {
+    let ready = item_with("HashMap", &inserting(IMPORT, 0));
+    let resolve = serde_json::json!({ "label": "HashMap", "kind": 22, "data": 1 });
+    for item in [ready, resolve] {
+        let Some((mut h, server)) = harness() else { return };
+        let answer = format!("textDocument/completion=[{item}]");
+        let import = import_at(0);
+        let args = ["--quiet", "--answer", &answer, "--answer", &import];
+        completion_buffer(&mut h, &server, &args, &["\tH", "    Ha", "other"]);
+        lua(
+            &mut h,
+            "ned.view.current():set_selections({12,19,25}, {primary=2})",
+        );
+        complete(&mut h, "HashMap");
+        h.keys("TAB");
+        let expected = unimported("\tHashMap\n    HashMap\nother");
+        wait_for_text(&mut h, &format!("{IMPORT}{expected}"));
+        h.type_text("!");
+        assert_eq!(
+            h.buffer("main.rs"),
+            format!("{IMPORT}{}", unimported("\tHashMap!\n    HashMap!\nother!"))
+        );
+        h.keys("C-/ C-/");
+        wait_for_text(&mut h, &unimported("\tH\n    Ha\nother"));
+    }
+}
+
+fn resolving_late(item: &serde_json::Value, resolved: &str, lines: &[&str]) -> Option<(Harness, BufferId)> {
+    let (mut h, server) = harness()?;
+    let answer = format!("textDocument/completion=[{item}]");
+    let args = [
+        "--quiet", "--answer", &answer, "--answer", resolved, "--stall", LATE,
+    ];
+    let b = completion_buffer(&mut h, &server, &args, lines);
+    Some((h, b))
+}
+
+#[test]
+fn a_late_import_is_still_needed_after_deleting_only_the_primary_completion() {
+    let item = serde_json::json!({"label":"HashMap","data":1});
+    let Some((mut h, b)) = resolving_late(&item, &import_at(0), &["Ha", "Ha"]) else {
+        return;
+    };
+    lua(&mut h, "ned.view.current():set_selections({12,15})");
+    complete(&mut h, "HashMap");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(150));
+    assert_eq!(h.buffer("main.rs"), unimported("HashMap\nHashMap"));
+    h.update(|cx| cx.edit(b).and_then(|mut tx| tx.replace(10..17, "")))
+        .expect("delete only the first name");
+    wait_for_text(&mut h, &format!("{IMPORT}{}", unimported("\nHashMap")));
+}
+
+#[test]
+fn a_late_edit_beside_a_deleted_primary_must_still_be_a_whole_line_import() {
+    let item = serde_json::json!({"label":"HashMap","data":1});
+    let suffix = item_with("HashMap", &serde_json::json!([text_edit(10, 2, 2, "::new()")]));
+    for (answer, kept) in [
+        (format!("completionItem/resolve={suffix}"), ""),
+        (import_at(10), IMPORT),
+    ] {
+        let Some((mut h, b)) = resolving_late(&item, &answer, &["Ha", "Ha"]) else {
+            return;
+        };
+        lua(&mut h, "ned.view.current():set_selections({12,15})");
+        complete(&mut h, "HashMap");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(150));
+        assert_eq!(h.buffer("main.rs"), unimported("HashMap\nHashMap"));
+        h.update(|cx| cx.edit(b).and_then(|mut tx| tx.replace(10..17, "")))
+            .expect("delete only the first name");
+        no_import_waits(&mut h);
+        assert_eq!(h.buffer("main.rs"), unimported(&format!("{kept}\nHashMap")));
+    }
+}
+
+#[test]
+fn a_late_import_follows_the_primary_past_an_earlier_multiline_completion() {
+    let item = serde_json::json!({"label":"HashMap","insertText":"HashMap(\n)","data":1});
+    for edited in [false, true] {
+        let Some((mut h, b)) = resolving_late(&item, &import_at(0), &["\tHa", "    Ha"]) else {
+            return;
+        };
+        lua(&mut h, "ned.view.current():set_selections({13,20}, {primary=2})");
+        complete(&mut h, "HashMap");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(150));
+        let mut text = unimported("\tHashMap(\n\t)\n    HashMap(\n    )");
+        assert_eq!(h.buffer("main.rs"), text);
+        if edited {
+            // A separate change before the primary still makes the position ambiguous.
+            insert_above(&mut h, b, "// header\n");
+            text.insert_str(0, "// header\n");
+        }
+        h.advance(Duration::from_millis(500));
+        assert_eq!(served(&mut h, b).as_deref(), Some(text.as_str()));
+        no_import_waits(&mut h);
+        if !edited {
+            text.insert_str(0, IMPORT);
+        }
+        assert_eq!(h.buffer("main.rs"), text);
+    }
+}
+
+#[test]
+fn a_completion_never_edits_new_cursor_targets_while_resolving_an_import() {
+    let item = serde_json::json!({"label":"HashMap","data":1});
+    let Some((mut h, b)) = resolving_late(&item, &import_at(0), &["Ha", "Ha", "Ha"]) else {
+        return;
+    };
+    lua(&mut h, "ned.view.current():set_selections({12,15})");
+    complete(&mut h, "HashMap");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(25));
+    h.update(|cx| {
+        let ed = cx.editor();
+        let view = ed.view_showing(b).expect("a window");
+        ed.views[view].sels.set(1, ned_text::Selection::at(18));
+    });
+    h.advance(Duration::from_millis(150));
+    wait_for_text(&mut h, &format!("{IMPORT}{}", unimported("HashMap\nHa\nHa")));
+}
+
+#[test]
+fn resolving_a_completion_keeps_new_regions_ending_at_the_original_heads() {
+    for (format, body, inserted) in [
+        (1, "HashMap", "HashMap"),
+        (2, "HashMap(${1:key})$0", "HashMap(key)"),
+    ] {
+        let item = serde_json::json!({
+            "label": "HashMap", "insertTextFormat": format, "insertText": body, "data": 1,
+        });
+        let Some((mut h, b)) = resolving_late(&item, &import_at(0), &["\tHa", "    Ha"]) else {
+            return;
+        };
+        lua(
+            &mut h,
+            "ned.opt.lsp.snippets = true; ned.view.current():set_selections({13,20}, {primary=2})",
+        );
+        complete(&mut h, "HashMap");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(25));
+        h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.view_showing(b).expect("a window");
+            let sels = &mut ed.views[view].sels;
+            sels.update(|i, s| s.mark = Some([10, 14][i]));
+            sels.set_region(ned_text::RegionState::Active);
+        });
+        h.advance(Duration::from_millis(150));
+        let expected = unimported(&format!("\tHa\n    {inserted}"));
+        assert_eq!(h.buffer("main.rs"), expected);
+        h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.view_showing(b).expect("a window");
+            let sels = &ed.views[view].sels;
+            assert!(sels.region.is_active());
+            assert_eq!(sels.primary_index(), 1);
+            assert_eq!(sels.region(0), Some(10..13));
+            assert_eq!(sels.region(1), Some(14..expected.len() - 1));
+        });
+    }
+}
+
+#[test]
+fn moving_a_cursor_during_resolve_cleans_only_its_original_filter_in_an_unchanged_buffer() {
+    for edited in [false, true] {
+        let item = serde_json::json!({"label":"HashMap","data":1});
+        let Some((mut h, b)) = resolving_late(&item, &import_at(0), &["Ha", "Ha", "Ha Map"]) else {
+            return;
+        };
+        lua(&mut h, "ned.view.current():set_selections({12,15}, {primary=2})");
+        complete(&mut h, "HashMap");
+        h.keys("M-SPC").type_text("Map");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(25));
+        assert_eq!(h.buffer("main.rs"), unimported("Ha Map\nHa Map\nHa Map"));
+        // Cross the primary onto identical text that the popup never inserted.
+        h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.view_showing(b).expect("a window");
+            ed.views[view].sels.set(0, ned_text::Selection::at(30));
+        });
+        if edited {
+            h.update(|cx| cx.edit(b).unwrap().insert(16, "!").unwrap());
+        }
+        h.advance(Duration::from_millis(150));
+        let first = if edited { "Ha Map!" } else { "Ha" };
+        let expected = format!("{IMPORT}{}", unimported(&format!("{first}\nHashMap\nHa Map")));
+        wait_for_text(&mut h, &expected);
+        h.update(|cx| {
+            let ed = cx.editor();
+            let view = ed.view_showing(b).expect("a window");
+            let sels = &ed.views[view].sels;
+            let heads: Vec<_> = sels.as_slice().iter().map(|s| s.head).collect();
+            assert_eq!(heads, [expected.len() - "\nHa Map\n".len(), expected.len() - 1]);
+            assert_eq!(sels.primary_index(), 0);
+        });
+    }
+}
+
+#[test]
+fn a_server_snippet_indents_and_mirrors_each_cursor_separately() {
+    let Some((mut h, server)) = harness() else { return };
+    init_lua(&mut h, "ned.opt.lsp.snippets = true");
+    let item = snippet_item(
+        "calc",
+        3,
+        "calc(\n  ${1:x}, $1, $TM_LINE_NUMBER, $TM_CURRENT_WORD, [$TM_CURRENT_LINE]\n)$0",
+        11,
+    );
+    let answer = format!("textDocument/completion=[{item}]");
+    completion_buffer(&mut h, &server, &["--answer", &answer], &["\tc", "    ca"]);
+    lua(&mut h, "ned.view.current():set_selections({12,19}, {primary=2})");
+    complete(&mut h, "calc");
+    // The filter should not replace either cursor's word in the snippet.
+    h.keys("M-SPC").type_text("lc");
+    h.keys("TAB");
+    wait_for_text(
+        &mut h,
+        &unimported("\tcalc(\n\t  x, x, 11, c, [\tc]\n\t)\n    calc(\n      x, x, 12, ca, [    ca]\n    )"),
+    );
+    h.type_text("key");
+    h.keys("TAB");
+    h.type_text(";");
+    wait_for_text(
+        &mut h,
+        &unimported(
+            "\tcalc(\n\t  key, key, 11, c, [\tc]\n\t);\n    calc(\n      key, key, 12, ca, [    ca]\n    );",
+        ),
+    );
+}
+
+#[test]
+fn a_plain_multiline_completion_indents_each_cursor_unless_the_server_requests_verbatim_text() {
+    for (mode, expected) in [
+        (2, "\tcalc(\n\t  $1\n\t)\n    calc(\n      $1\n    )"),
+        (1, "\tcalc(\n  $1\n)\n    calc(\n  $1\n)"),
+    ] {
+        let items = serde_json::json!([{
+            "label": "calc", "insertText": "calc(\n  $1\n)", "insertTextMode": mode,
+        }]);
+        let Some((mut h, _)) = serving_items(&items, &["\tca", "    ca"]) else {
+            return;
+        };
+        lua(&mut h, "ned.view.current():set_selections({13,20}, {primary=2})");
+        complete(&mut h, "calc");
+        h.keys("TAB");
+        wait_for_text(&mut h, &unimported(expected));
+    }
+}
+
+#[test]
+fn multiline_completions_follow_the_server_s_indentation_edits_at_each_cursor() {
+    let Some((mut h, server)) = harness() else { return };
+    init_lua(&mut h, "ned.opt.lsp.snippets = true");
+    let item = serde_json::json!({
+        "label": "candidate", "insertTextFormat": 2,
+        // Both edits arrive with Windows line endings in an LF buffer.
+        "textEdit": text_edit(11, 4, 7, "candidate(\r\n  ${1:名}, $1\r\n)$0"),
+        "additionalTextEdits": [
+            text_edit(0, 0, 0, "use 色;\r\n"), text_edit(10, 0, 1, "    "), text_edit(11, 0, 4, "\t"),
+        ],
+    });
+    let answer = format!("textDocument/completion=[{item}]");
+    completion_buffer(&mut h, &server, &["--answer", &answer], &["\tcan", "    can"]);
+    lua(&mut h, "ned.view.current():set_selections({14,22}, {primary=2})");
+    complete(&mut h, "candidate");
+    h.keys("TAB");
+    let both = |value: &str, suffix: &str| {
+        let line =
+            |indent: &str| format!("{indent}candidate(\n{indent}  {value}, {value}\n{indent}){suffix}");
+        let lines = unimported(&format!("{}\n{}", line("    "), line("\t")));
+        format!("use 色;\n{lines}")
+    };
+    wait_for_text(&mut h, &both("名", ""));
+    h.type_text("key");
+    h.keys("TAB");
+    h.type_text("!");
+    assert_eq!(h.buffer("main.rs"), both("key", "!"));
+}
+
+#[test]
+fn a_prefix_completion_reuses_matching_word_endings_at_each_cursor() {
+    for (item, import) in [
+        (serde_json::json!({"label": "candidate"}), ""),
+        (
+            serde_json::json!({"label": "candidate", "textEdit": text_edit(10, 0, 3, "candidate")}),
+            "",
+        ),
+        (
+            serde_json::json!({
+                "label": "candidate", "additionalTextEdits": [text_edit(0, 0, 0, "use x;\n")],
+            }),
+            "use x;\n",
+        ),
+    ] {
+        let items = serde_json::json!([item, {"label":"candidate_1"}]);
+        let Some((mut h, _)) = serving_items(&items, &["candate", "can", "canOther", "candidate"]) else {
+            return;
+        };
+        lua(&mut h, "ned.view.current():set_selections({13,21,25,34})");
+        complete(&mut h, "candidate");
+        h.keys("TAB");
+        let expected = |s: &str| format!("{import}{}", unimported(s));
+        wait_for_text(
+            &mut h,
+            &expected("candidate\ncandidate\ncandidateOther\ncandidate"),
+        );
+        h.type_text("!");
+        assert_eq!(
+            h.buffer("main.rs"),
+            expected("candidate!\ncandidate!\ncandidate!Other\ncandidate!")
+        );
+    }
+}
+
+#[test]
+fn overlapping_cursors_share_the_completion_inside_surrounding_server_edits() {
+    for (format, body, accepted, typed) in [
+        (1, "candidate", "candidate", "candidate!"),
+        (2, "candidate(${1:x})$0", "candidate(x)", "candidate(!)"),
+    ] {
+        let Some((mut h, server)) = harness() else { return };
+        init_lua(&mut h, "ned.opt.lsp.snippets = true");
+        let item = serde_json::json!({
+            "label": "candidate", "insertTextFormat": format,
+            "textEdit": text_edit(10, 0, 2, body),
+            "additionalTextEdits": [
+                text_edit(10, 0, 0, "use X;\n["), text_edit(10, 2, 2, "]"),
+            ],
+        });
+        let answer = format!("textDocument/completion=[{item}]");
+        completion_buffer(&mut h, &server, &["--answer", &answer], &["ca", "candate", "zz"]);
+        // c|a| and can|da|te each have two cursors in the same replacement.
+        lua(
+            &mut h,
+            "ned.view.current():set_selections({11,12,16,18,23}, {primary=2})",
+        );
+        complete(&mut h, "candidate");
+        h.keys("TAB");
+        wait_for_text(
+            &mut h,
+            &unimported(&format!("use X;\n[{accepted}]\n{accepted}\nzz")),
+        );
+        h.type_text("!");
+        assert_eq!(
+            h.buffer("main.rs"),
+            unimported(&format!("use X;\n[{typed}]\n{typed}\nzz!"))
+        );
+    }
+}
+
+#[test]
+fn other_cursors_match_the_completion_filter_before_expanding_the_replacement() {
+    let resolved = item_with("lookup", &inserting("use fetch;\n", 0));
+    let resolve = format!("completionItem/resolve={resolved}");
+    for (item, expected) in [
+        (
+            serde_json::json!({"label": "candidate", "insertText": "fetch()"}),
+            unimported("fetch()\nfe\nfetch()\nloo"),
+        ),
+        (
+            serde_json::json!({
+                "label": "lookup", "filterText": "candidate", "insertTextFormat": 2,
+                "textEdit": text_edit(10, 0, 2, "fetch($TM_CURRENT_WORD, ${1:x})$0"),
+            }),
+            unimported("fetch(ca, x)\nfe\nfetch(can, x)\nloo"),
+        ),
+        (
+            serde_json::json!({
+                "label": "lookup", "filterText": "candidate", "insertText": "fetch()", "data": 1,
+            }),
+            format!("use fetch;\n{}", unimported("fetch()\nfe\nfetch()\nloo")),
+        ),
+    ] {
+        let Some((mut h, server)) = harness() else { return };
+        init_lua(&mut h, "ned.opt.lsp.snippets = true");
+        let answer = format!("textDocument/completion=[{item}]");
+        let args = ["--answer", &answer, "--answer", &resolve];
+        completion_buffer(&mut h, &server, &args, &["ca", "fe", "can", "loo"]);
+        lua(&mut h, "ned.view.current():set_selections({12,15,19,23})");
+        complete(&mut h, item["label"].as_str().unwrap());
+        h.keys("TAB");
+        wait_for_text(&mut h, &expected);
+    }
+}
+
+#[test]
+fn a_shorter_prefix_cannot_claim_a_word_before_a_matching_server_range() {
+    for (line, selections, filter) in [
+        (10, "{13,19,21,27}, {primary=1}", false),
+        (11, "{11,13,21,27}, {primary=3}", false),
+        (10, "{13,19,21,27}, {primary=1}", true),
+        (11, "{11,13,21,27}, {primary=3}", true),
+    ] {
+        let items = serde_json::json!([{
+            "label": "candidate", "textEdit": text_edit(line, 0, 7, "candidate"),
+            "additionalTextEdits": [text_edit(0, 0, 0, "use 色;\n")],
+        }]);
+        let Some((mut h, _)) = serving_items(&items, &["candate", "candate", "candate"]) else {
+            return;
+        };
+        // The primary is at can|date. The other word has c|an|date, and
+        // the last line has only c|andate so its text must stay untouched.
+        lua(
+            &mut h,
+            &format!("ned.view.current():set_selections({selections})"),
+        );
+        complete(&mut h, "candidate");
+        if filter {
+            h.keys("M-SPC").type_text("date");
+        }
+        h.keys("TAB");
+        let expected = |s: &str| format!("use 色;\n{}", unimported(s));
+        wait_for_text(&mut h, &expected("candidate\ncandidate\ncandate"));
+        h.type_text("!");
+        assert_eq!(h.buffer("main.rs"), expected("candidate!\ncandidate!\nc!andate"));
+    }
+}
+
+#[test]
+fn a_server_replacement_requires_the_same_suffix_and_skips_shared_edits() {
+    let items = serde_json::json!([{
+        "label": "foobaz", "textEdit": text_edit(10, 0, 6, "foobaz"),
+        "additionalTextEdits": [text_edit(14, 0, 6, "from_server")],
+    }]);
+    let lines = ["foobar", "foobar", "foobee", "foobars", "foobar"];
+    let Some((mut h, _)) = serving_items(&items, &lines) else {
+        return;
+    };
+    // Point is after `foo` on each line.
+    lua(&mut h, "ned.view.current():set_selections({13,20,27,34,42})");
+    complete(&mut h, "foobaz");
+    h.keys("TAB");
+    wait_for_text(
+        &mut h,
+        &unimported("foobaz\nfoobaz\nfoobee\nfoobars\nfrom_server"),
+    );
+}
+
+#[test]
+fn extra_server_edits_can_touch_or_cover_temporary_filters_at_other_cursors() {
+    let items = serde_json::json!([{
+        "label": "candidate", "textEdit": text_edit(13, 0, 3, "candidate"),
+        "additionalTextEdits": [
+            text_edit(10, 0, 3, "first"), text_edit(11, 0, 5, "second"),
+            text_edit(12, 3, 3, ";"), text_edit(13, 3, 3, ";"),
+        ],
+    }]);
+    let Some((mut h, _)) = serving_items(&items, &["can", "candy", "can", "can"]) else {
+        return;
+    };
+    lua(
+        &mut h,
+        "ned.view.current():set_selections({13,17,23,27}, {primary=4})",
+    );
+    complete(&mut h, "candidate");
+    h.keys("M-SPC").type_text("date");
+    h.keys("TAB");
+    wait_for_text(&mut h, &unimported("first\nsecond\ncandidate;\ncandidate;"));
+}
+
+#[test]
+fn a_postfix_completion_only_repeats_at_the_same_expression() {
+    let lines = [
+        "    items.fo",
+        "\titems.fo",
+        "other.items.fo",
+        "other.fo",
+        "other.\titems.fo",
+        "other:: items.fo",
+        "other.",
+        "    items.fo",
+        "other::",
+        "\titems.fo",
+    ];
+    for (start, extra) in [(4, vec![]), (10, vec![text_edit(10, 4, 10, "")])] {
+        let items = serde_json::json!([{
+            "label": "for", "textEdit": text_edit(10, start, 12, "for it in items {}"),
+            "additionalTextEdits": extra,
+        }]);
+        let Some((mut h, _)) = serving_items(&items, &lines) else {
+            return;
+        };
+        lua(
+            &mut h,
+            "ned.view.current():set_selections({22,32,47,56,72,89,109,127})",
+        );
+        complete(&mut h, "for");
+        h.keys("TAB");
+        wait_for_text(
+            &mut h,
+            &unimported(
+                "    for it in items {}\n\tfor it in items {}\nother.items.fo\nother.fo\nother.\titems.fo\nother:: items.fo\nother.\n    items.fo\nother::\n\titems.fo",
+            ),
+        );
+    }
+}
+
+#[test]
+fn a_postfix_rewrite_rechecks_its_receiver_while_resolving() {
+    let item = serde_json::json!({
+        "label": "for", "data": 1, "textEdit": text_edit(10, 0, 8, "for it in items {}"),
+    });
+    let answer = format!("completionItem/resolve={item}");
+    let Some((mut h, b)) = resolving_late(&item, &answer, &["items.fo", "items.fo"]) else {
+        return;
+    };
+    lua(&mut h, "ned.view.current():set_selections({18,27})");
+    complete(&mut h, "for");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(25));
+    h.update(|cx| cx.edit(b).unwrap().insert(10, "other.").unwrap());
+    h.advance(Duration::from_millis(150));
+    h.wait_for(|h| h.core().activity().gate_idle, LIMIT)
+        .expect("the completion finished");
+    assert_eq!(h.buffer("main.rs"), unimported("other.items.fo\nitems.fo"));
+}
+
+#[test]
+fn a_postfix_rewrite_cannot_run_without_its_receiver_deletion() {
+    for bad in [text_edit(10, 6, 8, "conflict"), text_edit(0, 0, 1000, "invalid")] {
+        let edits = serde_json::json!([text_edit(10, 0, 6, ""), bad]);
+        let mut item = item_with("for", &edits);
+        item["textEdit"] = text_edit(10, 6, 8, "for it in items {}");
+        let resolve = format!("completionItem/resolve={item}");
+        for offered in [
+            item,
+            serde_json::json!({
+                "label": "for", "data": 1, "textEdit": text_edit(10, 6, 8, "for it in items {}"),
+            }),
+        ] {
+            let Some((mut h, server)) = harness() else { return };
+            let answer = format!("textDocument/completion=[{offered}]");
+            let args = ["--answer", &answer, "--answer", &resolve];
+            completion_buffer(&mut h, &server, &args, &["items.fo", "other.fo"]);
+            lua(&mut h, "ned.view.current():set_selections({18,27})");
+            complete(&mut h, "for");
+            h.keys("TAB");
+            h.wait_for(|h| h.core().activity().gate_idle, LIMIT)
+                .expect("the completion finished");
+            assert_eq!(h.buffer("main.rs"), unimported("items.fo\nother.fo"));
+        }
+    }
+}
+
+#[test]
+fn a_postfix_completion_indents_from_the_start_of_the_deleted_receiver() {
+    let items = serde_json::json!([{
+        "label": "candidate", "insertTextMode": 2,
+        "textEdit": text_edit(11, 7, 10, "candidate(\n value\n)"),
+        "additionalTextEdits": [text_edit(11, 0, 7, "")],
+    }]);
+    let Some((mut h, _)) = serving_items(&items, &["\titems.can", "\titems.can"]) else {
+        return;
+    };
+    lua(&mut h, "ned.view.current():set_selections({20,31}, {primary=2})");
+    complete(&mut h, "candidate");
+    h.keys("TAB");
+    wait_for_text(
+        &mut h,
+        &unimported("candidate(\n value\n)\ncandidate(\n value\n)"),
+    );
+}
+
+#[test]
+fn a_late_postfix_deletion_does_not_leave_a_partial_rewrite_at_other_cursors() {
+    for separator in [".", ". ", "::"] {
+        let first = format!("items{separator}");
+        let other = format!("other{separator}fo");
+        let start = u32::try_from(first.len()).unwrap();
+        let body = "for it in items {}";
+        let item = serde_json::json!({
+            "label": "for", "data": 1, "textEdit": text_edit(10, start, start + 2, body),
+        });
+        let resolved = item_with("for", &serde_json::json!([text_edit(10, 0, start, "")]));
+        let answer = format!("completionItem/resolve={resolved}");
+        let Some((mut h, _)) = resolving_late(&item, &answer, &[&format!("{first}fo"), &other]) else {
+            return;
+        };
+        let a = 10 + first.len() + 2;
+        let b = a + 1 + other.len();
+        lua(&mut h, &format!("ned.view.current():set_selections({{{a},{b}}})"));
+        complete(&mut h, "for");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(150));
+        assert_eq!(
+            h.buffer("main.rs"),
+            unimported(&format!("{first}{body}\n{other}"))
+        );
+        wait_for_text(&mut h, &unimported(&format!("{body}\n{other}")));
+    }
+}
+
+#[test]
+fn a_method_repeats_while_resolving_but_a_deleted_primary_keeps_its_receiver() {
+    let item = serde_json::json!({
+        "label": "fold", "kind": 2, "data": 1, "textEdit": text_edit(10, 6, 8, "fold()"),
+    });
+    let resolved = item_with("fold", &serde_json::json!([text_edit(10, 0, 6, "")]));
+    let answer = format!("completionItem/resolve={resolved}");
+    let Some((mut h, b)) = resolving_late(&item, &answer, &["items.fo", "other.fo"]) else {
+        return;
+    };
+    lua(&mut h, "ned.view.current():set_selections({18,27})");
+    complete(&mut h, "fold");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(150));
+    assert_eq!(h.buffer("main.rs"), unimported("items.fold()\nother.fold()"));
+    h.update(|cx| cx.edit(b).and_then(|mut tx| tx.replace(16..22, "")))
+        .expect("delete the primary completion");
+    no_import_waits(&mut h);
+    assert_eq!(h.buffer("main.rs"), unimported("items.\nother.fold()"));
+}
+
+#[test]
+fn an_import_at_the_start_of_the_first_word_is_shared() {
+    let items = serde_json::json!([{
+        "label": "HashMap", "textEdit": text_edit(0, 0, 2, "HashMap"),
+        "additionalTextEdits": [text_edit(0, 0, 0, IMPORT)],
+    }]);
+    let Some((mut h, b)) = serving_items(&items, &["Ha", "Ha"]) else {
+        return;
+    };
+    h.update(|cx| cx.edit(b).and_then(|mut tx| tx.replace(0..10, "")))
+        .expect("remove the leading empty lines");
+    lua(&mut h, "ned.view.current():set_selections({2,5})");
+    complete(&mut h, "HashMap");
+    h.keys("TAB");
+    wait_for_text(&mut h, &format!("{IMPORT}HashMap\nHashMap\n"));
+    h.type_text("!");
+    assert_eq!(h.buffer("main.rs"), format!("{IMPORT}HashMap!\nHashMap!\n"));
+}
+
+#[test]
+fn a_shared_import_stays_outside_the_first_snippet_field_in_a_crlf_file() {
+    for late in [false, true] {
+        let Some((mut h, server)) = harness() else { return };
+        init_lua(&mut h, "ned.opt.lsp.snippets = true");
+        h.fixture().write("src/main.rs", "Ha\r\n    Ha\r\n").unwrap();
+        let mut item = serde_json::json!({
+            "label": "HashMap", "insertTextFormat": 2, "insertText": "${1:HashMap}($1)$0",
+        });
+        if late {
+            item["data"] = serde_json::json!(1);
+        } else {
+            item["additionalTextEdits"] = serde_json::json!([text_edit(0, 0, 0, IMPORT)]);
+        }
+        let answer = format!("textDocument/completion=[{item}]");
+        let import = import_at(0);
+        let args = [
+            "--quiet", "--answer", &answer, "--answer", &import, "--stall", LATE,
+        ];
+        let b = attach(&mut h, &server, &args);
+        h.wait_for(|h| phase(h, b) == Some(ServerPhase::Running), LIMIT)
+            .expect("the server runs");
+        lua(&mut h, "ned.view.current():set_selections({2,10}, {primary=2})");
+        complete(&mut h, "HashMap");
+        h.keys("TAB");
+        h.advance(Duration::from_millis(150));
+        let both = |name: &str, after: &str| {
+            let line = format!("{name}({name}){after}\r\n");
+            format!("use std::collections::HashMap;\r\n{line}    {line}")
+        };
+        if late {
+            assert_eq!(
+                h.buffer("main.rs"),
+                "HashMap(HashMap)\r\n    HashMap(HashMap)\r\n"
+            );
+        }
+        wait_for_text(&mut h, &both("HashMap", ""));
+        h.type_text("K");
+        assert_eq!(h.buffer("main.rs"), both("K", ""));
+        h.keys("C-/ TAB");
+        h.type_text("!");
+        assert_eq!(h.buffer("main.rs"), both("HashMap", "!"));
+    }
+}
+
+#[test]
 fn a_server_snippet_selects_only_its_multiline_field() {
     let Some((mut h, server)) = harness() else {
         return;
@@ -3202,6 +4073,70 @@ fn a_late_import_joins_its_name_s_undo_step() {
         "one step again: {:?}",
         h.echo()
     );
+}
+
+#[test]
+fn a_late_import_stays_outside_snippet_fields_in_a_hidden_buffer() {
+    let Some((mut h, server)) = harness() else {
+        return;
+    };
+    init_lua(&mut h, "ned.opt.lsp.snippets = true");
+    let item = serde_json::json!({
+        "label": "HashMap", "insertTextFormat": 2, "data": 1,
+        "insertText": "${1:HashMap}::new()$0",
+    });
+    let answer = format!("textDocument/completion=[{item}]");
+    let import = import_at(10);
+    let args = [
+        "--quiet", "--answer", &answer, "--answer", &import, "--stall", LATE,
+    ];
+    completion_buffer(&mut h, &server, &args, &["Ha", "Ha"]);
+    lua(&mut h, "ned.view.current():set_selections({12,15}, {primary=2})");
+    complete(&mut h, "HashMap");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(150));
+    let both = |name: &str| format!("{name}::new()\n{name}::new()");
+    assert_eq!(h.buffer("main.rs"), unimported(&both("HashMap")));
+    lua(
+        &mut h,
+        "ned.view.current():set_buffer(ned.buffer.create{name='other'})",
+    );
+    wait_for_text(&mut h, &unimported(&format!("{IMPORT}{}", both("HashMap"))));
+    lua(&mut h, "ned.view.current():set_buffer(ned.buffer.get('main.rs'))");
+    h.type_text("Map");
+    assert_eq!(
+        h.buffer("main.rs"),
+        unimported(&format!("{IMPORT}{}", both("Map")))
+    );
+}
+
+#[test]
+fn undo_restores_adjacent_snippet_fields_after_a_late_shared_import() {
+    let Some((mut h, server)) = harness() else {
+        return;
+    };
+    init_lua(&mut h, "ned.opt.lsp.snippets = true");
+    let mut item = snippet_item("HashMap", 22, "HashMap<${1:K}${2:V}>", 10);
+    item["data"] = serde_json::json!(1);
+    let answer = format!("textDocument/completion=[{item}]");
+    let import = import_at(0);
+    let args = [
+        "--quiet", "--answer", &answer, "--answer", &import, "--stall", LATE,
+    ];
+    completion_buffer(&mut h, &server, &args, &["    Ha", "    Ha"]);
+    lua(&mut h, "ned.view.current():set_selections({16,23})");
+    complete(&mut h, "HashMap");
+    h.keys("TAB");
+    h.advance(Duration::from_millis(150));
+    let both = |fields: &str| unimported(&format!("    HashMap<{fields}>\n    HashMap<{fields}>"));
+    assert_eq!(h.buffer("main.rs"), both("KV"));
+    // The import moves both snippets within the expansion's own undo step.
+    wait_for_text(&mut h, &format!("{IMPORT}{}", both("KV")));
+    h.type_text("x");
+    assert_eq!(h.buffer("main.rs"), format!("{IMPORT}{}", both("xV")));
+    h.keys("C-/ TAB");
+    h.type_text("y");
+    assert_eq!(h.buffer("main.rs"), format!("{IMPORT}{}", both("Ky")));
 }
 
 /// Retyping the same name after undo doesn't restore the original completion.
@@ -3525,4 +4460,115 @@ fn an_import_offered_by_an_earlier_server_process_is_left_out() {
     wait_for_text(&mut h, &unimported("    HashMap"));
     let stats = request(&mut h, b, "ned-test/stats", serde_json::Value::Null);
     assert!(stats["requested"]["completionItem/resolve"].is_null(), "{stats}");
+}
+
+#[test]
+fn a_postfix_completion_keeps_an_expression_edited_while_the_popup_was_open() {
+    let items = serde_json::json!([{
+        "label": "for", "textEdit": text_edit(10, 4, 12, "for item in items {}"),
+    }]);
+    let Some((mut h, b)) = serving_items(&items, &["    items.fo"]) else {
+        return;
+    };
+    complete_at_end_of(&mut h, b, 10, "for");
+    h.update(|cx| cx.edit(b).and_then(|mut tx| tx.insert(18, "_list")))
+        .expect("an edit inside items");
+    h.keys("TAB");
+    h.settle();
+    assert_eq!(h.buffer("main.rs"), unimported("    item_lists.fo"));
+}
+
+#[test]
+fn a_postfix_completion_follows_indentation_but_not_a_new_receiver() {
+    for (start, extra) in [(4, vec![]), (10, vec![text_edit(10, 4, 10, "")])] {
+        let items = serde_json::json!([{
+            "label": "for", "textEdit": text_edit(10, start, 12, "for it in items {}"),
+            "additionalTextEdits": extra,
+        }]);
+        for (inserted, expected) in [
+            ("other.", "    other.items.fo\n\titems.fo"),
+            ("other.\t", "    other.\titems.fo\n\titems.fo"),
+            ("other.\n  ", "    other.\n  items.fo\n\titems.fo"),
+            ("\t", "    \tfor it in items {}\n\tfor it in items {}"),
+        ] {
+            let Some((mut h, b)) = serving_items(&items, &["    items.fo", "\titems.fo"]) else {
+                return;
+            };
+            lua(&mut h, "ned.view.current():set_selections({22,32})");
+            complete(&mut h, "for");
+            h.update(|cx| cx.edit(b).and_then(|mut tx| tx.insert(14, inserted)))
+                .expect("an edit immediately before items");
+            h.keys("TAB");
+            h.settle();
+            assert_eq!(h.buffer("main.rs"), unimported(expected), "{start}, {inserted:?}");
+        }
+    }
+}
+
+#[test]
+fn a_completion_cannot_replace_the_rest_of_a_line_with_an_invalid_range() {
+    let items = serde_json::json!([{
+        "label": "HashMap", "textEdit": text_edit(10, 4, 1000, "HashMap"),
+        "additionalTextEdits": [text_edit(10, 8, 15, "")],
+    }]);
+    let Some((mut h, b)) = serving_items(&items, &["    Ha; // keep"]) else {
+        return;
+    };
+    complete_at(&mut h, b, 16, "HashMap");
+    h.keys("TAB");
+    wait_for_text(&mut h, &unimported("    HashMap; // keep"));
+}
+
+#[test]
+fn a_completion_with_invalid_imports_leaves_the_whole_import_block_alone() {
+    let head = "use keep;";
+    for edits in [
+        serde_json::json!([text_edit(0, 0, 9, ""), text_edit(0, 4, 8, "other")]),
+        serde_json::json!([text_edit(0, 0, 9, ""), text_edit(10, 4, 6, "other")]),
+        serde_json::json!([text_edit(0, 0, 1000, "")]),
+    ] {
+        let item = item_with("HashMap", &edits);
+        let answer = format!("completionItem/resolve={item}");
+        for items in [
+            serde_json::json!([item]),
+            serde_json::json!([{"label":"HashMap", "data":1}]),
+        ] {
+            let Some((mut h, b)) = completing_below(head, &items, &["--answer", &answer], &["    Ha"]) else {
+                return;
+            };
+            complete_at_end_of(&mut h, b, 10, "HashMap");
+            h.keys("TAB");
+            h.settle();
+            no_import_waits(&mut h);
+            assert_eq!(
+                h.buffer("main.rs"),
+                format!("{head}{}", unimported("    HashMap"))
+            );
+        }
+    }
+}
+
+#[test]
+fn a_completion_with_an_immediate_import_checks_the_file_name_too() {
+    let head = "use keep;";
+    let edits = serde_json::json!([text_edit(0, 0, 9, IMPORT)]);
+    let items = serde_json::json!([item_with("HashMap", &edits)]);
+    let Some((mut h, b)) = completing_below(head, &items, &[], &["    Ha"]) else {
+        return;
+    };
+    complete_at_end_of(&mut h, b, 10, "HashMap");
+    h.update(|cx| {
+        let file = cx.editor().buffers.get(b).and_then(|b| b.file.as_ref());
+        let path = file.expect("a file").path.with_file_name("other.rs");
+        ned_core::files::visit::renamed(cx, b, path);
+    });
+    h.wait_for(|h| attached(h, b), LIMIT)
+        .expect("the new name's server");
+    assert!(popup_open(&h));
+    h.keys("TAB");
+    h.settle();
+    assert_eq!(
+        h.buffer("other.rs"),
+        format!("{head}{}", unimported("    HashMap"))
+    );
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Tab stops count from the line start even when the region starts mid-line.
 
@@ -34,7 +34,7 @@ pub(crate) fn region_plan(
     ed: &mut Editor,
     inv: &Invocation,
 ) -> Result<(SelectionSet, Version, u32), CmdError> {
-    let sels = ops::checked_selections(ed, inv)?.clone();
+    let sels = ops::checked_rectangles(ed, inv)?.clone();
     let b = ed
         .buffers
         .get(inv.buffer)
@@ -50,42 +50,35 @@ pub(crate) fn regions_or_buffer<'a>(
     tab: u32,
     cancel: &'a CancelToken,
 ) -> impl Iterator<Item = Range<Pos>> + 'a {
-    let (linear, block) = if sels.rect && sels.region.is_active() {
-        let primary = sels.primary();
-        let block = primary
-            .mark
-            .map(|mark| rect::Rect::of(text, mark, primary.head, tab))
+    let regions = sels.as_slice().iter().filter_map(|s| ops::active_region(sels, s));
+    let rows = move |block| rect::pieces(text, block, tab).map(|piece| piece.range);
+    let (ranges, block) = if sels.rect && sels.region.is_active() {
+        let mut blocks = regions
+            .map(|range| rect::Rect::of(text, range.start, range.end, tab))
             .filter(|r| r.left != r.right);
-        (Vec::new(), block)
+        if sels.len() == 1 {
+            (Vec::new(), blocks.next())
+        } else {
+            // Disjoint pairs of corners can still cover the same columns on a shared row.
+            let ranges = blocks
+                .flat_map(rows)
+                .take_while(|_| !cancel.is_cancelled())
+                .filter(|row| !row.is_empty())
+                .collect();
+            (ranges, None)
+        }
     } else {
-        let mut ranges: Vec<_> = sels
-            .as_slice()
-            .iter()
-            .filter_map(|s| ops::active_region(sels, s))
-            .collect();
+        let mut ranges: Vec<_> = regions.collect();
         if ranges.is_empty() {
             ranges.push(0..text.len());
         }
-        (merged(ranges), None)
+        (ranges, None)
     };
-    let rows = block.into_iter().flat_map(move |r| rect::pieces(text, r, tab));
-    linear
+    crate::delete::merged_ranges(ranges)
         .into_iter()
-        .chain(rows.map(|piece| piece.range))
+        .chain(block.into_iter().flat_map(rows))
         .take_while(move |_| !cancel.is_cancelled())
         .filter(|row| !row.is_empty())
-}
-
-fn merged(mut ranges: Vec<Range<Pos>>) -> Vec<Range<Pos>> {
-    ranges.sort_by_key(|r| r.start);
-    let mut out: Vec<Range<Pos>> = Vec::with_capacity(ranges.len());
-    for r in ranges {
-        match out.last_mut() {
-            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
-            _ => out.push(r),
-        }
-    }
-    out
 }
 
 fn advance(c: char, col: u32, tab: u32) -> u32 {
@@ -109,7 +102,7 @@ fn conversion(
 ) -> Result<ChangeSet, CmdError> {
     let mut changes = ChangeSet::builder(text.len());
     for range in ranges {
-        let (first, last) = (text.line_of(range.start), text.line_of(range.end));
+        let (first, last) = ops::region_lines(text, &range);
         for line in first..=last {
             cancel.check()?;
             let lr = text.line_range(line);
@@ -220,8 +213,11 @@ fn alignment(
     for line in first..=last {
         cancel.check()?;
         let lr = text.line_range(line);
-        let body = text.slice(lr.clone()).to_cow().into_owned();
-        let Ok(Some(hit)) = matcher.find_at(body.as_bytes(), 0) else {
+        let body = text.slice(lr.clone()).to_cow();
+        let Some(hit) = matcher
+            .find_at(body.as_bytes(), 0)
+            .map_err(|e| CmdError::user(e.to_string()))?
+        else {
             continue;
         };
         let blanks = body[..hit.start].trim_end_matches([' ', '\t']).len()..hit.start;
@@ -246,11 +242,19 @@ async fn align(core: AsyncCx, inv: Invocation) -> CmdResult {
             let ed = cx.editor();
             ed.flush(inv.buffer);
             let v = ed.views.get(inv.view).filter(|v| v.buffer == inv.buffer)?;
-            let ranges: Vec<_> = v.sels.as_slice().iter().filter_map(|s| s.range()).collect();
+            // Expand an empty mark to its line only when no cursor selected text.
+            let has_text = ops::nonempty_region(&v.sels).is_some();
+            let ranges: Vec<_> = v
+                .sels
+                .as_slice()
+                .iter()
+                .filter_map(|s| s.range())
+                .filter(|r| !has_text || !r.is_empty())
+                .collect();
             let version = ed.buffers.get(inv.buffer)?.version();
             (!ranges.is_empty()).then_some((ranges, version))
         })?
-        .ok_or_else(|| CmdError::user("The mark is not set now, so there is no region"))?;
+        .ok_or_else(|| CmdError::user(ops::NO_MARK))?;
     let spec = ArgSpec::Text {
         prompt: Arc::from("Align regexp: "),
         history: Some(Arc::from("align-regexp")),
@@ -280,7 +284,7 @@ async fn align(core: AsyncCx, inv: Invocation) -> CmdResult {
             })
             .collect();
         let mut changes = ChangeSet::builder(text.len());
-        for group in merged(spans) {
+        for group in crate::delete::merged_ranges(spans) {
             for edit in alignment(text, &group, &matcher, tab, cancel)?.edits() {
                 changes.replace_shared(edit.at.clone(), &edit.text);
             }
@@ -309,7 +313,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.tabify",
-            "Turn the runs of blanks of the region (else the buffer) that cross a tab stop into tabs.",
+            "Replace blanks that cross tab stops with tabs in the active regions, or in the whole buffer if none are active.",
             Handler::Async(tabify),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)
@@ -318,7 +322,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.untabify",
-            "Turn the tabs of the region (else the buffer) into spaces.",
+            "Expand tabs to spaces in the active regions, or in the whole buffer if none are active.",
             Handler::Async(untabify),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)
@@ -327,7 +331,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(
         CommandDef::anywhere(
             "edit.align_regexp",
-            "Align the region's lines at the first match of a regexp on each.",
+            "Align the first regexp match on each marked line. Inactive marks count. Empty marks count only when no mark spans text.",
             Handler::Async(align_regexp),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)
@@ -413,6 +417,24 @@ mod tests {
         assert!(matches!(align(), Err(CmdError::User(_))));
         cancel.cancel();
         assert!(matches!(align(), Err(CmdError::Cancelled)));
+    }
+
+    #[test]
+    fn a_match_error_on_a_later_line_stops_the_whole_alignment() {
+        // The first line matches. The second exhausts the backtracking limit.
+        let source = format!("lhs=ok\n{}b\n", "a".repeat(40));
+        let text = Text::from(source.as_str());
+        let matcher = Pattern::compile(
+            r"=|^((?:aa|a)+)\1$",
+            Syntax::Python,
+            CaseMode::Smart,
+            Context::Buffer,
+        )
+        .unwrap()
+        .matcher()
+        .unwrap();
+        let result = alignment(&text, &(0..text.len()), &matcher, 4, &CancelToken::never());
+        assert!(matches!(result, Err(CmdError::User(_))));
     }
 
     #[test]

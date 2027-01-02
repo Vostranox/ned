@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Build at most one snapshot per batch. Reuse unchanged views and individual rows.
 //! The budget is under 1 ms per changed view.
@@ -937,7 +937,7 @@ fn background(ed: &mut Editor) -> Rgba {
     crate::face::realizer(ed)
         .style(StyleId::DEFAULT)
         .and_then(|style| style.bg)
-        .unwrap_or(publish::BG0)
+        .unwrap_or(publish::DEFAULT_BG)
 }
 
 fn focus_title(ed: &Editor, focus: Option<ViewId>) -> Arc<str> {
@@ -1322,8 +1322,8 @@ fn frame_faces() -> [(&'static str, crate::face::spec::FaceSpec); 3] {
         (
             HEADER_LINE_FACE,
             FaceSpec {
-                fg: Some(ColorRef::Palette(Arc::from("fg0"))),
-                bg: Some(ColorRef::Palette(Arc::from("bg1"))),
+                fg: Some(ColorRef::Palette(Arc::from("fg"))),
+                bg: Some(ColorRef::Palette(Arc::from("bg-alt"))),
                 ..FaceSpec::default()
             },
         ),

@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Request LSP code actions at point or over the region. Preserve the server's diagnostic
 //! fields, including `data`, while updating their ranges. Apply edits before running commands.
 
+use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::io::Write;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use ned_base::{BatchLimits, CancelToken, Deferred, Pos, Prio, Version, defer_drop};
+use ned_base::{BatchLimits, BufferId, CancelToken, Deferred, Pos, Prio, Version, defer_drop};
 use ned_complete::session::{self, Choice, SessionSpec, SortOrder};
 use ned_complete::source::inproc::InProcSource;
 use ned_complete::source::{Candidate, CandidateBatch, Category};
@@ -20,7 +22,7 @@ use ned_core::diagnostics::{Diagnostic, Severity, map};
 use ned_core::prompt::Asker;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::select::ops::active_region;
-use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Handler, Invocation};
+use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Editor, Handler, Invocation};
 use ned_lsp::lsp_types::{
     self, CodeAction, CodeActionKind, CodeActionOrCommand, NumberOrString, request as req,
 };
@@ -134,13 +136,12 @@ async fn request_actions(
     cancel: &CancelToken,
 ) -> Result<(Vec<CodeActionOrCommand>, rename::Asked), CmdError> {
     // Send changes before computing positions. Hold later edits until the request is queued.
-    let (raw, sets, attachment) = core.update(|cx| {
+    let (raw, sets) = core.update(|cx| {
         attach::flush_documents(cx, &prepared.server);
         let ed = cx.editor();
         (
             raw_of(ed, prepared.buffer).unwrap_or_default(),
             map::unmerged(ed, prepared.buffer),
-            attach::attachment(ed, prepared.buffer),
         )
     })?;
     let doc = prepared.clone();
@@ -164,9 +165,8 @@ async fn request_actions(
         .await??;
     let asked = core.read(|r| {
         let ed = r.editor();
-        (attach::attachment(ed, prepared.buffer) == attachment
-            && attach::synced(ed, prepared.buffer) == Some(&prepared.synced))
-        .then(|| rename::Asked::sent(ed, prepared.server.id()))
+        (prepared.same_document(ed) && attach::synced(ed, prepared.buffer) == Some(&prepared.synced))
+            .then(|| rename::Asked::sent(ed, prepared.server.id()))
     })?;
     let asked = asked.ok_or(CmdError::Cancelled)?;
     let answer = prepared
@@ -310,7 +310,7 @@ async fn send<R: req::Request, T>(
     ended: &CancelToken,
     params: R::Params,
     cancel: &CancelToken,
-    then: impl FnOnce(&mut ned_core::Cx<'_>) -> T,
+    then: impl FnOnce(&mut ned_core::Cx<'_>) -> Result<T, CmdError>,
 ) -> Result<(R::Result, T), CmdError>
 where
     R::Params: Send + 'static,
@@ -324,7 +324,7 @@ where
         .await??;
     let read = core.update(|cx| {
         current(prepared, ended)?;
-        Ok::<_, CmdError>(then(cx))
+        then(cx)
     })??;
     let answer = prepared
         .server
@@ -341,6 +341,40 @@ fn current(prepared: &Prepared, ended: &CancelToken) -> CmdResult {
         return Err(ended_error(prepared));
     }
     Ok(())
+}
+
+/// A server can keep running after a document closes and reopens at the same URI.
+/// Allow typing in the original document while the picker is open.
+fn check_document(ed: &Editor, prepared: &Prepared) -> CmdResult {
+    if !prepared.same_document(ed) {
+        return Err(CmdError::user("The document changed. Ask for code actions again"));
+    }
+    Ok(())
+}
+
+/// An action can rename its own file (or its parent directory). Only the
+/// buffer that actually followed that rename may continue under a new URI.
+pub(crate) struct ActionDocument {
+    original: Prepared,
+    moved_to: RefCell<Option<PathBuf>>,
+}
+
+impl ActionDocument {
+    pub(crate) fn check(&self, ed: &Editor) -> CmdResult {
+        if let Some(path) = self.moved_to.borrow().as_ref() {
+            let file = ed.buffers.get(self.original.buffer).and_then(|b| b.file.as_ref());
+            if file.is_some_and(|file| file.path == *path) {
+                return Ok(());
+            }
+        }
+        check_document(ed, &self.original)
+    }
+
+    pub(crate) fn moving(&self, ed: &Editor, buffer: BufferId, to: &Path) {
+        if buffer == self.original.buffer && self.check(ed).is_ok() {
+            self.moved_to.replace(Some(to.to_owned()));
+        }
+    }
 }
 
 fn ended_error(prepared: &Prepared) -> CmdError {
@@ -456,7 +490,10 @@ async fn apply(
             ended,
             action.into_inner(),
             &inv.cancel,
-            |cx| rename::Asked::now(cx, &prepared.server),
+            |cx| {
+                check_document(cx.editor(), prepared)?;
+                Ok(rename::Asked::now(cx, &prepared.server))
+            },
         )
         .await?;
         action = Deferred::new(resolved);
@@ -473,9 +510,15 @@ async fn apply(
             .take()
             .map(|edit| rename::Edit::Now(Box::new(edit), sent));
     }
+    let document = Rc::new(ActionDocument {
+        original: prepared.clone(),
+        moved_to: RefCell::default(),
+    });
     if let Some(edit) = edit {
+        core.read(|r| document.check(r.editor()))??;
         let request = rename::Request {
             server: prepared.server.id(),
+            action: Some(Rc::clone(&document)),
             edit,
             encoding: prepared.encoding,
             asker: Some(Asker::of(inv)),
@@ -491,8 +534,9 @@ async fn apply(
         };
         let (answer, _command) =
             send::<req::ExecuteCommand, _>(core, prepared, ended, params, &inv.cancel, |cx| {
+                document.check(cx.editor())?;
                 attach::flush_documents(cx, &prepared.server);
-                rename::executing(cx, inv, ended)
+                Ok(rename::executing(cx, inv, ended))
             })
             .await?;
         defer_drop(answer);
@@ -561,6 +605,7 @@ async fn code_actions(core: &AsyncCx, inv: &Invocation, only: Option<CodeActionK
         });
         cancellable(&inv.cancel, listed).await??
     };
+    core.read(|r| check_document(r.editor(), &prepared))??;
     let picked = match titles.as_slice() {
         [] => return Err(CmdError::user("No code actions here")),
         [one] if only.is_some() && kind(&actions[0].action).is_some() => Arc::clone(&one.text),

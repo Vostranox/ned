@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Builds the static tree-sitter grammars and embeds language data.
 //! Reuse C archives so query edits don't recompile the grammars.
@@ -20,17 +20,21 @@ const STATIC_CORE: &[(&str, &str)] = &[
     ("bash", "bash"),
     ("c", "c"),
     ("cmake", "cmake"),
+    ("comment", "comment"),
     ("cpp", "cpp"),
     ("diff", "diff"),
     ("gitcommit", "gitcommit"),
     ("glsl", "glsl"),
     ("go", "go"),
+    ("hlsl", "hlsl"),
     ("json", "json"),
     ("lua", "lua"),
     ("markdown", "markdown/tree-sitter-markdown"),
     ("markdown_inline", "markdown/tree-sitter-markdown-inline"),
     ("python", "python"),
+    ("regex", "regex"),
     ("rust", "rust"),
+    ("slang", "slang"),
     ("toml", "toml"),
     ("yaml", "yaml"),
     ("zig", "zig"),

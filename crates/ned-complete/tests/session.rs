@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -274,10 +274,38 @@ mod session {
         assert!(h.update(|cx| cx.editor().buffers.by_name("results: rows3").is_none()));
     }
 
-    #[test]
-    fn a_click_cannot_accept_the_row_that_replaced_the_one_shown() {
+    fn click(h: &Harness, name: &str) -> ned_display::UiMsg {
         use ned_display::{InputEvent, Mods, MouseButton, PointerKind, UiMsg, hit_test};
 
+        let frame = &h.snapshot().frames[0];
+        let list = frame.floats.iter().find(|f| f.z == Z_PICKER).expect("list");
+        let rect = list.content_box();
+        let mut y = rect.y;
+        for row in &list.rows {
+            if row.text.contains(name) {
+                let pos = ((rect.x + 12) as f32, (y + 1) as f32);
+                let hit = hit_test(frame, pos.0, pos.1).expect("row");
+                assert_eq!(hit.area, ned_display::HitArea::Float);
+                assert!(hit.buffer.is_some());
+                return UiMsg::Input(InputEvent::Pointer {
+                    seq: ned_base::InputSeq::default(),
+                    frame: frame.id,
+                    kind: PointerKind::Press {
+                        button: MouseButton::Left,
+                        clicks: 1,
+                    },
+                    hit: Some(hit),
+                    pos,
+                    mods: Mods::empty(),
+                });
+            }
+            y += i32::from(row.height);
+        }
+        panic!("no {name} row");
+    }
+
+    #[test]
+    fn a_click_cannot_accept_the_row_that_replaced_the_one_shown() {
         let mut h = harness();
         let slot = start(&mut h, || SessionSpec {
             layout: Some(Layout::Picker),
@@ -291,33 +319,6 @@ mod session {
             )
         });
         h.settle();
-        let click = |h: &Harness, name: &str| {
-            let frame = &h.snapshot().frames[0];
-            let list = frame.floats.iter().find(|f| f.z == Z_PICKER).expect("list");
-            let rect = list.content_box();
-            let mut y = rect.y;
-            for row in &list.rows {
-                if row.text.contains(name) {
-                    let pos = ((rect.x + 12) as f32, (y + 1) as f32);
-                    let hit = hit_test(frame, pos.0, pos.1).expect("row");
-                    assert_eq!(hit.area, ned_display::HitArea::Float);
-                    assert!(hit.buffer.is_some());
-                    return UiMsg::Input(InputEvent::Pointer {
-                        seq: ned_base::InputSeq::default(),
-                        frame: frame.id,
-                        kind: PointerKind::Press {
-                            button: MouseButton::Left,
-                            clicks: 1,
-                        },
-                        hit: Some(hit),
-                        pos,
-                        mods: Mods::empty(),
-                    });
-                }
-                y += i32::from(row.height);
-            }
-            panic!("no {name} row");
-        };
         let stale = click(&h, "alpha");
         h.type_text("brav").settle();
         h.send(stale).settle();
@@ -325,6 +326,41 @@ mod session {
         let fresh = click(&h, "bravo");
         h.send(fresh).settle();
         assert_eq!(chosen(&slot), "candidate bravo");
+    }
+
+    #[test]
+    fn help_search_clicks_follow_the_page_that_was_displayed() {
+        let mut h = Harness::new(HarnessOpts {
+            cols: 180,
+            rows: 55,
+            files: vec![("dir/a.txt".into(), "a".into())],
+            ..HarnessOpts::default()
+        })
+        .expect("the harness starts");
+        let dir = h.path("dir");
+        eval(&mut h, &format!("ned.dir.open({:?})", dir.to_string_lossy()));
+        h.settle().keys("M-x help.search RET").settle();
+        let collapsed = h.buffer("picker");
+        assert!(
+            collapsed.contains("… ") && collapsed.contains(" more"),
+            "{collapsed}"
+        );
+        let more = click(&h, " more");
+        h.send(more).settle();
+        let expanded = h.buffer("picker");
+        assert!(!expanded.is_empty() && !expanded.contains(" more"), "{expanded}");
+
+        h.keys("M-1").settle();
+        let narrow = |h: &mut Harness| eval(h, "return ned.picker.session().narrow");
+        assert_eq!(narrow(&mut h), Value::from("c"));
+        let stale = click(&h, "All ");
+        h.type_text("file.find").settle();
+        h.send(stale).settle();
+        assert_eq!(narrow(&mut h), Value::from("c"));
+        let fresh = click(&h, "All ");
+        h.send(fresh).settle();
+        assert_eq!(narrow(&mut h), Value::from("*"));
+        h.keys("C-g");
     }
 
     #[test]
@@ -519,11 +555,15 @@ mod session {
     }
 
     #[derive(Default)]
-    struct Slow(RefCell<Option<CandidateSink>>);
+    struct Slow(RefCell<Option<CandidateSink>>, Option<Duration>);
 
     impl Source for Slow {
         fn name(&self) -> &str {
             "slow"
+        }
+
+        fn debounce(&self) -> Duration {
+            self.1.unwrap_or(ned_complete::session::ASYNC_DEBOUNCE)
         }
 
         fn category(&self) -> Category {
@@ -937,6 +977,44 @@ mod session {
     }
 
     #[test]
+    fn a_location_preview_stays_until_the_next_search_can_resolve_its_own_rows() {
+        use ned_core::buffer::BufferSpec;
+
+        let mut h = harness();
+        let [first, second] = h.update(|cx| {
+            ["first", "second"].map(|name| {
+                let b = cx.editor().create_buffer(BufferSpec::scratch(name));
+                Candidate::new(format!("{name} hit")).with_target(Target::Location {
+                    file: FileRef::Buffer(b),
+                    at: LocPos::Byte(0),
+                    end: None,
+                })
+            })
+        });
+        let held = Rc::new(Slow(RefCell::default(), Some(Duration::ZERO)));
+        let source = Rc::clone(&held);
+        let _slot = start(&mut h, move || SessionSpec {
+            layout: Some(Layout::Picker),
+            initial: Initial::Text(joined("a", "hit").into()),
+            position: Some(Rc::new(|_, at| Some(at))),
+            ..SessionSpec::new("Go to: ", source)
+        });
+        for (candidate, name, next) in [(first, "first", "b"), (second, "second", "c")] {
+            let sink = held.0.take().expect("running search");
+            assert!(sink.try_push(CandidateBatch(vec![candidate])).is_ok());
+            sink.close();
+            h.settle();
+            assert_eq!(previewed(&h), name);
+            set_input(&mut h, &joined(next, "hit"));
+            assert_eq!(previewed(&h), name, "waiting for a matching batch");
+        }
+        held.0.take().expect("final search").close();
+        h.settle();
+        assert_eq!(previewed(&h), "picker-preview");
+        h.keys("C-g");
+    }
+
+    #[test]
     fn pickers_go_with_the_unit_that_defined_them() {
         let mut h = harness();
         let register = |h: &mut Harness, name: &str, item: &'static str| {
@@ -1006,6 +1084,69 @@ mod session {
             });
             Ok(())
         }
+    }
+
+    #[test]
+    fn an_immediate_search_keeps_the_page_until_a_matching_batch_or_a_final_empty_answer() {
+        for layout in [Layout::List, Layout::Picker, Layout::Float] {
+            let mut h = harness();
+            let slot = start(&mut h, move || SessionSpec {
+                layout: Some(layout),
+                require_match: true,
+                initial: Initial::Text(joined("first", "1").into()),
+                ..SessionSpec::new("Search: ", Rc::new(Trickling(Category::Text, TRICKLE)))
+            });
+            h.advance(TRICKLE).settle();
+            assert!(h.screen().contains("first-1"), "{}", h.screen());
+
+            // Only the last batch matches. An intervening query can be superseded
+            // before it yields a single row.
+            set_input(&mut h, &joined("second", "3"));
+            set_input(&mut h, &joined("third", "3"));
+            assert!(h.screen().contains("first-1"), "{layout:?}: {}", h.screen());
+            h.advance(TRICKLE).settle();
+            assert!(h.screen().contains("third-3"), "{}", h.screen());
+            assert!(!h.screen().contains("first-1"));
+
+            set_input(&mut h, &joined("fourth", "9"));
+            h.advance(TRICKLE).settle();
+            assert!(
+                !h.screen().contains("third-3"),
+                "a final empty result clears the page"
+            );
+            set_input(&mut h, &joined("fifth", "1"));
+            h.advance(TRICKLE).settle();
+            set_input(&mut h, &joined("sixth", "3"));
+            h.keys("RET");
+            assert!(
+                slot.borrow().is_none(),
+                "the visible row cannot answer the new query"
+            );
+            h.advance(TRICKLE).settle();
+            assert_eq!(chosen(&slot), "candidate sixth-3");
+        }
+    }
+
+    #[test]
+    fn filtering_a_running_search_keeps_the_page_without_accepting_a_stale_click() {
+        let mut h = harness();
+        let slot = start(&mut h, || SessionSpec {
+            layout: Some(Layout::Picker),
+            require_match: true,
+            initial: Initial::Text(Arc::from("first")),
+            ..SessionSpec::new("Search: ", Rc::new(Trickling(Category::Text, TRICKLE)))
+        });
+        assert!(h.screen().contains("first-1"), "{}", h.screen());
+        // The filter changes while the source is still producing the same query's rows.
+        set_input(&mut h, &joined("first", "3"));
+        assert!(h.screen().contains("first-1"), "{}", h.screen());
+        let stale = click(&h, "first-1");
+        h.send(stale).advance(TRICKLE).settle();
+        assert!(slot.borrow().is_none(), "the click must not submit either row");
+        assert!(!h.screen().contains("first-1"), "{}", h.screen());
+        let fresh = click(&h, "first-3");
+        h.send(fresh).settle();
+        assert_eq!(chosen(&slot), "candidate first-3");
     }
 
     #[test]

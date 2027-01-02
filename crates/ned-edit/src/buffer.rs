@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Buffer commands and the buffer list. Run kill vetoes before prompting, and ask about
 //! live jobs before unsaved edits. `Messages` cannot be recreated.
@@ -110,6 +110,14 @@ struct Approved {
     terminal: Option<TermActivity>,
 }
 
+impl Approved {
+    /// An answer for one job cannot stop its replacement or a new terminal command.
+    fn can_stop(&self, cx: &mut Cx<'_>) -> bool {
+        buffer_jobs(cx.services(), self.buffer).all(|job| self.jobs.contains(&job.id))
+            && terminal_activity(cx.editor(), self.buffer) == self.terminal
+    }
+}
+
 fn terminal_activity(ed: &Editor, buffer: BufferId) -> Option<TermActivity> {
     ed.reg.hooks.term_router.as_ref()?.activity(ed, buffer)
 }
@@ -121,7 +129,12 @@ pub(crate) async fn kill_with(
     buffer: BufferId,
     close_window: impl Fn(&mut Editor) -> CmdResult,
 ) -> Result<bool, CmdError> {
-    confirm_with(core, asker, buffer, |cx, _| {
+    confirm_with(core, asker, buffer, |cx, approval| {
+        if !approval.can_stop(cx) {
+            return Err(CmdError::user(
+                "The buffer's running jobs changed. Try closing it again",
+            ));
+        }
         close_window(cx.editor())?;
         ned_core::edit_session::kill_confirmed(cx, buffer);
         Ok(())
@@ -398,8 +411,7 @@ fn close_buffers(cx: &mut Cx<'_>, accepted: Vec<Approved>) -> usize {
         let buffer = approval.buffer;
         if cx.editor().buffers.get(buffer).is_some()
             && KillState::of(cx, buffer).is_ok_and(|current| current == approval.state)
-            && buffer_jobs(cx.services(), buffer).all(|job| approval.jobs.contains(&job.id))
-            && terminal_activity(cx.editor(), buffer) == approval.terminal
+            && approval.can_stop(cx)
         {
             ned_core::edit_session::kill_confirmed(cx, buffer);
             killed += 1;
@@ -1496,8 +1508,8 @@ fn read_only_toggle(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResul
         Prefix::None => !buffer.flags.contains(BufferFlags::READ_ONLY),
         prefix => prefix.numeric() > 0,
     };
-    if !on && buffer.file.is_none() && &*buffer.props.kind == "archive" {
-        save::check_encoding(buffer)?;
+    if !on {
+        save::check_editable(buffer)?;
     }
     buffer.set_read_only(on);
     ed.message(if on {
@@ -1541,7 +1553,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "buffer.kill_others",
             StaticPlace::Anywhere,
-            "Kill every buffer no window shows, but those buffers.kill_others_keep keeps; say what it kept.",
+            "Close buffers hidden from all windows, except those listed in `buffers.kill_others_keep`. Report which ones stayed open.",
             Handler::Async(kill_others),
         ),
         (
@@ -1565,64 +1577,62 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         (
             "buffer.read_only_toggle",
             StaticPlace::Anywhere,
-            "Make the buffer read-only, or writable again.",
+            "Make the buffer read-only, or writable again. Decrypted views and raw views of archive members and Git index entries stay read-only.",
             Handler::Sync(read_only_toggle),
         ),
         (
             "buffer_list.mark_kill",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): mark the buffer on this line to be killed by \
+            "In the buffer list (`\\[buffer.list]`): mark the buffer on this line to be killed by \
              `\\<buffer-list>\\[buffer_list.execute]`.",
             Handler::Sync(mark_kill),
         ),
         (
             "buffer_list.mark_save",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): mark the buffer on this line to be saved by `\\<buffer-list>\\[buffer_list.execute]`.",
+            "In the buffer list (`\\[buffer.list]`): mark the buffer on this line to be saved by `\\<buffer-list>\\[buffer_list.execute]`.",
             Handler::Sync(mark_save),
         ),
         (
             "buffer_list.unmark",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): remove the marks of the buffer on this line.",
+            "In the buffer list (`\\[buffer.list]`): remove the marks of the buffer on this line.",
             Handler::Sync(unmark),
         ),
         (
             "buffer_list.unmark_backward",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): move back one row and clear its deletion and save marks.",
+            "In the buffer list (`\\[buffer.list]`): move back one row and clear its deletion and save marks.",
             Handler::Sync(unmark_backward),
         ),
         (
             "buffer_list.unmark_all",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): clear every deletion and save mark.",
+            "In the buffer list (`\\[buffer.list]`): clear every deletion and save mark.",
             Handler::Sync(unmark_all),
         ),
         (
             "buffer_list.toggle_marks",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): toggle deletion marks, leaving save-only rows alone.",
+            "In the buffer list (`\\[buffer.list]`): toggle deletion marks, leaving save-only rows alone.",
             Handler::Sync(toggle_marks),
         ),
         (
             "buffer_list.next",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`) or a buffer export (`\\<prompt>\\[prompt.export]` in `buffer.switch`): go \
-             to the next row and show its buffer in another window.",
+            "In the buffer list or exported buffer results, move to the next row and preview its buffer in another window.",
             Handler::Async(next_row),
         ),
         (
             "buffer_list.previous",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`) or a buffer export (`\\<prompt>\\[prompt.export]` in `buffer.switch`): go \
-             to the previous row and show its buffer in another window.",
+            "In the buffer list or exported buffer results, move to the previous row and preview its buffer in another window.",
             Handler::Async(previous_row),
         ),
         (
             "buffer_list.execute",
             StaticPlace::Modes(&["buffer-list"]),
-            "In the buffer list (`buffer.list`, `\\[buffer.list]`): save and kill the marked buffers.",
+            "In the buffer list (`\\[buffer.list]`): save and kill the marked buffers.",
             Handler::Async(execute),
         ),
         (

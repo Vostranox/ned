@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Themes
 
-Use `\[theme.select]` and move through the list to preview themes.
-Use `\<prompt>\[prompt.submit]` to choose one or `\[prompt.abort]` to keep the previous colours.
+Run `\[theme.select]` and move through the list to preview themes.
+Press `\<prompt>\[prompt.submit]` to choose one or `\[prompt.abort]` to keep the previous colours.
 Run `\[settings.save]` to keep your choice after restarting.
 
 ## Make your own theme
@@ -33,13 +33,42 @@ inherits = "catppuccin-mocha"
 Put the cursor on the text and use `\[help.describe_position]` to find its face.
 Look up the face with `\[help.describe_face]`. For the mode line, see the `modeline` guide.
 
-- For a colour used in several places, change the palette. Try `fg` for text, `fg-dim` for hints
-  or `bg-alt` for popups and the mode line.
-- For added lines in a diff, change `diff-added-bg`. Use `diff-removed-bg` for removed lines.
+- Changing a palette entry affects every face that refers to it. Try `fg` for text, `fg-dim` for hints
+  or `bg-subtle` for the completion popup.
+- For added and removed lines in Git and Compare, change `bg-green` and `bg-red`.
 - To colour a particular syntax capture, add a `[syntax]` section.
   For example, `"keyword.control" = { fg = "magenta" }` uses the palette's magenta for control keywords.
 - For one face, add an entry under `[faces]`. Use `ned.face.set` in `init.lua` to apply
   a change across themes.
+
+### Use the text colour for function calls
+
+This theme changes only function calls. Function definitions keep their original colour.
+For a Solarized base, set `inherits = "solarized-dark"`.
+
+```toml
+# themes/plain-calls.toml
+[theme]
+name = "plain-calls"
+inherits = "gruber-material-dark"
+
+[faces]
+"syntax-function-call" = { fg = "fg" }
+```
+
+To make both calls and definitions follow the text colour, use this theme instead.
+
+```toml
+# themes/plain-functions.toml
+[theme]
+name = "plain-functions"
+inherits = "gruber-material-dark"
+
+[derived]
+"function" = { mix = ["fg", "fg"] }
+```
+
+For a fixed colour, use `"function" = "#c8c8d5"` under `[palette]` instead.
 
 ## Bring over colours from another editor
 

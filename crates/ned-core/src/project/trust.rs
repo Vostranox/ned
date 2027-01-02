@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Pin trust to the canonical root, file and content hash. `project.trusted_dirs` bypasses pins.
 //! Git programs named only by repository config are pinned at the repository top level
@@ -26,7 +26,7 @@ use smallvec::SmallVec;
 use crate::buffer::{BufferFlags, BufferKind, BufferSpec};
 use crate::command::StaticPlace;
 use crate::command::args::Args;
-use crate::command::def::{CmdError, CmdResult, CommandDef, Handler};
+use crate::command::def::{CmdError, CmdFlags, CmdResult, CommandDef, Handler};
 use crate::command::invocation::Invocation;
 use crate::compare::look::inline_text;
 use crate::compare::model::{self, Model};
@@ -1032,13 +1032,13 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let mode = review_mode(reg.editor());
     reg.mode(mode)?;
     let handlers = [
-        Handler::Async(review_trust),
-        Handler::Async(trust),
-        Handler::Sync(deny),
-        Handler::Async(revoke_trust),
+        (Handler::Async(review_trust), CmdFlags::BUFFER_DIRECTORY),
+        (Handler::Async(trust), CmdFlags::empty()),
+        (Handler::Sync(deny), CmdFlags::empty()),
+        (Handler::Async(revoke_trust), CmdFlags::BUFFER_DIRECTORY),
     ];
-    for ((name, place, doc), handler) in COMMANDS.into_iter().zip(handlers) {
-        reg.command(CommandDef::at(place, name, doc, handler))?;
+    for ((name, place, doc), (handler, flags)) in COMMANDS.into_iter().zip(handlers) {
+        reg.command(CommandDef::at(place, name, doc, handler).with_flags(flags))?;
     }
     Ok(())
 }

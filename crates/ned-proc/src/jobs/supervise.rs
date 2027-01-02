@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A job's supervisor must report an exit even on panic or runtime shutdown.
 //! Once I/O starts, its thread drains the output and delivers the exit to the sink.
@@ -393,7 +393,7 @@ impl Job {
 
     fn finish_relay(
         mut self,
-        pieces: RelayPieces,
+        mut pieces: RelayPieces,
         ran: Option<io::Result<i32>>,
         terminating: bool,
         signalled: bool,
@@ -402,6 +402,11 @@ impl Job {
             self.sink = pieces.sink;
             return self.never_started(JobError::Cancelled);
         };
+        // The relay waits for the stdout reader before sending the exit record.
+        // Separate stderr can be capped by the relay.
+        if ran.is_ok() && pieces.pid.is_some() {
+            pieces.deliver(|sink| sink.ended(OutputStream::Stdout));
+        }
         let lost = |err: &io::Error| Some(format!("{err}\n"));
         let (status, diagnostic) = match &ran {
             Ok(code) if signalled && (129..160).contains(code) => (ExitStatus::Signal(code - 128), None),
@@ -533,6 +538,16 @@ struct RelayPieces {
 }
 
 impl RelayPieces {
+    fn deliver(&mut self, send: impl FnOnce(&mut dyn OutputSink)) {
+        let Some(sink) = self.sink.as_mut().filter(|_| !self.broken) else {
+            return;
+        };
+        if let Err(panic) = trace::catch(|| send(sink.as_mut())) {
+            thread::report_contained(Role::Service, &panic);
+            self.broken = true;
+        }
+    }
+
     fn ending(&mut self, exit: &ExitInfo) {
         let Some(sink) = &mut self.sink else {
             return;
@@ -555,13 +570,7 @@ impl Pieces for RelayPieces {
             Piece::Out(bytes) => (OutputStream::Stdout, bytes),
             Piece::Err(bytes) => (OutputStream::Stderr, bytes),
         };
-        let Some(sink) = self.sink.as_mut().filter(|_| !self.broken) else {
-            return;
-        };
-        if let Err(panic) = trace::catch(|| sink.batch(OutputBatch { stream, bytes })) {
-            thread::report_contained(Role::Service, &panic);
-            self.broken = true;
-        }
+        self.deliver(|sink| sink.batch(OutputBatch { stream, bytes }));
     }
 }
 

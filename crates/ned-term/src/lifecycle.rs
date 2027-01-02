@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Terminal exit and kill handling. The PTY actor writes the footer before the core handles exit.
 
+use std::cell::Cell;
 use std::panic::Location;
 use std::path::Path;
 use std::rc::Rc;
@@ -12,6 +13,7 @@ use ned_base::{BufferId, CancelToken, JobId, SubId, ViewId};
 use ned_core::command::StaticPlace;
 use ned_core::command::args::{ArgSpec, ArgValue, Args};
 use ned_core::command::invocation::Invocation;
+use ned_core::event;
 use ned_core::event::bus::BufferKinds;
 use ned_core::event::bus::{Scope, SubOptions, Subscription, subscribe_with};
 use ned_core::event::kinds::EventKind;
@@ -364,6 +366,31 @@ fn kill_question(name: &str, command: &RunningCommand) -> String {
     }
 }
 
+tokio::task_local! {
+    static ASKED_TO_KILL: Cell<Option<BufferId>>;
+}
+
+/// Run the usual veto hooks and ask once even for an idle, exited or saved terminal.
+pub async fn confirm_kill(core: &AsyncCx, asker: Asker, buffer: BufferId) -> Result<bool, CmdError> {
+    ASKED_TO_KILL
+        .scope(Cell::new(None), async {
+            if event::query(core, EventKind::BufferKillQuery, Some(buffer), vec![])
+                .await
+                .is_err()
+            {
+                return Ok(false);
+            }
+            if ASKED_TO_KILL.with(Cell::get) == Some(buffer) {
+                return Ok(true);
+            }
+            let reply =
+                prompt::ask_about_buffer(core, asker, buffer, |name| format!("Kill terminal {name}? "))
+                    .await?;
+            Ok(reply == ArgValue::Bool(true))
+        })
+        .await
+}
+
 struct KillQuery;
 
 impl KillQuery {
@@ -397,6 +424,7 @@ impl KillQuery {
         {
             return Ok(Value::Bool(false));
         }
+        let _ = ASKED_TO_KILL.try_with(|asked| asked.set(Some(b)));
         Ok(reply)
     }
 }

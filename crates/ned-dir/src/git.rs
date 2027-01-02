@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Listings request git states from ned-git-ui so all views share its repository snapshot.
 
@@ -349,7 +349,7 @@ fn register_faces(reg: &mut Registrar<'_>) -> Faces {
         added: reg.face("dir-git-added", fg("green")),
         removed: reg.face("dir-git-removed", fg("red")),
         conflict: reg.face("dir-git-conflict", fg("red")),
-        unregistered: reg.face("dir-git-unregistered", fg("quartz0")),
+        unregistered: reg.face("dir-git-unregistered", fg("fg-dim")),
     }
 }
 

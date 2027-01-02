@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Revert uses one undoable diff so cursors and marks stay put in unchanged text.
 //! Raw views stay raw unless reopened with an explicit encoding.
@@ -67,6 +67,7 @@ struct Before<'a> {
     form: FileForm,
     observed: u64,
     generation: u64,
+    reports: u64,
 }
 
 /// Text, file form, raw view flag, optional edit and hash of the original bytes.
@@ -153,8 +154,11 @@ async fn reread(
         "file.revert",
         format!("Reading {}", shown(&seen.path)),
     )?;
-    let (observed, generation) = core
-        .read(|r| sync::state(r.editor(), buffer).map_or((0, 0), |sync| (sync.observed, sync.generation)))?;
+    let (observed, generation, reports) = core.read(|r| {
+        sync::state(r.editor(), buffer).map_or((0, 0, 0), |sync| {
+            (sync.observed, sync.generation, sync.report_count())
+        })
+    })?;
     let (stat, bytes, writable) = read(core, &seen, cancel).await?;
     let Seen {
         path,
@@ -225,6 +229,7 @@ async fn reread(
         form: old_form,
         observed,
         generation,
+        reports,
     };
     core.update(|cx| {
         settle(cx, buffer, before, plan, synced, raw, keep_modes)?;
@@ -324,7 +329,8 @@ fn settle(
         || b.ext.get::<FileSync>().is_some_and(|sync| {
             sync.saving > 0
                 || sync.generation != before.generation
-                || (sync.observed != before.observed && !sync.verified(synced.stat.as_ref(), synced.hash))
+                || ((sync.observed != before.observed || sync.report_count() != before.reports)
+                    && !sync.verified(synced.stat.as_ref(), synced.hash))
         })
     {
         defer_drop((plan, synced.text));

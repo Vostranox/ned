@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc, watch
 
 local t = ned.test
@@ -15,6 +15,15 @@ t.keys "C-x C-w copy.bin RET"
 t.settle()
 local copy = file:gsub("raw%.bin$", "copy.bin")
 t.eq(t.stat(copy).mode, "600", "a new Hex copy keeps the source private")
+
+assert(os.remove(copy))
+t.lua [[ ned.view.current():set_selections({ 10 }) ]]
+t.keys "4 1 C-x C-s"
+t.settle()
+t.eq(t.stat(copy).mode, "600", "saving a deleted Hex file keeps it private")
+local saved = assert(io.open(copy, "rb"))
+t.eq(saved:read("a"), "Abytes")
+saved:close()
 
 local gone = t.file("gone.txt", "private\n")
 t.eq(t.proc.run("chmod", "600", gone).code, 0)

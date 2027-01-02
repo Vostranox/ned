@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- ext: proc
 -- Large Lua RPC replies keep the editor responsive and cancellation reaches the caller.
@@ -8,7 +8,11 @@ local server = dofile(t.root() .. "/tests/support/lsp.lua")
 server.open()
 local big = t.file("answer.json", '"' .. ("a"):rep(10 * 1024 * 1024) .. '"')
 local dense = t.file("dense.json", "[" .. ("1,"):rep(119999) .. "2]")
-server.start({"--answer", "x/dense=" .. dense, "--answer", "x/big=" .. big, "--stall", "textDocument/definition=600000"})
+server.start({"--log-requests", "--answer", "x/dense=" .. dense, "--answer", "x/big=" .. big,
+  "--stall", "textDocument/definition=600000"})
+-- Start the poll measurement after loading the key scheme and starting the server.
+-- The stall count used by server.check() still covers server startup.
+t.ext("lsp", "reset_worst")
 t.lua [[
   ned.spawn(function()
     local items = ned.lsp.request(ned.buffer.current(), "x/dense", {})
@@ -53,11 +57,12 @@ t.lua [[
     end,
   })
 ]]
-local cancelled = server.stats().cancelled
+local before = server.stats()
 server.command("test.ask")
 t.advance(250)
 t.ok(t.screen():find("Waiting for test-indexer", 1, true), t.screen())
+server.wait_for_request(before, "textDocument/definition")
 t.keys "C-g"
-server.wait(function() return server.stats().cancelled > cancelled end, "quit cancelled the Lua request")
+server.wait(function() return server.stats().cancelled > before.cancelled end, "quit cancelled the Lua request")
 t.eq(t.lua "return ask_error", "cancelled", "the cancellation survives the Lua boundary")
 server.check()

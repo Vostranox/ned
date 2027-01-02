@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Font and theme changes apply immediately and are cached for the next startup.
 -- ext: api
@@ -7,7 +7,7 @@
 local t = ned.test
 t.area_keys()
 local ok, err = t.config [[
-  ned.theme.define("dusk", { inherits = "gruber-material-dark-intense", palette = { bg0 = "#202840" } })
+  ned.theme.define("dusk", { inherits = "gruber-material-dark-intense", palette = { bg = "#202840" } })
   ned.opt.frame.backdrop = "glass"
   ned.opt.frame.blur = 24.5
   ned.opt.font.size = 16

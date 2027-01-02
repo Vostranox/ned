@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Blocking file operations for [`LocalVfs`](super::LocalVfs) and private stores.
 //! Check paths against the test guard ([`dirs::check_access`]) before access.
@@ -181,10 +181,12 @@ fn verify_claim(from: &Path, claim: &Path, to: &Path, entries: &[(PathBuf, super
         let source = relocated(path, from, claim)?;
         let copy = relocated(path, from, to)?;
         let meta = fs::symlink_metadata(&source)?;
-        if move_stat(&source, &meta)? != *original
-            || fs::symlink_metadata(&copy)?.file_type() != meta.file_type()
-        {
+        if move_stat(&source, &meta)? != *original {
             return Err(source_changed());
+        }
+        let published = fs::symlink_metadata(&copy)?;
+        if published.file_type() != meta.file_type() || (meta.is_file() && published.len() != meta.len()) {
+            return Err(io::Error::other("destination changed during move"));
         }
         if meta.is_dir() {
             for child in fs::read_dir(&source)? {
@@ -219,13 +221,21 @@ fn remove_claim(from: &Path, claim: &Path, to: &Path, entries: &[(PathBuf, super
             if original.kind != FileKind::Dir || identity(&source)? != original.id {
                 return Err(source_changed());
             }
+            if !fs::symlink_metadata(&copy)?.is_dir() {
+                return Err(io::Error::other("destination changed during move"));
+            }
             #[cfg(target_os = "macos")]
             if !same_dir_attributes(&source, &copy)? {
                 return Err(source_changed());
             }
         } else if meta.is_file() {
             remove_verified(&source, &expected, |file| {
-                same_contents(file, super::local::open_regular(&copy)?)
+                // A save can replace the published name while we compare the old handle.
+                let published = super::local::entry_stat(&copy)?;
+                if !file_matches(&copy, &published, |other| same_contents(file, other))? {
+                    return Err(io::Error::other("source or destination changed during move"));
+                }
+                Ok(true)
             })?;
         } else if move_stat(&source, &meta)? != expected || fs::read_link(&source)? != fs::read_link(&copy)? {
             return Err(source_changed());
@@ -240,27 +250,37 @@ fn remove_claim(from: &Path, claim: &Path, to: &Path, entries: &[(PathBuf, super
     Ok(())
 }
 
-/// A writer may still hold the renamed file open. Check the descriptor on
-/// both sides of the comparison and the claimed name just before unlinking.
 pub(super) fn remove_verified(
     path: &Path,
     expected: &super::Stat,
     matches: impl FnOnce(&File) -> io::Result<bool>,
 ) -> io::Result<()> {
-    dirs::check_access(path)?;
-    let file = super::local::open_regular(path)?;
-    let opened = file.metadata()?;
-    if super::local::file_id(&file)? != expected.id || !matches(&file)? {
-        return Err(source_changed());
-    }
-    let compared = file.metadata()?;
-    if move_stat(path, &compared)? != *expected
-        || change_time(&compared) != change_time(&opened)
-        || identity(path)? != expected.id
-    {
+    if !file_matches(path, expected, matches)? {
         return Err(source_changed());
     }
     fs::remove_file(path)
+}
+
+/// A writer may still hold either file open. Check the descriptor on both sides
+/// of the comparison and the non-following name before trusting the result.
+fn file_matches(
+    path: &Path,
+    expected: &super::Stat,
+    matches: impl FnOnce(&File) -> io::Result<bool>,
+) -> io::Result<bool> {
+    dirs::check_access(path)?;
+    if expected.kind != FileKind::File || expected.id.is_none() {
+        return Ok(false);
+    }
+    let file = super::local::open_regular(path)?;
+    let opened = file.metadata()?;
+    if super::local::file_id(&file)? != expected.id || !matches(&file)? {
+        return Ok(false);
+    }
+    let compared = file.metadata()?;
+    Ok(move_stat(path, &compared)? == *expected
+        && change_time(&compared) == change_time(&opened)
+        && identity(path)? == expected.id)
 }
 
 fn with_links_removed(original: &super::Stat, unlinked: &[super::FileId]) -> super::Stat {
@@ -287,7 +307,8 @@ fn change_time(_meta: &fs::Metadata) -> ChangeTime {
     (0, 0)
 }
 
-pub(super) fn content_hash(mut reader: impl io::Read) -> io::Result<u128> {
+/// Hash a file in bounded chunks on an I/O worker.
+pub fn content_hash(mut reader: impl io::Read) -> io::Result<u128> {
     let mut hasher = super::FileHasher::new();
     let mut buf = vec![0; 64 << 10];
     loop {
@@ -782,7 +803,19 @@ fn remove_tree(path: &Path, entry: Option<&EntryId>, cancel: &CancelToken) -> io
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let parent = File::open(parent)?;
-    remove_at(parent.as_raw_fd(), &name, entry, cancel)
+    let mut child = PathBuf::new();
+    remove_at(parent.as_raw_fd(), &name, entry, cancel, &mut child).map_err(|err| {
+        // Keep EPERM intact for the macOS privacy diagnostic. For EACCES the
+        // top-level name alone doesn't tell the user which directory to check.
+        if err.raw_os_error() == Some(libc::EACCES) && !child.as_os_str().is_empty() {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("Permission denied at {child:?}"),
+            )
+        } else {
+            err
+        }
+    })
 }
 
 #[cfg(unix)]
@@ -795,9 +828,11 @@ fn remove_at(
     name: &std::ffi::CStr,
     entry: Option<&EntryId>,
     cancel: &CancelToken,
+    relative: &mut PathBuf,
 ) -> io::Result<()> {
-    use std::ffi::CStr;
+    use std::ffi::{CStr, OsStr};
     use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+    use std::os::unix::ffi::OsStrExt;
     use std::ptr::NonNull;
 
     struct Stream(NonNull<libc::DIR>);
@@ -812,7 +847,17 @@ fn remove_at(
     // SAFETY: parent is live throughout this call and name is NUL-terminated.
     let raw = unsafe { libc::openat(parent, name.as_ptr(), flags) };
     if raw < 0 {
-        return Err(io::Error::last_os_error());
+        let err = io::Error::last_os_error();
+        // An empty child can be removed without reading it. Never bypass
+        // the identity check on the selected directory itself.
+        if err.raw_os_error() == Some(libc::EACCES) && !relative.as_os_str().is_empty() {
+            check_cancel(cancel)?;
+            // SAFETY: the open parent anchors name and AT_REMOVEDIR only removes an empty directory.
+            if unsafe { libc::unlinkat(parent, name.as_ptr(), libc::AT_REMOVEDIR) } == 0 {
+                return Ok(());
+            }
+        }
+        return Err(err);
     }
     // SAFETY: openat returned a newly owned descriptor.
     let dir = unsafe { File::from_raw_fd(raw) };
@@ -840,17 +885,20 @@ fn remove_at(
         // SAFETY: fd and child are live. With zero flags unlinkat cannot follow a link or remove a directory.
         if unsafe { libc::unlinkat(fd, child.as_ptr(), 0) } < 0 {
             let err = io::Error::last_os_error();
+            // The relative name is only for diagnostics. Keep it on error.
+            relative.push(OsStr::from_bytes(child.to_bytes()));
             if !matches!(err.raw_os_error(), Some(libc::EISDIR | libc::EPERM)) {
                 return Err(err);
             }
             // macOS reports EPERM for directories as well as protected files.
-            if let Err(walk) = remove_at(fd, child, None, cancel) {
+            if let Err(walk) = remove_at(fd, child, None, cancel, relative) {
                 return Err(if walk.kind() == io::ErrorKind::NotADirectory {
                     err
                 } else {
                     walk
                 });
             }
+            relative.pop();
         }
     }
     check_cancel(cancel)?;
@@ -969,14 +1017,22 @@ pub(super) fn replace_link(link: &Path, create: impl FnOnce(&Path) -> io::Result
     checked(&[link])?;
     let parent = fs::canonicalize(super::atomic::parent_of(link)?)?;
     let link = parent.join(link.file_name().ok_or(io::ErrorKind::InvalidInput)?);
+    let before = super::if_present(super::local::entry_stat(&link))?;
     let staged = super::atomic::temp_path(&parent, Path::new("link"))?;
     create(&staged)?;
-    install_link(&staged, &link, &parent).map_err(|err| {
-        match super::if_present(remove(&staged, RemoveOpts::default())) {
+    let install = || {
+        let Some(before) = before else {
+            return rename_new(&staged, &link);
+        };
+        check_overwrite(&link, &before)?;
+        install_link(&staged, &link, &parent)
+    };
+    install().map_err(
+        |err| match super::if_present(remove(&staged, RemoveOpts::default())) {
             Ok(_) => err,
             Err(left) => left_behind(&err, &staged, &left),
-        }
-    })
+        },
+    )
 }
 
 /// Windows can refuse a rename between a file and a directory link.
@@ -1018,7 +1074,7 @@ fn install_with_backup(staged: &Path, link: &Path, parent: &Path) -> io::Result<
     move_to_free_name(link, &backup)?;
     let install = || {
         if source.is_dir() {
-            refuse_rename_over(&source, &backup, &fs::symlink_metadata(&backup)?)?;
+            refuse_rename_over(&source, &backup, &super::local::entry_stat(&backup)?)?;
         }
         move_to_free_name(staged, link)
     };
@@ -1140,22 +1196,28 @@ pub(crate) fn checked(paths: &[&Path]) -> io::Result<()> {
 
 fn move_across(from: &Path, to: &Path, cancel: &CancelToken) -> io::Result<Option<EntryId>> {
     let source = fs::symlink_metadata(from)?;
-    if let Some(target) = super::if_present(fs::symlink_metadata(to))? {
-        refuse_rename_over(&source, to, &target)?;
+    let Some(target) = super::if_present(super::local::entry_stat(to))? else {
+        return publish_across(from, to, cancel, rename_new);
+    };
+    refuse_rename_over(&source, to, &target)?;
+    publish_across(from, to, cancel, |entry, dest| {
+        check_overwrite(dest, &target)?;
         // Volumes without FileRenameInfoEx cannot replace even an empty directory.
         #[cfg(windows)]
-        if target.is_dir() {
-            return publish_across(from, to, cancel, |entry, dest| {
-                install_with_backup(entry, dest, &super::atomic::parent_of(dest)?)
-            });
+        if target.kind == FileKind::Dir {
+            return install_with_backup(entry, dest, &super::atomic::parent_of(dest)?);
         }
-    }
-    publish_across(from, to, cancel, |entry, dest| fs::rename(entry, dest))
+        fs::rename(entry, dest)
+    })
 }
 
-fn refuse_rename_over(source: &fs::Metadata, to: &Path, target: &fs::Metadata) -> io::Result<()> {
+fn check_overwrite(to: &Path, expected: &super::Stat) -> io::Result<()> {
+    super::local::entry_stat(to)?.check_overwrite(expected)
+}
+
+fn refuse_rename_over(source: &fs::Metadata, to: &Path, target: &super::Stat) -> io::Result<()> {
     let refusal = |kind: io::ErrorKind, what: &str| io::Error::new(kind, format!("{} {what}", to.display()));
-    match (source.is_dir(), target.is_dir()) {
+    match (source.is_dir(), target.kind == FileKind::Dir) {
         (true, true) if fs::read_dir(to)?.next().is_some() => {
             Err(refusal(io::ErrorKind::DirectoryNotEmpty, "is not empty"))
         }
@@ -1168,7 +1230,7 @@ fn refuse_rename_over(source: &fs::Metadata, to: &Path, target: &fs::Metadata) -
 #[derive(Default)]
 struct CopyState<'a> {
     staged: bool,
-    /// Entries already copied into existing folders, by their identity after replacement.
+    /// The source root and entries already copied into existing folders, by identity.
     written: HashSet<super::FileId>,
     moved: Option<&'a mut Vec<(PathBuf, super::Stat)>>,
     #[cfg(target_os = "macos")]
@@ -1245,6 +1307,11 @@ fn copy_checked(
             format!("cannot copy {} into itself", from.display()),
         ));
     }
+    // Merging into an ancestor can lead back into the source tree. Never
+    // overwrite one of the files still being copied, even through an alias.
+    if o.overwrite {
+        state.written.extend(identity(from)?);
+    }
     copy_tree(from, to, &meta, o, cancel, state)
 }
 
@@ -1300,7 +1367,7 @@ fn copy_contents(
 ) -> io::Result<u64> {
     let mut state = CopyState::default();
     let old = if o.overwrite {
-        super::if_present(fs::symlink_metadata(to))?
+        super::if_present(super::local::entry_stat(to))?
     } else {
         None
     };
@@ -1315,6 +1382,7 @@ fn copy_contents(
     };
     refuse_rename_over(meta, to, &old)?;
     staged_copy(from, to, o, cancel, &mut state, |staged, to| {
+        check_overwrite(to, &old)?;
         if cfg!(windows) {
             install_link(staged, to, &super::atomic::parent_of(to)?)
         } else {
@@ -1345,9 +1413,21 @@ fn copy_new(
         if preserve {
             dest.set_times(times_of(meta)?)?;
         }
+        // A parent sync alone cannot report delayed write errors on this file.
+        if state.moved.is_some() {
+            super::atomic::sync_to_disk(&dest)?;
+        }
         Ok(bytes)
     });
     match copied {
+        // Reporting success can release a queued deletion of the source.
+        // Leave a concurrent writer's file alone, even if it is the same inode.
+        Ok(bytes)
+            if !state.staged
+                && (dest.metadata()?.len() != bytes || identity(to)? != super::local::file_id(&dest)?) =>
+        {
+            Err(io::Error::other("destination changed during copy"))
+        }
         // Staged copies are cleaned up as a whole by `staged_copy`.
         Err(err) if !state.staged => match remove_unfinished(to, dest, |from, to| fs::rename(from, to)) {
             Ok(()) => Err(err),
@@ -1418,13 +1498,30 @@ fn copy_new(
             && preserve
         {
             state.files.push((to.to_owned(), id, flags));
+            if state.moved.is_some() {
+                super::atomic::sync_to_disk(&File::open(to)?)?;
+            }
             return copy;
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = state;
     let bytes = copy?;
     copied_times(to, meta, preserve)?;
+    if state.moved.is_some() {
+        #[cfg(not(windows))]
+        super::atomic::sync_to_disk(&File::open(to)?)?;
+        #[cfg(windows)]
+        {
+            // FlushFileBuffers needs a writable handle. The copy is still private.
+            let mode = fs::metadata(to)?.permissions();
+            if mode.readonly() {
+                fs::set_permissions(to, permissions(to, 0o600)?)?;
+            }
+            sync_file(to)?;
+            if mode.readonly() {
+                fs::set_permissions(to, mode)?;
+            }
+        }
+    }
     Ok(bytes)
 }
 
@@ -1524,6 +1621,9 @@ fn copy_tree(
     }
     if o.preserve {
         keep_dir_times(to, meta)?;
+    }
+    if state.moved.is_some() {
+        super::atomic::sync_dir(to)?;
     }
     Ok(bytes)
 }
@@ -2116,6 +2216,24 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn staging_a_symlink_preserves_a_concurrent_edit_at_its_destination() {
+        let dir = crate::test_tools::Scratch::new("link-edited").unwrap();
+        let link = dir.join("report");
+        fs::write(&link, "original").unwrap();
+        let result = replace_link(&link, |staged| {
+            symlink(Path::new("incoming"), staged)?;
+            fs::write(&link, "edited during staging")
+        });
+        assert!(result.is_err());
+        assert_eq!(fs::read_to_string(&link).unwrap(), "edited during staging");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+        replace_link(&link, |at| symlink(Path::new("incoming"), at)).unwrap();
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new("incoming"));
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn link_overwrites_compare_entries_and_stage_before_replacing() {
         let dir = scratch("copy-link");
         let (a, b) = (dir.join("a"), dir.join("b"));
@@ -2282,6 +2400,29 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    #[test]
+    fn a_save_during_staging_keeps_the_new_destination_and_the_source() {
+        let dir = crate::test_tools::Scratch::new("move-overwrite").unwrap();
+        let (source, target) = (dir.join("source"), dir.join("target"));
+        fs::write(&source, b"ours").unwrap();
+        for replace in [false, true] {
+            fs::write(&target, b"old").unwrap();
+            let old = super::super::local::entry_stat(&target).unwrap();
+            let result = publish_across(&source, &target, |entry, dest| {
+                if replace {
+                    fs::rename(dest, dir.join("aside"))?;
+                }
+                fs::write(dest, b"later edit")?;
+                check_overwrite(dest, &old)?;
+                fs::rename(entry, dest)
+            });
+            assert!(result.is_err());
+            assert_eq!(fs::read(&source).unwrap(), b"ours");
+            assert_eq!(fs::read(&target).unwrap(), b"later edit");
+            assert_eq!(entries(&dir), if replace { 3 } else { 2 });
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn an_exclusive_move_where_the_flag_is_refused_checks_the_name_and_renames() {
@@ -2383,6 +2524,18 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_into_an_ancestor_cannot_overwrite_the_source() {
+        let dir = crate::test_tools::Scratch::new("merge-ancestor").unwrap();
+        let source = dir.join("notes");
+        fs::create_dir_all(source.join("notes")).unwrap();
+        fs::write(source.join("draft"), b"only copy").unwrap();
+        fs::write(source.join("notes/draft"), b"nested").unwrap();
+        assert!(copy(&source, &dir, ALL, &CancelToken::never()).is_err());
+        assert_eq!(fs::read(source.join("draft")).unwrap(), b"only copy");
+        assert_eq!(fs::read(source.join("notes/draft")).unwrap(), b"nested");
+    }
+
+    #[test]
     fn a_file_is_never_copied_onto_itself() {
         let dir = scratch("onto-itself");
         let file = dir.join("f");
@@ -2450,6 +2603,65 @@ mod tests {
         });
         assert!(result.is_err());
         assert_eq!(fs::read(claim).unwrap(), b"after!");
+    }
+
+    #[test]
+    fn changing_the_published_copy_during_comparison_keeps_the_claim() {
+        let dir = crate::test_tools::Scratch::new("move-copy-changed").unwrap();
+        let (claim, target) = (dir.join("claim"), dir.join("target"));
+        fs::write(&claim, b"original").unwrap();
+        let expected = super::super::local::entry_stat(&claim).unwrap();
+        for replace in [false, true] {
+            fs::copy(&claim, &target).unwrap();
+            let published = super::super::local::entry_stat(&target).unwrap();
+            let result = remove_verified(&claim, &expected, |file| {
+                file_matches(&target, &published, |copy| {
+                    assert!(same_contents(file, copy)?);
+                    if replace {
+                        fs::rename(&target, dir.join("aside"))?;
+                    }
+                    fs::write(&target, b"later")?;
+                    Ok(true)
+                })
+            });
+            assert!(result.is_err());
+            assert_eq!(fs::read(&claim).unwrap(), b"original");
+            assert_eq!(fs::read(&target).unwrap(), b"later");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_substituted_for_the_published_copy_cannot_pass_the_final_check() {
+        let dir = crate::test_tools::Scratch::new("move-copy-link").unwrap();
+        let (claim, target) = (dir.join("claim"), dir.join("target"));
+        fs::write(&claim, b"original").unwrap();
+        fs::copy(&claim, &target).unwrap();
+        let entries = [(claim.clone(), super::super::local::entry_stat(&claim).unwrap())];
+        verify_claim(&claim, &claim, &target, &entries).unwrap();
+        fs::remove_file(&target).unwrap();
+        std::os::unix::fs::symlink(&claim, &target).unwrap();
+        assert!(remove_claim(&claim, &claim, &target, &entries).is_err());
+        assert_eq!(fs::read(&claim).unwrap(), b"original");
+    }
+
+    #[test]
+    fn a_truncated_destination_stops_a_move_before_the_first_unlink() {
+        let dir = crate::test_tools::Scratch::new("move-copy-short").unwrap();
+        let (claim, target) = (dir.join("claim"), dir.join("target"));
+        for root in [&claim, &target] {
+            fs::create_dir(root).unwrap();
+            fs::write(root.join("a"), b"first").unwrap();
+            fs::write(root.join("b"), b"second").unwrap();
+        }
+        let entries = [claim.clone(), claim.join("a"), claim.join("b")].map(|path| {
+            let stat = super::super::local::entry_stat(&path).unwrap();
+            (path, stat)
+        });
+        fs::write(target.join("a"), b"").unwrap();
+        assert!(verify_and_remove(&claim, &claim, &target, &entries).is_err());
+        assert_eq!(fs::read(claim.join("a")).unwrap(), b"first");
+        assert_eq!(fs::read(claim.join("b")).unwrap(), b"second");
     }
 
     #[test]
@@ -2817,6 +3029,35 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn deletion_can_remove_an_unreadable_empty_child_but_reports_a_blocked_subtree() {
+        let dir = scratch("delete-unreadable");
+        let tree = dir.join("tree");
+        let child = tree.join("nested/sub");
+        fs::create_dir_all(&child).unwrap();
+        set_permissions(&child, 0).unwrap();
+        let cancel = CancelToken::never();
+        remove_entry(&tree, &entry_id(&tree).unwrap(), &cancel).unwrap();
+        assert!(!tree.exists());
+
+        fs::create_dir_all(&child).unwrap();
+        let file = child.join("keep");
+        fs::write(&file, "keep").unwrap();
+        set_permissions(&child, 0).unwrap();
+        // Root and some test filesystems can still read a mode-000 directory.
+        if File::open(&child).is_err() {
+            let err = remove_entry(&tree, &entry_id(&tree).unwrap(), &cancel).unwrap_err();
+            set_permissions(&child, 0o700).unwrap();
+            assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+            assert!(err.to_string().contains("nested/sub"), "{err}");
+            assert_eq!(fs::read(file).unwrap(), b"keep");
+        } else {
+            set_permissions(&child, 0o700).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_cancellable_delete_removes_links_without_visiting_their_targets() {
         let dir = scratch("delete-links");
         let tree = dir.join("tree");
@@ -3027,12 +3268,14 @@ mod tests {
             source.write_all(&vec![b'x'; 1 << 20]).unwrap();
             drop(source);
             let copied = copying.join().unwrap().map_err(|err| err.kind());
-            let expected = if stop {
-                Err(io::ErrorKind::Interrupted)
-            } else {
-                Ok(1 << 20)
-            };
-            assert_eq!(copied, expected);
+            assert_eq!(
+                copied,
+                Err(if stop {
+                    io::ErrorKind::Interrupted
+                } else {
+                    io::ErrorKind::Other
+                })
+            );
             assert_eq!(fs::read_to_string(&to).unwrap(), "whole");
             assert_eq!(fs::metadata(&to).unwrap().modified().unwrap(), written);
             assert_eq!(entries(&dir), 3, "nothing is left beside it");

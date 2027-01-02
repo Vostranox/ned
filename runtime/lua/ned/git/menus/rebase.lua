@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 return {
   ["git.rebase"] = {
@@ -20,7 +20,7 @@ return {
     },
     options = {
       { "-r", "--rebase-merges=", "Rebase merges", choices = { "no-rebase-cousins", "rebase-cousins" } },
-      { "-s", "--strategy=", "Strategy", detail = 7, choices = { "resolve", "recursive", "octopus", "ours", "subtree" } },
+      { "-s", "--strategy=", "Strategy", detail = 7, choices = { "resolve", "recursive", "ort", "subtree" } },
       { "-X", "--strategy-option=", "Strategy Option", detail = 7, choices = { "ours", "theirs", "patience" } },
       { "=X", "-Xdiff-algorithm=", "Diff algorithm", detail = 7, choices = { "default", "minimal", "patience", "histogram" } },
       { "-x", "--exec=", "Run command after commits", detail = 7, source = "shell-command" },

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- TRAMP-style editing runs project tools on the host and maps their paths back to remote buffers.
 -- ext: api, proc, term
@@ -70,6 +70,17 @@ exec env SHELL=/bin/sh /bin/sh -c "$1"
 ]==])
 t.eq(t.proc.run("chmod", "+x", ssh).code, 0)
 local bin = ssh:match("^(.*)/ssh$")
+-- Fast CI installs fd in /usr/local/bin. Find the host tools before
+-- narrowing PATH for the mock SSH client.
+local tools = t.file("hosttools/.keep", ""):match("^(.*)/%.keep$")
+t.eq(t.proc.run("sh", "-ec", [[
+for p in fd rg; do
+  c=$(command -v "$p") || continue
+  ln -s "$c" "$1/$p"
+done
+printf 'PATH="%s":$PATH\n' "$1" > "$2/.profile"
+]], "sh", tools, hosthome).code, 0)
+
 t.lua(([[
   ned.env.set("PATH", %q .. ":/usr/bin:/bin")
   ned.env.set("FAKE_SSH_LOG", %q)
@@ -78,10 +89,6 @@ t.lua(([[
   ned.env.set("FAKE_SSH_HOME", %q)
 ]]):format(bin, log, state, hosthome))
 t.api.start()
-
-local tools = t.file("hosttools/.keep", ""):match("^(.*)/%.keep$")
-t.proc.run("sh", "-c", 'for p in fd rg; do c=$(command -v "$p") && ln -sf "$c" "$1/$p"; done; '
-  .. 'printf "PATH=%s:\\$PATH\\n" "$1" > "$2/.profile"', "sh", tools, hosthome)
 
 local host = "/ssh:testhost:" .. dir
 local function wait_for(ready, what)
@@ -229,7 +236,7 @@ local function search(keys, input, expected)
   end, expected .. " in the host's search results")
 end
 local function on_host(program)
-  return t.proc.run("/bin/sh", "-c", "PATH=/usr/bin:/bin; command -v " .. program).code == 0
+  return t.proc.run("test", "-x", tools .. "/" .. program).code == 0
 end
 local has_rg = on_host "rg"
 if has_rg then
@@ -521,6 +528,9 @@ t.eq(t.lua "return home_doc.closed", 0, "a save keeps the document open")
 -- The formatter runs beside the destination and sees its absolute name on the host.
 t.file("hosthome/other/.keep", "")
 local formatter = t.file("hosttools/clang-format", [[#!/bin/sh
+case "$2" in
+  */prefix.cpp) IFS= read -r first; printf '%s\n' "$first"; exit 0 ;;
+esac
 printf '%s' "$2" > formatter-arg
 cat
 ]])
@@ -533,6 +543,23 @@ wait_for(function() return current() == "/ssh:testhost:~/other/home.c" end, "Sav
 t.eq(t.proc.run("cat", hosthome .. "/other/formatter-arg").stdout, "--assume-filename=" .. hosthome .. "/other/home.c")
 t.lua [[ ned.opt.lsp.format_on_save = false ]]
 
+-- The fake ssh execs the host command with the original stdin pipe. Give
+-- the formatter more than the pipe can hold, then let it quit after one line.
+local source = "int first;\n" .. ("// " .. ("x"):rep(124) .. "\n"):rep(16384)
+local prefix = "/ssh:testhost:" .. t.file("hosthome/other/prefix.cpp", source)
+t.open(prefix)
+wait_for(function()
+  return current() == prefix and t.lua "return ned.buffer.current():len()" == #source
+end, "the remote formatter input")
+t.lua [[ ned.spawn(function()
+  pcall(ned.command.run, "format.buffer", { "formatter" })
+  _G.host_format_done = true
+end) ]]
+wait_for(function() return t.lua "return _G.host_format_done" end, "the remote formatter's exit")
+t.ok(shown() == source, "a short write to ssh must not replace the buffer with the first line")
+t.eq(t.lua "return ned.buffer.current().modified", false)
+t.ok(messages():find("closed its input before the whole buffer was written", 1, true), messages())
+
 t.lua(("ned.dir.open(%q)"):format(host))
 wait_for(function() return t.lua "return ned.buffer.current().text ~= nil" and t.screen():find(" src", 1, true) end, "the host's listing")
 t.lua [[
@@ -544,9 +571,11 @@ t.settle()
 t.type "boom"
 t.keys "RET"
 if has_rg then
+  -- Results can arrive while the last published screen still shows the prompt.
+  -- Wait for the live echo to clear before checking the completed search.
   -- Advancing past the input gate would replace the notice with a background job message.
   for _ = 1, 150 do
-    if (t.buffer "results: boom" or ""):find("1 match", 1, true) and not t.screen():find("Running rg", 1, true) then break end
+    if (t.buffer "results: boom" or ""):find("1 match", 1, true) and (t.echo() or "") == "" then break end
     t.advance(1)
     t.proc.run("sleep", "0.02")
   end
@@ -632,6 +661,9 @@ if has_rg then
   t.file("host/other/partial/first.txt", "hit\n")
   t.file("host/other/partial/open.txt", "plain\n")
   t.file("host/other/cut/open.txt", "plain\n")
+  t.file("host/other/swap.txt", "hit\n")
+  t.file("host/other/next.txt", "hit in a different file\n")
+  t.file("host/other/draft.txt", "hit\n")
 
   local through = other .. "/link/plain.txt"
   for _, marked in ipairs {
@@ -658,6 +690,13 @@ if has_rg then
 
   local wrapper = t.file("hosttools/listing", [[#!/bin/sh
 case " $* " in
+  *" -- draft.txt "*)
+    touch draft.started
+    while [ ! -e draft.continue ]; do sleep 0.02; done ;;
+  *" -- swap.txt "*)
+    "$0.real" "$@" || exit $?
+    mv swap.txt previous.txt && mv next.txt swap.txt
+    exit $? ;;
   *" --files "*)
     case " $* " in
       *" failed "*) printf 'failed/first.txt\000'; echo 'no listing' >&2; exit 2 ;;
@@ -665,11 +704,29 @@ case " $* " in
       *" cut "*) printf 'cut/open.txt'; exit 0 ;;
     esac ;;
 esac
-PATH=/usr/bin:/bin
-exec rg "$@"
+exec "$0.real" "$@"
 ]])
   t.eq(t.proc.run("chmod", "+x", wrapper).code, 0)
+  t.eq(t.proc.run("mv", tools .. "/rg", tools .. "/rg.real").code, 0)
   t.eq(t.proc.run("mv", wrapper, tools .. "/rg").code, 0)
+  -- The marked file changes after rg sees the match, before replacement begins.
+  local before_swap = #messages()
+  replace_in(other, { "swap.txt" }, "hit")
+  wait_for(function()
+    return messages():find("this is no longer the entry you confirmed", before_swap + 1, true)
+  end, "the entry replaced during search")
+  t.eq(t.proc.run("cat", on_disk .. "/swap.txt").stdout, "hit in a different file\n")
+  t.ok(text_of(other .. "/swap.txt") == nil)
+  -- The search used a draft that a second edit replaces while rg is running.
+  edit(other .. "/draft.txt", "hit draft\n")
+  replace_in(other, { "draft.txt" }, "hit")
+  wait_for(function() return t.proc.run("test", "-e", on_disk .. "/draft.started").code == 0 end, "rg")
+  t.lua [[ned.buffer.get("draft.txt"):insert(3, " changed")]]
+  t.file("host/other/draft.continue", "")
+  wait_for(function()
+    return messages():find("draft.txt: buffer changed during the search", 1, true)
+  end, "the draft edited during search")
+  t.eq(text_of(other .. "/draft.txt"), "hit changed draft\n")
   for name, reason in pairs {
     failed = "no listing", partial = "Code%(1%)", cut = "incomplete result record",
   } do

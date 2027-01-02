@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Thin `ned` client. Keep GUI dependencies in `ned-editor` so Git and agent hooks start quickly.
 //! `argv[0]` selects the `ned-edit` and `ned-askpass` helpers.
@@ -45,7 +45,7 @@ Arguments:
 Commands:
   open FILE…                Open the files in the running editor and print the
                             result as JSON; never starts it
-  call METHOD [JSON|-]      Call any method and print its result
+  call METHOD [JSON|-]      Print a method's result. See ned call --help
   events                    Stream events as JSON lines; --since N sends those
                             after event N first, --name NAME (repeatable) only
                             those named NAME
@@ -56,8 +56,8 @@ Commands:
   selection                 Print the focused window's selections
   diagnostics               Print the diagnostics; --path P only those of file
                             P, --severity S only those of S and worse
-  locations --title T       Show `path:line[:col]: text` lines from standard
-                            input as a list titled T
+  locations [--title T]     Show `path:line[:col]: text` lines from standard
+                            input in a list (default title Locations)
   notify TITLE              Show a notification; --body B gives it a body,
                             --level L its level (info, warning or error)
   ping                      Check that the editor answers
@@ -68,16 +68,18 @@ Commands:
   put                       Make standard input the newest kill
   shell-init fish|bash|zsh  Print the shell functions `e` (open files) and
                             `cdn` (cd to `ned pwd`)
-  agent COMMAND …           Manage agent sessions with list, get, start, prompt,
-                            wait, read, send-keys, rename, cancel or explain
-  agent rename TARGET NAME  Rename by id or name. Use --name for literal names
-  propose PATH              Propose a file's new text for review, read from
-                            --stdin (the default), --from FILE or --patch FILE;
-                            --title T names it
-  checkpoint [COMMAND] …    Manage this worktree's turn checkpoints; COMMAND is
-                            create (the default), list, diff or restore
-  review [N]                Review the changes since a checkpoint; --session S
-                            of an agent session, --wait until it is done
+  agent COMMAND …           Manage agent sessions. See ned agent --help
+  propose PATH              Propose new text from --stdin (default) or
+                            --from FILE, or a diff from --patch FILE
+                            (--patch - reads stdin). Use --title T to name it
+  checkpoint [create]       Save this worktree's state (optional --label L)
+  checkpoint list           List checkpoints, newest first
+  checkpoint diff [N]       List changes since N or the newest checkpoint
+                            (--patch prints a unified diff)
+  checkpoint restore [N]    Restore all files, or limit to paths with -- PATH…
+  review [N]                Review changes since N or the newest checkpoint.
+                            Add --wait to block until the review ends.
+                            Use --session S with review or checkpoint commands
   hook claude|codex EVENT   Forward an agent's hook to the editor
   mcp                       Run the MCP server for agents
   skill                     Print the agents' skill file
@@ -91,8 +93,9 @@ Options:
   --wait FILE               Edit FILE and wait until it is done (exit 0) or
                             cancelled (exit 1)
   --askpass PROMPT          Ask PROMPT in the editor and print the answer
-  --socket PATH             Give this option first to send files, -c, --wait,
-                            --eval or COMMAND to the editor listening on PATH
+  --socket PATH             Give this first to use a running editor's socket.
+                            Never starts ned. Excludes hook, mcp, --daemon,
+                            --askpass, --register and --unregister
   --eval LUA                Evaluate Lua in the editor (users only)
   --register [--dry-run]    Windows: make this unpacked ned known to Windows
                             for you alone (Open with, the Start menu, `ned` on
@@ -104,10 +107,10 @@ Options:
 Window options (after -c):
   --class NAME              Give the window a class of its own, for window rules
   --set OPTION=VALUE        Give the window its own value of OPTION; repeatable
-  --name NAME               Give the new terminal a name, as `buffer.rename` does
+  --name NAME               Name the new terminal (requires --terminal)
   --terminal [-- CMD…]      Show a new terminal running your shell, or CMD
 
-Any other option starts ned-editor with the same arguments (see ned-editor -h).";
+Without --socket, other startup options go to ned-editor (see ned-editor -h).";
 
 /// These unsupported commands give a usage error instead of opening a file or starting `ned-editor`.
 const NOT_COMMANDS: [&str; 3] = ["compile", "recompile", "terminal"];
@@ -140,6 +143,35 @@ fn personality(argv0: &OsStr) -> Personality {
     }
 }
 
+/// A report may be piped to a reader such as `head` that exits early.
+/// Check the flush too, so a full disk still makes the command fail.
+pub fn write_report(program: &str, text: impl std::fmt::Display) -> i32 {
+    match write_output(&mut std::io::stdout().lock(), program, text) {
+        Ok(()) => exit::OK,
+        Err(code) => code,
+    }
+}
+
+/// On a closed pipe, stop a stream of reports with a successful exit code.
+fn write_output(
+    out: &mut impl std::io::Write,
+    program: &str,
+    text: impl std::fmt::Display,
+) -> Result<(), i32> {
+    write!(out, "{text}").and_then(|()| out.flush()).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::BrokenPipe {
+            exit::OK
+        } else {
+            eprintln!("{program}: standard output: {err}");
+            exit::FAILED
+        }
+    })
+}
+
+fn report(text: impl std::fmt::Display) -> i32 {
+    write_report("ned", text)
+}
+
 pub fn main() -> ExitCode {
     let mut args = std::env::args_os();
     let argv0 = args.next().unwrap_or_default();
@@ -170,14 +202,8 @@ fn dispatch(mut args: Vec<OsString>) -> i32 {
         return usage(&format!("{first} does not accept --socket"));
     }
     match first.as_str() {
-        "-h" | "--help" | "help" => {
-            println!("{USAGE}");
-            exit::OK
-        }
-        "--version" => {
-            println!("{}", ned_platform::VERSION_LINE);
-            exit::OK
-        }
+        "-h" | "--help" | "help" => report(format_args!("{USAGE}\n")),
+        "--version" => report(format_args!("{}\n", ned_platform::VERSION_LINE)),
         "--wait" => edit::main(rest, socket.as_deref()),
         "--terminal" => usage("--terminal requires -c"),
         "-c" | "--create-frame" => server::create_frame(rest, socket.as_deref()),
@@ -189,10 +215,7 @@ fn dispatch(mut args: Vec<OsString>) -> i32 {
         "-" | "cd" | "pwd" | "yank" | "put" => shell::run(&first, rest, socket),
         "shell-init" => shell::init(rest),
         "api" => client::api(rest),
-        "skill" => {
-            print!("{SKILL}");
-            exit::OK
-        }
+        "skill" => report(SKILL),
         "agent" => agent::main(rest, socket),
         "propose" => propose::main(rest, socket),
         "checkpoint" => review::checkpoint_main(rest, socket),
@@ -233,6 +256,21 @@ mod tests {
 
     pub(crate) fn args(list: &[&str]) -> Vec<OsString> {
         list.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn help_fits_the_terminal_and_aligns_descriptions() {
+        let problems = ned_api_proto::usage::misalignments(USAGE);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn command_help_does_not_require_a_running_editor() {
+        for command in ["agent", "call"] {
+            for option in ["-h", "--help"] {
+                assert_eq!(dispatch(args(&["--socket", "unused", command, option])), exit::OK);
+            }
+        }
     }
 
     #[test]

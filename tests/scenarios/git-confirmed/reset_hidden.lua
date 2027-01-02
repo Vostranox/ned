@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 local t = ned.test
 local r = dofile(t.root() .. "/tests/scenarios/git-confirmed/support/repo.lua")
+r.commit("Nested", { ["sub/leaf.txt"] = "leaf\n" })
 r.git("switch", "-q", "-c", "other")
 r.commit("Change a", { ["a.txt"] = "other\n" })
 r.git("switch", "-q", "main")
@@ -17,6 +18,17 @@ r.shows '"a.txt"'
 t.keys "n"
 r.idle()
 t.eq(r.read("a.txt"), "hidden\n")
+-- Restoring even from HEAD can replace the hidden edit while both Git diffs are empty.
+for _, rev in ipairs({ "HEAD", "other" }) do
+  r.run "git.file_checkout"
+  r.answer("Checkout file", "a.txt")
+  r.answer("Checkout a.txt from revision", rev)
+  r.shows "discarding uncommitted changes"
+  t.keys "n"
+  r.idle()
+  t.eq(r.read("a.txt"), "hidden\n")
+  t.eq(r.git("show", ":a.txt"), "a")
+end
 r.git("update-index", "--no-assume-unchanged", "a.txt")
 r.git("add", "a.txt")
 r.write("a.txt", "other\n")
@@ -43,6 +55,34 @@ r.answer("Hard reset main to", "HEAD")
 r.idle()
 t.ok(not t.screen():find("(y or n)", 1, true), "the CRLF bytes already match the checkout")
 t.eq(r.read("b.txt"), "b\r\n")
+
+-- The leaf is still missing, but its parent has become a file since the question.
+r.git("rm", "-q", "sub/leaf.txt")
+r.git("restore", "--staged", "--", "sub/leaf.txt")
+r.run "git.file_checkout"
+r.answer("Checkout file", "sub/leaf.txt")
+r.answer("Checkout sub/leaf.txt from revision", "HEAD")
+r.shows "discarding uncommitted changes"
+r.write("sub", "replacement\n")
+t.keys "y"
+r.echoes "sub changed since it was shown: nothing was checked out"
+r.idle()
+t.eq(r.read("sub"), "replacement\n")
+
+-- Status and diff now hide the missing leaf, but a reset still removes its parent.
+r.git("update-index", "--assume-unchanged", "sub/leaf.txt")
+t.eq(r.git("diff", "--name-only", "HEAD", "--", "sub/leaf.txt"), "")
+for _, reset in ipairs {
+  { "git.reset_hard", "Hard reset main to" },
+  { "git.reset_worktree", "Reset worktree to" },
+} do
+  r.run(reset[1])
+  r.answer(reset[2], "HEAD")
+  r.shows '"sub" — Reset'
+  t.keys "n"
+  r.idle()
+  t.eq(r.read("sub"), "replacement\n")
+end
 
 local super = t.git.fixture("super")
 r.write("sub/README", "local work\n", super)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: clip
 
 -- Filling preserves point within a word and keeps quoted paragraphs aligned.
@@ -32,6 +32,38 @@ fresh("one    two    three four", 19)
 t.keys "M-q"
 t.eq(state().text, "one two three four")
 t.eq(state().head, 13)
+
+fresh("one    two    three", 0)
+t.lua [[
+  ned.view.current():set_selections({{head=1,mark=2},{head=8,mark=9},{head=15,mark=16}},
+    {region="active",primary=2})
+]]
+t.keys "M-q"
+t.eq(state().text, "one two three")
+local shared = t.lua "return ned.view.current():selections()"
+t.eq(#shared, 3, "each region follows its word in the shared paragraph")
+for i, head in ipairs {1, 5, 9} do
+  t.eq(shared[i].head, head)
+  t.eq(shared[i].mark, head + 1)
+end
+t.ok(shared[2].primary, "the middle cursor still leads")
+
+-- Both regions include the middle paragraph and a paragraph of their own.
+for _, case in ipairs {
+  { "{head=8,mark=4},{head=22,mark=32}", 6, 2, 14, 22 },
+  { "{head=4,mark=8},{head=32,mark=22}", 2, 6, 22, 14 },
+} do
+  fresh("a   b\n\none    two    three\n\nx   y", 0)
+  t.lua(('ned.view.current():set_selections({%s}, {region="active"})'):format(case[1]))
+  t.keys "M-q"
+  t.eq(state().text, "a b\n\none two three\n\nx y")
+  local sels = t.lua "return ned.view.current():selections()"
+  t.eq(#sels, 2)
+  t.eq(sels[1].head, case[2])
+  t.eq(sels[1].mark, case[3])
+  t.eq(sels[2].head, case[4])
+  t.eq(sels[2].mark, case[5])
+end
 
 fresh("> aaa bbb\n> ccc", 0)
 t.keys "M-q"

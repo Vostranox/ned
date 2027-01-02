@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Core events reach Lua subscribers, including hooks registered during a reload.
 
@@ -69,3 +69,65 @@ t.eq(count("option.changed:notify.timeout_ms"), 1, "the option's subscribers hea
 t.keys "M-x settings.reload RET"
 t.settle()
 t.eq(count("config.reloaded"), 1, "the reload fired its event")
+
+-- The window can still exist but show an entirely different file after a
+-- hook. The original command must not use the new file's cursors.
+t.lua [[ned.keymap.set("global", "<f7>", "edit.comment_line")]]
+for i, key in ipairs { "DEL", "X", "<f7>" } do
+  local other, original = "other" .. i .. ".rs", "source" .. i .. ".rs"
+  t.open(t.file(other, "keep these words\n"))
+  t.open(t.file(original, "original\n"))
+  t.lua(([[
+    ned.view.current():set_selections({2, 5})
+    ned.on("command.pre", function()
+      local v = ned.view.current()
+      v:set_buffer(ned.buffer.get(%q))
+      v:set_selections({3, 8})
+    end, {once=true})
+  ]]):format(other))
+  if key == "X" then t.type(key) else t.keys(key) end
+  t.settle()
+  t.eq(t.lua "return ned.buffer.current().name", other, "the hook switched buffers")
+  t.expect_text(other, "keep these words\n", key)
+  t.expect_text(original, "original\n", key)
+end
+
+-- A Lua body can leave the buffer after earlier cursors have edited it.
+-- Roll back even the replaced regions and keep both files' own cursors.
+t.open(t.file("destination.txt", "ok"))
+t.open(t.file("original.txt", "abc def ghi"))
+t.lua [[
+  visits = 0
+  ned.command.define("test.switch_each", {
+    doc = "Switch buffers at the second cursor.",
+    delsel = "replace",
+    each = function(_, sel)
+      visits = visits + 1
+      sel:insert("X")
+      if sel.index == 2 then
+        local v = ned.view.current()
+        v:set_buffer(ned.buffer.get("destination.txt"))
+        v:set_selections({1})
+      end
+    end,
+  })
+  ned.keymap.set("global", "<f8>", "test.switch_each")
+  ned.view.current():set_selections({0, {mark=4, head=7}, {mark=8, head=11}}, {region="active"})
+]]
+t.keys "<f8>"
+t.settle()
+t.eq(t.lua "return visits", 2, "no more bodies after leaving the buffer")
+t.expect_text("original.txt", "abc def ghi")
+t.expect_text("destination.txt", "ok")
+t.eq(t.lua "return ned.buffer.current().name", "destination.txt")
+local dest = t.lua "return ned.view.current():selections()"
+t.eq(#dest, 1)
+t.eq(dest[1].head, 1)
+t.lua [[ned.view.current():set_buffer(ned.buffer.get("original.txt"))]]
+local restored = t.lua "return ned.view.current():selections()"
+t.eq(#restored, 3)
+t.eq(restored[1].head, 0)
+t.eq(restored[2].mark, 4)
+t.eq(restored[2].head, 7)
+t.eq(restored[3].mark, 8)
+t.eq(restored[3].head, 11)

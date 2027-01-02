@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -204,6 +204,26 @@ mod root_methods {
     }
 
     const LAYOUTS: [&str; 3] = ["inline", "list", "float"];
+
+    #[test]
+    fn a_late_connection_notice_does_not_cover_the_next_file_prompt() {
+        let mut h = harness(None);
+        set_layout(&mut h, "inline");
+        open(&mut h);
+        h.type_text("/wsl");
+        wait_shown(&mut h, "wsl:", "the method");
+        let notify = ned_core::files::remote::events(h.core().services().core.clone());
+        notify(ssh::ConnectionEvent {
+            host: "Fakedistro".into(),
+            kind: ssh::ConnectionEventKind::Opening,
+        });
+        h.wait_for(
+            |h| h.buffer("Messages").contains("Connecting to Fakedistro"),
+            WAIT,
+        )
+        .expect("the connection notice is logged");
+        assert!(h.screen().contains("wsl:"), "{}", h.screen());
+    }
 
     #[test]
     fn a_method_completes_to_its_hosts_without_the_hidden_ones() {

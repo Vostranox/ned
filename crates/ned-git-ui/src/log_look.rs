@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Display-only layout of git log lines. Git's ASCII graph stays in the buffer for copying.
 
@@ -35,10 +35,10 @@ pub(crate) struct LookFaces {
 impl LookFaces {
     fn register(reg: &mut Registrar<'_>) -> LookFaces {
         let palette = |name: &str| Some(ColorRef::Palette(Arc::from(name)));
-        let local = register_pill(reg, "git-ref-pill-local", "niagara2", "tint-niagara2-25", false);
+        let local = register_pill(reg, "git-ref-pill-local", "accent", "tint-accent-25", false);
         let remote = register_pill(reg, "git-ref-pill-remote", "green", "tint-green-25", false);
-        let tag = register_pill(reg, "git-ref-pill-tag", "wisteria", "tint-wisteria-25", false);
-        let head = register_pill(reg, "git-ref-pill-head", "niagara2", "tint-niagara2-38", true);
+        let tag = register_pill(reg, "git-ref-pill-tag", "magenta", "tint-magenta-25", false);
+        let head = register_pill(reg, "git-ref-pill-head", "accent", "tint-accent-38", true);
         // As in Zed's Git graph, show authors in muted text at regular weight.
         let author = reg.face(
             "git-log-author-muted",
@@ -51,7 +51,7 @@ impl LookFaces {
         let age = reg.face(
             "git-log-age",
             FaceSpec {
-                fg: palette("quartz0"),
+                fg: palette("fg-dim"),
                 ..FaceSpec::default()
             },
         );

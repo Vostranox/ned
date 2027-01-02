@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Preserve hand edits and comments in `settings.toml`. A quoted `"group.name"`
 //! and `name` in `[group]` can refer to the same option. Keep empty groups because their
@@ -26,6 +26,43 @@ pub const NIL_ERROR: &str = "settings.toml cannot hold nil, set it in init.lua";
 
 /// Only the top-level `version` key is reserved. `[format]` holds formatter options.
 pub const VERSION_KEY: &str = "version";
+
+/// Decode a key while its value is still being typed. The rest of the file
+/// need not parse yet. Most lines in a group have a single bare key.
+pub fn option_key(key: &str) -> Option<String> {
+    let key = key.trim();
+    if key.is_empty() || key.starts_with('#') {
+        return None;
+    }
+    if key
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Some(key.to_owned());
+    }
+
+    let parts = toml_edit::Key::parse(key).ok()?;
+    Some(
+        parts
+            .iter()
+            .map(toml_edit::Key::get)
+            .collect::<Vec<_>>()
+            .join("."),
+    )
+}
+
+/// The option group for help and completion. Arrays, faces and nested tables
+/// such as `[agents.claude]` do not contain individual settings.
+pub fn option_group(line: &str) -> Option<String> {
+    let (key, tail) = line.trim_start().strip_prefix('[')?.split_once(']')?;
+    let tail = tail.trim_start();
+    if !tail.is_empty() && !tail.starts_with('#') {
+        return None;
+    }
+
+    let name = option_key(key)?;
+    (!name.is_empty() && name != "faces" && !name.contains('.')).then_some(name)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("settings.toml:{line}:{column}: {message}")]

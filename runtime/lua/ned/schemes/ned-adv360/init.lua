@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Everything after the leader is in this file. Each other file here belongs to the shared file with its name.
 
@@ -49,6 +49,7 @@ return {
     },
 
     leader = {
+      ["o"] = ned.cmd.live.switch,
       ["l"] = ned.cmd.tab.switch,
       ["d"] = ned.cmd.dir.jump_dwim,
       ["c"] = ned.cmd.buffer.switch,
@@ -143,6 +144,7 @@ return {
     },
 
     ["leader.buffers"] = {
+      ["h"] = ned.cmd.buffer.list,
       ["l"] = ned.cmd.buffer.kill,
       ["d"] = ned.cmd.buffer.kill_others,
       ["c"] = ned.cmd.buffer.kill_current,

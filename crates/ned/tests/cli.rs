@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -33,6 +33,21 @@ fn stderr(out: &Output) -> String {
 
 fn stdout(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn a_reader_can_stop_before_the_end_of_a_report() {
+    let private = Private::new("closed-pipe").expect("a private directory");
+    let mut schema = Command::new(support::cli());
+    private.isolate(&mut schema);
+    schema.args(["api", "schema"]);
+
+    for mut cmd in [schema, ned_editor(&private, &["--print-defaults", "toml"])] {
+        let (reader, writer) = std::io::pipe().expect("a pipe");
+        drop(reader);
+        let out = cmd.stdout(writer).output().expect("run the command");
+        assert!(out.status.success(), "{cmd:?}: {}", stderr(&out));
+    }
 }
 
 #[test]

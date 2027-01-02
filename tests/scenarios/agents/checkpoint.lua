@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc
 
 -- Review changes since the last finished review, the first checkpoint or one chosen by hand.
@@ -104,6 +104,12 @@ t.settle()
 t.lua [[ codex:rename("") ]]
 t.settle()
 t.ok(t.buffer(review):find("+a line the agent wrote twice\n", 1, true), "the edit stays")
+t.keys "C-x k RET"
+t.settle()
+t.ok(t.screen():find("Discard 1 unwritten edit in " .. review .. "?", 1, true), t.screen())
+t.keys "n"
+t.settle()
+t.ok(t.buffer(review):find("+a line the agent wrote twice\n", 1, true), "the edit survives a refused kill")
 t.lua [[ ned.buffer.current():undo() ]]
 t.ok(t.buffer(review):find("+a line the agent wrote\n", 1, true), "undo restores the line")
 t.keys "M-a"

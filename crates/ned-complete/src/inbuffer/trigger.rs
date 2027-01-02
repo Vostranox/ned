@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Automatic popup and inline completion while typing.
 
@@ -26,28 +26,31 @@ ned_core::option_enum! {
         Off = "off",
         /// The popup opens by itself.
         Popup = "popup",
-        /// The rest of the first candidate shows after point.
+        /// Show the missing part of the first candidate at the primary cursor.
         Inline = "inline",
-        /// The rest of the only candidate left shows after point.
+        /// Show an inline suggestion only when one candidate remains.
         InlineUnique = "inline_unique",
     }
 }
 
 ned_core::declare_options! {
-    /// What completion does by itself while you type. `off`: nothing, completion waits for
-    /// `complete.at_point` (`\[complete.at_point]`). `popup`: the popup opens `completion.auto_delay_ms` after a typed or
-    /// deleted character, once `completion.auto_min_chars` symbol characters precede point or the
-    /// character is one of `completion.auto_trigger`; no candidate is current until
-    /// you move to one, so `\[edit.electric_newline]` stays a newline until then. `inline`: once `completion.inline_min_chars`
-    /// symbol characters precede point, the rest of the first candidate shows after point in
-    /// `completion-inline`, or in `completion-inline-unique` while it is the only candidate left; `\<completion-inline>\[completion.inline_accept]`
-    /// inserts it, `completion.inline_next` and
-    /// `completion.inline_previous` show the others. `inline_unique`: the same, only while one candidate
-    /// is left.
+    /// Choose how ned suggests completions as you type.
+    ///
+    /// - `off` waits for you to request a completion with `\[complete.at_point]`.
+    /// - `popup` opens a list after `completion.auto_delay_ms` without typing or deleting.
+    ///   Type at least `completion.auto_min_chars` characters of a symbol or use a character
+    ///   in `completion.auto_trigger`. Until you select a candidate, `\[edit.electric_newline]`
+    ///   still inserts a newline.
+    /// - `inline` shows the rest of the first match at the primary cursor after
+    ///   `completion.inline_min_chars` characters. Use `\<completion-inline>\[completion.inline_accept]`
+    ///   to insert it. Browse matches with `completion.inline_next` and `completion.inline_previous`.
+    /// - `inline_unique` shows a suggestion only when exactly one match remains.
+    ///
+    /// The `completion-inline` and `completion-inline-unique` faces style inline suggestions
+    /// for multiple matches and a single match respectively.
     pub AUTO: Typing = "completion.auto", default Typing::Off, scopes GLOBAL, flags PERSIST,
         example Typing::Inline;
-    /// How long after a typed or deleted character the automatic popup opens, in milliseconds; typing on
-    /// meanwhile starts the wait again.
+    /// Wait this many milliseconds before opening the popup. Typing or deleting resets the timer.
     pub AUTO_DELAY_MS: u64 = "completion.auto_delay_ms", default 200, scopes GLOBAL, flags PERSIST,
         type ned_core::option::OptType::Int { min: 0, max: 5000 }, example 100;
     /// How many symbol characters must precede point before the automatic popup opens.

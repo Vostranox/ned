@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::cmp::Ordering;
 use std::ops::Range;
@@ -9,11 +9,12 @@ use ned_core::command::{Args, CmdError, CmdResult, Invocation};
 use ned_core::cx::Cx;
 use ned_core::prompt::buffer::input_start;
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::ops::NO_MARK_SET;
+use ned_core::select::ops::{NO_MARK_SET, SuspendedRegion};
 use ned_core::select::run_each;
+use smallvec::SmallVec;
 
 use crate::insert::edit_error;
-use crate::motion::{BEGINNING, END, TextSyntax, text_syntax};
+use crate::motion::{BEGINNING, END, TextSyntax};
 
 const NOT_TWO: &str = "Don’t have two things to transpose";
 
@@ -149,27 +150,55 @@ fn transpose(
 
 fn transposes(cx: &mut Cx<'_>, inv: &Invocation, unit: Unit) -> CmdResult {
     let n = inv.prefix.numeric();
-    let floor = input_start(cx.editor(), inv.view).unwrap_or(0);
-    run_each(cx, inv, |s| {
-        let sel = s.selection();
-        let (Transpose { things, head, mark }, first, second) = {
-            let Some(syntax) = text_syntax(s) else {
-                return Ok(());
-            };
-            let done = unit
-                .transpose(&syntax, floor, sel.head, sel.mark, n)
-                .map_err(CmdError::user)?;
-            let text = |r: &Range<Pos>| syntax.text.slice(r.clone()).to_cow().into_owned();
-            let (first, second) = (text(&done.things.first), text(&done.things.second));
-            (done, first, second)
+    let ed = cx.editor();
+    let b = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    let floor = input_start(ed, inv.view).unwrap_or(0);
+    let Some(syntax) = TextSyntax::of(ed, b) else {
+        return Ok(());
+    };
+    // A swap can move an earlier head or change which cursor is at a line end.
+    // Resolve both things on the original text. Each swap preserves the byte count.
+    let sels = &ed.views[inv.view].sels;
+    let mut planned = SmallVec::<[_; 1]>::with_capacity(sels.len());
+    for sel in sels.as_slice() {
+        inv.cancel.check()?;
+        planned.push(unit.transpose(&syntax, floor, sel.head, sel.mark, n));
+    }
+    let active = if n == 0 {
+        None
+    } else {
+        SuspendedRegion::for_heads(cx, inv)?
+    };
+    let result = run_each(cx, inv, |s| {
+        let Transpose { things, head, mark } = planned[s.index()].clone().map_err(CmdError::user)?;
+        if let Some(i) = s.last_edit_index()
+            && let Ok(next) = &planned[i]
+            && things.second.end > next.things.first.start
+        {
+            return Err(CmdError::user(ned_core::select::each::OVERLAP));
+        }
+        // Only a zero count uses the mark as a target. Otherwise it may have
+        // followed an already completed swap at another cursor.
+        let mark = if n == 0 {
+            mark
+        } else {
+            s.selection().mark.map(|m| things.marker(m))
         };
+        let first = syntax.text.slice(things.first.clone()).to_cow();
+        let second = syntax.text.slice(things.second.clone()).to_cow();
         // Replace the second range first to preserve the first one's offsets.
         s.replace(things.second, &first).map_err(edit_error)?;
         s.replace(things.first, &second).map_err(edit_error)?;
         s.set_head(head);
         s.set_mark(mark);
         Ok(())
-    })
+    });
+    if result.is_err()
+        && let Some(saved) = active
+    {
+        saved.restore(cx.editor(), inv.view);
+    }
+    result
 }
 
 fn transpose_chars(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {

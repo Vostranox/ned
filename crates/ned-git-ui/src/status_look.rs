@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Git list decorations leave the text intact for navigation and copying. Restyle the
 //! heading in place because a concealed heading would still occupy a row.
@@ -90,7 +90,7 @@ impl StatusFaces {
             band: reg.face(
                 "git-section-band",
                 FaceSpec {
-                    bg: palette("bg0-5"),
+                    bg: palette("bg-subtle"),
                     ..FaceSpec::default()
                 },
             ),
@@ -98,18 +98,18 @@ impl StatusFaces {
                 "git-section-title",
                 FaceSpec {
                     weight: Some(Weight(700)),
-                    ..fg("quartz1")
+                    ..fg("cyan")
                 },
             ),
-            count: register_pill(reg, "git-section-count", "quartz1", "bg1", false),
-            chevron: reg.face("git-section-chevron", fg("quartz1")),
-            label: reg.face("git-header-label", fg("quartz1")),
-            upstream: reg.face("git-ref-upstream", fg("quartz1")),
-            directory: reg.face("git-file-directory", fg("quartz1")),
+            count: register_pill(reg, "git-section-count", "cyan", "bg-alt", false),
+            chevron: reg.face("git-section-chevron", fg("cyan")),
+            label: reg.face("git-header-label", fg("cyan")),
+            upstream: reg.face("git-ref-upstream", fg("cyan")),
+            directory: reg.face("git-file-directory", fg("cyan")),
             modified: reg.face("git-file-modified", fg("yellow")),
             added: reg.face("git-file-added", fg("green")),
             deleted: reg.face("git-file-deleted", fg("red")),
-            renamed: reg.face("git-file-renamed", fg("niagara2")),
+            renamed: reg.face("git-file-renamed", fg("accent")),
             unmerged: reg.face("git-file-unmerged", fg("yellow")),
             untracked: reg.face("git-file-untracked", fg("green")),
         }

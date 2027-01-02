@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Server smoke tests use isolated instances. The transient unit check is opt-in
 //! because it starts a unit in the user's systemd manager.
@@ -8,6 +8,7 @@
 
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ned_api_proto::frame::FrameListResult;
 use ned_platform::autostart;
 use ned_platform::ipc::instance;
 use serde_json::Value;
@@ -74,6 +76,16 @@ impl<'a> Server<'a> {
             return Value::Null;
         }
         serde_json::from_slice(&out.stdout).unwrap_or(Value::Null)
+    }
+
+    fn frame_buffers(&self) -> BTreeMap<u64, String> {
+        let listed: FrameListResult =
+            serde_json::from_value(self.call("frame.list", "{}")).expect("a list of frames");
+        listed
+            .frames
+            .into_iter()
+            .map(|f| (f.id, f.buffer.expect("a selected buffer")))
+            .collect()
     }
 
     fn eval(&self, lua: &str) -> Value {
@@ -360,12 +372,8 @@ fn smoke_server_without_display() {
     fs::remove_dir_all(&folder).expect("the folder goes");
     let mut piped = server.client(&["-", "--title", "log"]);
     piped.stdin(fs::File::open(&notes).expect("standard input"));
-    assert!(
-        support::output_within(&mut piped, STEP)
-            .expect("ned -")
-            .status
-            .success()
-    );
+    let out = support::output_within(&mut piped, STEP).expect("ned -");
+    assert!(out.status.success(), "piping to the server: {out:?}");
     assert_eq!(
         server.eval(r#"return ned.buffer.create { name = "initial", text = "new" }.modified"#),
         Value::Bool(false)
@@ -424,9 +432,9 @@ fn smoke_server_without_display() {
         "nothing was saved"
     );
     assert_eq!(
-        manifests(&private.state()).len(),
-        1,
-        "the restart's copies were restored and deleted, SIGTERM's wait"
+        support::recovered(&private),
+        ["again saved\n", "unsaved saved\n"],
+        "both the restored draft and the earlier SIGTERM copy survive a restart"
     );
 
     server.eval(r#"ned.spawn(function() ned.command.run("file.new") end)"#);
@@ -441,6 +449,11 @@ fn smoke_server_without_display() {
     server.wait_gone("server.exit ends the server");
     let kept = manifests(&private.state());
     assert_eq!(kept.len(), 2, "SIGTERM's copies and the exit's: {kept:?}");
+    assert_eq!(
+        support::recovered(&private),
+        ["a draft", "again saved\n", "unsaved saved\n"],
+        "the new exit copies replace only the restored draft"
+    );
     assert!(
         kept.iter()
             .any(|rows| rows.contains("\tnotes.txt\t") && rows.contains("\tUntitled\t-\t")),
@@ -505,6 +518,7 @@ fn smoke_server_start() {
         info["frames"] == 2
     });
 
+    let before = server.frame_buffers();
     let joined = Started(server.gui(&["third.txt"]).spawn().expect("ned-editor runs")).wait(STEP);
     assert!(
         joined.is_some_and(|status| status.success()),
@@ -518,16 +532,23 @@ fn smoke_server_start() {
         Some(u64::from(server.pid())),
         "the same server: {info}"
     );
-    assert_eq!(
-        server.eval("return ned.buffer.current().name"),
-        Value::from("third.txt"),
-        "its new window shows the file"
+    // Mapping and focus are asynchronous. Check the window the client actually opened.
+    let opened = server.frame_buffers();
+    assert!(
+        before.iter().all(|(id, file)| opened.get(id) == Some(file)),
+        "the original windows kept their files: {opened:?}"
     );
+    let (_, file) = opened
+        .iter()
+        .find(|(id, _)| !before.contains_key(id))
+        .expect("a new window");
+    assert_eq!(file, "third.txt", "its new window shows the file");
 
     // Simulate two simultaneous `ned FILE` launches. The detached editor reuses the open window.
+    private.file("fourth.txt", "fourth\n").expect("a file");
     let beside = Started(
         server
-            .gui(&["notes.txt"])
+            .gui(&["fourth.txt"])
             .env(autostart::DETACHED_ENV, "1")
             .spawn()
             .expect("ned-editor runs"),
@@ -537,10 +558,11 @@ fn smoke_server_start() {
         beside.is_some_and(|status| status.success()),
         "the started ned-editor hands its file over: {beside:?}"
     );
-    assert_eq!(
-        server.eval("return ned.buffer.current().name"),
-        Value::from("notes.txt"),
-        "the open window shows the file"
+    let reused = server.frame_buffers();
+    assert!(reused.keys().eq(opened.keys()), "same windows: {reused:?}");
+    assert!(
+        reused.values().any(|file| file == "fourth.txt"),
+        "an existing window shows the file: {reused:?}"
     );
     let info = server.until_info("the server answers", |info| info["frames"].is_u64());
     assert_eq!(info["frames"], 3, "no window more: {info}");
@@ -709,29 +731,11 @@ fn smoke_server_handoff() {
         Vec::<String>::new(),
         "no second editor runs"
     );
-    let listed = server.call("frame.list", "{}");
-    let mut frames: Vec<(u64, String)> = listed["frames"]
-        .as_array()
-        .map(|frames| {
-            frames
-                .iter()
-                .map(|frame| {
-                    (
-                        frame["id"].as_u64().unwrap_or_default(),
-                        frame["buffer"].as_str().unwrap_or_default().to_owned(),
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    frames.sort();
+    let frames = server.frame_buffers();
     assert_eq!(
-        frames
-            .iter()
-            .map(|(_, buffer)| buffer.as_str())
-            .collect::<Vec<_>>(),
+        frames.values().map(String::as_str).collect::<Vec<_>>(),
         ["notes.txt", "other.txt"],
-        "the new window visits the file: {listed}"
+        "the new window visits the file: {frames:?}"
     );
 
     let mut bare = Started(server.gui(&["-Q"]).spawn().expect("ned-editor -Q starts"));
@@ -760,6 +764,9 @@ fn smoke_server_handoff() {
     assert_eq!(ended["status"], "asking", "{ended}");
     server.wait_gone("server.exit ends the user's ned");
     drop((user, bare));
+    until("the previous windows have closed", || {
+        sway.app_ids(&private).expect("sway's tree").is_empty()
+    });
 
     // Hold the primary lock to simulate losing a startup race to another editor.
     let held = instance::claim(&socket_dir(&private), std::process::id()).expect("the primary lock");
@@ -781,6 +788,9 @@ fn smoke_server_handoff() {
         );
         thread::sleep(Duration::from_millis(50));
     }
+    until("sway has focused the secondary window", || {
+        sway.focused(&private).expect("sway's tree").is_some()
+    });
     sway.close_focused(&private).expect("the window closes");
     let status = lost.wait(STEP);
     assert!(

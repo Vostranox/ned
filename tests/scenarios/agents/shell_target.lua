@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: term
 
 -- An implicit send avoids shells running agents. Explicit sends and reads still use them.
@@ -43,17 +43,19 @@ end
 
 local function send()
   t.open(source)
-  t.lua [[ ned.message "sending" ]]
+  -- An agent's "finished" notice can replace the echo before we see the send result.
+  local before = #t.buffer("Messages")
   t.keys "M-x terminal.send_region RET"
   for _ = 1, 500 do
     t.settle()
-    local echo = t.echo() or ""
-    if echo:find("^Sent 1 line to ") or echo:find("is busy", 1, true) then
-      return echo
+    for line in t.buffer("Messages"):sub(before + 1):gmatch("[^\n]+") do
+      if line:find("^Sent 1 line to ") or line:find("^Terminal .+ is busy ") then
+        return line
+      end
     end
     t.term.wait_screen("none", "never shown", 20)
   end
-  error("the send did not end: " .. (t.echo() or ""))
+  error("the send did not end: " .. t.buffer("Messages"):sub(before + 1))
 end
 
 local function terminals()

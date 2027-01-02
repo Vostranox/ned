@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A numbered turn defaults to the caller's session. Without a turn number, diff, restore
 //! and review use the newest checkpoint across sessions unless `--session` limits the search.
@@ -126,15 +126,11 @@ pub fn checkpoint_main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
     };
     if verb == "diff" && parsed.has("--patch") {
         return match probe::decoded(&result) {
-            Ok(json) => {
-                print!("{}", json["patch"].as_str().unwrap_or_default());
-                exit::OK
-            }
+            Ok(json) => crate::report(json["patch"].as_str().unwrap_or_default()),
             Err(code) => code,
         };
     }
-    println!("{result}");
-    exit::OK
+    crate::report(format_args!("{result}\n"))
 }
 
 pub fn main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
@@ -151,10 +147,10 @@ pub fn main(args: &[OsString], socket: Option<PathBuf>) -> i32 {
         Ok(result) => result,
         Err(code) => return code,
     };
-    println!("{result}");
+    let status = crate::report(format_args!("{result}\n"));
     match probe::decoded(&result) {
         Ok(json) if parsed.has("--wait") && json["finished"] != json!(true) => exit::FAILED,
-        Ok(_) => exit::OK,
+        Ok(_) => status,
         Err(code) => code,
     }
 }

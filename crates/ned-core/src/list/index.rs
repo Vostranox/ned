@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Track item ranges through edits and keep a separate position order for navigation.
 //! Edits map positions monotonically, so only items at the edits can change order.
@@ -769,9 +769,13 @@ impl ItemData {
 
     /// Grouping destinations needs no range lookups in the list text.
     pub(super) fn targets(&self) -> impl Iterator<Item = (ItemKey, &Target)> {
-        self.items
+        self.targets_in(0..self.order.len())
+    }
+
+    pub(super) fn targets_in(&self, rows: Range<usize>) -> impl Iterator<Item = (ItemKey, &Target)> {
+        self.order[rows]
             .iter()
-            .filter_map(|(key, item)| Some((key, item.target.as_ref()?)))
+            .filter_map(|&key| Some((key, self.items.get(key)?.target.as_ref()?)))
     }
 
     /// Prefer the innermost item. Fall back to items ending at `p` so the last line

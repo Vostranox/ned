@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Saving a protected file offers elevation and remembers it only for that destination.
 -- ext: api, proc
@@ -78,10 +78,15 @@ local function edit(path, line)
   t.type(line)
 end
 
+local function ask_to_save(name)
+  t.keys "C-x C-s"
+  local question = "File " .. name .. " is not writable; save it as root?"
+  -- The file check can still be running when the editor first goes quiet.
+  wait_for(function() return t.screen():find(question, 1, true) end, question)
+end
+
 edit(other, "other = 2\n")
-t.keys "C-x C-s"
-t.settle()
-t.ok(t.screen():find("File other.conf is not writable; save it as root?", 1, true), t.screen())
+ask_to_save("other.conf")
 t.ok(not t.screen():find("write-protected", 1, true), "no write-protected question first")
 t.keys "n"
 wait_for(function()
@@ -91,9 +96,7 @@ t.ok(messages():find("other.conf: Permission denied", 1, true), messages())
 t.eq(t.proc.run("cat", other).stdout, "other = 1\n", "unchanged")
 t.ok(t.lua "return ned.buffer.current().modified", "still modified")
 
-t.keys "C-x C-s"
-t.settle()
-t.ok(t.screen():find("File other.conf is not writable; save it as root?", 1, true), t.screen())
+ask_to_save("other.conf")
 t.keys "y"
 t.settle()
 t.ok(t.api.wait_screen("[sudo] password for tester", 20000), "the password is asked\n" .. t.screen())
@@ -103,16 +106,12 @@ wait_for(function()
 end, "the refused password")
 t.eq(t.proc.run("cat", other).stdout, "other = 1\n", "unchanged")
 t.ok(not t.lua("return ned.modeline.format()"):find("sudo:", 1, true), t.lua "return ned.modeline.format()")
-t.keys "C-x C-s"
-t.settle()
-t.ok(t.screen():find("File other.conf is not writable; save it as root?", 1, true), "asked again\n" .. t.screen())
+ask_to_save("other.conf")
 t.keys "n"
 t.settle()
 
 edit(locked, "level = 2\n")
-t.keys "C-x C-s"
-t.settle()
-t.ok(t.screen():find("File locked.conf is not writable; save it as root?", 1, true), t.screen())
+ask_to_save("locked.conf")
 t.keys "y"
 password()
 wait_for(function()

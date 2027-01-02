@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc, watch
 
 -- Without a language server, completion and navigation share definitions from the project index.
@@ -99,8 +99,16 @@ end, "util.h's visit")
 t.open(main)
 
 at("scale_items(scale_total)", 3)
-t.inline_prompts()
 t.lua 'ned.opt.symbol.show = "picker"'
+t.keys "M-."
+wait_for(function()
+  return t.lua "return ned.picker.session() ~= nil"
+end, "the indexed definitions")
+t.eq(t.lua "return ned.picker.session().layout", "float", "multiple definitions float by default")
+t.keys "C-g"
+t.settle()
+
+t.inline_prompts()
 t.keys "M-/"
 wait_for(function()
   return (t.buffer("Minibuf-1") or ""):find("^References: ")

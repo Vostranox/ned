@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply text edits to existing files atomically in one core turn. File operations follow
 //! in order and can fail partway through. Their task holds the edit lock until buffers
@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::try_join;
@@ -36,6 +37,7 @@ use xxhash_rust::xxh3::xxh3_128;
 use super::plan::{self, Kind, Name, Operation, Planned, Step, StepError, below, folded};
 use super::world::{self, bound, target_changed};
 use super::{Rename, Stops};
+use crate::actions::ActionDocument;
 use crate::attach::{self, Synced};
 use crate::definitions::constituent;
 use crate::util::apply_edits;
@@ -76,6 +78,7 @@ pub(super) enum Source {
         attachment: (u64, u64),
         binding: Arc<FileBinding>,
         base: Synced,
+        disk_hash: Option<u128>,
     },
     /// `hash` is `None` if the file did not exist.
     Disk {
@@ -125,6 +128,7 @@ struct Target {
 
 pub(super) struct Run {
     pub(super) core: AsyncCx,
+    pub(super) action: Option<Rc<ActionDocument>>,
     pub(super) ordered: bool,
     pub(super) encoding: PositionEncoding,
     pub(super) rename: Option<Rename>,
@@ -160,8 +164,7 @@ fn compose(
         };
         // Cursor lookups clamp bad positions. Edits must name exact character boundaries.
         for edit in edits.iter() {
-            let at = encoding.byte_range(&after, edit.range);
-            if encoding.range(&after, at) != edit.range {
+            if encoding.edit_range(&after, edit.range).is_none() {
                 return Err((i, target_changed(path)));
             }
         }
@@ -485,7 +488,7 @@ impl Run {
             .map_err(Failure::Refused)?;
         // Further text edits apply only to files created by this operation.
         self.rename = None;
-        self.checks = world::Checks::default();
+        self.checks.keep_deletions();
         let Some(first) = operations.first().map(|operation| operation.step) else {
             return Ok(edited);
         };
@@ -599,6 +602,7 @@ impl Run {
                 attachment,
                 binding,
                 base,
+                ..
             } => {
                 let base = (base.text, base.version);
                 let guard = Guard::Document { attachment };
@@ -785,6 +789,9 @@ impl Run {
             prepared.await.map_err(|err| (first, err))??;
             let turn = self.core.update(|cx| {
                 self.stops.check().map_err(|err| (first, err))?;
+                if let Some(action) = &self.action {
+                    action.check(cx.editor()).map_err(|err| (first, err))?;
+                }
                 stale.clear();
                 for (place, target) in targets.iter().enumerate() {
                     if target.check(cx.editor()).map_err(|err| (target.first(), err))? {
@@ -814,14 +821,19 @@ impl Run {
         let may_begin = || -> CmdResult {
             self.core.update(|cx| {
                 self.stops.check()?;
+                if let Some(action) = &self.action {
+                    action.check(cx.editor())?;
+                }
                 free(cx.editor(), kind)
             })?
         };
         match kind {
-            Kind::Directory { path } => vfs
-                .create_direct(path, FileKind::Dir)
-                .await
-                .map_err(|err| failed("create", path, &err)),
+            Kind::Directory { path } => {
+                may_begin()?;
+                vfs.create_direct(path, FileKind::Dir)
+                    .await
+                    .map_err(|err| failed("create", path, &err))
+            }
             Kind::Create { path, .. } => {
                 may_begin()?;
                 let created = vfs.create_direct(path, FileKind::File).await;
@@ -833,12 +845,18 @@ impl Run {
                 may_begin()?;
                 let renamed = vfs.rename_known(&from.path, &to.path, known).await;
                 renamed.map_err(|err| failed("rename", &from.path, &err))?;
-                Ok(self.core.update(|cx| follow(cx, open, &to.path))?)
+                Ok(self
+                    .core
+                    .update(|cx| follow(cx, open, &to.path, self.action.as_deref()))?)
             }
             Kind::Delete { name, known } => {
                 let _turns = self.hold(kind).await?;
+                let checked = self
+                    .stops
+                    .until(self.checks.deletion(&self.core, &name.path, known))
+                    .await??;
                 may_begin()?;
-                let removed = vfs.remove_known(&name.path, known).await;
+                let removed = vfs.remove_known(&name.path, &checked).await;
                 removed.map_err(|err| failed("delete", &name.path, &err))
             }
         }
@@ -882,12 +900,12 @@ impl Run {
         learn(&self.core, &self.spellings, kinds).await
     }
 
-    /// A buffer may have gained text while the file was being created. Never revert over it.
+    /// Never revert over text or file settings changed while the file was being created.
     async fn take_in(&self, path: &Path) -> CmdResult {
         let empty = self.core.update(|cx| {
             let ed = cx.editor();
             let buffer = ed.buffers.visiting(path)?;
-            is_empty(ed, buffer).then_some(buffer)
+            can_take_in(ed, buffer).then_some(buffer)
         })?;
         if let Some(buffer) = empty {
             let opts = RevertOpts {
@@ -901,9 +919,11 @@ impl Run {
     }
 }
 
-fn is_empty(ed: &mut Editor, buffer: BufferId) -> bool {
+fn can_take_in(ed: &mut Editor, buffer: BufferId) -> bool {
     ed.flush(buffer);
-    ed.buffers.get(buffer).is_none_or(|b| b.text().is_empty())
+    ed.buffers
+        .get(buffer)
+        .is_none_or(|b| b.text().is_empty() && !b.unsaved_file())
 }
 
 /// Only the file system can tell whether names differing in case refer to the same entry.
@@ -1011,7 +1031,11 @@ async fn same_entry(vfs: &dyn Vfs, a: &Path, b: &Path) -> io::Result<bool> {
     else {
         return Ok(false);
     };
-    if let (Some(a), Some(b)) = (at_a.id, at_b.id) {
+    // Hard links can have the same id and differ only in case. Verify the
+    // stored names, propagating lookup errors before changing any buffers.
+    if let (Some(a), Some(b)) = (at_a.id, at_b.id)
+        && (a != b || at_a.kind == FileKind::Dir || (at_a.nlink == 1 && at_b.nlink == 1))
+    {
         return Ok(a == b);
     }
     let (a, b) = try_join(vfs.canonicalize(a), vfs.canonicalize(b)).await?;
@@ -1030,12 +1054,12 @@ pub(super) fn allowed(
     Ok(())
 }
 
-/// An empty buffer can take in a newly created file.
+/// An untouched empty buffer can take in a newly created file.
 fn free(ed: &mut Editor, kind: &Kind) -> CmdResult {
     let taken = |path: &Path| Err(CmdError::user(format!("{} is open", path.display())));
     match kind {
         Kind::Create { path, .. } => match ed.buffers.visiting(path) {
-            Some(buffer) if !is_empty(ed, buffer) => taken(path),
+            Some(buffer) if !can_take_in(ed, buffer) => taken(path),
             _ => Ok(()),
         },
         Kind::Rename { to, .. } if !Spellings::default().open_in(ed, to).is_empty() => taken(&to.path),
@@ -1063,7 +1087,7 @@ fn saved_below(ed: &mut Editor, kind: &Kind, spellings: &Spellings) -> CmdResult
 
 /// A buffer may have switched files while the rename was in progress.
 /// `file.renamed` reopens documents under their new names.
-fn follow(cx: &mut Cx<'_>, open: Vec<OpenFile>, to: &Path) {
+fn follow(cx: &mut Cx<'_>, open: Vec<OpenFile>, to: &Path, action: Option<&ActionDocument>) {
     for OpenFile {
         buffer,
         binding,
@@ -1071,7 +1095,11 @@ fn follow(cx: &mut Cx<'_>, open: Vec<OpenFile>, to: &Path) {
     } in open
     {
         if bound(cx.editor(), buffer, &binding) {
-            visit::renamed(cx, buffer, below(to, &rest));
+            let path = below(to, &rest);
+            if let Some(action) = action {
+                action.moving(cx.editor(), buffer, &path);
+            }
+            visit::renamed(cx, buffer, path);
         }
     }
 }

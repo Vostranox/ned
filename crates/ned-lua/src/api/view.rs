@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The current view can be a prompt even while a window is selected.
 //! Handle equality survives closing a view. Reading its contents raises `not_found`.
@@ -262,11 +262,14 @@ fn apply_selections(
         sels.update(|i, s| s.head = wanted[i].head);
         return Ok(());
     }
-    // Keep the set's identity if a transaction later finds it in another window.
-    sels.assign(wanted, primary, RegionState::Inactive, false);
-    if active {
-        sels.set_region(RegionState::Active);
-    }
+    // Normalize once with the requested region. Merging equal heads while
+    // inactive drops one of the two marks before the ranges can be united.
+    let region = if active {
+        RegionState::Active
+    } else {
+        RegionState::Inactive
+    };
+    sels.assign(wanted, primary, region, false);
     Ok(())
 }
 

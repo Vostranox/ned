@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Recovery format shared by the core and the UI rescue thread. Copies always use UTF-8 and LF.
 //! Reserve all `.part` files before writing the manifest so readers cannot remove an active session.
@@ -229,6 +229,28 @@ fn announced_at(marker: &Path) -> Option<SystemTime> {
 /// A missing copy may already have been restored by another ned.
 pub fn remove_copy(dir: &Path, name: &str) -> io::Result<()> {
     if_there(std::fs::remove_file(dir.join(name)))?;
+    removed_copy(dir, name)
+}
+
+/// A recovered document can stay open for a long time. Only retire the exact
+/// copy that supplied its text, even if another file took its name meanwhile.
+pub fn remove_known_copy(dir: &Path, name: &str, known: &super::Stat, hash: u128) -> io::Result<()> {
+    let dir = std::fs::canonicalize(dir)?;
+    let path = dir.join(name);
+    let Some(now) = super::if_present(super::local::entry_stat(&path))? else {
+        return Ok(());
+    };
+    if !now.is_unchanged(known)
+        || now.entry_time != known.entry_time
+        || ops::content_hash(super::local::open_regular(&path)?)? != hash
+    {
+        return Err(super::vfs::changed_meanwhile());
+    }
+    ops::direct::remove(&path, known)?;
+    removed_copy(&dir, name)
+}
+
+fn removed_copy(dir: &Path, name: &str) -> io::Result<()> {
     let marker = announcement(dir, name);
     if announced_at(&marker).is_some() {
         if_there(std::fs::remove_file(marker))?;

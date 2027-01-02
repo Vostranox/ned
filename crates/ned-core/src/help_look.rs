@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Help pages and previews share display-only markup. Search, copy and clicks use
 //! the original text. Keep the parser in sync with the describe commands' output.
@@ -773,12 +773,12 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     });
     let chip = |fg: &str| FaceSpec {
         boxed: Some(BoxSpec {
-            color: Some(ColorRef::Palette(Arc::from("bg3"))),
+            color: Some(ColorRef::Palette(Arc::from("bg-strong"))),
             width: 1,
         }),
-        ..palette_face(Some(fg), Some("bg1"))
+        ..palette_face(Some(fg), Some("bg-alt"))
     };
-    let key = chip("fg0");
+    let key = chip("fg");
     let key = inheriting(reg.editor(), "help-key-binding", key);
     reg.face(KEY_FACE, key);
     for (level, name) in HEADING_FACES.iter().enumerate() {
@@ -789,9 +789,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         let heading = inheriting(reg.editor(), &format!("outline-{}", level + 1), heading);
         reg.face(name, heading);
     }
-    reg.face(BLOCK_FACE, palette_face(None, Some("bg0-5")));
-    reg.face(CODE_FACE, palette_face(Some("quartz1"), None));
-    reg.face(LINK_FACE, palette_face(Some("niagara2"), None));
+    reg.face(BLOCK_FACE, palette_face(None, Some("bg-subtle")));
+    reg.face(CODE_FACE, palette_face(Some("cyan"), None));
+    reg.face(LINK_FACE, palette_face(Some("accent"), None));
     let underline = FaceSpec {
         underline: Some(Underline {
             kind: UnderlineKind::Line,
@@ -800,7 +800,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ..FaceSpec::default()
     };
     reg.face(LINK_HOVER_FACE, underline);
-    let value = chip("quartz1");
+    let value = chip("cyan");
     reg.face(VALUE_FACE, value);
     Ok(())
 }

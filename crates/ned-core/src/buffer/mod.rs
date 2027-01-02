@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Buffer text is current during a transaction. Flush pending edits before using
 //! positions in derived structures.
@@ -54,6 +54,8 @@ bitflags::bitflags! {
         const UNTITLED = 1 << 7;
         /// The byte writer owns this view, regardless of its display kind.
         const HEX = 1 << 8;
+        /// Decrypted text lives in a read-only view with no file binding.
+        const DECRYPTED = 1 << 9;
     }
 }
 
@@ -223,6 +225,10 @@ impl fmt::Debug for BufferLocal {
 }
 
 impl Buffer {
+    pub fn is_decrypted(&self) -> bool {
+        self.flags.contains(BufferFlags::DECRYPTED)
+    }
+
     pub fn update_props(&mut self, set: impl FnOnce(&mut BufferProps)) {
         set(&mut self.props);
         self.scratch_notes |= self.kind == BufferKind::Scratch && self.props.role == Role::Scratch;

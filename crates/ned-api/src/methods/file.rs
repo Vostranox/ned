@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `file.open` never takes focus for agents. `file.write` claims the path before writing
 //! so a reload can be attributed to the caller.
@@ -256,6 +256,7 @@ fn write(cx: MethodCx, params: FileWriteParams) -> BoxFuture<'static, Result<Fil
                     let stat = cancellable(&cancel, core.services().vfs.stat(&path)).await?.ok();
                     // Wait for any save of the same file before committing the write.
                     let turn = save::write_turn(&core, &path, stat.as_ref(), &cancel).await?;
+                    save::check_text_destination(&core, &path, &cancel).await?;
                     if !cancel.commit() {
                         return Err(CmdError::Cancelled);
                     }

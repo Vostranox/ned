@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-//! An import the server sends only when asked for the chosen item (`completionItem/resolve`).
+//! Imports can arrive with the item or only when asked for it (`completionItem/resolve`).
 //! Hold the popup and queued keys briefly so a fast reply can insert the name and import together.
 //! A late import joins the name's undo step if the buffer is unchanged.
 //! The server may resolve against the original item, the text at request time, or a later sync.
@@ -19,13 +19,13 @@ use ned_core::edit::commit::commit_buffer;
 use ned_core::edit::{Caps, Origin, readonly};
 use ned_core::redisplay::modeline::RUNNING_SHOWN_AFTER;
 use ned_core::{AsyncCx, CmdError, Cx, Editor, TaskScope, UndoStep};
-use ned_lsp::LspError;
 use ned_lsp::lsp_types::{CompletionItem, TextEdit, request::ResolveCompletionItem};
-use ned_text::{Assoc, ChangeSet, NodeIx, Text};
+use ned_lsp::{LspError, PositionEncoding};
+use ned_text::{Assoc, ChangeSet, Eol, NodeIx, RegionState, Text};
 
-use super::{Edit, Insertion, buffer_of, completed, gone, insert, refused, write};
+use super::{Additional, Edit, Insertion, buffer_of, completed, gone, insert, refused, write};
 use crate::attach::{self, Prepared, RequestActivity};
-use crate::util::{has_reversed_range, symbol_char};
+use crate::util::symbol_char;
 
 /// How long the accepted text waits for its import.
 const HOLD: Duration = Duration::from_millis(150);
@@ -38,6 +38,7 @@ type Answer = Result<CompletionItem, LspError>;
 
 struct Asked {
     req: CompletionRequest,
+    cursors: Option<Cursors>,
     insertion: Insertion,
     name: Arc<str>,
     prepared: Prepared,
@@ -45,51 +46,92 @@ struct Asked {
     main: Range<Pos>,
 }
 
+/// Mapping an edit through the selections is fine. A new selection, even
+/// with the same head, must not be replaced by the completion's fields.
+#[derive(PartialEq)]
+struct Cursors {
+    generation: u64,
+    writes: u64,
+    count: usize,
+    region: RegionState,
+    rect: bool,
+}
+
+fn cursors(ed: &Editor, req: &CompletionRequest) -> Option<Cursors> {
+    let sels = &ed.views.get(req.view).filter(|v| v.buffer == req.buffer)?.sels;
+    Some(Cursors {
+        generation: sels.generation(),
+        writes: sels.writes(),
+        count: sels.len(),
+        region: sels.region,
+        rect: sels.rect,
+    })
+}
+
 struct Named {
     version: Version,
-    /// For a snippet, track the text that survives filling in the fields.
-    text: String,
-    range: Range<Pos>,
-    /// Whether a symbol continued across each edge at insertion.
-    joined: [bool; 2],
+    text: Text,
+    /// Actual extent after earlier cursors expanded, including any snippet fields.
+    primary: Range<Pos>,
+    /// Fixed parts of all inserted names in this snapshot, primary first.
+    ranges: Vec<Range<Pos>>,
     state: NodeIx,
     step: Option<UndoStep>,
+}
+
+#[derive(Clone, Copy)]
+enum Primary<'a> {
+    Pending,
+    Inserted(&'a Named),
+    Removed,
 }
 
 pub(super) fn accept(
     cx: &mut Cx<'_>,
     req: &CompletionRequest,
-    insertion: Insertion,
-    item: CompletionItem,
+    mut insertion: Insertion,
     name: &Arc<str>,
 ) -> Result<Acceptance, CmdError> {
     let ed = cx.editor();
     let source = &insertion.source.synced;
-    let ready = attach::prepared_now(ed, req.buffer)
-        .ok_or("its language server is not running")
-        .and_then(|ready| {
-            if ready.synced.uri != source.uri {
-                Err(CHANGED)
-            } else if ready.synced.connection != source.connection {
-                Err("its language server was started again")
-            } else if buffer_of(ed, req).is_ok_and(|b| b.version() == ready.synced.version) {
-                Ok(ready)
-            } else {
-                Err(CHANGED)
-            }
-        });
-    let prepared = match ready {
-        Ok(ready) => ready,
-        Err(why) => {
-            let accepted = insert(cx, req, &insertion)?;
-            cx.editor().message(may_lack(name, why));
-            return Ok(accepted);
+    // A file can change names or servers without a buffer edit. Check even imports
+    // that arrived with the item, but sync newer typing only for a resolve request.
+    let resolve = insertion.unresolved.take();
+    let ready = resolve
+        .as_ref()
+        .and_then(|_| attach::prepared_now(ed, req.buffer));
+    let current = match &ready {
+        Some(ready) => Some(&ready.synced),
+        None if resolve.is_none() => attach::synced(ed, req.buffer),
+        None => None,
+    };
+    let why = match current {
+        None => Some("its language server is not running"),
+        Some(now) if now.uri != source.uri => Some(CHANGED),
+        Some(now) if now.connection != source.connection => Some("its language server was started again"),
+        Some(_)
+            if attach::attachment(ed, req.buffer).map(|(_, serial)| serial)
+                != Some(insertion.source.serial) =>
+        {
+            Some(CHANGED)
         }
+        Some(now) if resolve.is_some() && buffer_of(ed, req)?.version() != now.version => Some(CHANGED),
+        Some(_) => None,
+    };
+    if let Some(why) = why {
+        insertion.additional = None;
+        let accepted = insert(cx, req, &insertion, name)?;
+        cx.editor().message(may_lack(name, why));
+        return Ok(accepted);
+    }
+    let Some((item, prepared)) = resolve.zip(ready) else {
+        return insert(cx, req, &insertion, name);
     };
     let main = completed(ed, req, &insertion)?;
     readonly::user_range(ed, req.buffer, &main).map_err(refused)?;
     let asked = Asked {
         req: req.clone(),
+        cursors: cursors(ed, req),
         insertion,
         name: Arc::clone(name),
         prepared,
@@ -107,7 +149,7 @@ pub(super) fn accept(
         .filter(|&id| cx.gate().keep_until_prompt(id));
     let cancel = invocation.map_or_else(CancelToken::never, |inv| inv.cancel);
     Ok(Acceptance::Waits(Box::pin(
-        asked.insert(core, item, until, cancel, held),
+        asked.insert(core, *item, until, cancel, held),
     )))
 }
 
@@ -156,12 +198,26 @@ impl Asked {
         buffer_of(ed, &self.req)?;
         let main = self.typed(ed).ok_or_else(gone)?;
         let answered = answer.is_some();
-        let (import, missing) = match answer.map(|answer| self.import(ed, answer)) {
-            Some(Ok(import)) => (import, None),
-            Some(Err(missing)) => (Vec::new(), Some(missing)),
-            None => (Vec::new(), None),
+        let (import, missing) = match answer.map(|answer| self.import(ed, answer, Primary::Pending)) {
+            Some(Ok(import)) => (Some(import), None),
+            Some(Err(missing)) => (None, Some(missing)),
+            None => (None, None),
         };
-        let (range, accepted) = write(cx, &self.req, main, &self.insertion, &import)?;
+        let same_cursors = self.cursors.is_some() && self.cursors == cursors(ed, &self.req);
+        let additional = match import.as_deref() {
+            Some(edits) => Additional::Ready(edits),
+            None if answered => Additional::Unavailable,
+            None => Additional::Pending,
+        };
+        let (targets, accepted) = write(
+            cx,
+            &self.req,
+            main,
+            &self.insertion,
+            &self.name,
+            additional,
+            same_cursors,
+        )?;
         if let Some(missing) = missing {
             cx.editor().message(missing);
         }
@@ -169,18 +225,15 @@ impl Asked {
             return Ok((None, accepted));
         }
         let step = cx.undo_step();
-        let text = buffer_of(cx.editor(), &self.req)?
-            .text()
-            .slice(range.clone())
-            .to_string();
         // Committed now, so that the version is the name's own.
         commit_buffer(cx, self.req.buffer);
         let b = buffer_of(cx.editor(), &self.req)?;
+        let primary = &targets[0];
         let named = Named {
             version: b.version(),
-            text,
-            joined: joined(b.text(), &range),
-            range,
+            text: b.text().clone(),
+            primary: primary.start..primary.start + primary.template.text.len(),
+            ranges: targets.iter().map(super::Replacement::fixed_range).collect(),
             state: b.history().current(),
             step,
         };
@@ -204,11 +257,13 @@ impl Asked {
     fn add_import(&self, cx: &mut Cx<'_>, answer: Answer, named: &Named) {
         let ed = cx.editor();
         ed.flush(self.req.buffer);
-        // Once the name is gone, neither the import nor a warning about it is useful.
-        if ed.buffers.get(self.req.buffer).is_none_or(|b| named.gone(b)) {
-            return;
-        }
-        let message = match self.import(ed, answer) {
+        // A shared import is useful as long as any original completion remains.
+        let primary = match ed.buffers.get(self.req.buffer).and_then(|b| named.survivor(b)) {
+            Some(0) => Primary::Inserted(named),
+            Some(_) => Primary::Removed,
+            None => return,
+        };
+        let message = match self.import(ed, answer, primary) {
             Ok(import) if import.is_empty() => return,
             Ok(_) if can_redo(ed, self.req.buffer) => lacks(&self.name, UNDONE),
             Ok(import) => match self.write_import(cx, import, named.step) {
@@ -226,18 +281,25 @@ impl Asked {
         import: Vec<Edit>,
         step: Option<UndoStep>,
     ) -> Result<(), CmdError> {
-        let import = apart(import);
         let buffer = self.req.buffer;
-        // From the last to the first, so that no edit moves the next one.
+        let mut changes = ChangeSet::builder(buffer_of(cx.editor(), &self.req)?.text().len());
+        for (range, text) in import {
+            changes.replace(range, &text);
+        }
+        let changes = changes.build();
+        // Validate the entire batch before touching any line, as for an immediate import.
         cx.edit_in_step(buffer, Origin::User, Caps::empty(), step)
-            .and_then(|mut tx| {
-                let mut edits = import.iter().rev();
-                edits.try_for_each(|(range, text)| tx.replace(range.clone(), text))
-            })
-            .map_err(|err| {
-                cx.rollback(buffer);
-                refused(err)
-            })
+            .and_then(|mut tx| tx.apply_user_changes(&changes))
+            .map_err(refused)?;
+        ned_complete::snippet::exclude_import(cx.editor(), &self.req, &changes);
+        // There is no command hook for this reply. Record field positions on
+        // the actual undo node, whether the import joined the name or not.
+        if commit_buffer(cx, buffer).is_some()
+            && let Some(b) = cx.editor().buffers.get_mut(buffer)
+        {
+            ned_complete::snippet::refresh_merged_edges(b);
+        }
+        Ok(())
     }
 
     fn server(&self) -> &str {
@@ -246,14 +308,20 @@ impl Asked {
 
     fn typed(&self, ed: &Editor) -> Option<Range<Pos>> {
         let b = ed.buffers.get(self.req.buffer)?;
-        moved(
-            &self.main,
-            &since(b, self.prepared.synced.version)?,
-            Assoc::Before,
-        )
+        let asked = &self.prepared.synced;
+        let main = moved(&self.main, &since(b, asked.version)?, Assoc::Before)?;
+        // An insertion at the left edge can turn a whole receiver into the
+        // tail of a longer expression while completionItem/resolve is pending.
+        if self.main.start < self.req.prefix.start
+            && super::before_receiver(&asked.text, self.main.start)
+                != super::before_receiver(b.text(), main.start)
+        {
+            return None;
+        }
+        Some(main)
     }
 
-    fn import(&self, ed: &Editor, answer: Answer) -> Result<Vec<Edit>, String> {
+    fn import(&self, ed: &Editor, answer: Answer, primary: Primary<'_>) -> Result<Vec<Edit>, String> {
         let edits = match answer {
             Ok(item) => item.additional_text_edits.unwrap_or_default(),
             // The server knows no such request: it sent all it has with the item.
@@ -265,10 +333,10 @@ impl Asked {
             }
             Err(err) => return Err(may_lack(&self.name, &err.to_string())),
         };
-        if has_reversed_range(&edits) || self.already_in(ed, &edits) {
+        if self.already_in(ed, &edits) {
             return Ok(Vec::new());
         }
-        self.placed(ed, &edits).ok_or_else(|| {
+        self.placed(ed, &edits, primary).ok_or_else(|| {
             if edits.is_empty() {
                 may_lack(&self.name, CHANGED)
             } else {
@@ -287,14 +355,13 @@ impl Asked {
     }
 
     fn made_since(&self, b: &Buffer, version: Version, text: &Text, edits: &[TextEdit]) -> bool {
-        let edits = edits.iter().map(|edit| {
-            let range = self.prepared.encoding.byte_range(text, edit.range);
-            (range, edit.new_text.clone())
-        });
+        let Some(edits) = ranges(text, self.prepared.encoding, edits) else {
+            return false;
+        };
         // Coalesce adjacent edits as the buffer does before comparing them.
         let mut wanted = ChangeSet::builder(text.len());
-        for (range, text) in apart(edits.collect()) {
-            wanted.replace(range, &text);
+        for (range, text) in edits {
+            wanted.replace(range, &edit_text(b, text));
         }
         let wanted = wanted.build();
         let there = |edit| {
@@ -305,12 +372,12 @@ impl Asked {
         !wanted.is_empty() && wanted.edits().iter().all(there)
     }
 
-    fn placed(&self, ed: &Editor, edits: &[TextEdit]) -> Option<Vec<Edit>> {
+    fn placed(&self, ed: &Editor, edits: &[TextEdit], primary: Primary<'_>) -> Option<Vec<Edit>> {
         let b = ed.buffers.get(self.req.buffer)?;
         let (asked, source) = (&self.prepared.synced, &self.insertion.source.synced);
         let later = attach::sent_since(ed, &self.prepared)?;
-        let (place, import) = self.placed_from(b, asked.version, &asked.text, edits)?;
-        let (at, other) = self.placed_from(b, source.version, &source.text, edits)?;
+        let (place, import) = self.placed_from(b, asked.version, &asked.text, edits, primary)?;
+        let (at, other) = self.placed_from(b, source.version, &source.text, edits, primary)?;
         // A server that no longer finds the text to complete may answer without edits.
         if other != import || (import.is_empty() && at != place) {
             return None;
@@ -320,7 +387,7 @@ impl Asked {
         let agree = later.iter().all(|(version, text)| {
             above
                 && self
-                    .placed_from(b, *version, text, edits)
+                    .placed_from(b, *version, text, edits, primary)
                     .is_some_and(|(at, other)| at == place && other == import)
         });
         agree.then_some(import)
@@ -332,49 +399,75 @@ impl Asked {
         version: Version,
         text: &Text,
         edits: &[TextEdit],
+        primary: Primary<'_>,
     ) -> Option<(Pos, Vec<Edit>)> {
         let asked = &self.prepared;
         let since = since(b, version)?;
-        let main = asked.encoding.byte_range(text, asked.range(self.main.clone()));
-        let import = edits
-            .iter()
-            .map(|edit| {
-                let range = asked.encoding.byte_range(text, edit.range);
+        let filters = if matches!(primary, Primary::Pending) && b.version() == self.req.version {
+            self.req.filter_ranges()
+        } else {
+            Vec::new()
+        };
+        // A multiline completion at an earlier cursor can shift the primary to another
+        // line. Only the unedited snapshot of that completion has a known new range.
+        let main = match primary {
+            Primary::Inserted(named)
+                if named.ranges.len() > 1 && version == named.version && version == b.version() =>
+            {
+                named.primary.clone()
+            }
+            _ => asked.encoding.byte_range(text, asked.range(self.main.clone())),
+        };
+        let import = ranges(text, asked.encoding, edits)?
+            .into_iter()
+            .map(|(range, new_text)| {
                 let beside = if range.start == main.end && main.start < range.end {
                     Some(Assoc::After)
                 } else {
                     (range.end == main.start).then_some(Assoc::Before)
                 };
-                let range = place(&range, &edit.new_text, beside, &since, b.text())?;
-                Some((range, edit.new_text.clone()))
+                let placed = place(&range, &new_text, beside, &since, text, b.text(), &filters)?;
+                // A surviving secondary name can still need a whole-line import.
+                // Inline edits beside the deleted primary belong to that expression.
+                if matches!(primary, Primary::Removed)
+                    && beside.is_some()
+                    && (!range.is_empty()
+                        || !whole_lines(&range, &new_text, text)
+                        || !whole_lines(&placed, &new_text, b.text()))
+                {
+                    return None;
+                }
+                Some((placed, edit_text(b, new_text)))
             })
             .collect::<Option<Vec<Edit>>>()?;
-        Some((since.map(main.start, Assoc::Before), import))
+        apart(&import).then(|| (since.map(main.start, Assoc::Before), import))
     }
 }
 
 impl Named {
     /// Redo restores the accepted name. Retyping identical text creates a different name.
-    fn gone(&self, b: &Buffer) -> bool {
+    fn survivor(&self, b: &Buffer) -> Option<usize> {
         let text = b.text();
-        let place = |since: &ChangeSet| moved(&self.range, since, Assoc::Before);
-        let now = since(b, self.version)
-            .and_then(|since| place(&since))
-            .or_else(|| {
+        let changes = since(b, self.version);
+        let mut history = None;
+        self.ranges.iter().position(|range| {
+            let place = |since: &ChangeSet| moved(range, since, Assoc::Before);
+            let now = changes.as_ref().and_then(place).or_else(|| {
                 // Reloading resets the history and pruning can remove this state.
                 if b.history_base() > self.version || !b.history().contains(self.state) {
                     return None;
                 }
                 // The history path excludes edits that have since been undone.
-                let back = b.history().plan_goto(self.state).changes;
-                place(&back.invert(text))
+                place(history.get_or_insert_with(|| b.history().plan_goto(self.state).changes.invert(text)))
             });
-        now.is_none_or(|now| {
-            let there = text
-                .get_slice(now.clone())
-                .is_some_and(|text| text.to_cow() == self.text);
-            let [before, after] = joined(text, &now);
-            !there || (before && !self.joined[0]) || (after && !self.joined[1])
+            now.is_some_and(|now| {
+                let there = text
+                    .get_slice(now.clone())
+                    .is_some_and(|s| s.to_cow() == self.text.slice(range.clone()).to_cow());
+                let [before, after] = joined(text, &now);
+                let original = joined(&self.text, range);
+                there && (!before || original[0]) && (!after || original[1])
+            })
         })
     }
 }
@@ -383,29 +476,47 @@ fn can_redo(ed: &Editor, b: BufferId) -> bool {
     ed.buffers.get(b).is_some_and(|b| b.history().can_redo())
 }
 
-fn joined(text: &Text, range: &Range<Pos>) -> [bool; 2] {
-    let first = |from: Pos| {
-        let chunk = text.chunks(from..text.len()).next();
-        chunk.and_then(|chunk| chunk.chars().next())
-    };
-    [range.start, range.end].map(|at| {
-        let before = at
-            .checked_sub(1)
-            .map(|p| text.floor_char_boundary(p))
-            .and_then(first);
-        before.is_some_and(symbol_char) && first(at).is_some_and(symbol_char)
-    })
+fn symbol_at(text: &Text, at: Pos) -> bool {
+    text.chunks(at..text.len())
+        .next()
+        .and_then(|chunk| chunk.chars().next())
+        .is_some_and(symbol_char)
 }
 
-fn apart(mut edits: Vec<Edit>) -> Vec<Edit> {
+fn follows_symbol(text: &Text, at: Pos) -> bool {
+    at > 0 && symbol_at(text, text.floor_char_boundary(at - 1))
+}
+
+pub(super) fn joined(text: &Text, range: &Range<Pos>) -> [bool; 2] {
+    [range.start, range.end].map(|at| follows_symbol(text, at) && symbol_at(text, at))
+}
+
+/// A deletion may be paired with an insertion. Never clamp a range or keep just part of a batch.
+pub(super) fn ranges(text: &Text, encoding: PositionEncoding, edits: &[TextEdit]) -> Option<Vec<Edit>> {
+    let mut edits = edits
+        .iter()
+        .map(|edit| {
+            Some((
+                encoding.edit_range(text, edit.range)?,
+                super::logical_lines(&edit.new_text),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
     edits.sort_by_key(|(range, _)| (range.start, range.end));
-    let mut end = 0;
-    edits.retain(|(range, _)| {
-        let apart = end <= range.start;
-        end = end.max(range.end);
-        apart
-    });
-    edits
+    apart(&edits).then_some(edits)
+}
+
+pub(super) fn apart(edits: &[Edit]) -> bool {
+    edits.windows(2).all(|pair| pair[0].0.end <= pair[1].0.start)
+}
+
+/// Match the main completion's line endings without indenting an import.
+pub(super) fn edit_text(b: &Buffer, text: String) -> String {
+    if b.form().text_eol() == Eol::CrLf && text.contains('\n') {
+        text.replace('\n', "\r\n")
+    } else {
+        text
+    }
 }
 
 /// An edit stands only if no later step touched its result.
@@ -443,20 +554,51 @@ pub(super) fn place(
     text: &str,
     beside: Option<Assoc>,
     changes: &ChangeSet,
+    old: &Text,
     now: &Text,
+    filters: &[Range<Pos>],
 ) -> Option<Range<Pos>> {
-    let to = moved(range, changes, beside.unwrap_or(Assoc::Before))?;
     let edits = changes.edits();
     let first = edits.partition_point(|e| e.at.end < range.start);
-    let touched = edits.get(first).is_some_and(|e| e.at.start <= range.end);
+    // An M-SPC filter can sit beside or inside a second cursor's server edit.
+    // Ignore only an exact insertion. A replacement or any extra typing stays protected.
+    let touched = edits[first..]
+        .iter()
+        .take_while(|e| e.at.start <= range.end)
+        .enumerate()
+        .any(|(i, edit)| {
+            if filters.is_empty() || !edit.at.is_empty() {
+                return true;
+            }
+            let inserted = changes.post_range(first + i);
+            let at = filters.partition_point(|f| f.start < inserted.start);
+            filters.get(at) != Some(&inserted)
+        });
+    let to = if touched || range.is_empty() {
+        // An insertion after a secondary prefix must follow its verified filter.
+        // With an empty prefix a leading import stays before the replacement.
+        let after = !touched && !filters.is_empty() && follows_symbol(old, range.start);
+        let side = beside.unwrap_or(if after { Assoc::After } else { Assoc::Before });
+        moved(range, changes, side)?
+    } else {
+        changes.map(range.start, Assoc::After)..changes.map(range.end, Assoc::Before)
+    };
+    // A postfix receiver can be deleted by a separate edit immediately before the word.
+    if beside == Some(Assoc::Before)
+        && !range.is_empty()
+        && text.is_empty()
+        && old.line_of(range.start) == old.line_of(range.end)
+        && super::before_receiver(old, range.start) != super::before_receiver(now, to.start)
+    {
+        return None;
+    }
     (beside.is_some() || !touched || whole_lines(&to, text, now)).then_some(to)
 }
 
 /// The line breaks can belong to either the start or the end of the edit.
 fn whole_lines(range: &Range<Pos>, text: &str, now: &Text) -> bool {
-    let breaks = |at: Range<Pos>| now.get_slice(at).is_some_and(|text| text.to_cow() == "\n");
-    let starts = |p: Pos| p == 0 || breaks(p - 1..p);
-    let ends = |p: Pos| p == now.len() || breaks(p..p + 1);
+    let starts = |p| now.line_range(now.line_of(p)).start == p;
+    let ends = |p| now.line_range(now.line_of(p)).end == p;
     (text.ends_with('\n') && starts(range.start) && starts(range.end))
         || (text.starts_with('\n') && ends(range.start) && ends(range.end))
 }

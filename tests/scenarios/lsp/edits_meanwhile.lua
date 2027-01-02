@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- ext: proc
--- Late completion and formatting replies must preserve intervening edits.
+-- Late completion, formatting and code action replies must preserve intervening edits.
 
 local t = ned.test
 t.scheme "ned-adv360"
@@ -67,7 +67,8 @@ local main = t.file("src/main.rs", "fn main() {\n    foo bar\n}\n")
 local root = main:match("^(.*)/src/main%.rs$")
 t.file("answers/initialize.json", [[{"capabilities":{"positionEncoding":"utf-16",
   "textDocumentSync":{"openClose":true,"change":2,"save":true},"completionProvider":{},
-  "documentFormattingProvider":true,"codeActionProvider":true},"serverInfo":{"name":"scripted"}}]])
+  "documentFormattingProvider":true,"documentRangeFormattingProvider":true,
+  "codeActionProvider":true},"serverInfo":{"name":"scripted"}}]])
 t.file("answers/textDocument_completion.json", [[{"isIncomplete":false,"items":[{"label":"foobaz",
   "insertText":"foobaz","additionalTextEdits":[{"range":{"start":{"line":0,"character":0},
   "end":{"line":0,"character":0}},"newText":"use x;\n"}]}]}]])
@@ -147,6 +148,40 @@ wait_for(function()
   return (t.buffer("Messages") or ""):find("Nothing formatted: the text changed meanwhile", 1, true)
 end, "the conflicting formatting reply")
 t.eq(t.buffer("fmt.rs"), "fn a() {   x\n}\n\nfn b() {}\n", "one conflict discards the whole formatting result")
+
+-- An empty reply describes the old text, even if it arrives after another edit.
+local previous = #t.buffer("Messages")
+t.file("answers/textDocument_formatting.json", "[]")
+t.file(hold, "")
+t.keys "M-x format.buffer RET"
+wait_for(format_requested, "the second formatting request")
+t.lua [[ ned.buffer.current():insert(0, "// new\n") ]]
+assert(os.remove(hold))
+wait_for(function()
+  return t.buffer("Messages"):sub(previous + 1):find("Nothing formatted: the text changed meanwhile", 1, true)
+end, "the stale empty reply")
+t.keys "M-x format.buffer RET"
+wait_for(function() return (t.echo() or ""):find("Already formatted (scripted)", 1, true) end,
+  "an empty reply for the current text")
+
+-- The server tries to move an argument onto the unselected second line.
+local flow = "call(a, b,\n    c);\n"
+t.open(t.file("src/flow.rs", flow))
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) ~= nil" end, "the attachment")
+local function first_line(extra, outcome)
+  t.file("answers/textDocument_rangeFormatting.json", [=[[
+    {"range":{"start":{"line":0,"character":7},"end":{"line":0,"character":10}},"newText":""},
+    {"range":{"start":{"line":1,"character":4},"end":{"line":1,"character":4}},"newText":"b, "}
+  ]=] .. extra .. "]")
+  t.lua [[ ned.view.current():set_selections({{mark=0,head=10}}, {region="active"}) ]]
+  t.keys "M-x format.region RET"
+  wait_for(function() return (t.echo() or ""):find(outcome, 1, true) end, outcome)
+end
+first_line("", "No changes applied because scripted proposed edits outside the selection")
+t.eq(t.buffer("flow.rs"), flow, "the move was skipped")
+first_line([[,{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"  "}]],
+  "indentation only")
+t.eq(t.buffer("flow.rs"), "  " .. flow, "only the selected indentation changed")
 
 -- Run the editor without letting settle advance the manual clock to the save deadline.
 local function wait_live(ready, what)
@@ -267,3 +302,92 @@ assert(os.remove(action))
 wait_for(function() return t.lua "return _G.action_done" or t.screen():find("Pick an action", 1, true) end,
   "the reply in another buffer")
 t.ok(not t.screen():find("Pick an action", 1, true), t.screen())
+
+-- Other Rust files keep the connection alive. After reopening, even the URI
+-- and buffer version still match the obsolete request.
+local original = "fn untouched() {}\n"
+local detached = t.file("src/detach.rs", original)
+t.open(detached)
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) ~= nil" end, "the attachment")
+t.file("answers/textDocument_formatting.json", [=[[
+  {"range":{"start":{"line":0,"character":0},"end":{"line":1,"character":0}},"newText":"fn obsolete() {}\n"}
+]]=])
+t.file(hold, "")
+t.lua [[ ned.spawn(function()
+  pcall(ned.command.run, "format.buffer")
+  _G.format_done = true
+end) ]]
+wait_for(format_requested, "formatting before a mode change")
+t.lua [[ ned.mode.set("text") ]]
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) == nil" end, "detachment")
+t.lua [[ ned.mode.set("rust") ]]
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) ~= nil" end, "reattachment")
+assert(os.remove(hold))
+wait_for(function() return t.lua "return _G.format_done" end, "the detached reply")
+t.eq(t.buffer("detach.rs"), original, "a response for a closed document cannot edit it")
+
+-- Resolving a quick fix takes another snapshot. An old offer must never
+-- resolve against the new document, even on the same server connection.
+local uri = "file://" .. (detached:find("^/") and "" or "/") .. detached
+t.file("answers/textDocument_codeAction.json", [=[[
+  {"title":"Rename function","kind":"quickfix","data":1}
+]]=])
+t.file("answers/codeAction_resolve.json", ([=[{"title":"Rename function","kind":"quickfix","edit":{
+  "changes":{"%s":[{"range":{"start":{"line":0,"character":3},"end":{"line":0,"character":12}},"newText":"renamed"}]}
+}}]=]):format(uri))
+local function quickfix()
+  t.lua [[ _G.fix_done = false
+    ned.spawn(function()
+      pcall(ned.command.run, "lsp.code_action_quickfix")
+      _G.fix_done = true
+    end) ]]
+end
+t.file(action, "")
+quickfix()
+wait_for(function() return read(action) ~= "" end, "the quick fix request")
+t.lua [[ ned.mode.set("text") ]]
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) == nil" end, "detachment")
+t.lua [[ ned.buffer.current():replace(3, 12, "unrelated"); ned.mode.set("rust") ]]
+wait_for(function() return t.lua "return ned.lsp.server(ned.buffer.current()) ~= nil" end, "reattachment")
+assert(os.remove(action))
+wait_for(function() return t.lua "return _G.fix_done" end, "the obsolete quick fix")
+t.eq(t.buffer("detach.rs"), "fn unrelated() {}\n", "the old quick fix cannot rename the new function")
+quickfix()
+wait_for(function() return t.lua "return _G.fix_done" end, "the new quick fix")
+t.eq(t.buffer("detach.rs"), "fn renamed() {}\n", "a fresh quick fix applies")
+
+-- Confirmation can outlive the source document even if the edit only
+-- touches another file. Watch the command that follows the edit too.
+local function workspace_fix(operation, meanwhile)
+  t.file("answers/textDocument_codeAction.json", ([=[[
+    {"title":"Apply fix","kind":"quickfix","edit":{"documentChanges":[%s]},
+     "command":{"title":"Apply","command":"apply"}}
+  ]]=]):format(operation))
+  local exec = t.file("answers/workspace_executeCommand.hold", "")
+  quickfix()
+  wait_for(function() return t.lua [[ return ned.view.current().role == "prompt" ]] end, "file confirmation")
+  t.settle()
+  if meanwhile then meanwhile() end
+  t.keys "y"
+  wait_for(function() return t.lua "return _G.fix_done" or read(exec) ~= "" end, "the confirmed action")
+  local sent = read(exec) ~= ""
+  assert(os.remove(exec))
+  wait_for(function() return t.lua "return _G.fix_done" end, "command completion")
+  return sent
+end
+
+local generated = uri:gsub("detach%.rs$", "generated.txt")
+local create = ('{"kind":"create","uri":"%s"}'):format(generated)
+local sent = workspace_fix(create, function()
+  t.lua [[ ned.mode.set("text", ned.buffer.get("detach.rs")) ]]
+  wait_for(function() return t.lua [[ return ned.lsp.server(ned.buffer.get("detach.rs")) == nil ]] end, "detachment")
+  t.lua [[ ned.mode.set("rust", ned.buffer.get("detach.rs")) ]]
+  wait_for(function() return t.lua [[ return ned.lsp.server(ned.buffer.get("detach.rs")) ~= nil ]] end, "reattachment")
+end)
+t.ok(not sent, "do not execute a stale command")
+t.ok(not io.open(root .. "/src/generated.txt"), "do not create files for a stale action")
+
+local moved = uri:gsub("detach%.rs$", "moved.rs")
+local rename = ('{"kind":"rename","oldUri":"%s","newUri":"%s"}'):format(uri, moved)
+t.ok(workspace_fix(rename), "the action can run its command after renaming its own document")
+t.eq(t.buffer("moved.rs"), "fn renamed() {}\n")

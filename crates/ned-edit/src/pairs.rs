@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Automatic delimiter pairing. Keep the surrounding lists balanced when inserting or skipping.
 
@@ -18,7 +18,7 @@ use ned_core::keymap::resolve::KeyCtx;
 use ned_core::mode::activate::{active_minors, set_global_minor};
 use ned_core::mode::def::{Detect, ModeDef, ModeKind};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{ops, run_each};
+use ned_core::select::{each::run_each_replacing, ops, run_each};
 use ned_core::value::Value;
 use ned_display::keys::KeyCode;
 use ned_lang::syntax::SyntaxDef;
@@ -28,9 +28,9 @@ use ned_lang::syntax::{PpssCache, Syntax};
 use ned_text::{RegionState, Text};
 use smallvec::SmallVec;
 
-use crate::delete::Floor;
-use crate::insert::edit_error;
-use crate::motion::{TextSyntax, text_syntax};
+use crate::delete::{delete_original_ranges, deletion_head};
+use crate::insert::{InsertionPoints, edit_error};
+use crate::motion::TextSyntax;
 
 ned_core::declare_options! {
     /// Whether typed parentheses and string quotes come in pairs: an opener inserts its closer, a closer
@@ -117,9 +117,15 @@ fn between(k: &KeyCtx<'_>) -> bool {
     let Some(v) = k.view().and_then(|v| ed.views.get(v)) else {
         return false;
     };
-    !v.sels.region.is_active()
-        && TextSyntax::of(ed, k.buffer())
-            .is_some_and(|s| v.sels.as_slice().iter().any(|sel| between_pair(&s, sel.head)))
+    if k.prefix().is_given() || (v.sels.rect && v.sels.region.is_active()) {
+        return false;
+    }
+    TextSyntax::of(ed, k.buffer()).is_some_and(|s| {
+        v.sels
+            .as_slice()
+            .iter()
+            .any(|sel| ops::active_region(&v.sels, sel).is_none() && between_pair(&s, sel.head))
+    })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -320,39 +326,57 @@ fn insert(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
     if n == 0 {
         return Ok(());
     }
-    let copies = if n == 1 {
-        ops::select_wrap_rows(cx.editor(), inv)?;
-        String::new()
+    if n == 1 {
+        insert_one(cx, inv, c)?;
     } else {
-        let copies = crate::insert::replacement(cx, inv, &c.to_string(), n)?.into_owned();
-        ops::block_to_cursors(cx, inv, DelSel::Replace)?;
-        copies
-    };
+        let typed = c.to_string();
+        let copies = crate::insert::replacement(cx, inv, &typed, n)?;
+        let points = InsertionPoints::new(cx.editor(), inv)?;
+        run_each_replacing(cx, inv, |s| {
+            points.place(s);
+            s.insert(&copies).map_err(edit_error)?;
+            s.set_mark(None);
+            Ok(())
+        })?;
+    }
+    if let Some(v) = cx.editor().views.get_mut(inv.view) {
+        v.sels.set_region(RegionState::Inactive);
+    }
+    Ok(())
+}
+
+fn insert_one(cx: &mut Cx<'_>, inv: &Invocation, c: char) -> CmdResult {
+    ops::select_wrap_rows(cx, inv)?;
+    let points = InsertionPoints::new(cx.editor(), inv)?;
     let region = cx
         .editor()
         .views
         .get(inv.view)
         .is_some_and(|v| v.sels.region.is_active());
+    // We visit right to left. A closer typed at a later cursor is not
+    // an existing closer for this cursor to skip across whitespace.
+    let mut skip_limit = Pos::MAX;
     run_each(cx, inv, |s| {
+        points.place(s);
         let sel = s.selection();
         let wrapped = sel
             .mark
             .filter(|m| region && *m != sel.head)
             .map(|m| (m.min(sel.head), m.max(sel.head)));
-        let what = if n == 1 {
-            let buffer = s.buffer();
-            let Some(what) = ned_core::syntax::state::with_syntax(s.cx().editor(), buffer, |syntax, _| {
-                typed(syntax, c, sel.head, wrapped)
-            }) else {
-                return Ok(());
-            };
-            what
-        } else {
-            Typed::Insert {
-                text: copies.clone(),
-                back: 0,
-            }
+        let buffer = s.buffer();
+        let Some(mut what) = ned_core::syntax::state::with_syntax(s.cx().editor(), buffer, |syntax, _| {
+            typed(syntax, c, sel.head, wrapped)
+        }) else {
+            return Ok(());
         };
+        if let Typed::Skip { to } = what
+            && to > skip_limit
+        {
+            what = Typed::Insert {
+                text: c.to_string(),
+                back: 0,
+            };
+        }
         match what {
             Typed::Insert { text, back } => {
                 if let Some((start, end)) = wrapped {
@@ -360,6 +384,7 @@ fn insert(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
                     s.set_head(start);
                 }
                 s.insert(&text).map_err(edit_error)?;
+                skip_limit = s.selection().head - text.len();
                 let head = s.selection().head - back;
                 s.set_head(head);
             }
@@ -372,6 +397,7 @@ fn insert(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
                 let (start, end) = wrapped.unwrap_or((sel.head, sel.head));
                 s.replace(end..end, &close.to_string()).map_err(edit_error)?;
                 s.replace(start..start, &open.to_string()).map_err(edit_error)?;
+                skip_limit = start;
                 let head = if after_open {
                     start + open.len_utf8()
                 } else {
@@ -382,33 +408,27 @@ fn insert(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
         }
         s.set_mark(None);
         Ok(())
-    })?;
-    if let Some(v) = cx.editor().views.get_mut(inv.view) {
-        v.sels.set_region(RegionState::Inactive);
-    }
-    Ok(())
+    })
 }
 
-fn delete_backward(cx: &mut Cx<'_>, inv: &Invocation, _args: &Args) -> CmdResult {
-    let floor = Floor::of(cx.editor(), inv.view);
-    run_each(cx, inv, |s| {
-        let head = s.selection().head;
-        let range = {
-            let Some(syntax) = text_syntax(s) else {
-                return Ok(());
-            };
-            let before = syntax.text.grapheme_prev(head);
-            if between_pair(&syntax, head) {
-                let (_, after) = around(&syntax.text, head);
-                before..head + after.map_or(0, char::len_utf8)
-            } else {
-                before..head
-            }
+fn delete_backward(cx: &mut Cx<'_>, inv: &Invocation, args: &Args) -> CmdResult {
+    let rectangle = cx
+        .editor()
+        .views
+        .get(inv.view)
+        .is_some_and(|v| v.sels.rect && v.sels.region.is_active());
+    if inv.prefix.is_given() || rectangle {
+        return crate::delete::delete_backward_char(cx, inv, args);
+    }
+    delete_original_ranges(cx, inv, |syntax, head| {
+        let head = deletion_head(&syntax.text, head, -1);
+        let before = syntax.text.grapheme_prev(head);
+        let after = if between_pair(syntax, head) {
+            around(&syntax.text, head).1.map_or(0, char::len_utf8)
+        } else {
+            0
         };
-        if let Some(range) = floor.cut(range).filter(|r| !r.is_empty()) {
-            s.delete(range).map_err(edit_error)?;
-        }
-        Ok(())
+        Ok(before..head + after)
     })
 }
 
@@ -465,10 +485,11 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     })?;
     reg.command(CommandDef {
         kind: CommandKind::PerSelection,
+        delsel: Some(DelSel::Supersede),
         ..CommandDef::anywhere(
             "pairs.delete_backward",
-            "Delete the parenthesis or quote before every cursor together with its closer after it, else \
-             the character before the cursor.",
+            "Delete each selection. At empty cursors, delete the surrounding pair of delimiters \
+             or the preceding character.",
             Handler::Sync(delete_backward),
         )
         .with_flags(CmdFlags::REQUIRES_WRITABLE)

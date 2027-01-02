@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Streaming commit logs and reflogs. A visible log switches tips on the first batch.
 //! A returning log keeps its old rows until the replacement is complete.
@@ -2212,7 +2212,7 @@ pub struct MarginFaces {
 
 pub const LANES: usize = 6;
 
-const LANE_COLOURS: [&str; LANES] = ["niagara2", "green", "yellow", "wisteria", "red", "quartz1"];
+const LANE_COLOURS: [&str; LANES] = ["accent", "green", "yellow", "magenta", "red", "cyan"];
 
 impl MarginFaces {
     /// Map Git's first colour (red) to the first lane.
@@ -2242,13 +2242,13 @@ impl MarginFaces {
         };
         MarginFaces {
             author: face("git-log-author", fg("red")),
-            date: face("git-log-date", fg("quartz1")),
+            date: face("git-log-date", fg("cyan")),
             commit: face("git-reflog-commit", fg("green")),
-            amend: face("git-reflog-amend", fg("wisteria")),
-            checkout: face("git-reflog-checkout", fg("niagara2")),
+            amend: face("git-reflog-amend", fg("magenta")),
+            checkout: face("git-reflog-checkout", fg("accent")),
             reset: face("git-reflog-reset", fg("red")),
-            other: face("git-reflog-other", fg("quartz1")),
-            graph: face("git-log-graph", fg("bg3")),
+            other: face("git-reflog-other", fg("cyan")),
+            graph: face("git-log-graph", fg("bg-strong")),
             diffstat_added: face("git-diffstat-added", fg("green")),
             diffstat_removed: face("git-diffstat-removed", fg("red")),
             lanes: std::array::from_fn(|i| face(&format!("git-graph-lane-{}", i + 1), fg(LANE_COLOURS[i]))),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The connection rejects unadvertised methods with "method not found" before they reach [`AcpClient`].
 
@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use agent_client_protocol_schema::v1::{
     AuthCapabilities, BooleanConfigOptionCapabilities, ClientCapabilities, ClientSessionCapabilities,
-    FileSystemCapabilities, PlanCapabilities, ReadTextFileRequest, ReadTextFileResponse,
-    SessionConfigOptionsCapabilities, WriteTextFileRequest, WriteTextFileResponse,
+    ElicitationCapabilities, ElicitationFormCapabilities, FileSystemCapabilities, PlanCapabilities,
+    ReadTextFileRequest, ReadTextFileResponse, SessionConfigOptionsCapabilities, WriteTextFileRequest,
+    WriteTextFileResponse,
 };
 use futures_util::future::BoxFuture;
 use ned_base::CancelToken;
@@ -74,14 +75,26 @@ pub enum Withdrawn {
     ConnectionLost,
 }
 
+/// Codex can ask a question while continuing to work. The answer may start another turn.
+pub fn async_question(request: &Value) -> bool {
+    request.pointer("/_meta/codex/delivery").and_then(Value::as_str) == Some("async")
+}
+
 /// The connection task delivers permission callbacks in wire order. They must return promptly.
-/// Each file request runs in its own task. A client panic leaves the connection running.
+/// Each file or form request runs in its own task. A client panic leaves the connection running.
 pub trait AcpClient: Send + Sync + 'static {
     /// A tool update replaces the pending question with a new key. A panic refuses the request.
     fn permission(&self, ask: PermissionAsk);
 
     /// Each question ends with either an answer or one withdrawal.
     fn permission_withdrawn(&self, key: &PermissionKey, why: Withdrawn);
+
+    /// The agent can withdraw the form or disconnect while the user is answering.
+    /// Only [async questions](async_question) survive a successful end of turn.
+    /// A stop or failure dismisses both kinds of question.
+    fn elicit(&self, _request: Value, _cancel: CancelToken) -> BoxFuture<'static, Result<Value, RpcError>> {
+        Box::pin(async { Err(RpcError::method_not_found("elicitation/create")) })
+    }
 
     fn read_text_file(
         &self,
@@ -104,6 +117,8 @@ pub struct ClientCaps {
     pub terminal_auth: bool,
     pub plan: bool,
     pub boolean_options: bool,
+    /// Accept session forms only. Opening a URL is a separate capability.
+    pub form_elicitation: bool,
     /// Some agents include terminal output in tool call `_meta`.
     pub terminal_output: bool,
 }
@@ -123,6 +138,9 @@ impl ClientCaps {
             wire = wire.session(ClientSessionCapabilities::new().config_options(
                 SessionConfigOptionsCapabilities::new().boolean(BooleanConfigOptionCapabilities::new()),
             ));
+        }
+        if self.form_elicitation {
+            wire = wire.elicitation(ElicitationCapabilities::new().form(ElicitationFormCapabilities::new()));
         }
         if self.terminal_output {
             let mut meta = Map::new();
@@ -160,6 +178,7 @@ mod tests {
             terminal_auth: true,
             plan: true,
             boolean_options: true,
+            form_elicitation: true,
             terminal_output: true,
         };
         let wire = serde_json::to_value(caps.to_wire()).unwrap();
@@ -172,6 +191,7 @@ mod tests {
         assert_eq!(wire["auth"], json!({"terminal": true}));
         assert_eq!(wire["plan"], json!({}));
         assert_eq!(wire["session"], json!({"configOptions": {"boolean": {}}}));
+        assert_eq!(wire["elicitation"], json!({"form": {}}));
         assert_eq!(wire["_meta"], json!({"terminal_output": true}));
         assert!(wire["session"].get("notices").is_none());
     }

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Region undo and redo follow the selected changes, including through the undo tree.
 
@@ -130,3 +130,33 @@ t.eq(t.lua("return #ned.view.current():selections()"), 1)
 t.keys "C-/"
 t.expect_echo_match "Undo in region"
 t.expect_text("unmark.txt", "one (two)")
+
+-- A failed or clamped primary cursor must not make undo reach outside the selection.
+t.config [[ ned.keymap.set("global", "<f6>", "select.match_inside") ]]
+for i, case in ipairs {
+  { "{0,4}", "<f6> ( C-/", "x (word) TAIL", 3 },
+  { "{{head=0,mark=0},{head=3,mark=7}}", "C-/", "x (word) TAIL", 3 },
+  { "{{head=3,mark=7},{head=9,mark=13}}", "C-/", "x (WORD) tail", 9, 2 },
+} do
+  local name = ("selected%d.txt"):format(i)
+  t.open(t.file(name, "x (word) tail"))
+  edit(3, 7, "WORD")
+  edit(9, 13, "TAIL")
+  t.lua(('ned.view.current():set_selections(%s, {region="active",primary=%d})'):format(case[1], case[5] or 1))
+  t.keys(case[2])
+  t.expect_echo "Undo in region"
+  t.expect_text(name, case[3])
+  local s = t.lua "return ned.view.current():selections()[1]"
+  t.eq(s.head, case[4], "point follows the region used for undo")
+  t.eq(s.mark, case[4], "the region's mark follows the replacement")
+  t.keys "C-?"
+  t.expect_text(name, "x (WORD) TAIL")
+end
+
+t.open(t.file("untouched.txt", "x (word) tail"))
+edit(9, 13, "TAIL")
+t.lua [[ ned.view.current():set_selections({0,{head=3,mark=7}}, {region="active"}) ]]
+t.keys "C-/"
+t.expect_echo_match "No further undo information"
+t.expect_text("untouched.txt", "x (word) TAIL")
+t.ok(t.lua "return ned.view.current():selections()[1].primary", "a refused undo keeps the primary cursor")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Directory listings, project trees and queued file operations.
 
@@ -12,6 +12,7 @@ pub mod edit;
 pub mod feature;
 pub mod find;
 pub mod git;
+mod gpg;
 mod host_search;
 pub mod index;
 mod jobs;

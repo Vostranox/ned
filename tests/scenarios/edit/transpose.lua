@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Transpose checks text and byte positions against tests/data/oracles/transpose/ at each cursor.
 
@@ -87,6 +87,52 @@ t.eq(at(), "7 18")
 t.keys "C-_"
 t.expect_text("scratch", "one two three four")
 
+-- Only a zero count uses marks as targets. A later mark can lie inside
+-- the earlier swap even though the two swaps are disjoint.
+t.lua [[ ned.view.current():set_selections({{head=3,mark=0},{head=13,mark=5}}, {region="active"}) ]]
+t.keys "M-t"
+t.expect_text("scratch", "two one four three")
+t.keys "C-_"
+t.expect_text("scratch", "one two three four")
+t.eq(at(), "3/0 13/5", "undo restores both marks")
+
+fresh("abcdef", 1)
+t.lua [[ ned.view.current():set_selections({{head=1,mark=0},{head=4,mark=1}}, {region="active"}) ]]
+t.keys "C-t"
+t.expect_text("scratch", "bacedf")
+t.eq(region_active(), false)
+fresh("abcdef", 1)
+t.lua [[ ned.view.current():set_selections({{head=1,mark=0},{head=2,mark=1}}, {region="active"}) ]]
+t.keys "C-t"
+t.expect_text("scratch", "acbdef", "genuinely overlapping swaps still run only once")
+fresh("abcdef", 0)
+t.lua [[ ned.view.current():set_selections({{head=0,mark=2},{head=3,mark=5}}, {region="active"}) ]]
+t.keys "C-u 0 C-t"
+t.expect_text("scratch", "cbafed")
+t.eq(at(), "2/0 5/3", "zero swaps each head with its own mark")
+
+-- A backward swap can move the earlier cursor onto a different pair.
+fresh("abcdef", 4)
+t.lua [[ ned.view.current():set_selections({ 4, 5 }) ]]
+t.keys "M-- C-t"
+t.expect_text("scratch", "abcedf", "the overlapping cursor leaves b and c alone")
+t.eq(at(), "3 4")
+t.keys "C-_"
+t.expect_text("scratch", "abcdef")
+t.eq(at(), "4 5")
+
+fresh("aa bb cc dd ee", 8)
+t.lua [[ ned.view.current():set_selections({ 8, 11 }) ]]
+t.keys "M-- M-t"
+t.expect_text("scratch", "aa bb dd cc ee", "an overlap cannot swap the preceding words")
+
+-- The later swap moves the newline. The earlier cursor was at line end.
+fresh("ab\nc", 2)
+t.lua [[ ned.view.current():set_selections({ 2, 3 }) ]]
+t.keys "C-t"
+t.expect_text("scratch", "bac\n", "touching swaps both use their original targets")
+t.eq(at(), "2 4")
+
 fresh("abc", 1)
 t.lua [[ ned.buffer.current().read_only = true ]]
 t.keys "C-t"
@@ -104,3 +150,18 @@ t.keys "C-a C-t"
 t.expect_echo "Beginning of buffer"
 t.eq(t.lua "return ned.picker.session().input", "ba", "the label stays")
 t.keys "C-g"
+
+t.open(t.file("guarded.txt", "abcdef"))
+t.lua [[
+  ned.buffer.current():set_span(3,4,{read_only=true})
+  ned.view.current():set_selections({{head=1,mark=0},{head=4,mark=1}}, {region="active"})
+]]
+t.keys "C-t"
+t.expect_text("guarded.txt", "bacdef", "rollback leaves the disjoint swap available")
+t.lua [[
+  ned.buffer.current():set_span(0,1,{read_only=true})
+  ned.view.current():set_selections({{head=1,mark=0},{head=4,mark=1}}, {region="active"})
+]]
+t.keys "C-t"
+t.expect_text("guarded.txt", "bacdef")
+t.eq(region_active(), true, "failure at both cursors preserves the region")

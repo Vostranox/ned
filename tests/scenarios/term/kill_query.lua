@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: term, api
 
--- Killing a terminal asks while a command runs and closes an idle shell immediately.
+-- Killing a terminal buffer asks while a command runs. Live asks even for an idle shell.
 
 local t = ned.test
 t.area_keys()
@@ -23,6 +23,10 @@ end
 local function gone(name)
   return t.lua(("return ned.buffer.get(%q) == nil"):format(name))
 end
+local function toggle_live()
+  t.lua [[ ned.spawn(function() ned.command.run("live.side") end) ]]
+  t.settle()
+end
 
 local function wait_gone(name, reason)
   for _ = 1, 500 do
@@ -36,6 +40,22 @@ local idle = open "idle"
 t.ok(t.term.wait_screen(idle, "sh>", 10000), "the shell prompts")
 kill()
 wait_gone(idle, "an idle shell goes without a question")
+
+local panel = open "panel-shell"
+t.ok(t.term.wait_screen(panel, "sh>", 10000), "the panel shell prompts")
+toggle_live()
+local function ask_panel()
+  t.keys "k"
+  t.ok(t.api.wait_screen("Kill terminal " .. panel .. "?", 10000), t.screen())
+end
+ask_panel()
+t.keys "n"
+t.settle()
+t.ok(not gone(panel), "no keeps the selected shell open")
+ask_panel()
+t.keys "y"
+wait_gone(panel, "yes closes the selected shell")
+toggle_live()
 
 local batch = t.lua [[
   keep_kinds = ned.opt.buffers.kill_others_keep
@@ -84,32 +104,42 @@ end
 t.lua [[ busy_view = ned.window.current(); busy_term = ned.terminal.of(busy_view.buffer) ]]
 wait_activity(busy, line)
 t.eq(t.lua [[ return busy_term:activity().state ]], "running", "a quiet foreground job stays busy")
-local function toggle_live()
-  t.lua [[ ned.spawn(function() ned.command.run("live.side") end) ]]
-  t.settle()
+local function wait_kill_question()
+  for _ = 1, 500 do
+    t.settle()
+    if t.screen():lower():find("is running " .. job .. "; kill it?", 1, true) then
+      return
+    end
+    if gone(busy) then
+      break
+    end
+    t.term.wait_screen(busy, "never shown", 20)
+  end
+  error("a shell running a job should ask: " .. t.screen())
 end
 toggle_live()
 local live = t.lua [[ return ned.window.side("left"):screen_text() ]]
 t.ok(live:lower():find(line, 1, true), live)
+t.keys "k"
+wait_kill_question()
+t.lua [[ busy_term:send_text("x") ]]
+t.keys "y"
+t.settle()
+t.expect_echo "The terminal's activity changed. Try closing it again"
+t.ok(not gone(busy), "the single Live question cannot approve later input")
 toggle_live()
 t.lua [[ busy_view:select() ]]
 local elapsed = t.lua [[ return busy_term:activity().elapsed_ms ]]
 t.term.wait_screen(busy, "\0never", 50)
 t.ok(t.lua [[ return busy_term:activity().elapsed_ms ]] > elapsed, "elapsed time advances without output")
-local asked = false
 kill()
-for _ = 1, 500 do
-  t.settle()
-  if t.screen():lower():find("is running " .. job .. "; kill it?", 1, true) then
-    asked = true
-    break
-  end
-  if gone(busy) then
-    break
-  end
-  t.term.wait_screen(busy, "never shown", 20)
-end
-t.ok(asked, "a shell running a job asks: " .. t.screen())
+wait_kill_question()
+t.lua [[ busy_term:send_text("x") ]]
+t.keys "y"
+t.settle()
+t.ok(not gone(busy), "input after the question keeps the terminal alive")
+kill()
+wait_kill_question()
 busy = t.lua [[ return busy_term:rename("worker") ]]
 t.settle()
 t.ok(t.screen():lower():find("worker is running " .. job .. "; kill it?", 1, true), t.screen())

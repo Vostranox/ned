@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Open terminal links and turn diagnostics into navigable buffer items.
 //! Track each diagnostic's first cell so a reflow can change its range without losing its key.
@@ -271,13 +271,17 @@ fn link_in<'a>(
                 && let Some(full) = line.get(f.clone())
                 && f.end == span.start + file.len()
             {
-                // A rule can leave a column in the message, but grep results can also
-                // begin with digits, for example a date.
+                // A diagnostic can swallow prose before a link and leave its column
+                // in the message ("I changed x.c:3:3 to ..."). Keep the full name
+                // in case it contains spaces. For a bare path, digits followed by
+                // whitespace could instead start a grep result.
+                let prefixed = f.start < span.start && full.contains(char::is_whitespace);
                 let after = &line[span.end..];
                 if l.col.is_none()
                     && (after.trim().is_empty()
                         || after.starts_with([':', ')', ']'])
-                        || after.starts_with(" - "))
+                        || after.starts_with(" - ")
+                        || (prefixed && after.starts_with(char::is_whitespace)))
                     && let Link::File { line, col, .. } = &short
                     && l.line == Some(*line)
                     && let Link::File { col: dest, .. } = &mut link
@@ -293,8 +297,7 @@ fn link_in<'a>(
                 if full == file || labeled {
                     return Some((link, l.span.clone(), None));
                 }
-                if f.start < span.start
-                    && full.contains(char::is_whitespace)
+                if prefixed
                     && !is_absolute_in(file, Style::Windows)
                     && !Path::new(file).has_root()
                     // A source comment such as "// src/a.c:3:" names no server.
@@ -1700,6 +1703,7 @@ mod tests {
             ("app/[[...slug]]/page.tsx:12", "app/[[...slug]]/page.tsx", 12, 0),
             ("[javac]src/Foo.java:7: error", "src/Foo.java", 7, 0),
             ("logs/build.log:17:2026-12-30 started", "logs/build.log", 17, 0),
+            ("logs/build.log:17:2026 entries", "logs/build.log", 17, 0),
             ("(src/a.c:3)", "src/a.c", 3, 0),
             ("[src/a.c:3:2]", "src/a.c", 3, 1),
         ] {
@@ -1715,6 +1719,27 @@ mod tests {
                 panic!("expected a file");
             };
             assert_eq!((name, line, column), (PathBuf::from(path), row, col));
+        }
+    }
+
+    #[test]
+    fn a_location_in_prose_keeps_its_column_and_the_whole_path_candidate() {
+        for (path, token, suffix, col) in [
+            ("I changed src/util.c", "src/util.c", "3 to fix it.", 2),
+            ("My Project/src/util.c", "Project/src/util.c", "3 here", 2),
+            (
+                "My Project/src/util.c",
+                "Project/src/util.c",
+                "2026-12-30 started",
+                0,
+            ),
+        ] {
+            let line = format!("{path}:3:{suffix}");
+            let at = line.find("util.c").expect("file name");
+            let (link, _, fallback) =
+                link_in(&line, at, None, Path::new(""), &Writer::default()).expect("file");
+            assert_eq!(link, file(path, 3, col), "{line}");
+            assert_eq!(fallback, Some(token), "{line}");
         }
     }
 

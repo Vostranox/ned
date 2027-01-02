@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! How ned tells the user a session needs their attention.
 //! A blocked session's notice persists until acknowledged, dismissed or unblocked.
@@ -440,6 +440,7 @@ fn answer_hint(ed: &mut Editor, session: &AgentSession) -> String {
     match acp::permission::open(ed, session.id) {
         Some(question) if banners => acp::permission::banner_hint(&mut KeyNames::here(ed), question),
         Some(_) => String::new(),
+        None if acp::elicitation::waiting(ed, session.id) => "answer in the conversation".to_owned(),
         None => "answer in its proposal".to_owned(),
     }
 }
@@ -698,6 +699,12 @@ pub(crate) fn answer_here(
         && session.surface.buffer() != Some(b)
     {
         return live::visit(cx, inv.frame, b);
+    }
+    if acp::elicitation::waiting(ed, id) {
+        if decision.is_some() {
+            return Err(CmdError::user("Choose an answer in the conversation"));
+        }
+        return acp::elicitation::answer(cx, inv, id);
     }
     acp::permission::answer(cx, inv, id, decision)
 }
@@ -1096,7 +1103,7 @@ fn sharing_here(cx: &SegmentCx<'_>) -> bool {
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let working = reg.face("agents-working", palette_face(Some("yellow"), None));
-    let unknown = reg.face("agents-unknown", palette_face(Some("quartz0"), None));
+    let unknown = reg.face("agents-unknown", palette_face(Some("fg-dim"), None));
     let spinner = |colour| FaceSpec {
         inherit: smallvec::smallvec![colour],
         icon: Some(IconShape::Spinner),
@@ -1109,10 +1116,10 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         working,
         spinner: reg.face("agents-spinner", spinner(working)),
         outside_spinner: reg.face("agents-spinner-outside", spinner(unknown)),
-        idle: reg.face("agents-idle", palette_face(Some("quartz1"), None)),
+        idle: reg.face("agents-idle", palette_face(Some("cyan"), None)),
         unknown,
-        name: reg.face("agents-name", palette_face(Some("niagara2"), None)),
-        header: reg.face("agents-header", palette_face(None, Some("bg1"))),
+        name: reg.face("agents-name", palette_face(Some("accent"), None)),
+        header: reg.face("agents-header", palette_face(None, Some("bg-alt"))),
         blocked_mark: reg.face("agents-blocked-mark", palette_face(Some("red"), None)),
         muted: ned_core::face::ensure_face(reg.editor(), "modeline-muted"),
     };
@@ -1150,7 +1157,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     let commands: [(&str, &str, Handler); 4] = [
         (
             "agents.answer",
-            "Answer with the option at point in an ACP conversation, or go to the question.",
+            "Choose the option at point in an ACP form or permission request. From the prompt, go to the first option or show a pending login question. Keep the draft.",
             Handler::Async(|core, inv, _| Box::pin(decide(core, inv, None))),
         ),
         (

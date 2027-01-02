@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Revision headers follow Zed's commit view and GitHub's commit page.
 //! Decorations leave the underlying text intact for copying and navigation.
@@ -35,9 +35,9 @@ ned_core::declare_options! {
     /// place of `origin/main` and `codeberg/main`; off, each is a pill of its own.
     pub FOLD_REMOTES: bool = "git.fold_remotes", default true, scopes GLOBAL, example false,
         apply changed;
-    /// Whether a revision's hash shows short on the author's line, as the log shows it (git's abbreviation),
-    /// the pointer over the line and point on it showing it whole in the echo area; off, all forty show
-    /// after the refs. `\<git-page>\[git.copy_hash]` copies the whole hash and `\[git.copy_short_hash]` this short one, either way.
+    /// Show an abbreviated commit hash on the author line. Hover over the line or move point
+    /// there to see the full hash in the echo area. Turn this off to show the full hash after the refs.
+    /// Use `\<git-page>\[git.copy_hash]` to copy the full hash or `\[git.copy_short_hash]` for the abbreviation.
     pub SHORT_HASH: bool = "git.short_hash", default true, scopes GLOBAL, example false,
         apply changed;
     /// Whether a revision's diffstat summary reads `6 files  +290 −6`, the count dimmed and a zero left out;
@@ -52,7 +52,7 @@ ned_core::declare_options! {
 
 const CHIPS: usize = crate::log::LANES;
 
-const CHIP_HUES: [&str; CHIPS] = ["niagara2", "green", "yellow", "wisteria", "red", "quartz1"];
+const CHIP_HUES: [&str; CHIPS] = ["accent", "green", "yellow", "magenta", "red", "cyan"];
 
 pub(crate) const NAMESPACE: &str = "git-revision-look";
 
@@ -129,12 +129,12 @@ pub(crate) struct RevisionFaces {
 
 impl RevisionFaces {
     fn register(reg: &mut Registrar<'_>) -> RevisionFaces {
-        let mut pill = |name: &str, fg: &str| register_pill(reg, name, fg, "tint-quartz1-25", false);
+        let mut pill = |name: &str, fg: &str| register_pill(reg, name, fg, "tint-cyan-25", false);
         let (local, remote, tag, hash) = (
-            pill("git-revision-ref-local", "niagara2"),
+            pill("git-revision-ref-local", "accent"),
             pill("git-revision-ref-remote", "green"),
-            pill("git-revision-ref-tag", "wisteria"),
-            pill("git-revision-hash", "quartz1"),
+            pill("git-revision-ref-tag", "magenta"),
+            pill("git-revision-hash", "cyan"),
         );
         let chips = std::array::from_fn(|i| {
             let hue = CHIP_HUES[i];
@@ -155,11 +155,11 @@ impl RevisionFaces {
             remote,
             tag,
             hash,
-            head: register_pill(reg, "git-revision-ref-head", "niagara2", "tint-quartz1-38", false),
+            head: register_pill(reg, "git-revision-ref-head", "accent", "tint-cyan-38", false),
             title: reg.face(
                 "git-revision-title",
                 FaceSpec {
-                    fg: Some(ColorRef::Palette(Arc::from("fg0"))),
+                    fg: Some(ColorRef::Palette(Arc::from("fg"))),
                     weight: Some(Weight(700)),
                     ..FaceSpec::default()
                 },

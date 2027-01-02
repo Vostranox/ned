@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Pins are named places or saved text with optional one-key slots.
 //! Instances merge stored pins by slot when possible and other pins by name.
@@ -327,6 +327,11 @@ fn place_at(ed: &Editor, view: ViewId) -> Result<Bookmark, CmdError> {
         .buffers
         .get(v.buffer)
         .ok_or_else(|| CmdError::user("No such buffer"))?;
+    if b.is_decrypted() {
+        return Err(CmdError::user(
+            "A pin would save decrypted text in your bookmarks",
+        ));
+    }
     let in_dir_mode = ned_core::mode::named(ed, "dir").is_some_and(|mode| b.major == mode);
     let (kind, path) = match (&b.file, b.kind) {
         (Some(file), _) => (FILE, file.path.clone()),
@@ -672,6 +677,16 @@ async fn open(core: &AsyncCx, inv: &Invocation, view: ViewId, pin: &Bookmark) ->
     files::find(core, view, &pin.path, &inv.cancel).await
 }
 
+/// A prompt can outlive the file shown in its window. Never read a selection
+/// from, or paste a saved pin into, the file that replaced it.
+fn origin(ed: &mut Editor, view: ViewId, buffer: BufferId) -> CmdResult {
+    if ned_core::view::buffer_of(ed, view)? != buffer {
+        return Err(CmdError::user("The window changed buffers while choosing a pin"));
+    }
+    ed.flush(buffer);
+    Ok(())
+}
+
 fn insert(cx: &mut Cx<'_>, inv: &Invocation, text: &str) -> CmdResult {
     run_each(cx, inv, |s| {
         s.insert(text).map_err(|err| CmdError::user(err.to_string()))
@@ -688,6 +703,7 @@ pub(super) async fn goto_named(core: &AsyncCx, inv: &Invocation, name: &str) -> 
 /// A register jump leaves marking to [`place`] and skips the jump list.
 async fn goto(core: &AsyncCx, inv: &Invocation, pin: &Bookmark, register: bool) -> CmdResult {
     if holds_text(pin) {
+        core.update(|cx| origin(cx.editor(), inv.view, inv.buffer))??;
         let entry = match kind_of(pin) {
             RECTANGLE => KillEntry {
                 parts: pin.front.split('\n').map(Arc::from).collect(),
@@ -854,7 +870,7 @@ async fn list(core: &AsyncCx, inv: &Invocation, sets: bool) -> CmdResult {
     let choice = pick_named_with(core, Asker::of(inv), NAME, |spec| spec.require_match = !sets).await?;
     let chosen = match choice {
         Choice::Candidate(chosen) => chosen,
-        Choice::Input(name) if sets => return core.update(|cx| set_here(cx, inv.view, &name))?,
+        Choice::Input(name) if sets => return core.update(|cx| set_here(cx, inv.view, inv.buffer, &name))?,
         Choice::Input(_) => return Ok(()),
     };
     let (pin, acting) = core.update(|cx| {
@@ -961,7 +977,7 @@ fn after_store(cx: &mut Cx<'_>, doc: &DocHandle<Bookmarks>, name: &str) {
 
 fn store_slot(cx: &mut Cx<'_>, inv: &Invocation, slot: &str, what: Store) -> CmdResult {
     let ed = cx.editor();
-    let buffer = ned_core::view::flushed_buffer_of(ed, inv.view)?;
+    origin(ed, inv.view, inv.buffer)?;
     let place = place_at(ed, inv.view)?;
     let pin = match what {
         Store::Point => place,
@@ -973,14 +989,16 @@ fn store_slot(cx: &mut Cx<'_>, inv: &Invocation, slot: &str, what: Store) -> Cmd
             let range = ops::region_or_mark(ed.views[inv.view].sels.primary())?;
             let text = ed
                 .buffers
-                .get(buffer)
+                .get(inv.buffer)
                 .ok_or_else(|| CmdError::user("No such buffer"))?
                 .text()
                 .slice(range)
                 .to_string();
             text_pin(place, text)
         }
-        Store::PointOrRegion => match prompt::region_text(ed, inv.view) {
+        Store::PointOrRegion => match ops::nonempty_region(&ed.views[inv.view].sels)
+            .and_then(|(i, _)| prompt::region_text_at(ed, inv.view, i))
+        {
             Some(text) => text_pin(place, text),
             None => place,
         },
@@ -1018,17 +1036,26 @@ fn store(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'static, 
             }
             KeyAnswer::Answer(_) => return Err(not_a_slot(&core, SLOT_NONE, "is no slot: store in a slot")),
         };
-        let (rect, active) = core.update(|cx| {
+        let (rect, active_rect) = core.update(|cx| {
             let ed = cx.editor();
-            ned_core::view::flushed_buffer_of(ed, inv.view)?;
+            origin(ed, inv.view, inv.buffer)?;
             let sels = &ed.views[inv.view].sels;
-            Ok::<_, CmdError>((sels.rect, ops::active_region(sels, sels.primary()).is_some()))
+            let active = sels.rect && sels.region.is_active() && ops::nonempty_region(sels).is_some();
+            Ok::<_, CmdError>((sels.rect, active))
         })??;
         let what = match kind {
-            None if !rect || !active => Store::PointOrRegion,
+            None if !active_rect => Store::PointOrRegion,
             Some("point") => Store::Point,
             Some("text") if !rect => Store::Text,
-            _ => Store::Rectangle(kill::rectangle_text(&core, &inv).await?),
+            _ => {
+                let rows = kill::rectangle_text(&core, &inv).await?;
+                // A zero-width rectangle can span lines. Only the row separators were copied.
+                if kind.is_none() && rows.bytes().all(|b| b == b'\n') {
+                    Store::Point
+                } else {
+                    Store::Rectangle(rows)
+                }
+            }
         };
         core.update(|cx| store_slot(cx, &inv, &key.to_string(), what))?
     })
@@ -1050,13 +1077,13 @@ fn set(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'static, CmdRe
             initial: Initial::Empty,
         };
         let answer = answer_text(prompt::ask_with_default(&core, Asker::of(&inv), &spec, &default).await?)?;
-        core.update(|cx| set_here(cx, inv.view, &answer))?
+        core.update(|cx| set_here(cx, inv.view, inv.buffer, &answer))?
     })
 }
 
-fn set_here(cx: &mut Cx<'_>, view: ViewId, name: &str) -> CmdResult {
+fn set_here(cx: &mut Cx<'_>, view: ViewId, buffer: BufferId, name: &str) -> CmdResult {
     let ed = cx.editor();
-    ned_core::view::flushed_buffer_of(ed, view).map_err(|_| CmdError::user("No such window"))?;
+    origin(ed, view, buffer)?;
     let place = place_at(ed, view)?;
     let name = match name.trim() {
         "" => default_base(&place),
@@ -1249,7 +1276,7 @@ mod tests {
             let view = ed.focused_view(ed.focused_frame().expect("frame")).expect("view");
             let buffer = ed.views[view].buffer;
             cx.edit(buffer).expect("edit").insert(0, "new ").expect("prefix");
-            set_here(cx, view, "after").expect("pin");
+            set_here(cx, view, buffer, "after").expect("pin");
             let saved = document(cx).get();
             assert_eq!(saved.get("after").and_then(|p| p.pos).map(|p| p.byte), Some(8));
         });

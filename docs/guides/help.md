@@ -1,41 +1,46 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Help
 
-`\[help.search]` searches commands, options, keys, faces, modes, Lua functions, guides, examples and keymaps.
-Type a few words, a name or a key. For example, search for `inactive regions` to find
-`editing.inactive_regions`.
+Press `\[help.search]` and type a name, a key or a few words. Try `inactive regions`
+to find the `editing.inactive_regions` option.
 
-- Click a chip to narrow the results, or cycle through them with
-  `\<picker:help-search>\[picker.chip_next]`. Choose *Guides* to browse by topic.
-- Use `\<prompt>\[prompt.submit]` to open a result. A command's page lists its keys.
-  An option's page shows its value and where it came from.
-- On an option's page, click `init.lua` or `settings.toml` for the form to put in that file.
-  Click a guide excerpt to read the whole section.
-- Go back with `\<help-page>\[help.back]` and forward with `\[help.forward]`.
-  Close the page with `\<help-page>\[window.quit]`. The `index` page lists the guides.
+- Click a category or press `\<picker:help-search>\[picker.chip_next]` to narrow the results.
+  Choose *Guides* to browse by topic.
+- Press `\<prompt>\[prompt.submit]` to open the selected page. A command's page lists its keys.
+  An option's page shows its value and where it was set.
+- Go back with `\<help-page>\[help.back]` or forward with `\[help.forward]`.
+  Close Help with `\<help-page>\[window.quit]`. The `index` page lists every guide.
 
 With `ned-adv360`, Help opens in normal state (`N`). Move and select text as in a file.
 Use `\<normal>\[clipboard.copy]` to copy the selection.
 Use `\<help-page-in-normal>\[help.next_link]` and `\[help.previous_link]` to move between links
 and `\<help-page>\[button.press]` to follow one.
 
-## Follow an example
+## Copy a setting
 
-Search for `project.root_markers`. The option's page has an example to copy.
-Use `\[edit.yank]` in `init.lua` to insert the code. The `projects` guide shows how to change
-the list for a nested project.
+Search for `project.root_markers` and open the option. Choose `init.lua` or `settings.toml`
+to see the example for that file. Click *Copy*, then use `\[edit.yank]` in the chosen file.
+Follow the guide excerpt to read about nested projects in the `projects` guide.
+
+## Keep the results open
 
 To browse the results beside your file, open the actions with `\<prompt>\[act.at_point]`
 and use `\<actions>\[prompt.export]`. In the list, use `\<results>\[list.next]`
 and `\<results>\[list.previous]` to preview each page.
 
-## Find a key
+## Find or trace a shortcut
 
-Use `\[help.describe_bindings]` to see which keys work in this window.
-For one key, use `\[help.describe_key]` and press it.
-If you know the command, `\[help.where_is]` finds its keys.
+- To see all the keys that work in this window, use `\[help.describe_bindings]`.
+- If you know the command, use `\[help.where_is]` to find its shortcuts.
+- If a key did something unexpected, use `\[help.describe_key]` in that same window
+  and repeat the whole sequence. Check the keymap and source file.
+  Use `\[help.describe_keymap]` to see the other bindings in that map.
+- To review recent keys and the commands they ran, use `\[help.lossage]`.
+
+A key can do different things in a directory listing and a text file.
+The `keys` guide shows how to change a binding in just one keymap.
 
 To open the search on options, put this in `init.lua`.
 
@@ -44,20 +49,10 @@ To open the search on options, put this in `init.lua`.
 ned.keymap.set("global", "<f2>", { cmd = "help.search", args = { "options" } })
 ```
 
-## Trace a binding
-
-In the window where the key behaved unexpectedly, use `\[help.describe_key]` and
-repeat the whole sequence. Check the map and source file.
-Use `\[help.describe_keymap]` to see the other bindings in that map.
-
-For example, a key that moves through a directory listing can do something different
-in a text file. To change only the directory binding, see the `keys` guide.
-
 ## Check a problem
 
 - Use `\[help.describe_mode]` to check which modes are active.
   To see the keys for the current mode, open `\[help.search]` with an empty query
   and look under *Keys of this mode*.
 - In Lua or TOML, use `\[help.at_point]` on a name to see its help.
-- If a key surprised you, `\[help.lossage]` shows recent keys and the commands they ran.
 - Check `\[messages.show]` for errors. Run `\[startup.report]` for load times and errors from startup.

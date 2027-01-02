@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Checkpoint and restore must preserve the user's index, unrelated files and other sessions' history.
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
@@ -108,12 +108,50 @@ mod checkpoint {
                 .iter()
                 .any(|f| f.orig.as_ref().is_some_and(|p| p.as_bytes() == b"a.txt"))
         );
-        engine.rt.block_on(c.reverse_apply_diff(&diff)).expect("undo");
+        let saved = create(&engine, &c, "rename", "before restore");
+        engine
+            .rt
+            .block_on(c.reverse_apply_diff(&diff, &saved.commit))
+            .expect("undo");
         assert!(root.join("a.txt").exists() && !root.join("src/extra").exists());
         assert_eq!(
             std::fs::read_to_string(root.join("u.txt")).expect("u"),
             "unrelated\n"
         );
+    }
+
+    #[test]
+    fn a_restore_cannot_move_a_replacement_that_arrived_after_the_undo_checkpoint() {
+        let engine = engine(|_| {});
+        let root = repository("ckpt-restore-moved");
+        let c = open(&engine, &root);
+        let base = create(&engine, &c, "rename", "before");
+        std::fs::rename(root.join("a.txt"), root.join("moved.txt")).expect("rename");
+        let saved = create(&engine, &c, "rename", "before restore");
+        let diff = engine
+            .rt
+            .block_on(c.restore_diff(
+                "rename",
+                &base.commit,
+                &saved.commit,
+                &[],
+                CancelToken::detached(),
+            ))
+            .expect("diff");
+        assert_eq!(diff.files[0].status, ned_git::parse::diff::FileStatus::Renamed);
+        write(&root, "moved.txt", "new work\n");
+        let result = engine.rt.block_on(c.reverse_apply_diff(&diff, &saved.commit));
+        assert!(matches!(result, Err(GitError::Changed(_))), "{result:?}");
+        assert_eq!(std::fs::read(root.join("moved.txt")).unwrap(), b"new work\n");
+        assert!(!root.join("a.txt").exists());
+        write(&root, "moved.txt", "a1\na2\na3\n");
+        write(&root, "b.txt", "unrelated\n");
+        engine
+            .rt
+            .block_on(c.reverse_apply_diff(&diff, &saved.commit))
+            .expect("restore");
+        assert_eq!(std::fs::read(root.join("a.txt")).unwrap(), b"a1\na2\na3\n");
+        assert_eq!(std::fs::read(root.join("b.txt")).unwrap(), b"unrelated\n");
     }
 
     #[test]
@@ -381,7 +419,11 @@ mod checkpoint {
             .unwrap();
         assert_eq!(diff.files.len(), 1);
         assert_eq!(diff.files[0].status, ned_git::parse::diff::FileStatus::Renamed);
-        engine.rt.block_on(c.reverse_apply_diff(&diff)).unwrap();
+        let saved = create(&engine, &c, "s", "before restore");
+        engine
+            .rt
+            .block_on(c.reverse_apply_diff(&diff, &saved.commit))
+            .unwrap();
         assert!(root.join("a.txt").exists() && !root.join("moved.txt").exists());
         assert_eq!(std::fs::read(root.join("a.bak")).unwrap(), b"a1\na2\na3\n");
     }
@@ -460,7 +502,7 @@ mod checkpoint {
                 .block_on(c.create_matching("s", None, "finish", reviewed, CancelToken::detached())),
             Err(GitError::Changed(_))
         ));
-        let (query, _, _) = engine
+        let (query, _, tree) = engine
             .rt
             .block_on(c.snapshot_diff(&base, &[], CancelToken::detached()))
             .expect("refresh the open review");
@@ -482,7 +524,7 @@ mod checkpoint {
         });
         assert!(shown.file(&path).unwrap().1.protected);
         assert!(diff.file(&path).unwrap().1.protected);
-        assert!(engine.rt.block_on(c.reverse_apply_diff(&diff)).is_err());
+        assert!(engine.rt.block_on(c.reverse_apply_diff(&diff, &tree)).is_err());
         assert!(root.join("new.rs").exists());
         let dropped = engine.rt.block_on(c.prune(keep_two, idle)).expect("pruned");
         assert_eq!(dropped, 1);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Remote files use TRAMP names like `/ssh:user@host#port:/path`.
 //! The editor shares host connections with processes, terminals, git and LSP.
@@ -125,7 +125,13 @@ fn news(event: &ConnectionEvent) -> Option<String> {
 pub fn events(core: CoreSender) -> EventSink {
     Arc::new(move |event: ConnectionEvent| {
         if let Some(text) = news(&event) {
-            core.apply("remote: a connection's news", move |cx| cx.editor().message(text));
+            core.apply("remote: a connection's news", move |cx| {
+                // A connection may outlive the file prompt that started it.
+                let ed = cx.editor();
+                let text: Arc<str> = text.into();
+                ed.messages.push(Arc::clone(&text));
+                ed.echo_progress(text);
+            });
         }
     })
 }

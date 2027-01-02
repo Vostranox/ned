@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Snippets share a completion list with the first provider that replaces the same prefix.
 //! That provider still accepts and describes its own candidates.
@@ -18,8 +18,8 @@ use ned_core::{CmdError, Cx, Editor};
 use super::{IN_COMPLETION, Snippet, table};
 use crate::inbuffer::shell::SHELL_PRIORITY;
 use crate::inbuffer::{
-    Acceptance, CompletionProvider, CompletionRequest, ItemInfo, ItemKind, current_range, define_provider,
-    insert_candidate, providers, symbol_before,
+    Acceptance, CompletionProvider, CompletionRequest, ItemInfo, ItemKind, apply_completions,
+    define_provider, insert_candidate, matching_symbols, providers, symbol_before,
 };
 use crate::source::{Candidate, CandidateBatch, CandidateSink};
 
@@ -89,6 +89,14 @@ impl CompletionProvider for Snippets {
             .then_some(range)
     }
 
+    fn filter_bounds(&self, ed: &Editor, buffer: BufferId, pos: Pos) -> Option<Range<Pos>> {
+        // A delegated filename can extend past a snippet prefix and
+        // include punctuation, as in src/m|od|.rs.
+        self.delegate()
+            .and_then(|provider| provider.bounds(ed, buffer, pos))
+            .or_else(|| symbol_before(ed, buffer, pos))
+    }
+
     fn complete(&self, cx: &mut Cx<'_>, req: CompletionRequest, sink: CandidateSink) -> Result<(), CmdError> {
         let ed = cx.editor();
         let typed = typed(ed, req.buffer, req.prefix.clone()).unwrap_or_default();
@@ -108,6 +116,21 @@ impl CompletionProvider for Snippets {
                 Ok(())
             }
         }
+    }
+
+    fn candidate_filter(&self, ed: &Editor, req: &CompletionRequest) -> Option<fn(&Candidate) -> bool> {
+        self.delegate()?.candidate_filter(ed, req)
+    }
+
+    fn prefix_delegate(&self, candidate: &Candidate) -> Option<Rc<dyn CompletionProvider>> {
+        if snippet_of(candidate).is_some() {
+            return None;
+        }
+        self.delegate()
+    }
+
+    fn suffix(&self, typed: &str, after: &str, value: &str, partial: bool) -> Option<usize> {
+        crate::inbuffer::word_suffix(typed, after, value, partial)
     }
 
     fn accept(
@@ -143,38 +166,37 @@ impl CompletionProvider for Snippets {
     }
 }
 
-/// The primary cursor completes the requested text. Other cursors complete their own matching prefix.
-fn expand(cx: &mut Cx<'_>, req: &CompletionRequest, snippet: &Arc<Snippet>) -> Result<Acceptance, CmdError> {
-    let core = cx.core();
-    let inv = core
-        .invocation()
-        .filter(|i| i.view == req.view && i.buffer == req.buffer)
-        .ok_or(CmdError::Cancelled)?;
+/// Resolve indentation and variables against the same original text at every cursor.
+fn expand(cx: &mut Cx<'_>, req: &CompletionRequest, snippet: &Snippet) -> Result<Acceptance, CmdError> {
     let ed = cx.editor();
     ed.flush(req.buffer);
-    let range = current_range(ed, req.buffer, req.version, &req.prefix)
-        .ok_or_else(|| CmdError::user("The text to complete is gone"))?;
-    let primary = ed
-        .views
-        .get(req.view)
-        .filter(|v| v.buffer == req.buffer)
-        .map(|v| v.sels.primary().head)
-        .filter(|head| (range.start..=range.end).contains(head))
-        .ok_or(CmdError::Cancelled)?;
-    super::expand_each(cx, &inv, |ed, buffer, head| {
-        let key = if head == primary {
-            range.clone()
-        } else {
-            let key = symbol_before(ed, buffer, head)?;
-            let prefix = typed(ed, buffer, key.clone())?;
-            if prefix.is_empty() || !snippet.key.starts_with(prefix.as_str()) {
-                return None;
-            }
-            key
-        };
-        Some((Arc::clone(snippet), key))
-    })?;
-    Ok(super::accept_choices(core, inv))
+    let matches = matching_symbols(ed, req, Some(&snippet.key));
+    let mut templates = Vec::with_capacity(matches.len());
+    let filters = req.filter_ranges();
+    let mut remaining = ned_core::edit::MAX_REPEATED;
+    let b = ed.buffers.get(req.buffer).ok_or(CmdError::Cancelled)?;
+    for (index, mut range) in matches {
+        let prefix = range.start..range.end.saturating_sub(req.filter_len());
+        let template = super::template_at(ed, req.buffer, prefix, &snippet.body, &filters, &mut remaining)?;
+        range.end = req.word_end(b.text(), &range, &template.text);
+        templates.push((index, range, template));
+    }
+    let placed = apply_completions(
+        cx,
+        req,
+        templates
+            .iter()
+            .map(|(i, range, t)| (*i, range.clone(), t.text.as_str(), 0)),
+    )?;
+    let cursors = cx.editor().views[req.view].sels.as_slice();
+    let starts = templates
+        .iter()
+        .map(|(i, _, t)| {
+            let index = placed[*i];
+            (index, cursors[index].head - t.text.len(), t)
+        })
+        .collect::<Vec<_>>();
+    Ok(super::expand_completions(cx, req.view, req.buffer, starts))
 }
 
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {

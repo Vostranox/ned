@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Export matching lines as `file:line:text` rows. Grep rules ignore directory messages
 //! so a hit containing `Entering directory` cannot redirect later hits.
 //! Rows become editable only after placement and decoration are complete.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -28,7 +29,8 @@ use ned_core::buffer::provider::{BufferProvider, Refresh};
 use ned_core::edit::{Caps, Origin};
 use ned_core::editor::Editor;
 use ned_core::face::ensure_face;
-use ned_core::list::header::{Count, GAP, Noun, Place, search_header};
+use ned_core::files::visit::resolve_path;
+use ned_core::list::header::{Count, GAP, Noun, search_header};
 use ned_core::list::line_targets::{self, LineTargets};
 use ned_core::list::{FileRef, Item, LocPos, Target, Visit, align, editable, locus, provider, target};
 use ned_core::registry::{RegisterError, Registrar};
@@ -41,9 +43,9 @@ use ned_text::{Decoration, HistoryPolicy, SelectionSet};
 use unicode_width::UnicodeWidthChar;
 
 use super::RESULTS_MODE;
-use super::edit::OriginalRows;
+use super::edit::{OriginalRows, row_location};
 use crate::buffer::{self, OutputSpec};
-use crate::worker::{CompileDelta, LazyShaper};
+use crate::worker::{CompileDelta, GrepSources, LazyShaper};
 
 pub const PICKER: &str = "grep";
 
@@ -83,32 +85,29 @@ impl Exporter for GrepExporter {
         let files_shown = export.candidates.iter().all(|candidate| candidate.path);
         let shown = input::shown(&export.input);
         let name = buffer_name(cx.editor(), &shown)?;
-        let found: &[Candidate] = if files_shown { &[] } else { &export.candidates };
-        let header = if files_shown && export.recipe.is_some() {
-            format!(
-                "{}   Searching…\n",
-                search_header(&export.source, &shown, export.place(), None)
-            )
-        } else {
-            header(&export.source, &shown, export.place(), found, &export.dir)
-        };
-        let candidates = if files_shown {
-            Vec::new()
-        } else {
-            export.candidates
-        };
+        let prefix = search_header(&export.source, &shown, export.place(), None);
+        let rerun = files_shown && export.recipe.is_some();
+        if files_shown {
+            ned_base::defer_drop(std::mem::take(&mut export.candidates));
+        }
         let lines = LineTargets::starting(
             cx.editor(),
             export.recipe.as_mut().and_then(|r| r.searched.take()),
         );
-        let b = fill(cx, &name, export.dir, header, candidates)?;
+        let b = fill(
+            cx,
+            &name,
+            export.dir,
+            prefix,
+            (!rerun).then_some(export.candidates),
+        )?;
         if let Some(buffer) = cx.editor().buffers.get_mut(b) {
             buffer.ext.insert(lines);
             buffer.provider = export
                 .recipe
                 .map(|recipe| Rc::new(Rerun { recipe }) as Rc<dyn BufferProvider>);
         }
-        if files_shown {
+        if rerun {
             cx.spawn(TaskScope::Detached, "grep.export-lines", move |core| {
                 Box::pin(async move {
                     if let Err(err) = provider::refresh(&core, b, Refresh::Rerun).await {
@@ -148,41 +147,50 @@ fn reusable(ed: &Editor, b: BufferId) -> bool {
         && !editable::is_editing(ed, b)
 }
 
-fn header(source: &str, input: &str, place: Place<'_>, candidates: &[Candidate], dir: &Path) -> String {
-    let mut paths = std::collections::HashSet::new();
-    let mut count = 0;
-    for file in row_files(candidates, dir) {
-        count += 1;
-        paths.insert(file);
-    }
-    let found = Count::new(count, Noun::MATCH).within(paths.len(), Noun::FILE);
-    let mut header = search_header(source, input, place, Some(found));
-    header.push('\n');
-    header
+/// Count the same rows the worker writes, including text-only hits. The count
+/// spans all batches of a refresh and excludes context and unparseable rows.
+#[derive(Default)]
+struct Hits {
+    matches: usize,
+    files: HashSet<String>,
 }
 
-/// Header counts must include text-only hits and skip candidates that cannot form a row.
-fn row_files<'a>(candidates: &'a [Candidate], dir: &Path) -> impl Iterator<Item = Cow<'a, str>> {
-    candidates
-        .iter()
-        .filter_map(move |candidate| Row::of(candidate, dir))
-        .filter_map(|row| (!row.context).then_some(row.file))
+impl Hits {
+    fn record(&mut self, row: &Row<'_>) {
+        if !row.context {
+            self.matches += 1;
+            if !self.files.contains(row.file.as_ref()) {
+                self.files.insert(row.file.to_string());
+            }
+        }
+    }
+
+    fn count(&self) -> Count {
+        Count::new(self.matches, Noun::MATCH).within(self.files.len(), Noun::FILE)
+    }
 }
 
 fn fill(
     cx: &mut Cx<'_>,
     name: &str,
     dir: PathBuf,
-    header: String,
-    candidates: Vec<Candidate>,
+    prefix: String,
+    candidates: Option<Vec<Candidate>>,
 ) -> Result<BufferId, CmdError> {
     let existing = buffer::output_mode(cx.editor(), RESULTS_MODE)?.find(cx.editor(), name, None);
-    let (rows, sink, stop) = prepare(cx, existing, name, dir, header, candidates)?;
+    let header = format!("{prefix}{GAP}Searching…\n");
+    let rerun = candidates.is_none();
+    let (rows, sink, stop) = prepare(cx, existing, name, dir, header, candidates.unwrap_or_default())?;
     let b = rows.buffer;
     cancel_refresh(cx.editor(), b);
+    if rerun {
+        return Ok(b);
+    }
     cx.spawn(TaskScope::Detached, "grep.export", move |core| {
         Box::pin(async move {
-            let _ = stream_batch(&core, rows, &sink, &stop).await;
+            if let Ok(rows) = stream_batch(&core, rows, &sink, &stop).await {
+                let _ = core.update(|cx| rows.finish_header(cx, &prefix, None));
+            }
         })
     });
     Ok(b)
@@ -209,11 +217,22 @@ fn copy_row(
 ) -> Result<(BufferId, ItemKey), CmdError> {
     let b = cx.editor().buffers.get(buf).ok_or(CmdError::Cancelled)?;
     let name = format!("grep: {}", b.name());
-    let dir = b.ext.get::<Writing>().ok_or(CmdError::Cancelled)?.dir.clone();
+    let writing = b.ext.get::<Writing>().ok_or(CmdError::Cancelled)?;
+    let dir = writing.dir.clone();
     let provider = b.provider.clone();
+    let mut delta = CompileDelta::default();
+    if let Some((path, _)) = row_location(&item) {
+        let full = resolve_path(&dir, path);
+        if let Some(stat) = b
+            .ext
+            .get::<buffer::Output>()
+            .and_then(|out| out.sources.get(&full))
+        {
+            delta.sources.push((full, stat.clone()));
+        }
+    }
     let row = b.text().line_range(b.text().line_of(prefix.start));
     let offset = prefix.start - row.start;
-    let mut delta = CompileDelta::default();
     delta.text.push_str(&b.text().slice(row).to_cow());
     delta.text.push('\n');
     delta
@@ -250,7 +269,6 @@ pub(super) fn refine(cx: &mut Cx<'_>, buf: BufferId, key: ItemKey) -> Result<(),
     let title = header.rsplit_once(GAP).map_or(header.as_str(), |p| p.0);
     let count = Count::new(1, Noun::MATCH).within(1, Noun::FILE);
     let header = format!("{title}{GAP}{count}");
-    let faces = buffer::faces(ed).ok_or(CmdError::Cancelled)?;
     let (dest, kept) = if buffer::visits_file(ed, buf) {
         copy_row(cx, buf, prefix, item, &header)?
     } else {
@@ -291,7 +309,7 @@ pub(super) fn refine(cx: &mut Cx<'_>, buf: BufferId, key: ItemKey) -> Result<(),
     if let Some(lines) = lines {
         b.ext.insert(lines);
     }
-    buffer::rewrite_header(cx, dest, 0, &header, faces.dimmed);
+    buffer::rewrite_header(cx, dest, 0, &header, None);
     ned_core::edit::commit::commit_buffer(cx, dest);
     let ed = cx.editor();
     align_hit(ed, dest, kept);
@@ -362,6 +380,7 @@ fn prepare(
         inner: applier,
         buffer: rows.buffer,
         generation: rows.generation,
+        anchored: 0,
         ended: false,
     });
     Ok((rows, sink, stop))
@@ -408,6 +427,8 @@ fn destination(
     }
     let rows = Rows {
         candidates,
+        hits: Hits::default(),
+        sources: GrepSources::new(dir.clone(), Arc::clone(&cx.services().vfs)),
         dir,
         next: 0,
         offset: 0,
@@ -497,6 +518,8 @@ pub(crate) fn is_complete(ed: &Editor, b: BufferId) -> bool {
 
 struct Rows {
     candidates: Vec<Candidate>,
+    hits: Hits,
+    sources: GrepSources,
     dir: PathBuf,
     next: usize,
     offset: u64,
@@ -516,6 +539,7 @@ impl Rows {
             let Some(row) = Row::of(candidate, &self.dir) else {
                 continue;
             };
+            self.hits.record(&row);
             let offset = self.offset + text.len() as u64;
             let matched = row.write(&mut text);
             let line = row.line;
@@ -533,7 +557,7 @@ impl Rows {
                     context.push(ContextRow { path, line, text });
                 }
             } else if let Some(column) = column {
-                targets.push((offset, target));
+                targets.push((offset, target, candidate.grep_stat.take()));
                 marks.push(RowMark {
                     offset,
                     matched,
@@ -548,11 +572,16 @@ impl Rows {
         let mut delta = shaper.shape(&text, &[]);
         delta.merge(shaper.finish());
         let mut items = delta.items.iter_mut().peekable();
-        for (offset, target) in targets {
+        for (offset, target, stat) in targets {
             while items.next_if(|(range, _)| range.start < offset).is_some() {}
             if let Some((_, item)) = items.next_if(|(range, _)| range.start == offset) {
                 item.target = Some(target);
                 item.flags.insert(ned_core::list::ItemFlags::SHOW_COLUMN);
+                if let Some(stat) = stat
+                    && let Some((path, _)) = row_location(item)
+                {
+                    self.sources.searched(path, &stat, &mut delta.sources);
+                }
             }
         }
         Batch {
@@ -568,6 +597,23 @@ impl Rows {
     fn is_done(&self) -> bool {
         self.next >= self.candidates.len()
     }
+
+    /// Set the summary before closing the stream. It is applied once all marks are in place.
+    fn finish_header(&self, cx: &mut Cx<'_>, prefix: &str, failure: Option<&str>) {
+        if let Some(w) = cx
+            .editor()
+            .buffers
+            .get_mut(self.buffer)
+            .and_then(|b| b.ext.get_mut::<Writing>())
+            .filter(|w| w.generation == self.generation && !w.stop.is_cancelled())
+        {
+            let warning = if failure.is_some() { " (incomplete)" } else { "" };
+            w.final_header = Some(format!("{prefix}{GAP}{}{warning}", self.hits.count()));
+            if let Some(message) = failure {
+                cx.editor().message(message);
+            }
+        }
+    }
 }
 
 async fn stream_batch(
@@ -577,15 +623,21 @@ async fn stream_batch(
     stop: &CancelToken,
 ) -> Result<Rows, CmdError> {
     loop {
-        let (back, chunk) = core
+        let (back, mut chunk) = core
             .services()
             .cpu
             .run(Prio::Interactive, stop.clone(), move |_| {
                 let chunk = rows.chunk();
+                if rows.is_done() {
+                    rows.candidates.clear();
+                }
                 (rows, chunk)
             })
             .await?;
         rows = back;
+        if let Some(delta) = &mut chunk.rows {
+            rows.sources.capture(delta, stop).await?;
+        }
         // Release the CPU worker before waiting for the core to catch up.
         sink.push(chunk).await.map_err(|_| CmdError::Cancelled)?;
         if rows.is_done() {
@@ -627,6 +679,7 @@ struct ExportStream {
     inner: BatchApply<Batch>,
     buffer: BufferId,
     generation: u64,
+    anchored: usize,
     ended: bool,
 }
 
@@ -638,7 +691,7 @@ impl ned_core::runtime::StreamStep for ExportStream {
         ORIGIN
     }
     fn is_idle(&self) -> bool {
-        self.inner.is_idle()
+        self.inner.is_idle() && !self.inner.is_finished()
     }
     fn is_finished(&self) -> bool {
         self.ended
@@ -646,10 +699,18 @@ impl ned_core::runtime::StreamStep for ExportStream {
     fn step(&mut self, cx: &mut Cx<'_>) -> Progress {
         let progress = self.inner.step(cx);
         if self.inner.is_finished() {
-            self.ended = true;
             if !writes(cx.editor(), self.buffer, self.generation) {
+                self.ended = true;
                 return progress;
             }
+            // Even an export with no matching open file can have thousands
+            // of paths to check. Keep it read-only until tracking is complete.
+            let end = self.anchored + PLACE_STEP;
+            if !line_targets::anchor_rows(cx.editor(), self.buffer, self.anchored..end) {
+                self.anchored = end;
+                return Progress::More;
+            }
+            self.ended = true;
             // A refresh with no batches still needs to release the frame.
             cx.gate().release_frame_for(self.buffer);
             buffer::settle_marks(cx, self.buffer);
@@ -663,13 +724,10 @@ impl ned_core::runtime::StreamStep for ExportStream {
                     w.placed = true;
                     w.final_header.take()
                 });
-            if let Some(header) = final_header
-                && let Some(faces) = buffer::faces(cx.editor())
-            {
-                buffer::rewrite_header(cx, self.buffer, 0, &header, faces.dimmed);
+            if let Some(header) = final_header {
+                buffer::rewrite_header(cx, self.buffer, 0, &header, None);
             }
             settle_anchors(cx.editor(), self.buffer, self.generation);
-            line_targets::anchor_open_files(cx.editor(), self.buffer);
         }
         progress
     }
@@ -1083,11 +1141,11 @@ async fn rerun(core: &AsyncCx, buf: BufferId, recipe: &SessionRecipe) -> Result<
         let generation = provider::current(cx.editor(), buf).ok_or(CmdError::Cancelled)?;
         let run = session::rerun(cx, recipe, sink, search.0.clone())?;
         if let Some(faces) = buffer::faces(cx.editor()) {
-            buffer::rewrite_header(cx, buf, 0, &reading, faces.dimmed);
+            buffer::rewrite_header(cx, buf, 0, &reading, Some(faces.dimmed));
         }
         let progress = provider::Reading::start(cx, buf, generation, "grep", move |cx| {
             if let Some(faces) = buffer::faces(cx.editor()) {
-                buffer::rewrite_header(cx, buf, 0, &interrupted, faces.dimmed);
+                buffer::rewrite_header(cx, buf, 0, &interrupted, Some(faces.dimmed));
             }
         })
         .stopped_by_interrupt(cx);
@@ -1105,7 +1163,7 @@ async fn rerun(core: &AsyncCx, buf: BufferId, recipe: &SessionRecipe) -> Result<
         core.update(|cx| {
             if let Some(faces) = buffer::faces(cx.editor()) {
                 let header = format!("{prefix}   Search failed, previous results retained");
-                buffer::rewrite_header(cx, buf, 0, &header, faces.dimmed);
+                buffer::rewrite_header(cx, buf, 0, &header, Some(faces.dimmed));
             }
             cx.editor().message(message.as_str());
         })?;
@@ -1120,39 +1178,13 @@ async fn rerun(core: &AsyncCx, buf: BufferId, recipe: &SessionRecipe) -> Result<
         Ok::<_, CmdError>(ready)
     })??;
     let mut next = first;
-    let mut count = 0;
-    let mut paths = std::collections::HashSet::new();
     while let Some(batch) = next {
-        for file in row_files(&batch.0, &rows.dir) {
-            count += 1;
-            paths.insert(file.into_owned());
-        }
         rows.candidates = batch.0;
         rows.next = 0;
         rows = stream_batch(core, rows, &output, &stop).await?;
         next = batches.recv().await;
     }
-    let generation = rows.generation;
-    let count = Count::new(count, Noun::MATCH).within(paths.len(), Noun::FILE);
-    core.update(|cx| {
-        if let Some(w) = cx
-            .editor()
-            .buffers
-            .get_mut(buf)
-            .and_then(|b| b.ext.get_mut::<Writing>())
-            .filter(|w| w.generation == generation)
-        {
-            let warning = if failure.get().is_some() {
-                " (incomplete)"
-            } else {
-                ""
-            };
-            w.final_header = Some(format!("{prefix}   {count}{warning}"));
-            if let Some(message) = failure.get() {
-                cx.editor().message(message.as_str());
-            }
-        }
-    })?;
+    core.update(|cx| rows.finish_header(cx, &prefix, failure.get().map(String::as_str)))?;
     progress.finish();
     Ok(())
 }
@@ -1271,13 +1303,29 @@ mod tests {
         let dir = h.fixture().dir().to_owned();
         let b = h.update(|cx| {
             let items = vec![Candidate::new("file.rs:1:alpha")];
-            let b = fill(cx, "grep: alpha", dir.clone(), "Matches\n".into(), items).unwrap();
+            let b = fill(cx, "grep: alpha", dir.clone(), "Matches".into(), Some(items)).unwrap();
             ned_core::list::target::show(cx, b, ned_core::list::Visit::Other).unwrap();
             b
         });
         h.settle();
         let old_row = |h: &Harness| h.screen().contains("1  alpha");
         assert!(old_row(&h), "{}", h.screen());
+        h.update(|cx| {
+            let ed = cx.editor();
+            let buf = ed.buffers.get(b).unwrap();
+            let header = buf.text().line_range(0);
+            assert_eq!(
+                buf.text().slice(header.clone()).to_cow(),
+                "Matches   1 match in 1 file"
+            );
+            let ns = ed.reg.namespaces.id(buffer::NAMESPACE).unwrap();
+            assert!(
+                !buf.decor()
+                    .query(header, &Default::default())
+                    .any(|(_, id, _)| id == ns),
+                "the finished summary must use the normal header face"
+            );
+        });
         let (mut rows, sink, stop) =
             h.update(|cx| prepare_rerun(cx, b, dir.clone(), "Searching…\n".into()).unwrap());
         // Wait past the input's quiet time.
@@ -1345,13 +1393,13 @@ mod tests {
                 assert_eq!(row.text, r"keep \path");
             }
         }
-        let rows = [Candidate::new("C:/one.c:1:x"), Candidate::new("C:/two.c:1:x")];
-        assert_eq!(
-            row_files(&rows, Path::new(""))
-                .collect::<std::collections::HashSet<_>>()
-                .len(),
-            2
-        );
+        let mut hits = Hits::default();
+        for text in ["C:/one.c:1:x", "C:/two.c:1:x", "C:/two.c:2:y", "bad"] {
+            if let Some(row) = Row::of(&Candidate::new(text), Path::new("")) {
+                hits.record(&row);
+            }
+        }
+        assert_eq!(hits.count(), Count::new(3, Noun::MATCH).within(2, Noun::FILE));
     }
 
     #[test]

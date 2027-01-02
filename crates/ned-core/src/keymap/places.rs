@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The places where keys work, and who holds a name. A mode, a modal state and a place never
 //! share a name, because the map of a mode or state is called like it.
@@ -66,7 +66,7 @@ pub const PLACES: &[(&str, &str)] = &[
     ),
     (
         "on-agent-permission",
-        "On an answer to an agent's permission question.",
+        "On an answer to a form question or permission request in an ACP conversation.",
     ),
     (
         "on-compare-old-line",
@@ -91,11 +91,11 @@ pub const PLACES: &[(&str, &str)] = &[
     ),
     (
         "comparison",
-        "Both windows of a comparison, in every state: after the state's keys.",
+        "A comparison in either layout. These keys follow the state's keys in every state.",
     ),
     (
         "comparison-in-normal",
-        "Both windows of a comparison. These keys come before the state's keys in normal and special states only.",
+        "A comparison in normal or special state. These keys take priority. Automatic comparisons use them only when the buffers differ.",
     ),
     (
         "changed-on-disk",
@@ -115,7 +115,7 @@ pub const PLACES: &[(&str, &str)] = &[
     ),
     (
         "file-in-git",
-        "A file with the git gutter (option git.gutter): changed lines are marked beside the text.",
+        "A file with the Git gutter enabled (`git.gutter`). Hunk commands also work when `git.gutter_bars` is off.",
     ),
     ("git-blame", "A file that shows who wrote each line."),
     ("git-old-version", "An old version of a file, from git."),
@@ -145,7 +145,7 @@ pub const PLACES: &[(&str, &str)] = &[
         "project-tree",
         "The project tree at the side: a directory listing with a few keys of its own, before dir's.",
     ),
-    ("archive", "The files inside a zip or tar; adds to list."),
+    ("archive", "An archive listing. It adds to list."),
     ("buffer-list", "The list of open buffers; adds to list."),
     (
         "compile-output",
@@ -247,7 +247,7 @@ pub const PLACES: &[(&str, &str)] = &[
     ),
     (
         "dir-edit",
-        "A directory listing while you edit file names; adds to list-edit.",
+        "A directory listing while you edit names, link targets or permissions. It adds to list-edit.",
     ),
     (
         "git-diff-edit",
@@ -409,20 +409,14 @@ pub const PLACES: &[(&str, &str)] = &[
         "After m in ned-adv360's normal state: brackets and quotes around the cursor.",
     ),
     ("picker-sources-prefix", "After C-, in a picker."),
-    (
-        "actions",
-        "After C-. on anything: what to do with it; the places for one kind of thing add to it.",
-    ),
-    ("actions:file", "After C-. on a file; actions:dir adds to it."),
-    ("actions:dir", "After C-. on a directory; adds to actions:file."),
-    ("actions:buffer", "After C-. on a buffer."),
-    ("actions:command", "After C-. on a command."),
-    (
-        "actions:location",
-        "After C-. on a place in a file, such as a search match.",
-    ),
-    ("actions:url", "After C-. on a web address."),
-    ("actions:symbol", "After C-. on a name in code."),
+    ("actions", "Actions shared by all target types."),
+    ("actions:file", "File actions inherited by actions:dir."),
+    ("actions:dir", "Directory actions, including actions:file."),
+    ("actions:buffer", "Buffer actions."),
+    ("actions:command", "Command actions."),
+    ("actions:location", "Actions for a location in a file."),
+    ("actions:url", "URL actions."),
+    ("actions:symbol", "Actions for an identifier in code."),
     ("leader.agents", "Agents: leader a in emacs, z in ned-adv360."),
     ("leader.buffers", "Buffers: leader b in emacs, a in ned-adv360."),
     ("leader.compile", "Builds: leader c in emacs, n in ned-adv360."),

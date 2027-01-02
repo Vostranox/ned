@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Match visits to the directory entries being moved. A last-component
 //! symlink keeps its own name even when its target is moved.
@@ -98,7 +98,7 @@ pub async fn conflict(vfs: &dyn Vfs, from: &Path, to: &Path) -> Option<Conflict>
 
 /// Resolve the parent, never a final link. Folding finds candidates only:
 /// two differently cased names can be separate hard links.
-async fn same_entry(vfs: &dyn Vfs, listed: &Path, visited: &Path) -> bool {
+pub async fn same_entry(vfs: &dyn Vfs, listed: &Path, visited: &Path) -> bool {
     let (Some(a), Some(b), Some(name)) = (listed.parent(), visited.parent(), visited.file_name()) else {
         return false;
     };

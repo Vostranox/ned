@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git
 
 local t = ned.test
@@ -82,8 +82,7 @@ g.point("linear", "Rename")
 t.keys "r i"
 g.point("git-log-select: linear", "Rename")
 for _, keys in ipairs { "D", "h D" } do
-  t.keys(keys)
-  g.wait(function() return (t.buffer("menu") or ""):find("Diff refresh", 1, true) end, keys)
+  g.menu(keys, "Diff refresh")
   t.keys "C-q"
   t.settle()
 end

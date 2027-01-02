@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # The mode line
 
@@ -13,17 +13,22 @@ the selected window. Use `\[window.other]` to check a different window.
   Use `\<git-old-version>\[git.blob_visit_file]` to visit the working file.
 - A warning means the file changed on disk while you were editing. Click to compare the two
   versions before you choose which to keep. See the `files` guide.
+- Click the encoding to reopen or save the file in another encoding.
+  Click the line ending (such as `LF`) to change it.
 
-Enable `modeline.unsaved_count` to see how many files need saving when another file has edits.
+Enable `modeline.unsaved_count` to see a count when other files have unsaved edits.
 Click the count or use `\[file.save_some]` to choose which to save.
 
 ## Switch tasks
 
+- Click the buffer name to go back to the previous buffer. Right-click it to go forward.
 - Click a tab to select it, scroll over the tabs to switch or middle-click a tab to close it.
 - Set `modeline.spaces` to `"marks"` to see diamonds when you have several spaces.
   Click an open diamond to switch there or the filled one to choose from a list.
+  Choose `"names"` to add the current space's name unless it's `main`.
 - Hover over an agent dot to see its name and state. Click to visit the session.
-  Use `\[live.back]` to return. The eye means a connected Claude can see your selection.
+  Use `\[live.back]` to return. Choose which dots to show with `modeline.agent_states`.
+  The eye means a connected Claude can see your selection.
 
 ## Check the project
 
@@ -35,12 +40,13 @@ keeps spinning or shows an error, hover for details. Click it for actions.
 
 ## Set up the bar
 
-By default, `modeline.show_state` is `"auto"`, which keeps terminal letters and shows `I` (insert)
-and `S` (special) only if your keys or initial states offer normal state or a buffer is using it.
-Choose `"always"` to show every state's letter or `"never"` to keep only notes such as `✗ 1`.
+By default, `modeline.show_state` is `"auto"`. It keeps terminal letters and shows `I`
+(insert) and `S` (special) only when normal state is available or in use.
+Choose `"always"` to show every state's letter or `"never"` to hide the letters
+and keep notes such as `✗ 1`.
 
-Special state is for buffers that show something to act on or read, such as Git status, folders,
-lists, agents and manual pages. Letters run commands, and the state's keys come before the buffer's own keys.
+In special state, letters run commands. These keys take priority over the buffer's
+own keys. You'll see this state in Git status, directories, lists and manual pages.
 
 To show tab names, count unsaved files and tint the cursor position, put this in `init.lua`.
 

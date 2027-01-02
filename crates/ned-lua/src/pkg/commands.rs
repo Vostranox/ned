@@ -27,6 +27,8 @@ use super::install::{self, CheckoutError, Update};
 use super::lock::{self, LockEntry};
 use super::spec::{Source, Spec};
 use super::{Packages, Registration, State, activate, changed, deactivate, read_lock, resume_dependents};
+use crate::plugin::local;
+use crate::vm::Vm;
 
 pub(crate) struct Review {
     serial: u64,
@@ -619,8 +621,8 @@ async fn unused(core: &AsyncCx, packages: &Packages) -> Result<Vec<PathBuf>, Cmd
     if candidates.is_empty() {
         return Ok(candidates);
     }
-    let vm = crate::vm::Vm::of(core).ok_or_else(|| CmdError::user("no Lua VM"))?;
-    let local = crate::plugin::local::Packages::of(vm.lua()).map_err(|e| CmdError::user(e.to_string()))?;
+    let vm = Vm::of(core).ok_or_else(|| CmdError::user("no Lua VM"))?;
+    let local = local::Packages::of(vm.lua()).map_err(|e| CmdError::user(e.to_string()))?;
     let mut roots: Vec<_> = local.list.borrow().iter().map(|p| p.dir.clone()).collect();
     for package in packages.list.borrow().iter() {
         roots.push(package.dir.clone());
@@ -722,19 +724,52 @@ fn clean_command(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<
     })
 }
 
-fn status_text(packages: &Packages) -> String {
+fn status_text(packages: &Packages, local: &[local::Package]) -> String {
     let list = packages.list.borrow();
-    let mut text = String::from("Packages (`pkg.install`, `pkg.update`, `pkg.sync`, `pkg.clean`)\n\n");
-    if list.is_empty() {
-        text.push_str("No packages: ned.pkg.add{…} in init.lua adds one.\n");
+    if local.is_empty() && list.is_empty() {
+        return String::from("No packages. Add one with ned.pkg.add in init.lua.\n");
     }
+
+    let mut text = String::new();
+    if !local.is_empty() {
+        text.push_str("Local packages (pkg.reload)\n\n");
+        for p in local {
+            let version = p
+                .manifest
+                .as_ref()
+                .and_then(|m| m.version.as_deref())
+                .unwrap_or("-");
+            let _ = writeln!(
+                text,
+                "{:<16} {:<10}  {version}  {}",
+                p.name,
+                p.state.name(),
+                p.dir.display()
+            );
+            if let Some(err) = &p.error {
+                let _ = writeln!(text, "    error: {err}");
+            }
+        }
+    }
+
+    if list.is_empty() {
+        return text;
+    }
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text.push_str("Managed packages (pkg.install, pkg.update, pkg.sync, pkg.clean)\n\n");
     for p in list.iter() {
         let at = match (&p.rev, &p.tag) {
             (Some(rev), Some(tag)) => format!("{} ({tag})", short(rev)),
             (Some(rev), None) => short(rev).to_owned(),
             _ => "-".to_owned(),
         };
-        let lazy = if p.lazy.any() { " lazy" } else { "" };
+        let lazy = if p.state != State::Lazy && p.lazy.any() {
+            " lazy"
+        } else {
+            ""
+        };
         let time = p.millis.map(|ms| format!(" {ms:.1} ms")).unwrap_or_default();
         let _ = writeln!(
             text,
@@ -751,8 +786,14 @@ fn status_text(packages: &Packages) -> String {
 }
 
 fn status_command(cx: &mut Cx<'_>, _inv: &Invocation, _args: &Args) -> CmdResult {
-    let packages = Packages::of_editor(cx.editor())?;
-    let text = status_text(&packages);
+    let vm = cx
+        .editor()
+        .ext
+        .get::<Vm>()
+        .ok_or_else(|| CmdError::user("no Lua VM"))?;
+    let packages = Packages::of(vm.lua()).map_err(|err| CmdError::user(err.to_string()))?;
+    let local = local::Packages::of(vm.lua()).map_err(|err| CmdError::user(err.to_string()))?;
+    let text = status_text(&packages, &local.list.borrow());
     show(cx, STATUS_BUFFER, None, &text).map(drop)
 }
 
@@ -800,7 +841,7 @@ const COMMANDS: [(&str, &str); 7] = [
     ),
     (
         "pkg.status",
-        "List the packages: source, commit, state, load time, last error.",
+        "Show local and managed packages, their load state and any errors.",
     ),
 ];
 

@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # Git
 
 Use `\[git.status_dwim]` to see the current repository's changes.
 You need Git 2.39.0 or later on the host that runs Git.
-For WSL check `wsl.run_inside` to see where Git runs.
+On Windows, check `wsl.run_inside` to see whether Git runs in WSL.
 
 Click to place the cursor or drag to select text. Click a fold arrow in the
 heading or left fringe, or double-click an expandable heading, to open or
@@ -15,7 +15,8 @@ In a log, click the *show more history* hint to load more commits.
 
 ## Stage and commit
 
-1. In status, put the cursor on a file or hunk and use `\<git-page>\[git.stage]`.
+1. In status, put the cursor on a file or hunk, or select just the lines you want.
+   Use `\<git-page>\[git.stage]` to stage the change.
    To take it out of the index, use `\<git-page>\[git.unstage]`.
 2. Open `\<git-page>\[git.commit]` and choose *Commit*.
 3. Write the message. Use `\<opened-by-program>\[edit_session.finish]` to commit
@@ -24,17 +25,23 @@ In a log, click the *show more history* hint to load more commits.
 While writing, use `\<git-commit-message>\[git.commit_toggle_diff]` to show or hide
 the changes you’ll commit, in the message if Git included them or in another window.
 
-
-Use `\<git-commit-message>\[git.commit_previous_message]` to recall an older draft.
-To go forward again, run `git.commit_next_message` with `\[command.execute]`.
+Use `\<git-commit-message>\[git.commit_previous_message]` to recall an older message.
+Run `git.commit_next_message` with `\[command.execute]` to move forward again.
+Going past the newest message restores your original draft.
 
 To act on several rows, mark each with `\<git-status>\[git.mark]`.
 Marks take priority over the selection and current row.
 Use `\<git-status>\[git.unmark_all]` to clear them.
 
-Use `\<git-page>\[git.discard]` to discard changes or delete untracked files.
-On a stash, `\<on-git-stash>\[git.stash_drop]` and *Discard* in Dispatch
-drop marked or selected stashes and leave marked files and hunks alone.
+## Discard changes or drop stashes
+
+`\<git-page>\[git.discard]` removes changes from the working tree. For staged changes,
+it also removes them from the index. **It deletes untracked files.**
+
+On a stash row, `\<on-git-stash>\[git.stash_drop]` and *Discard* in Dispatch
+act on marked stashes, selected stashes or the current stash, in that order.
+They ignore marked files and hunks. On the *Stashes* heading with no marks
+or selection, *Discard* asks whether to drop **all stashes**.
 
 ## Continue after a stop
 
@@ -57,8 +64,9 @@ To show it or scroll its window up, run `git.rebase_show_or_scroll_up` with `\[c
 
 ## Stage changes while editing
 
-In a tracked file, the gutter shows changes since `HEAD`. Staged lines appear dimmer.
-If the gutter is off, use `\[git.gutter_toggle]` to enable it.
+In a tracked file, the gutter shows changes since `HEAD` as you type. Staged lines appear dimmer.
+If the gutter is off, use `\[git.gutter_toggle]` to enable it. If only the bars are hidden,
+use `\[git.gutter_bars_show]`. The hunk commands also work with the bars hidden.
 
 - Use `\<file-in-git>\[git.hunk_next]` and `\[git.hunk_previous]` to move between changes.
 - Use `\<file-in-git>\[git.hunk_show]` to preview a hunk.
@@ -77,14 +85,16 @@ ned.option.set("git.gutter", false, { mode = "org" })
 ## Switch branches and share work
 
 In Git status, open `\<git-page>\[git.branch]` to create or check out a branch.
+Git menus apply only the settings you can see. If an action cannot use a setting,
+the menu stays open and tells you which one to change.
+
 To work on another branch while keeping your changes here,
 open a worktree in its own space. See the `spaces` guide.
 
-A hard reset asks before discarding changes or overwriting untracked files.
-If the branch, commit or a file in the count changes while you decide,
-run the command again to see the new count.
-
-Only visible settings apply, and if an action cannot use a relevant setting, the menu stays open and names it.
+A hard reset asks before discarding uncommitted changes or overwriting untracked
+files, including ignored files. This check stays on even with `git.confirm_rewrite`
+off. If the branch, commit or a listed file changes while you decide, run the
+command again to review what would be lost.
 
 After a fetch, *Unpulled from* lists commits missing from your branch. If you
 configured only a push remote, status checks the branch of the same name there.
@@ -106,14 +116,15 @@ how branches connect. Choose *Follow renames in file logs* to include changes
 under a file's earlier names. Use `\<menu>\[menu.save]` to keep the menu settings.
 
 Use *Limit to files* (`--`) in Log, Diff or Create patches to choose paths.
-In Log, turn on *Show diffs* (`-p`) to read patches under their commits, or
-*Show diffstats* (`-s`) for a summary by file. To trace lines instead of
-filtering files, choose `-L` and enter a range such as `1,20:README.md`.
+In the Log menu, press `-p` for *Show diffs* to read patches under their commits.
+Press `-s` for *Show diffstats* to see a summary by file. To trace lines, choose
+`-L` and enter a range such as `1,20:README.md`.
 
 To see advanced filters like *Show commits since* and *Show commits until*,
 set the detail level for both Log menus in `init.lua`.
 
 ```lua
+-- Set the detail level of Git log menus
 ned.menus.edit("git.log_menu", {}, { detail = 7 })
 ned.menus.edit("git.log_refresh", {}, { detail = 7 })
 ```
@@ -125,15 +136,17 @@ In a Git buffer, use the refresh menus directly or open `\<git-page>\[git.dispat
   and ages. In a log you can also change the query.
 - In `\<git-page>\[git.diff_refresh]` (*Diff (change)*), toggle *hunk refinement*
   or *syntax highlighting* in status, staging, a stash, a diff or a revision.
+  These switches require `git.diff_text` set to `"syntax"`, the default.
   In a diff or revision you can also change the diff arguments.
 
 Use `\<menu>\[menu.save]` in either refresh menu to keep its switches for future
 refreshes, even from another Git view. Saving outside a file log leaves its
 *Follow renames* setting alone.
 
-To trace a line, run `\[git.blame_toggle]` in its file.
-Use `\<git-blame>\[git.blame_visit]` to open the commit and
-`\<git-blame>\[git.blame_quit]` to leave blame.
+To trace a line, run `\[git.blame_toggle]` in its file. The file stays read-only during blame.
+Use `\<git-blame>\[git.blame_visit]` to see the commit's changes to this file or
+`\<git-blame>\[git.blame_show_commit]` for the whole commit.
+Use `\<git-blame>\[git.blame_quit]` to leave blame.
 
 For a quick check while editing, use `\[blame.line_toggle]` to see each line's commit
 in the echo area as you move. Use `\[git.file_dispatch]` to find more actions on the current file.

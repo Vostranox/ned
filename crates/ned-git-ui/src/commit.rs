@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Commit and file commands share menus loaded on demand from `runtime/lua/ned/git/commit.lua`.
 
@@ -636,17 +636,6 @@ async fn file_operand(
     Ok((repo, path, file))
 }
 
-async fn file_write(
-    core: &AsyncCx,
-    repo: &RepoHandle,
-    classes: Classes,
-    args: &[&str],
-    paths: Vec<RepoPath>,
-) -> CmdResult {
-    let op = file_op(classes, args, paths);
-    process_buffer::run(core, repo, GitRun::Write(op)).await.map(drop)
-}
-
 pub(crate) fn file_op(classes: Classes, args: &[&str], paths: Vec<RepoPath>) -> WriteOp {
     let argv = args
         .iter()
@@ -655,21 +644,31 @@ pub(crate) fn file_op(classes: Classes, args: &[&str], paths: Vec<RepoPath>) -> 
     WriteOp::with_paths(GitInvocation::new(classes, argv), paths)
 }
 
-async fn file_stage(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult {
-    let (repo, _, file) = visited(&core, &inv).await?;
-    let paths = std::slice::from_ref(&file);
-    let turn = process_buffer::index_turn(&core, &repo.paths().git_dir, paths, &inv.cancel).await?;
-    let (files, entries) = safety::checking(&core, &inv, async {
+/// Capture both versions before asking. The write lane checks them again on every lock retry.
+async fn visited_plan(
+    core: &AsyncCx,
+    inv: &Invocation,
+    repo: &RepoHandle,
+    file: &RepoPath,
+    refused: &'static str,
+) -> Result<(Plan, Vec<RepoPath>), CmdError> {
+    let paths = std::slice::from_ref(file);
+    let (files, entries) = safety::checking(core, inv, async {
         futures_util::try_join!(
-            safety::Lost::visited(&core, &repo, &file),
-            safety::index_entries(&repo, paths)
+            safety::Lost::visited(core, repo, file),
+            safety::index_entries(repo, paths)
         )
     })
     .await?;
     let conflicts = safety::unmerged_in_index(&entries);
-    let plan = Plan::new("check it and try again")
-        .files(files)
-        .index(paths, entries);
+    Ok((Plan::new(refused).files(files).index(paths, entries), conflicts))
+}
+
+async fn file_stage(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult {
+    let (repo, _, file) = visited(&core, &inv).await?;
+    let paths = std::slice::from_ref(&file);
+    let turn = process_buffer::index_turn(&core, &repo.paths().git_dir, paths, &inv.cancel).await?;
+    let (plan, conflicts) = visited_plan(&core, &inv, &repo, &file, "check it and try again").await?;
     let (name, modified) = gutter_ui::name_and_modified(&core, inv.buffer)?;
     if modified {
         let question = format!("{name} has unsaved changes; stage the saved file? ");
@@ -753,18 +752,15 @@ async fn file_unstage(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult 
 
 async fn file_untrack(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult {
     let (repo, _, file) = file_operand(&core, &inv, "Untrack file").await?;
-    file_write(
-        &core,
-        &repo,
-        Classes::INDEX,
-        &["rm", "--cached", "--"],
-        vec![file],
-    )
-    .await
+    let op = file_op(Classes::INDEX, &["rm", "--cached", "--"], vec![file]);
+    process_buffer::run(&core, &repo, GitRun::Write(op))
+        .await
+        .map(drop)
 }
 
 async fn file_delete(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult {
     let (repo, path, file) = visited(&core, &inv).await?;
+    let (plan, _) = visited_plan(&core, &inv, &repo, &file, "nothing was deleted").await?;
     if !confirm(&core, &inv, &format!("Delete {file}?")).await? {
         return Err(CmdError::user("Abort"));
     }
@@ -778,14 +774,9 @@ async fn file_delete(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult {
     };
     let confirmed = core.update(|cx| clean(cx.editor()))?;
     let deleted = format!("Deleted {file}; its changed buffer stays open");
-    file_write(
-        &core,
-        &repo,
-        Classes::INDEX | Classes::WORKTREE,
-        &["rm", "--"],
-        vec![file],
-    )
-    .await?;
+    let op =
+        file_op(Classes::INDEX | Classes::WORKTREE, &["rm", "--"], vec![file]).only_if(plan.still(&repo));
+    process_buffer::run(&core, &repo, GitRun::Write(op)).await?;
     core.update(|cx| {
         let ed = cx.editor();
         let unchanged = confirmed.is_some() && clean(ed) == confirmed;
@@ -976,11 +967,10 @@ async fn file_restore(core: AsyncCx, inv: Invocation, _args: Args) -> CmdResult 
     if files.is_empty() {
         return Err(CmdError::user("No tracked files to restore"));
     }
-    let vfs = Arc::clone(&core.services().vfs);
-    let stamps = safety::stamps(&*vfs, &repo, files.clone()).await?;
     let plan = safety::Plan::new("check it and try again")
         .index(scope, entries)
-        .worktree(vfs, stamps);
+        .restore_files(&core, &repo, &files)
+        .await?;
     let question = if files.len() == 1 && files[0] == file {
         format!("Restore {shown}?")
     } else {

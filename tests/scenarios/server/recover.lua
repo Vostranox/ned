@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- Recovery previews each saved copy and removes only the ones restored.
+-- A recovered draft stays on disk until saved, without being offered twice.
 
 local t = ned.test
 t.scheme "ned-adv360"
@@ -58,6 +58,10 @@ for _, dir in ipairs(unrelated) do
 end
 t.ok(t.stat(session .. "/02-interrupted.txt.part"), "a copy cut short is not offered, and stays")
 t.ok(t.stat(session .. "/03-short.txt"), "a copy with a short row stays")
+t.ok(t.stat(session .. "/01-notes.txt"), "a second crash can still recover these notes")
+t.keys "M-x file.save RET"
+t.settle()
+t.ok(not io.open(session .. "/01-notes.txt", "rb"), "a successful save retires the copy")
 
 local drafts = state .. "/recover/20261111T101011.000000000Z-0123456789abcdef"
 t.file(drafts .. "/01-Untitled", "a draft\n")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Theme checks use the merged palette. If a parent is missing, still report local errors
 //! and unknown faces.
@@ -1071,11 +1071,12 @@ fn check_command(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::anywhere(
         CHECK,
-        "Check a theme: a theme file, the buffer visiting one, or a theme by name (the visited file or \
-         the bound theme by default); `themes/mine.toml` is in the configuration directory. Names each \
-         missing role, colour no palette has, unknown face or role, text that contrasts under 4.5:1, a \
-         highlight too near its background or the highlight beside it, text or matches hard to read on a \
-         highlight, and plain variables in another colour than the text's, with its line, in `Messages`.",
+        "Check a theme by name or file and list problems with line numbers in `Messages`.\n\n\
+         The default is the theme file you're editing or the active theme. A path such as \
+         `themes/mine.toml` is relative to your configuration directory.\n\n\
+         Checks include missing or unknown roles, unknown faces, undefined colours, text contrast \
+         below 4.5:1, hard-to-distinguish highlights and matches, and plain variables that use \
+         a different colour from the default text.",
         Handler::Async(check_command),
     ))?;
     Ok(())

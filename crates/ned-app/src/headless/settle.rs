@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Quiet requires several yields without progress or runnable work. Input behind a closed
 //! gate can wait. Only [`settled`] advances the manual clock. Tokio time is independent.
@@ -935,7 +935,11 @@ mod tests {
         op.seen = op
             .items
             .iter()
-            .map(|item| ned_platform::fs::local::entry_id(&item.from).map_err(|err| err.to_string()))
+            .map(|item| {
+                ned_platform::fs::local::entry_id(&item.from)
+                    .map(|id| (id, None))
+                    .map_err(|err| err.to_string())
+            })
             .collect();
         h.update(|cx| ops::enqueue(cx, op));
         assert_eq!(writes.load(Ordering::SeqCst), 1);

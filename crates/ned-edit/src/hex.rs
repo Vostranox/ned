@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Hex views edit bytes in a separate, fixed-width text buffer.
 //! Only the last row can be short. Reject edits and saves while loading.
@@ -1072,9 +1072,8 @@ pub(crate) fn save(
             target.stat().is_some() && confirm_write_protected(&core, &path, &inv.cancel).await?;
         let (turn, mut request) = target.lock(&core, &inv.cancel).await?;
         request.replace_protected = replace_protected;
-        if other {
-            request.new_file_most = mode;
-        }
+        request.new_file_most = mode;
+
         drop(interrupt);
         inv.cancel.check()?;
         // Mark the view saved before waking a waiting exit so it won't prompt for these bytes.
@@ -1461,7 +1460,7 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
              `hex.save` writes them.",
         ),
     })?;
-    let offset = reg.face("hexl-address-region", palette_face(Some("quartz0"), None));
+    let offset = reg.face("hexl-address-region", palette_face(Some("fg-dim"), None));
     let ascii = reg.face("hexl-ascii-region", palette_face(Some("fg-muted"), None));
     reg.extension(Shared(Arc::new(HexLook {
         offset,

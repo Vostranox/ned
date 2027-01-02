@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! GUI core thread startup and shutdown. Signal-driven exits skip interactive prompts.
 
@@ -514,7 +514,12 @@ pub(crate) async fn exit_sequence(core: &AsyncCx) {
             let left = EXIT_DEADLINE.saturating_sub(since.elapsed());
             if let Err(err) = recover::write_now(core, left, &CancelToken::never()).await {
                 tracing::error!(target: "ned_app", "{err}");
+                return;
             }
+        }
+        if !bare {
+            let left = EXIT_DEADLINE.saturating_sub(since.elapsed());
+            let _ = tokio::time::timeout(left, recover::release_on_exit(core)).await;
         }
     };
     futures_util::future::join(copies, shut_services_down(core, since)).await;

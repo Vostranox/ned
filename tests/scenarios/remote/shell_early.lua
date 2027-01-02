@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Sending a line during connection waits for the remote shell's quoting rules and can be cancelled.
 -- ext: proc, term
@@ -87,18 +87,17 @@ t.eq(read(state .. "/fish-line"), "cd '" .. bad:gsub("[\\']", "\\%0") .. "'\n", 
 
 t.lua(([[
   ned.opt.terminal.shell = "/usr/bin/fish"
-  said = nil
+  quit_cd = nil
   ned.command.define("test.early_cd", { doc = "Test.", run = function()
     Q = ned.terminal.open { cwd = %q, name = "quithost", placement = "hidden" }
-    ned.spawn(function() said = "waiting" Q:cd(%q) said = "went" end)
-    ned.spawn(function() while true do end end)
+    ned.spawn(function() quit_cd = "waiting" Q:cd(%q) quit_cd = "went" end)
+    -- Hold the next key until cd has yielded waiting for the shell.
+    while not quit_cd do ned.yield() end
   end })
   ned.keymap.set("global", "<f6>", "test.early_cd")
 ]]):format("/ssh:quithost:" .. start, "/ssh:quithost:" .. bad))
-local quit = t.interrupt_when_busy(30)
-t.keys "<f6>"
-t.ok(quit:fired(), "the interrupt key was pressed")
-t.eq(t.lua "return said", "waiting", "the interrupt key ended the wait")
+t.keys "<f6> C-g"
+t.eq(t.lua "return quit_cd", "waiting", "the interrupt key ended the wait")
 t.lua(([[ Q:send_text(%q) Q:send_keys("RET") ]]):format("pwd > '" .. state .. "/quit'"))
 wait_for(function() return (read(state .. "/quit") or "") ~= "" end, "the shell after the interrupt")
 t.eq(read(state .. "/quit"), start .. "\n", "the interrupted cd was not sent")

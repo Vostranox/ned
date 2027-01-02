@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! A region starting on a heading selects siblings of the same kind through its last character.
 //! Other regions keep the ordinary selection. Marks use the right fringe to leave the left for folding.
@@ -62,14 +62,14 @@ impl SelectionFaces {
             marked_line: reg.face(
                 "git-marked-line",
                 FaceSpec {
-                    bg: palette("niagara0"),
+                    bg: palette("bg-accent"),
                     ..FaceSpec::default()
                 },
             ),
             marked_bar: reg.face(
                 "git-marked-bar",
                 FaceSpec {
-                    fg: palette("niagara2"),
+                    fg: palette("accent"),
                     ..FaceSpec::default()
                 },
             ),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Apply checkpoint review decisions to buffers and the worktree. Save only previously clean buffers.
 //! Use the reviewed diff in both directions so Git can detect conflicts.
@@ -179,6 +179,15 @@ struct Ctx {
     repo: RepoHandle,
     diff: Arc<DiffSet>,
     snapshot: buffer::Snapshot,
+}
+
+impl Ctx {
+    fn source(&self, from: Side) -> &Arc<str> {
+        match from {
+            Side::New => &self.snapshot.tree,
+            Side::Old => &self.snapshot.commit,
+        }
+    }
 }
 
 /// The checkpoint sees saved lines. Map from that version even if typing began before the review.
@@ -734,10 +743,7 @@ async fn through_git(
         return;
     }
     // Undo starts at the old side. The changes since then include all hunks still on disk.
-    let source = match from {
-        Side::New => &ctx.snapshot.tree,
-        Side::Old => &ctx.snapshot.commit,
-    };
+    let source = ctx.source(from);
     let check = |file: &FileDiff| {
         file.status == FileStatus::Modified && !file.hunks.is_empty() && model::in_buffer(file)
     };
@@ -796,14 +802,32 @@ async fn through_git(
     for (_, patch) in &patches {
         all.extend_from_slice(patch);
     }
-    let expected = indices.iter().filter_map(|i| checks.get(i).cloned()).collect();
-    let together = git_apply(core, ctx, Bytes::from(all), from, expected).await;
+    // A whole rename or mode change can apply to a replacement file without
+    // matching a single line. Guard raw patches with their original snapshot,
+    // and rebased text patches with the newer blob used for placement.
+    let apply = |patch, indices: &[usize]| {
+        let mut expected = Vec::new();
+        let mut pinned = Vec::new();
+        for &index in indices {
+            if let Some(check) = checks.get(&index) {
+                expected.push(check.clone());
+            } else {
+                let file = &ctx.diff.files[index];
+                let path = match from {
+                    Side::New => &file.path,
+                    Side::Old => file.orig.as_ref().unwrap_or(&file.path),
+                };
+                pinned.push(path.clone());
+            }
+        }
+        git_apply(core, ctx, patch, from, expected, pinned)
+    };
+    let together = apply(Bytes::from(all), &indices).await;
     if patches.len() == 1 || !matches!(&together, Err(err) if patch_conflict(err)) {
         done.settle(units, &indices, together.map_err(git_error));
     } else {
         for (index, patch) in patches {
-            let expected = checks.remove(&index).into_iter().collect();
-            let result = git_apply(core, ctx, patch, from, expected).await;
+            let result = apply(patch, &[index]).await;
             done.settle(units, &[index], result.map_err(git_error));
         }
     }
@@ -1108,7 +1132,7 @@ async fn apply_parts(core: &AsyncCx, buf: BufferId, ctx: &Ctx, group: &[Unit], f
         mode,
         expected,
     };
-    git_apply(core, ctx, patch, from, vec![check])
+    git_apply(core, ctx, patch, from, vec![check], Vec::new())
         .await
         .map_err(git_error)
 }
@@ -1337,16 +1361,24 @@ async fn git_apply(
     patch: Bytes,
     from: Side,
     checks: Vec<DiskCheck>,
+    pinned: Vec<RepoPath>,
 ) -> Result<(), GitError> {
     if patch.is_empty() {
         return Ok(());
     }
     let mut op = WriteOp::apply(patch, worktree_args(from))?;
-    if !checks.is_empty() {
-        let agreed = Arc::new((ctx.repo.clone(), Arc::clone(&core.services().vfs), checks));
+    if !checks.is_empty() || !pinned.is_empty() {
+        let repo = ctx.repo.clone();
+        let vfs = Arc::clone(&core.services().vfs);
+        let source = Arc::clone(ctx.source(from));
+        let agreed = Arc::new((repo, vfs, checks, pinned, source));
         op = op.only_if(move || {
             let agreed = Arc::clone(&agreed);
-            Box::pin(async move { check_disk(&agreed.0, agreed.1.as_ref(), &agreed.2).await })
+            Box::pin(async move {
+                let (repo, vfs, checks, pinned, source) = &*agreed;
+                repo.checkpoints().check_paths(source, pinned).await?;
+                check_disk(repo, vfs.as_ref(), checks).await
+            })
         });
     }
     ctx.repo.write(op).await?;
@@ -1505,7 +1537,7 @@ async fn edit_through_git(
     })??;
     let stat = core.services().vfs.lstat(&path).await.ok();
     if let Some(patch) = content_patch(core, ctx, patch, Side::Old, &check, stat).await? {
-        git_apply(core, ctx, patch, Side::Old, vec![check])
+        git_apply(core, ctx, patch, Side::Old, vec![check], Vec::new())
             .await
             .map_err(git_error)?;
     }
@@ -1548,7 +1580,7 @@ mod tests {
                 snapshot: buffer::Snapshot::default(),
             };
             project.write("two words", "mine\n").expect("concurrent edit");
-            let result = git_apply(h.core(), &ctx, patch, Side::New, checks).await;
+            let result = git_apply(h.core(), &ctx, patch, Side::New, checks, Vec::new()).await;
             assert!(matches!(result, Err(GitError::Changed(_))), "{result:?}");
         })
         .expect("Git finished");

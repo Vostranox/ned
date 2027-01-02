@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Chunks run synchronously. Tasks started with `ned.spawn` register under the same load unit.
 //! Lua evaluation replaces registrations by load unit. Compile before rolling back
@@ -21,7 +21,6 @@ use ned_core::editor::Editor;
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::select::ops;
 use ned_core::value::{ScriptError, ScriptHost, Value};
-use ned_core::view::flushed_buffer_of;
 use ned_text::{Anchor, AnchorTree, Gravity, Selection, Text};
 
 use crate::help::pages::value_text;
@@ -420,6 +419,13 @@ fn script_error(e: ScriptError) -> CmdError {
     }
 }
 
+// Hooks and evaluated Lua can both replace the file in the invoking window.
+fn eval_target(ed: &mut Editor, inv: &Invocation) -> Result<BufferId, CmdError> {
+    crate::stale::check_view(ed, inv)?;
+    ed.flush(inv.buffer);
+    Ok(inv.buffer)
+}
+
 fn show(cx: &mut Cx<'_>, inv: &Invocation, value: &Value) -> CmdResult {
     let shown = value_text(value);
     if !inv.prefix.is_given() || inv.prefix == Prefix::Minus {
@@ -427,7 +433,7 @@ fn show(cx: &mut Cx<'_>, inv: &Invocation, value: &Value) -> CmdResult {
         return Ok(());
     }
     let ed = cx.editor();
-    let b = flushed_buffer_of(ed, inv.view)?;
+    let b = eval_target(ed, inv)?;
     let at = ed.views[inv.view].sels.primary().head;
     cx.edit(b)
         .and_then(|mut tx| tx.insert(at, &shown))
@@ -452,7 +458,7 @@ fn eval_buffer(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'s
     Box::pin(async move {
         let (chunk, b) = core.update(|cx| {
             let ed = cx.editor();
-            let b = flushed_buffer_of(ed, inv.view)?;
+            let b = eval_target(ed, &inv)?;
             Ok::<_, CmdError>((buffer_chunk(ed, b)?, b))
         })??;
         if !compiles(&core, &chunk.source)? {
@@ -468,7 +474,7 @@ fn eval_region(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'s
     Box::pin(async move {
         let planned = core.update(|cx| {
             let ed = cx.editor();
-            let b = flushed_buffer_of(ed, inv.view)?;
+            let b = eval_target(ed, &inv)?;
             let range = ops::region_or_mark(ed.views[inv.view].sels.primary())?;
             if range.is_empty() {
                 return Ok(None);
@@ -486,7 +492,7 @@ fn eval_last(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'sta
     Box::pin(async move {
         let region = core.update(|cx| {
             let ed = cx.editor();
-            let b = flushed_buffer_of(ed, inv.view)?;
+            let b = eval_target(ed, &inv)?;
             let (text, _) = buffer_text(ed, b)?;
             let range = last_code(&text, ed.views[inv.view].sels.primary().head);
             if range.is_empty() {
@@ -507,6 +513,7 @@ fn eval_expression(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture
         if code.trim().is_empty() {
             return Err(CmdError::user("End of file during parsing"));
         }
+        core.read(|r| crate::stale::check_view(r.editor(), &inv))??;
         let unit = expression_unit(&code);
         let chunk = Chunk {
             source: as_expression(&unit, &code),

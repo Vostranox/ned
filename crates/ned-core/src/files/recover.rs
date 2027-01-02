@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Recovery copies of unsaved documents when the server ends without asking about them.
 //! A server started with `-Q` keeps, lists and restores none.
 //! A restore may replace only the original text or what the user reviewed in the diff.
-//! Keep the copy during shutdown because the server has already taken its own snapshots.
+//! Keep a restored draft on disk until a save, confirmed close or clean shutdown.
 
 use std::fmt::Write as _;
 use std::io;
@@ -16,8 +16,8 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::future::LocalBoxFuture;
 use ned_base::{BufferId, CancelToken, Cancelled, CpuPool, Prio, Version, ViewId};
-use ned_platform::fs::Bytes;
 use ned_platform::fs::rescue_format::{self, MANIFEST, parse_manifest, stamp_time};
+use ned_platform::fs::{Bytes, Stat};
 use ned_text::{Eol, Text, TextMeta};
 use xxhash_rust::xxh3::xxh3_128;
 
@@ -65,6 +65,65 @@ pub struct Session {
     /// Directory name with a UTC timestamp and random suffix.
     pub stamp: String,
     pub copies: Vec<Copy>,
+}
+
+#[derive(Clone, Debug)]
+struct Backup {
+    dir: PathBuf,
+    name: String,
+    stat: Stat,
+    hash: u128,
+}
+
+impl Backup {
+    fn remove(&self) -> io::Result<()> {
+        rescue_format::remove_known_copy(&self.dir, &self.name, &self.stat, self.hash)
+    }
+}
+
+/// A second recovery can replace the same buffer before it is saved.
+#[derive(Default)]
+struct Restored(Vec<Backup>);
+
+fn backups(ed: &Editor) -> Vec<Backup> {
+    ed.buffers
+        .iter()
+        .filter_map(|(_, b)| b.ext.get::<Restored>())
+        .flat_map(|copies| copies.0.iter().cloned())
+        .collect()
+}
+
+async fn retire(core: &AsyncCx, copies: Vec<Backup>) {
+    if copies.is_empty() {
+        return;
+    }
+    let _ = core
+        .services()
+        .cpu
+        .run(Prio::Io, CancelToken::never(), move |_| {
+            for copy in copies {
+                if let Err(err) = copy.remove() {
+                    tracing::warn!(target: "ned_core", "a restored recovery copy stays: {err}");
+                }
+            }
+        })
+        .await;
+}
+
+/// Internal buffer replacements do not count as a decision to discard the text.
+pub(crate) fn release(cx: &mut Cx<'_>, buffer: BufferId) {
+    if let Some(Restored(copies)) = cx.editor().buffers.get_mut(buffer).and_then(|b| b.ext.remove()) {
+        cx.spawn(crate::TaskScope::Detached, "file.recover_cleanup", move |core| {
+            Box::pin(async move { retire(&core, copies).await })
+        });
+    }
+}
+
+/// Only after the user confirmed exit or all replacement copies were written.
+pub async fn release_on_exit(core: &AsyncCx) {
+    if let Ok(copies) = core.read(|r| backups(r.editor())) {
+        retire(core, copies).await;
+    }
 }
 
 impl Session {
@@ -232,7 +291,6 @@ async fn write_on(
 }
 
 /// Restores without selecting a window, preserving the layout across restarts.
-/// Counts restored copies even if deletion fails.
 pub async fn restore_all(core: &AsyncCx, dir: &Path) -> usize {
     let Some(session) = sessions(core).await.into_iter().find(|s| s.dir == dir) else {
         return 0;
@@ -250,7 +308,7 @@ pub async fn restore_all(core: &AsyncCx, dir: &Path) -> usize {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Predecessor(pub Option<PathBuf>);
 
-/// Restores only a uniquely newest draft. Deletion failure still counts as a restore.
+/// Restores only a uniquely newest draft.
 pub async fn restore_newest(core: &AsyncCx, file: &Path) -> bool {
     let only = core
         .read(|r| r.editor().ext.get::<Predecessor>().cloned())
@@ -374,6 +432,7 @@ pub async fn sessions(core: &AsyncCx) -> Vec<Session> {
         return Vec::new();
     };
     let vfs = core.services().vfs.clone();
+    let restored = core.read(|r| backups(r.editor())).unwrap_or_default();
     let mut found = Vec::with_capacity(stamps.len());
     for stamp in stamps {
         let dir = root.join(&stamp);
@@ -383,8 +442,15 @@ pub async fn sessions(core: &AsyncCx) -> Vec<Session> {
         let mut copies = Vec::new();
         // The manifest is immutable. Each copy gets its final name only when complete.
         for copy in parse_manifest(&String::from_utf8_lossy(&manifest)) {
-            // A listed copy can be unfinished or restored.
-            if vfs.stat(&dir.join(&copy.name)).await.is_ok() {
+            // Another server can still recover this text if we crash before saving it.
+            if let Ok(stat) = vfs.lstat(&dir.join(&copy.name)).await
+                && !restored.iter().any(|b| {
+                    b.dir == dir
+                        && b.name == copy.name
+                        && b.stat == stat
+                        && b.stat.entry_time == stat.entry_time
+                })
+            {
                 copies.push(copy);
             }
         }
@@ -395,16 +461,13 @@ pub async fn sessions(core: &AsyncCx) -> Vec<Session> {
     found
 }
 
-async fn forget(core: &AsyncCx, session: &Session, copy: &Copy) -> io::Result<()> {
+async fn forget(core: &AsyncCx, backup: Backup) -> io::Result<()> {
     if core.read(|r| r.editor().ending()).unwrap_or(true) {
         return Ok(());
     }
-    let (dir, name) = (session.dir.clone(), copy.name.clone());
     core.services()
         .cpu
-        .run(Prio::Io, CancelToken::never(), move |_| {
-            rescue_format::remove_copy(&dir, &name)
-        })
+        .run(Prio::Io, CancelToken::never(), move |_| backup.remove())
         .await
         .map_err(|_| io::Error::other("cancelled"))?
 }
@@ -447,10 +510,12 @@ async fn remove_old(core: &AsyncCx, now: SystemTime) {
     let Some(cutoff) = now.checked_sub(MAX_AGE) else {
         return;
     };
+    let restored = core.read(|r| backups(r.editor())).unwrap_or_default();
     let old: Vec<PathBuf> = stamps
         .into_iter()
         .filter(|stamp| stamp_time(stamp).is_some_and(|at| at < cutoff))
         .map(|stamp| root.join(stamp))
+        .filter(|dir| !restored.iter().any(|b| b.dir == *dir))
         .collect();
     if old.is_empty() {
         return;
@@ -467,12 +532,7 @@ async fn remove_old(core: &AsyncCx, now: SystemTime) {
 
 async fn restore_unshown(core: &AsyncCx, session: &Session, copy: &Copy) -> bool {
     match restore(core, None, session, copy, Over::Source, &CancelToken::never()).await {
-        Ok(_) => {
-            if let Err(err) = forget(core, session, copy).await {
-                tracing::warn!(target: "ned_core", "a restored recovery copy stays: {err}");
-            }
-            true
-        }
+        Ok(_) => true,
         Err(err) => {
             let _ = core.update(|cx| cx.editor().report_error(&shown(copy), &err));
             false
@@ -480,17 +540,39 @@ async fn restore_unshown(core: &AsyncCx, session: &Session, copy: &Copy) -> bool
     }
 }
 
-async fn copy_bytes(core: &AsyncCx, session: &Session, copy: &Copy) -> Result<Bytes, CmdError> {
-    core.services()
-        .vfs
-        .read(&session.dir.join(&copy.name))
-        .await
-        .map_err(|err| CmdError::user(format!("Cannot read the copy of {}: {err}", shown(copy))))
-}
-
-/// Drafts always use UTF-8 and preserve the buffer's line breaks, regardless of the save settings.
-fn copy_text(bytes: &[u8]) -> Text {
-    Text::from(String::from_utf8_lossy(bytes).as_ref())
+/// Drafts always use UTF-8, even when the file uses another encoding.
+/// Substituting replacement characters could lose the original bytes on the next save.
+async fn read_copy(
+    core: &AsyncCx,
+    session: &Session,
+    copy: &Copy,
+    cancel: &CancelToken,
+) -> Result<(Backup, Text), CmdError> {
+    let path = session.dir.join(&copy.name);
+    let vfs = &core.services().vfs;
+    let failed = |err| CmdError::user(format!("Cannot read the copy of {}: {err}", shown(copy)));
+    let stat = vfs.lstat(&path).await.map_err(failed)?;
+    let bytes = vfs.read(&path).await.map_err(failed)?;
+    let (text, hash) = core
+        .services()
+        .cpu
+        .run(Prio::Interactive, cancel.clone(), move |_| {
+            std::str::from_utf8(&bytes).map(|s| (Text::from(s), xxh3_128(&bytes)))
+        })
+        .await?
+        .map_err(|_| {
+            CmdError::user(format!(
+                "Invalid UTF-8 in recovery copy {}",
+                ned_platform::path::shown(&path)
+            ))
+        })?;
+    let backup = Backup {
+        dir: session.dir.clone(),
+        name: copy.name.clone(),
+        stat,
+        hash,
+    };
+    Ok((backup, text))
 }
 
 /// The encoding on disk can differ from the one chosen for the next save.
@@ -506,7 +588,10 @@ fn disk_text(bytes: &[u8], copy: &Copy) -> Text {
         Some((source, _)) => encoding::decode_in(bytes, source),
         None => encoding::decode_again(bytes, copy_meta(copy).unwrap_or_default().into()),
     };
-    decoded.map_or_else(|_| copy_text(bytes), |(text, _)| text)
+    decoded.map_or_else(
+        |_| Text::from(String::from_utf8_lossy(bytes).as_ref()),
+        |(text, _)| text,
+    )
 }
 
 enum Compared {
@@ -518,16 +603,32 @@ async fn compared(core: &AsyncCx, copy: &Copy) -> Result<Compared, CmdError> {
     let Some(file) = &copy.file else {
         return Ok(Compared::File(None));
     };
-    let open = core.update(|cx| {
-        let ed = cx.editor();
-        let buffer = ed.buffers.visiting(file)?;
-        ed.flush(buffer);
-        let b = ed.buffers.get(buffer)?;
-        let text = !b.flags.contains(BufferFlags::LOADING) && !sync::state(ed, buffer)?.is_raw();
-        text.then(|| Compared::Buffer(b.text().clone(), Over::Buffer(buffer, b.version(), b.form())))
-    })?;
-    if let Some(open) = open {
-        return Ok(open);
+    let visiting = |path: &Path| {
+        core.read(|r| {
+            let ed = r.editor();
+            let buffer = ed.buffers.visiting(path)?;
+            Some((buffer, visit::bound_path(ed, buffer)?.to_owned()))
+        })
+    };
+    let mut open = visiting(file)?;
+    if open.is_none()
+        && !ned_platform::fs::ssh::is_remote(file)
+        && let Ok(real) = core.services().vfs.canonicalize(file).await
+    {
+        open = visiting(&real)?;
+    }
+    if let Some((buffer, bound)) = open {
+        visit::check_binding(core, buffer, &bound, file, &CancelToken::never()).await?;
+        let open = core.update(|cx| {
+            let ed = cx.editor();
+            ed.flush(buffer);
+            let b = ed.buffers.get(buffer)?;
+            let text = !b.flags.contains(BufferFlags::LOADING) && !sync::state(ed, buffer)?.is_raw();
+            text.then(|| Compared::Buffer(b.text().clone(), Over::Buffer(buffer, b.version(), b.form())))
+        })?;
+        if let Some(open) = open {
+            return Ok(open);
+        }
     }
     let read = core.services().vfs.read(file);
     let original = if ned_platform::fs::ssh::is_remote(file) {
@@ -543,19 +644,29 @@ async fn compared(core: &AsyncCx, copy: &Copy) -> Result<Compared, CmdError> {
     }
 }
 
+#[derive(Debug)]
+struct Review {
+    index: usize,
+    over: Over,
+    backup: Backup,
+}
+
 async fn diffs(
     core: &AsyncCx,
     session: &Session,
     cancel: &CancelToken,
-) -> Result<(String, Vec<(usize, Over)>), CmdError> {
+) -> Result<(String, Vec<Review>), CmdError> {
     let mut read = Vec::with_capacity(session.copies.len());
     let mut notices = String::new();
     for (i, copy) in session.copies.iter().enumerate() {
         cancel.check()?;
-        let kept = cancellable(cancel, copy_bytes(core, session, copy)).await?;
-        let old = cancellable(cancel, compared(core, copy)).await?;
-        match kept.and_then(|kept| Ok((kept, old?))) {
-            Ok((kept, old)) => read.push((i, copy.clone(), old, kept)),
+        let draft = async {
+            let kept = read_copy(core, session, copy, cancel).await?;
+            let old = compared(core, copy).await?;
+            Ok::<_, CmdError>((i, copy.clone(), old, kept))
+        };
+        match cancellable(cancel, draft).await? {
+            Ok(entry) => read.push(entry),
             Err(err) => {
                 let _ = writeln!(notices, "{err}");
             }
@@ -567,7 +678,7 @@ async fn diffs(
     let building = move |cancel: &CancelToken| -> Result<_, Cancelled> {
         let mut out = notices;
         let mut available = Vec::with_capacity(read.len());
-        for (i, copy, old, kept) in read {
+        for (index, copy, old, (backup, kept)) in read {
             let shown = shown(&copy);
             let (old, over, what) = match old {
                 Compared::Buffer(text, over) => (text, over, "buffer"),
@@ -578,8 +689,7 @@ async fn diffs(
                     "file",
                 ),
             };
-            available.push((i, over));
-            let kept = copy_text(&kept);
+            available.push(Review { index, over, backup });
             let diff = unified(&old, &kept, &shown, &format!("{shown} (recovery copy)"), cancel)?;
             if diff.is_empty() {
                 let _ = writeln!(out, "{shown}: the copy is the {what}'s text");
@@ -664,23 +774,52 @@ pub async fn restore(
     over: Over,
     cancel: &CancelToken,
 ) -> Result<BufferId, CmdError> {
+    restore_checked(core, view, session, copy, over, None, cancel).await
+}
+
+async fn restore_checked(
+    core: &AsyncCx,
+    view: Option<ViewId>,
+    session: &Session,
+    copy: &Copy,
+    over: Over,
+    reviewed: Option<&Backup>,
+    cancel: &CancelToken,
+) -> Result<BufferId, CmdError> {
     let target =
         copy_meta(copy).ok_or_else(|| CmdError::user(format!("Unknown encoding: {}", copy.encoding)))?;
-    let kept = cancellable(cancel, copy_bytes(core, session, copy)).await??;
+    let (backup, kept) = cancellable(cancel, read_copy(core, session, copy, cancel)).await??;
+    // A replacement copy can have the same length and modification time as the one we displayed.
+    if reviewed.is_some_and(|b| {
+        b.stat != backup.stat || b.stat.entry_time != backup.stat.entry_time || b.hash != backup.hash
+    }) {
+        return Err(CmdError::user(format!(
+            "The recovery copy of {} changed since the diff",
+            shown(copy)
+        )));
+    }
     let Some(file) = &copy.file else {
-        return restore_untitled(core, view, target, kept, cancel).await;
+        let plan = plan(core, Text::default(), Version::ZERO, kept, cancel).await?;
+        cancel.check()?;
+        return restore_untitled(core, view, target, plan, backup);
     };
     let source = file_encoding(copy)?;
-    let buffer = match view {
-        Some(view) => visit::find(core, view, file, cancel).await?,
-        None => visit::find_noselect(core, file, cancel).await?,
+    let buffer = match (over, view) {
+        // Do not reopen a file the user closed while the question was pending.
+        (Over::Buffer(seen, ..), _) => seen,
+        (_, Some(view)) => visit::find(core, view, file, cancel).await?,
+        (_, None) => visit::find_noselect(core, file, cancel).await?,
     };
+    let bound = core
+        .read(|r| visit::bound_path(r.editor(), buffer).map(Path::to_owned))?
+        .ok_or_else(|| CmdError::user("The buffer visits no file"))?;
+    visit::check_binding(core, buffer, &bound, file, cancel).await?;
     // The same bytes can be valid in two encodings. Reopen only a clean file, never
     // the open buffer the user reviewed, which may have edits of its own.
     if !matches!(over, Over::Buffer(..)) {
         let reopen = core.update(|cx| {
             let ed = cx.editor();
-            may_replace(ed, buffer, copy, over, None)?;
+            may_replace(ed, buffer, &bound, copy, over, None)?;
             Ok::<_, CmdError>(
                 sync::state(ed, buffer)
                     .is_some_and(|s| s.is_raw() || !s.not_on_disk() && s.disk_meta().encoding != source),
@@ -692,7 +831,7 @@ pub async fn restore(
     }
     let (from, version, form) = core.update(|cx| {
         let ed = cx.editor();
-        may_replace(ed, buffer, copy, over, None)?;
+        may_replace(ed, buffer, &bound, copy, over, None)?;
         let b = ed.buffers.get(buffer).ok_or(CmdError::Cancelled)?;
         Ok::<_, CmdError>((b.text().clone(), b.version(), b.form()))
     })??;
@@ -702,10 +841,11 @@ pub async fn restore(
         // The diff was made against the buffer, whatever its file holds.
         Over::Buffer(..) => None,
     };
+    visit::check_binding(core, buffer, &bound, file, cancel).await?;
     core.update(|cx| {
         let ed = cx.editor();
         // The text version misses changes to the file and its settings.
-        may_replace(ed, buffer, copy, over, now)?;
+        may_replace(ed, buffer, &bound, copy, over, now)?;
         if ed.buffers.get(buffer).is_some_and(|b| chosen_since(b, form)) {
             return Err(edited());
         }
@@ -717,19 +857,24 @@ pub async fn restore(
         crate::session::restore::text_recovered(cx.editor(), buffer, placed);
         let b = cx.editor().buffers.get_mut(buffer).ok_or(CmdError::Cancelled)?;
         encoding::choose(b, target);
+        b.ext.get_or_default::<Restored>().0.push(backup);
+        if matches!(over, Over::Buffer(..))
+            && let Some(view) = view
+        {
+            cx.editor().show_buffer(view, buffer);
+        }
         Ok(())
     })??;
     Ok(buffer)
 }
 
-async fn restore_untitled(
+fn restore_untitled(
     core: &AsyncCx,
     view: Option<ViewId>,
     target: TextMeta,
-    kept: Bytes,
-    cancel: &CancelToken,
+    plan: FileChange,
+    backup: Backup,
 ) -> Result<BufferId, CmdError> {
-    let plan = plan(core, Text::default(), Version::ZERO, kept, cancel).await?;
     core.update(|cx| {
         let ed = cx.editor();
         still_serving(ed)?;
@@ -740,7 +885,9 @@ async fn restore_untitled(
         let buffer = context::untitled(ed, dir);
         apply(cx, buffer, plan)?;
         let ed = cx.editor();
-        encoding::choose(ed.buffers.get_mut(buffer).ok_or(CmdError::Cancelled)?, target);
+        let b = ed.buffers.get_mut(buffer).ok_or(CmdError::Cancelled)?;
+        encoding::choose(b, target);
+        b.ext.get_or_default::<Restored>().0.push(backup);
         if let Some(view) = view {
             ed.show_buffer(view, buffer);
         }
@@ -757,16 +904,30 @@ async fn held(core: &AsyncCx, file: &Path, cancel: &CancelToken) -> Result<Disk,
 }
 
 /// Check the file again just before applying the edit. The watcher may still be behind.
-fn may_replace(ed: &mut Editor, buffer: BufferId, copy: &Copy, over: Over, now: Option<Disk>) -> CmdResult {
+fn may_replace(
+    ed: &mut Editor,
+    buffer: BufferId,
+    bound: &Path,
+    copy: &Copy,
+    over: Over,
+    now: Option<Disk>,
+) -> CmdResult {
     still_serving(ed)?;
     ed.flush(buffer);
     let b = ed
         .buffers
         .get(buffer)
         .ok_or_else(|| CmdError::user("The buffer went away"))?;
-    // A visit may have opened a listing, which cannot keep the draft.
-    if copy.file.as_deref().and_then(|file| ed.buffers.visiting(file)) != Some(buffer) {
+    // The buffer may visit the same file under a different spelling.
+    if visit::bound_path(ed, buffer) != Some(bound) {
         return Err(CmdError::user("The buffer visits no file"));
+    }
+    // A save still running its hooks would include the restored text in its
+    // snapshot, writing a draft the user only asked to review.
+    if super::save::save_in_progress(b) {
+        return Err(CmdError::user(
+            "Wait for the save to finish before recovering this file",
+        ));
     }
     let seen_by_buffer = on_disk(ed, buffer);
     let both = |wanted: &dyn Fn(Disk) -> bool| wanted(seen_by_buffer) && now.is_none_or(wanted);
@@ -803,12 +964,10 @@ async fn plan(
     core: &AsyncCx,
     from: Text,
     version: Version,
-    kept: Bytes,
+    kept: Text,
     cancel: &CancelToken,
 ) -> Result<FileChange, CmdError> {
-    let planning = move |cancel: &CancelToken| -> Result<FileChange, Cancelled> {
-        FileChange::reload(&from, &copy_text(&kept), version, cancel)
-    };
+    let planning = move |cancel: &CancelToken| FileChange::reload(&from, &kept, version, cancel);
     Ok(core
         .services()
         .cpu
@@ -871,12 +1030,13 @@ fn recover_session(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFutur
         // display_unselected protects both the restore destination and the selected popup.
         let mut preview = core.update(|cx| show_diffs(cx, window.unwrap_or(inv.view), &text))??;
         let (mut restored, mut deleted) = (0_usize, 0_usize);
-        for (index, over) in available {
+        for Review { index, over, backup } in available {
             let copy = &session.copies[index];
             let file = shown(copy);
             if yes(&core, &inv, format!("Restore the copy of {file}? ")).await? {
                 let view = core.read(|r| window.filter(|view| r.editor().views.get(*view).is_some()))?;
-                let buffer = restore(&core, view, &session, copy, over, &inv.cancel).await?;
+                let buffer =
+                    restore_checked(&core, view, &session, copy, over, Some(&backup), &inv.cancel).await?;
                 preview.opened = None;
                 if let Some(view) = view.filter(|&v| v != inv.view) {
                     core.update(|cx| {
@@ -887,12 +1047,13 @@ fn recover_session(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFutur
                     })?;
                 }
                 restored += 1;
+                continue;
             } else if yes(&core, &inv, format!("Delete the copy of {file}? ")).await? {
                 deleted += 1;
             } else {
                 continue;
             }
-            forget(&core, &session, copy)
+            forget(&core, backup)
                 .await
                 .map_err(|err| CmdError::user(format!("The copy of {file} stays: {err}")))?;
         }
@@ -1076,6 +1237,38 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_draft_is_never_restored_with_replacement_characters() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("notes");
+        std::fs::write(&file, "saved").unwrap();
+        let copies = [
+            pending("notes", &file, "draft"),
+            pending("other", &scratch.0.join("other"), "valid draft"),
+        ];
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let buffer = visited(&t, &file).await;
+            let dir = write_session(&t.read(root).unwrap(), &copies, SystemTime::now()).unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let path = dir.join(&session.copies[0].name);
+            let damaged = b"truncated \xe2\x82";
+            std::fs::write(&path, damaged).unwrap();
+
+            let (diff, reviews) = diffs(&t.core, &session, &CancelToken::never()).await.unwrap();
+            assert!(
+                diff.contains("Invalid UTF-8") && diff.contains("valid draft"),
+                "{diff}"
+            );
+            assert_eq!(reviews.len(), 1);
+            assert_eq!(reviews[0].index, 1);
+
+            assert_eq!(restore_all(&t.core, &dir).await, 1);
+            assert_eq!(text_of(&t, buffer), "saved");
+            assert_eq!(std::fs::read(&path).unwrap(), damaged);
+        });
+    }
+
+    #[test]
     fn a_missing_copy_does_not_hide_the_surviving_diff() {
         let scratch = Scratch::new();
         let t = TestCore::new();
@@ -1095,7 +1288,9 @@ mod tests {
             t.rt.block_on(diffs(&t.core, &session, &CancelToken::never()))
                 .unwrap();
         assert!(text.contains("second"));
-        assert_eq!(available, [(1, Over::File(Disk::Missing))]);
+        assert_eq!(available.len(), 1);
+        assert_eq!(available[0].index, 1);
+        assert_eq!(available[0].over, Over::File(Disk::Missing));
         let second = session.copies[1].file.clone().unwrap();
         std::fs::create_dir(&second).unwrap();
         let err =
@@ -1442,6 +1637,217 @@ mod tests {
     }
 
     #[test]
+    fn a_second_crash_before_save_leaves_the_draft_recoverable() {
+        let scratch = Scratch::new();
+        let file = scratch.0.join("notes.txt");
+        std::fs::write(&file, "saved").unwrap();
+        let first = core_in(&scratch);
+        let old = write_session(
+            &first.read(root).unwrap(),
+            &[pending("notes", &file, "draft")],
+            SystemTime::now(),
+        )
+        .unwrap();
+        tokio::task::LocalSet::new().block_on(&first.rt, async {
+            assert_eq!(restore_all(&first.core, &old).await, 1);
+            assert!(sessions(&first.core).await.is_empty(), "already recovered here");
+            assert_eq!(restore_all(&first.core, &old).await, 0);
+        });
+        drop(first); // No save or orderly shutdown.
+        let t = core_in(&scratch);
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            assert_eq!(restore_all(&t.core, &old).await, 1);
+            let b = visited(&t, &file).await;
+            assert_eq!(text_of(&t, b), "draft");
+            insert(&t, b, "another ");
+            let new = write(&t).await.unwrap();
+            release_on_exit(&t.core).await;
+            assert!(!old.exists());
+            let found = sessions(&t.core).await;
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].dir, new);
+            assert_eq!(
+                std::fs::read_to_string(new.join(&found[0].copies[0].name)).unwrap(),
+                "another draft"
+            );
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "saved");
+        });
+    }
+
+    #[test]
+    fn a_rewritten_copy_cannot_replace_the_buffer_after_review() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("notes.txt");
+        std::fs::write(&file, "saved").unwrap();
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let b = visited(&t, &file).await;
+            insert(&t, b, "new edits + ");
+            write_session(
+                &t.read(root).unwrap(),
+                &[pending("notes", &file, "draft")],
+                SystemTime::now(),
+            )
+            .unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let copy = &session.copies[0];
+            let path = session.dir.join(&copy.name);
+            let cancel = CancelToken::never();
+            let (_, reviews) = diffs(&t.core, &session, &cancel).await.unwrap();
+            let review = &reviews[0];
+            assert!(matches!(review.over, Over::Buffer(id, ..) if id == b));
+            let when = std::fs::metadata(&path).unwrap().modified().unwrap();
+            std::fs::write(&path, "other").unwrap();
+            ned_platform::test_tools::set_modified(&path, when).unwrap();
+            let err = restore_checked(
+                &t.core,
+                None,
+                &session,
+                copy,
+                review.over,
+                Some(&review.backup),
+                &cancel,
+            )
+            .await
+            .unwrap_err();
+            assert!(err.to_string().contains("changed since the diff"), "{err}");
+            assert_eq!(text_of(&t, b), "new edits + saved");
+            assert_eq!(std::fs::read_to_string(path).unwrap(), "other");
+            assert_eq!(sessions(&t.core).await, [session]);
+        });
+    }
+
+    #[test]
+    fn retiring_a_restored_copy_preserves_a_rewrite_with_the_same_size_and_time() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("notes.txt");
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let dir = write_session(
+                &t.read(root).unwrap(),
+                &[pending("notes", &file, "draft")],
+                SystemTime::now(),
+            )
+            .unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let (_, mut reviewed) = diffs(&t.core, &session, &CancelToken::never()).await.unwrap();
+            let copy = dir.join(&session.copies[0].name);
+            let when = std::fs::metadata(&copy).unwrap().modified().unwrap();
+            assert_eq!(restore_all(&t.core, &dir).await, 1);
+            std::fs::write(&copy, "other").unwrap();
+            ned_platform::test_tools::set_modified(&copy, when).unwrap();
+            assert!(forget(&t.core, reviewed.remove(0).backup).await.is_err());
+            release_on_exit(&t.core).await;
+            assert_eq!(std::fs::read_to_string(&copy).unwrap(), "other");
+        });
+    }
+
+    #[test]
+    fn a_copy_through_a_symlink_uses_the_open_buffer_and_checks_the_link_again() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("real.txt");
+        let alias = scratch.0.join("alias.txt");
+        std::fs::write(&file, "saved").unwrap();
+        if !ned_platform::test_tools::symlink_or_skip(&file, &alias) {
+            return;
+        }
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let b = visited(&t, &file).await;
+            let copy = pending("alias", &alias, "draft");
+            let root = t.read(root).unwrap();
+            let dir = write_session(&root, &[copy], SystemTime::now()).unwrap();
+            assert_eq!(restore_all(&t.core, &dir).await, 1);
+            assert_eq!(text_of(&t, b), "draft");
+
+            write_session(&root, &[pending("alias", &alias, "later")], SystemTime::now()).unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let cancel = CancelToken::never();
+            let (_, available) = diffs(&t.core, &session, &cancel).await.unwrap();
+            let over = available[0].over;
+            assert!(matches!(over, Over::Buffer(id, ..) if id == b));
+            std::fs::remove_file(&alias).unwrap();
+            std::fs::write(&alias, "saved").unwrap();
+            assert!(
+                restore(&t.core, None, &session, &session.copies[0], over, &cancel)
+                    .await
+                    .is_err()
+            );
+            assert_eq!(text_of(&t, b), "draft");
+            assert_eq!(sessions(&t.core).await, [session]);
+        });
+    }
+
+    #[test]
+    fn an_earlier_save_cannot_capture_the_restored_text() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("notes.txt");
+        std::fs::write(&file, "saved").unwrap();
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let b = visited(&t, &file).await;
+            insert(&t, b, "to save ");
+            let draft = pending("notes", &file, "draft");
+            write_session(&t.read(root).unwrap(), &[draft], SystemTime::now()).unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let cancel = CancelToken::never();
+            let (_, available) = diffs(&t.core, &session, &cancel).await.unwrap();
+            let saving = crate::files::save::save_turn(&t.core, b, &cancel).await.unwrap();
+            let recover = || {
+                restore(
+                    &t.core,
+                    None,
+                    &session,
+                    &session.copies[0],
+                    available[0].over,
+                    &cancel,
+                )
+            };
+            assert!(recover().await.is_err());
+            assert_eq!(text_of(&t, b), "to save saved");
+            assert_eq!(sessions(&t.core).await.len(), 1);
+            drop(saving);
+            assert_eq!(recover().await.unwrap(), b);
+            assert_eq!(text_of(&t, b), "draft");
+        });
+    }
+
+    #[test]
+    fn a_recovery_question_does_not_reopen_a_buffer_killed_after_the_diff() {
+        let scratch = Scratch::new();
+        let t = core_in(&scratch);
+        let file = scratch.0.join("notes.txt");
+        std::fs::write(&file, "saved").unwrap();
+        tokio::task::LocalSet::new().block_on(&t.rt, async {
+            let b = visited(&t, &file).await;
+            write_session(
+                &t.read(root).unwrap(),
+                &[pending("notes", &file, "draft")],
+                SystemTime::now(),
+            )
+            .unwrap();
+            let session = sessions(&t.core).await.remove(0);
+            let cancel = CancelToken::never();
+            let (_, available) = diffs(&t.core, &session, &cancel).await.unwrap();
+            t.update(|cx| cx.editor().kill_buffer(b));
+            assert!(
+                restore(
+                    &t.core,
+                    None,
+                    &session,
+                    &session.copies[0],
+                    available[0].over,
+                    &cancel
+                )
+                .await
+                .is_err()
+            );
+            assert!(t.read(|ed| ed.buffers.visiting(&file)).is_none());
+            assert_eq!(sessions(&t.core).await, [session]);
+        });
+    }
+
+    #[test]
     fn an_untitled_draft_is_copied_and_comes_back_as_one() {
         let scratch = Scratch::new();
         let t = core_in(&scratch);
@@ -1478,7 +1884,8 @@ mod tests {
             assert!(session.label().ends_with(": Untitled"), "{}", session.label());
             t.update(|cx| cx.editor().kill_buffer(draft));
             assert_eq!(restore_all(&t.core, &session.dir).await, 1);
-            assert!(!session.dir.exists());
+            assert!(session.dir.exists());
+            assert!(sessions(&t.core).await.is_empty());
             let dir = write(&t).await.expect("still unsaved");
             let manifest = std::fs::read_to_string(dir.join(MANIFEST)).expect("a manifest");
             let copy = parse_manifest(&manifest).remove(0);
@@ -1624,7 +2031,7 @@ mod tests {
                 let (_, over) = diffs(&t.core, &session, &cancel).await.unwrap();
                 encoding::set_encoding(&t.core, b, choice, &cancel).await.unwrap();
                 let chosen = t.read(|ed| *ed.buffers.get(b).unwrap().meta());
-                let err = restore(&t.core, None, &session, &session.copies[0], over[0].1, &cancel)
+                let err = restore(&t.core, None, &session, &session.copies[0], over[0].over, &cancel)
                     .await
                     .expect_err("another choice since the diff");
                 assert!(matches!(err, CmdError::User(_)));
@@ -1790,7 +2197,8 @@ mod tests {
             let dir = write_session(&root, &[listed], SystemTime::now()).expect("written");
             std::fs::write(dir.join("02-b"), "second\n").expect("a file its MANIFEST does not name");
             let session = sessions(&t.core).await.remove(0);
-            forget(&t.core, &session, &session.copies[0])
+            let (_, mut available) = diffs(&t.core, &session, &CancelToken::never()).await.unwrap();
+            forget(&t.core, available.remove(0).backup)
                 .await
                 .expect("forgotten");
             assert_eq!(
@@ -1809,9 +2217,10 @@ mod tests {
             let both = ["a", "b"].map(|name| pending(name, &scratch.0.join(name), name));
             let dir = write_session(&root, &both, SystemTime::now()).expect("written");
             let session = sessions(&t.core).await.remove(0);
+            let (_, mut available) = diffs(&t.core, &session, &CancelToken::never()).await.unwrap();
             let (a, b) = futures_util::join!(
-                forget(&t.core, &session, &session.copies[0]),
-                forget(&t.core, &session, &session.copies[1])
+                forget(&t.core, available.remove(0).backup),
+                forget(&t.core, available.remove(0).backup)
             );
             a.and(b).expect("forgotten");
             assert!(sessions(&t.core).await.is_empty());

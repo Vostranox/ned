@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Typed follow-ups share one queue slot. Scripted prompts stay separate so callers can
 //! withdraw them or wait for delivery.
@@ -20,7 +20,7 @@ use tokio::sync::oneshot;
 
 use super::images::Attachment;
 use super::session::{self, Phase};
-use super::{buffer, checkpoint, commands, draft, sessions, status};
+use super::{buffer, checkpoint, commands, draft, status};
 use crate::api::AgentError;
 use crate::context::{self, Context};
 use crate::session::AgentState;
@@ -50,6 +50,18 @@ pub(crate) struct Queued {
 impl Queued {
     pub(super) fn typed(&self) -> bool {
         self.caller.is_none()
+    }
+
+    /// A script owns its instruction, but its attachments came from the editor.
+    pub(super) fn draft(&self) -> draft::Draft {
+        draft::Draft {
+            text: if self.typed() {
+                self.text.to_string()
+            } else {
+                String::new()
+            },
+            attached: self.attached.clone(),
+        }
     }
 }
 
@@ -200,14 +212,18 @@ pub(crate) fn discard(cx: &mut Cx<'_>, id: SessionId, cancel: &CancelToken) {
             .is_some_and(|caller| caller.cancel.same(cancel))
     };
     if let Some(link) = hub::acp_link(cx.editor(), id)
-        && link.next.take_if(|next| waiting(next)).is_some()
+        && let Some(next) = link.next.take_if(|next| waiting(next))
     {
-        if link.phase == Phase::Ready && link.turn.is_none() {
+        let idle = link.phase == Phase::Ready && link.turn.is_none();
+        return_attachments(cx, id, &next);
+        if idle {
             session::report(cx, id, AgentState::Idle, None);
         }
         status::refresh(cx, id);
-    } else if checkpoint::pending(cx.editor(), id).is_some_and(waiting) {
-        checkpoint::withdraw(cx, id);
+    } else if checkpoint::pending(cx.editor(), id).is_some_and(waiting)
+        && let Some(next) = checkpoint::withdraw(cx, id)
+    {
+        return_attachments(cx, id, &next);
         if !send_next(cx, id) {
             session::report(cx, id, AgentState::Idle, None);
         }
@@ -256,8 +272,7 @@ fn restore(cx: &mut Cx<'_>, id: SessionId, next: &Queued) -> bool {
     let Some(b) = session::buffer_of(cx.editor(), id) else {
         return false;
     };
-    next.typed()
-        && buffer::prompt(cx.editor(), b).is_some_and(|text| text.is_empty())
+    buffer::prompt(cx.editor(), b).is_some_and(|text| text.is_empty())
         && cx
             .editor()
             .buffers
@@ -266,20 +281,25 @@ fn restore(cx: &mut Cx<'_>, id: SessionId, next: &Queued) -> bool {
             .is_none_or(|p| p.walk.is_none())
         && context::attached(cx.editor(), b).is_empty()
         && !context::attaching(cx.editor(), b)
-        && composer::give_back(
-            cx,
-            b,
-            draft::Draft {
-                text: next.text.to_string(),
-                attached: next.attached.clone(),
-            },
-        )
-        .is_ok()
+        && composer::give_back(cx, b, next.draft()).is_ok()
+}
+
+fn return_attachments(cx: &mut Cx<'_>, id: SessionId, next: &Queued) {
+    if next.attached.is_empty() {
+        return;
+    }
+    if !restore(cx, id, next)
+        && let Some(b) = session::buffer_of(cx.editor(), id)
+    {
+        draft::recover(cx.editor(), b, String::new(), next.attached.clone());
+        recall_hint(cx, id, "\\[composer.previous] recalls unsent attachments.");
+    }
+    ned_core::session::record::changed(cx);
 }
 
 pub(super) fn cancel_next(cx: &mut Cx<'_>, id: SessionId, why: &str) {
     if let Some(next) = hub::acp_link(cx.editor(), id).and_then(|link| link.next.take())
-        && !restore(cx, id, &next)
+        && (!next.typed() || !restore(cx, id, &next))
     {
         dropped(cx, id, next, why);
     }
@@ -300,7 +320,10 @@ fn recover(cx: &mut Cx<'_>, id: SessionId, next: Queued) {
 
 pub(super) fn dropped(cx: &mut Cx<'_>, id: SessionId, next: Queued, why: &str) {
     let text = format!("Queued prompt not sent: {why}.");
-    let recall = next.typed();
+    session::note(cx, id, &text);
+    if !next.typed() {
+        return_attachments(cx, id, &next);
+    }
     if let Some(caller) = next.caller {
         let error = || AgentError::Cmd(CmdError::user(text.clone()));
         let _ = caller.sent.send(Err(error()));
@@ -309,21 +332,23 @@ pub(super) fn dropped(cx: &mut Cx<'_>, id: SessionId, next: Queued, why: &str) {
         }
     } else {
         recover(cx, id, next);
+        recall_hint(cx, id, "\\[composer.previous] brings it back.");
     }
+}
+
+fn recall_hint(cx: &mut Cx<'_>, id: SessionId, text: &str) {
     let ed = cx.editor();
     let Some(b) = session::buffer_of(ed, id) else {
         return;
     };
-    let recall = recall
-        && hub::acp_ref(ed, id).is_some_and(|link| link.next.is_none())
+    if hub::acp_ref(ed, id).is_some_and(|link| link.next.is_none())
         && ed
             .buffers
             .get(b)
             .and_then(draft::prompt)
-            .is_none_or(|p| p.walk.is_none());
-    buffer::note(cx, b, &text);
-    if recall {
-        buffer::hint(cx, b, "\\[composer.previous] brings it back.");
+            .is_none_or(|p| p.walk.is_none())
+    {
+        buffer::hint(cx, b, text);
     }
 }
 
@@ -333,8 +358,8 @@ pub(crate) async fn send_typed(core: &AsyncCx, inv: &Invocation) -> CmdResult {
     let text = core
         .update(|cx| buffer::prompt(cx.editor(), b))?
         .ok_or_else(hub::gone)?;
-    if core.read(|r| commands::starts_fresh(r.editor(), b, text.trim()))? {
-        return sessions::new_conversation(core, inv).await;
+    if let Some(command) = core.read(|r| commands::local(r.editor(), b, text.trim()))? {
+        return command.run(core, inv, &text).await;
     }
     core.update(|cx| submit_typed(cx, b, &text))?
 }

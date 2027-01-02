@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Automatic completion obeys the configured trigger and leaves unhandled keys to the editor.
 
@@ -52,6 +52,22 @@ t.eq(t.buffer("work.txt"), "format forest\nfor", "which is not in the buffer")
 t.keys "TAB"
 t.settle()
 t.eq(t.buffer("work.txt"), "format forest\nforest", "TAB inserts it")
+
+-- Both cursors accept the same word, but the primary already has its ending.
+t.lua [[
+  local b = ned.buffer.current()
+  local start = b:pos({ line = 2 })
+  b:delete(start, b:len())
+  b:insert(start, "st\n")
+  ned.view.current():set_selections({ start, b:len() }, { primary = 1 })
+]]
+t.type "for"
+t.settle()
+t.eq(second_line(), "forest", "the suggestion only shows the missing e")
+t.eq(t.buffer("work.txt"), "format forest\nforst\nfor")
+t.keys "TAB"
+t.settle()
+t.eq(t.buffer("work.txt"), "format forest\nforest\nforest")
 
 retype "fo"
 t.eq(second_line(), "fo", "fewer than completion.inline_min_chars characters show nothing")
@@ -160,3 +176,21 @@ t.keys "RET"
 t.settle()
 t.eq(t.buffer("main.rs"), "fn f() {\n    format(forest);\n    for\n    \n}\n", "RET is the electric newline")
 t.lua [[ ned.opt.completion.auto = "off" ]]
+
+-- The nearest candidate, count, is already present around the primary cursor.
+-- Only counter has a visible extension, so it also qualifies for inline_unique.
+for _, mode in ipairs { "inline", "inline_unique" } do
+  local name = mode .. ".txt"
+  t.open(t.file(name, "counter count\nnt\n"))
+  t.lua(('ned.opt.completion.auto = %q'):format(mode))
+  t.lua [[
+    local b = ned.buffer.current()
+    ned.view.current():set_selections({ b:pos({ line = 2 }), b:len() }, { primary = 1 })
+  ]]
+  t.type "cou"
+  t.settle()
+  t.eq(second_line(), "counter", mode .. " skips the complete word")
+  t.keys "TAB"
+  t.settle()
+  t.expect_text(name, "counter count\ncounter\ncounter")
+end

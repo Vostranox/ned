@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Cherry-pick, revert and reset. A move picks onto the destination before removing anything
 //! from the source. Quit can cancel the move up to its first write.
@@ -984,13 +984,15 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.reset_hard",
-            "Reset HEAD, the index and the work tree to a commit. The revision defaults to the ref or commit at point.",
+            "Reset HEAD, the index and the work tree to a commit. Ask before discarding uncommitted \
+             changes or overwriting untracked files, including ignored files. The revision defaults to \
+             the ref or commit at point.",
             |c, i, _| Box::pin(reset(c, i, Reset::Hard)),
         ),
         (
             "git.reset_keep",
-            "Reset HEAD and the index to a commit, keeping uncommitted changes. The revision defaults to the \
-             ref or commit at point.",
+            "Reset HEAD and the index to a commit and update the work tree, keeping local changes where \
+             Git can. Git refuses conflicting changes. The revision defaults to the ref or commit at point.",
             |c, i, _| Box::pin(reset(c, i, Reset::Keep)),
         ),
         (
@@ -1000,7 +1002,9 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         ),
         (
             "git.reset_worktree",
-            "Reset the work tree to a commit. The revision defaults to the ref or commit at point.",
+            "Restore the work tree from a commit, leaving HEAD and the index unchanged. Ask before \
+             discarding unstaged changes or overwriting untracked files. The revision defaults to the \
+             ref or commit at point.",
             |c, i, _| Box::pin(reset(c, i, Reset::Worktree)),
         ),
         (

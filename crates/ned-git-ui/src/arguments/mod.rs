@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The argument contract of each Git menu. Names are commands, never keys.
 //! List the controls once per menu, then the exceptions to each action's rule.
@@ -463,12 +463,30 @@ fn check_combination(menu: &str, args: &[Arc<str>]) -> CmdResult {
             Ok(())
         }
         "git.merge" => check("--ff-only", "--no-ff"),
+        "git.rebase" | "git.cherry_pick" | "git.revert" => {
+            // Older menus offered both merge strategies. Saved options can still select
+            // them. The separate conflict preference --strategy-option=ours is safe here.
+            if has("--strategy=ours") {
+                return Err(CmdError::user(
+                    "Clear --strategy=ours to avoid dropping replayed changes",
+                ));
+            }
+            if has("--strategy=octopus") {
+                return Err(CmdError::user(
+                    "Clear --strategy=octopus to replay individual commits",
+                ));
+            }
+            Ok(())
+        }
         "git.stash_push" => check("--keep-index", "--no-keep-index"),
         "git.log_menu" | "git.log_refresh" => {
             check("--graph", "--reverse")?;
             check("--merges", "--no-merges")?;
             check("--sparse", "--dense")?;
             let search = |prefix: &str| flags.iter().any(|a| a.starts_with(prefix));
+            if search("--graph-lane-limit=") && !has("--graph") {
+                return Err(CmdError::user("Enable --graph or clear --graph-lane-limit"));
+            }
             if search("-L") && !split_files(args).1.is_empty() {
                 return Err(CmdError::user("Choose either -L or a file filter"));
             }

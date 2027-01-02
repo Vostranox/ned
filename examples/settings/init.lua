@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- An ordinary init.lua. Keep what you need and run M-x settings.reload.
+-- Copy the parts you want to init.lua, then run M-x settings.reload.
 
 ned.opt.keys.scheme = "emacs"
 ned.opt.ui.theme = "catppuccin-mocha"  -- M-x theme.select previews them all
@@ -15,7 +15,7 @@ ned.opt.server.persistent = true
 -- For one language
 ned.option.set("editing.tab_width", 2, { mode = "lua" })
 
--- Type sc and press TAB
+-- In a C++ buffer, type sc and press TAB.
 ned.snippet.define { mode = "cpp", key = "sc", body = "static_cast<$1>($2)$0" }
 
 -- On every save
@@ -26,12 +26,11 @@ ned.on("buffer.saved", function(event)
   ned.message("%s is saved, now test it", event.buffer.name)
 end, { mode = "python" })
 
--- Your own command: M-x user.insert_date or C-c i
+-- Run M-x user.insert_date or press C-c i.
 ned.command.define("user.insert_date", {
-  doc = "Insert today's date.",
-  run = function(cx)
-    cx.buffer:insert(cx.view:selections()[1].head, os.date("%Y-%m-%d"))
-  end,
+  doc = "Insert today's date at every cursor.",
+  flags = { "requires_writable" },
+  each = function(_, sel) sel:insert(os.date("%Y-%m-%d")) end,
 })
 ned.keymap.set("global", "C-c i", "user.insert_date")
 
@@ -40,6 +39,8 @@ ned.command.define("user.show_in_explorer", {
   doc = "Show this file in Explorer.",
   systems = { "windows" },
   run = function(cx)
-    ned.job.run { "explorer.exe", "/select,", (cx.buffer.path:gsub("/", "\\")) }
+    local path = cx.buffer.path
+    if not path then ned.user_error("This buffer has no file") end
+    ned.job.run { "explorer.exe", "/select,", (path:gsub("/", "\\")) }
   end,
 })

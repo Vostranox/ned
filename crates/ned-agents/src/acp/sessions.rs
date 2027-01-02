@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The thread buffer owns the native id so it survives reconnects, including terminal login.
 
@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_client_protocol_schema::v1::{Implementation, SessionId as NativeId, SessionInfo};
+use agent_client_protocol_schema::v1::{
+    Implementation, SessionConfigOptionCategory as Category, SessionId as NativeId, SessionInfo,
+};
 use futures_util::stream::{FuturesUnordered, StreamExt as _};
 use ned_acp::conn::{ConnConfig, DELTA_LIMITS, Delta, Deltas, EndReason, Ready};
 use ned_acp::process::{self, AdapterSpec};
@@ -44,6 +46,8 @@ use crate::{composer, hub};
 struct Saved {
     id: Option<NativeId>,
     settings: Defaults,
+    // Starting fresh inherits reported values, even when a reset retired the choices used for retry.
+    model_and_effort: Defaults,
     stopped: bool,
     unavailable: bool,
     title: Option<Arc<str>>,
@@ -75,6 +79,21 @@ impl Saved {
         let mode_key = settings
             .get_key_value(text_field(data, "modeKey").unwrap_or("mode"))
             .map(|(key, _)| Arc::clone(key));
+        let model_and_effort = match data.get("modelAndEffort") {
+            Some(values) => Defaults::from_value(&value_from_json(values))
+                .ok_or_else(|| CmdError::user("Invalid saved ACP settings"))?,
+            // Older records only kept choices that should be restored on retry.
+            None => settings
+                .iter()
+                .filter(|(key, _)| {
+                    matches!(
+                        ned_acp::conn::category_for_id(key),
+                        Some(Category::Model | Category::ThoughtLevel)
+                    )
+                })
+                .map(|(key, value)| (Arc::clone(key), value.clone()))
+                .collect(),
+        };
         let refused_mode = if let Some(mode) = data.get("refusedMode") {
             let invalid = || CmdError::user("Invalid saved ACP settings");
             let key = text_field(mode, "key").ok_or_else(invalid)?;
@@ -86,6 +105,7 @@ impl Saved {
         Ok(Self {
             id: Some(NativeId::new(id)),
             settings,
+            model_and_effort,
             stopped: data["stopped"] == true || !valid_id(id),
             unavailable: data["unavailable"] == true,
             title: text_field(data, "title").map(buffer::first_line).map(Arc::from),
@@ -173,6 +193,24 @@ pub(super) fn reconcile(ed: &mut Editor, id: SessionId, current: &Defaults) {
         saved
             .settings
             .retain(|key, value| saved.mode_key.as_ref() == Some(key) || current.get(key) == Some(&*value));
+    }
+}
+
+/// A stopped thread loses the live adapter's option categories and current values.
+pub(super) fn snapshot_model_and_effort(cx: &mut Cx<'_>, id: SessionId) {
+    let ed = cx.editor();
+    let Some(ready) = hub::acp_ref(ed, id).and_then(|link| link.ready.as_ref()) else {
+        return;
+    };
+    let values = options::conversation_settings(ready)
+        .filter(|change| !change.mode)
+        .map(|change| (change.key, change.value))
+        .collect();
+    if let Some(saved) = saved_mut(ed, id)
+        && saved.model_and_effort != values
+    {
+        saved.model_and_effort = values;
+        record::changed(cx);
     }
 }
 
@@ -317,6 +355,7 @@ pub(crate) fn save(ed: &Editor, b: BufferId) -> Option<Json> {
     if let Some(saved) = saved {
         data["sessionId"] = json!(saved.id);
         data["settings"] = value_to_json(&saved.settings.to_value());
+        data["modelAndEffort"] = value_to_json(&saved.model_and_effort.to_value());
         data["modeKey"] = json!(saved.mode_key.as_deref());
         if saved.verify_mode {
             data["verifyMode"] = json!(true);
@@ -358,16 +397,21 @@ pub(crate) async fn restore(core: &AsyncCx, what: &Restoring, wanted: bool) -> R
             .filter(|dir| local(dir)),
     };
     let live = |ed: &Editor| resume::running(ed, kind, native?).map(|(_, b)| b);
+    let mut start_error = None;
     let connection = if wanted
         && native.is_some_and(valid_id)
         && what.data["stopped"] != true
         && what.data["unavailable"] != true
         && core.read(|r| live(r.editor()).is_none())?
+        && let Some(asker) = Asker::for_task(core, what.cancel.clone())?
     {
-        let asker = Asker::for_task(core, what.cancel.clone())?.ok_or(CmdError::Cancelled)?;
-        // Even when a delayed trust question can no longer be asked, restore the draft.
+        // A missing custom adapter or an unanswered trust question must leave the draft editable.
         match prepare(core, asker, &thread, false).await {
-            Err(CmdError::Cancelled) => None,
+            Err(CmdError::Cancelled | CmdError::Quit) => None,
+            Err(CmdError::User(reason) | CmdError::UserLiteral(reason)) => {
+                start_error = Some(reason.to_string());
+                None
+            }
             result => result?,
         }
     } else {
@@ -426,7 +470,7 @@ pub(crate) async fn restore(core: &AsyncCx, what: &Restoring, wanted: bool) -> R
         } else if let Some(connection) = connection {
             connect(cx, b, connection);
         } else {
-            status::stopped(cx, b, None, None);
+            status::stopped(cx, b, start_error, None);
         }
         Ok(b)
     })?
@@ -556,12 +600,19 @@ pub(crate) fn running(ed: &Editor, b: BufferId) -> bool {
 pub(crate) fn busy(ed: &Editor, id: SessionId) -> bool {
     hub::acp_ref(ed, id).is_some_and(|link| match link.phase {
         session::Phase::Ended => false,
-        session::Phase::Ready => link.turn.is_some() || link.changing.is_some() || link.next.is_some(),
+        session::Phase::Ready => {
+            link.turn.is_some() || !link.forms.is_empty() || link.changing.is_some() || link.next.is_some()
+        }
         _ => true,
     })
 }
 
 pub(super) async fn new_conversation(core: &AsyncCx, inv: &Invocation) -> CmdResult {
+    start_fresh(core, inv, None).await
+}
+
+/// Only submitting a local slash command consumes the prompt. The named command keeps any draft.
+pub(super) async fn start_fresh(core: &AsyncCx, inv: &Invocation, submitted: Option<&str>) -> CmdResult {
     let b = inv.buffer;
     let (thread, old, draft, ask) = core.update(|cx| {
         let ed = cx.editor();
@@ -583,6 +634,10 @@ pub(super) async fn new_conversation(core: &AsyncCx, inv: &Invocation) -> CmdRes
         if hub::session_in(ed, b) != old
             || !ask && old.is_some_and(|id| busy(ed, id))
             || buffer::prompt(ed, b).as_ref() != Some(&draft)
+            || submitted.is_some_and(|text| {
+                text != draft
+                    || super::commands::local(ed, b, text.trim()) != Some(super::commands::Local::Fresh)
+            })
         {
             return Err(CmdError::user("The conversation changed. Try again."));
         }
@@ -592,13 +647,18 @@ pub(super) async fn new_conversation(core: &AsyncCx, inv: &Invocation) -> CmdRes
                 fresh.remember(change);
             }
         } else if let Some(previous) = saved(ed, b) {
-            fresh.settings.clone_from(&previous.settings);
-            fresh.mode_key.clone_from(&previous.mode_key);
+            fresh.settings.clone_from(&previous.model_and_effort);
+            if let Some(key) = &previous.mode_key
+                && let Some(value) = previous.settings.get(key)
+            {
+                fresh.mode_key = Some(Arc::clone(key));
+                fresh.settings.insert(Arc::clone(key), value.clone());
+            }
         }
         if crate::context::attaching(ed, b) {
             return Err(CmdError::user("A picture is still attaching"));
         }
-        if super::commands::starts_fresh(ed, b, draft.trim()) {
+        if submitted.is_some() {
             composer::clear(cx, b)?;
         }
         if let Some(id) = old {
@@ -1051,6 +1111,25 @@ pub(crate) async fn pick(core: &AsyncCx, inv: &Invocation, row: &Resumable) -> C
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stopped_thread_inherits_recorded_values_or_infers_them_from_older_choices() {
+        let mut data = json!({"settings": {
+            "modelId": "slow", "reasoning_effort": "high", "mode": "ask", "fast-mode": "on"
+        }});
+        let old = Saved::from_record("native", &data).unwrap();
+        assert_eq!(
+            value_to_json(&old.model_and_effort.to_value()),
+            json!({"modelId": "slow", "reasoning_effort": "high"})
+        );
+        data["modelAndEffort"] = json!({"engine": "fast", "depth": "low"});
+        let saved = Saved::from_record("native", &data).unwrap();
+        assert_eq!(
+            value_to_json(&saved.model_and_effort.to_value()),
+            data["modelAndEffort"]
+        );
+        assert_eq!(saved.settings, old.settings);
+    }
 
     #[test]
     fn a_new_turn_after_reopen_preserves_the_review_base() {

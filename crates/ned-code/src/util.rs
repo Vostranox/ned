@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::ffi::{OsStr, OsString};
 use std::ops::Range;
@@ -158,24 +158,22 @@ pub(crate) fn symbol_bounds(text: &Text, at: Pos) -> Option<Range<Pos>> {
     (start < end).then(|| from + start..from + end)
 }
 
-/// Check direction before converting positions, since byte_range clamps the end.
-pub(crate) fn has_reversed_range(edits: &[TextEdit]) -> bool {
-    edits.iter().any(|e| e.range.end < e.range.start)
-}
-
 pub(crate) fn apply_edits(
     text: &mut Text,
     encoding: PositionEncoding,
     edits: &[TextEdit],
 ) -> Result<ChangeSet, CmdError> {
-    if has_reversed_range(edits) {
+    if edits.iter().any(|e| e.range.end < e.range.start) {
         return Err(CmdError::user(
             "The server sent an edit that ends before it starts",
         ));
     }
     let mut ranged = Vec::with_capacity(edits.len());
     for edit in edits {
-        ranged.push((encoding.byte_range(text, edit.range), edit.new_text.as_str()));
+        let at = encoding
+            .edit_range(text, edit.range)
+            .ok_or_else(|| CmdError::user("The server sent an invalid edit range"))?;
+        ranged.push((at, edit.new_text.as_str()));
     }
     ranged.sort_by_key(|(r, _)| (r.start, r.end));
     let whole = matches!(ranged.as_slice(), [(r, _)] if r.start == 0 && r.end == text.len());

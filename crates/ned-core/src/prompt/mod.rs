@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Only the innermost prompt is visible. Covered prompts retain their input, selection and scroll.
 //! Close the input gate before returning an answer so later keys wait for the asking command.
@@ -752,11 +752,17 @@ fn initial_text(ed: &Editor, origin: ViewId, initial: &Initial) -> String {
 }
 
 pub fn region_text(ed: &Editor, view: ViewId) -> Option<String> {
+    region_text_at(ed, view, ed.views.get(view)?.sels.primary_index())
+}
+
+/// Read one selection with the same display and privacy rules as prompt defaults.
+pub fn region_text_at(ed: &Editor, view: ViewId, cursor: usize) -> Option<String> {
     let v = ed.views.get(view)?;
-    if !v.sels.region.is_active() {
+    // Prompt defaults can enter history or become arguments to external tools.
+    if !v.sels.region.is_active() || ed.buffers.get(v.buffer)?.is_decrypted() {
         return None;
     }
-    let region = v.sels.region(v.sels.primary_index())?;
+    let region = v.sels.region(cursor)?;
     if v.sels.rect {
         if let Some(term) = crate::term::TerminalText::of(ed, v.buffer) {
             return (term.region)(ed, v.buffer, region);
@@ -769,7 +775,7 @@ pub fn region_text(ed: &Editor, view: ViewId) -> Option<String> {
     }
     let text = crate::term::TerminalText::of(ed, v.buffer)
         .and_then(|term| (term.region)(ed, v.buffer, region.clone()))
-        .or_else(|| crate::kill::copy_text(ed, view))
+        .or_else(|| crate::kill::copy_range(ed, v.buffer, region.clone()))
         .or_else(|| Some(ed.buffers.get(v.buffer)?.text().get_slice(region)?.to_string()))?;
     (!text.is_empty()).then_some(text)
 }

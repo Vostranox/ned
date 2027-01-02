@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `cargo xtask` exits with 0 on success, 1 on failure, 2 on usage errors and 3 for inconclusive runs.
 
@@ -96,8 +96,8 @@ tests and measurements
 
 release
   dist [--check] [--tag <tag>]      the Linux archive target/archive/ned-<version>-<arch>-linux.tar.zst:
-                                    stripped release builds, the desktop entry, the grammars built on
-                                    first use, licences and the crates' licence files, SHA256SUMS;
+                                    stripped release builds with built-in grammars, the desktop entry,
+                                    licences and the crates' licence files, SHA256SUMS;
                                     --check unpacks and checks it, --tag checks the tag names the version;
                                     on macOS ned-<version>-<arch>-macos.zip (macOS 13 and later, signed
                                     ad hoc), on Windows the portable zip ned-<version>-<arch>-windows.zip

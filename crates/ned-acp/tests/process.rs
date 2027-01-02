@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The fake agent runs through the job service so tests exercise pipe limits and process cleanup.
 
@@ -118,6 +118,7 @@ impl Fixture {
             terminal_auth: true,
             plan: true,
             boolean_options: true,
+            form_elicitation: false,
             terminal_output: true,
         };
         let config = ConnConfig::new(

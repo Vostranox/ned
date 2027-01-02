@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Configured programs and adapters on PATH take precedence over copies in ned's data directory.
 
@@ -261,7 +261,7 @@ impl OptValue for Adapters {
 }
 
 ned_core::declare_options! {
-    /// The program ned runs for each ACP agent, by agent label. For Codex and Claude Agent,
+    /// The program ned runs for each ACP agent, keyed by its name in `agents.use_acp`. For Codex and Claude Agent,
     /// ned checks PATH before using its own copy or offering to install it with npm.
     /// Use \[agents.install_adapter] to install or repair ned's copy.
     /// To run your own adapter, supply `command` and optionally
@@ -270,7 +270,7 @@ ned_core::declare_options! {
     /// `settings = { reasoning_effort = "high" }` for Codex or `settings = { ultracode = "on" }` for Claude.
     /// Each setting takes priority over the last model or effort you chose for that agent with
     /// `\[agents.change_setting]`. Agents left out keep their bundled entries.
-    /// Add a new label to `agents.use_acp` too.
+    /// Add a new entry's key to `agents.use_acp` too.
     /// An entry with any other field is refused.
     pub ADAPTERS: Adapters = "agents.acp_adapters", default Adapters::bundled(), scopes GLOBAL,
         example Adapters(BTreeMap::from([(
@@ -284,8 +284,9 @@ ned_core::declare_options! {
     /// In `\[agents.new_here]`, `\[agents.new_project]` and `\[agents.new_worktree]`, the picker
     /// also offers installed terminal programs. Without a choice, ned uses only installed adapters.
     /// Sends that start an agent use the same choices.
-    /// Set `ned.opt.agents.use_acp = {}` for terminals only. A custom `agents.program` and starts on
-    /// another host use a terminal.
+    /// Set `ned.opt.agents.use_acp = {}` to start new agents in terminals only. This leaves saved
+    /// ACP conversations available for session restore. A custom `agents.program` and starts
+    /// on another host use a terminal.
     pub USE_ACP: Vec<Arc<str>> = "agents.use_acp",
         default default_use_acp(),
         scopes GLOBAL | PROJECT,

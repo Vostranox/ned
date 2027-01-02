@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Directory listings and file lists. Each buffer has one sync task that reads into `DirState`
 //! and renders keyed rows so unchanged entries keep their text and point.
@@ -3395,8 +3395,10 @@ impl ListBehavior for ListingBehavior {
 struct ListingVisitor;
 
 impl DirVisitor for ListingVisitor {
-    fn lists(&self, path: &Path) -> bool {
-        crate::archive::Format::of(path).is_some()
+    fn lists(&self, path: &Path, len: u64) -> bool {
+        ned_core::files::local_gpg(path)
+            || crate::archive::Format::of(path).is_some()
+            || len >= ned_core::files::visit::MAX_TEXT_BYTES
     }
 
     fn visit(
@@ -3415,6 +3417,9 @@ impl DirVisitor for ListingVisitor {
         file: PathBuf,
         view: Option<ViewId>,
     ) -> LocalBoxFuture<'static, Result<BufferId, CmdError>> {
+        if ned_core::files::local_gpg(&file) {
+            return Box::pin(async move { crate::gpg::open(&core, &file).await });
+        }
         Box::pin(async move { crate::archive::visit_listed(&core, &file, view).await })
     }
 }
@@ -3502,7 +3507,7 @@ ned_core::declare_options! {
     /// editing names, or if you visit in another window with `\<dir>\[list.visit_other]`.
     /// Off by default in every scheme. Each listing then stays open until killed, so `\[dir.jump_dwim]`
     /// offers the directories visited and `\[buffer.previous]` and `\[buffer.next]` cycle through them.
-    /// `\[buffer.switch]` hides listings either way (`buffers.visibility`).
+    /// `\[buffer.switch]` hides listings by default (`buffers.visibility`).
     /// To enable it in `init.lua`, set `ned.opt.dir.reuse_buffer = true`.
     pub REUSE_BUFFER: bool = "dir.reuse_buffer", default false, scopes GLOBAL, flags PERSIST,
         example true;
@@ -3634,13 +3639,13 @@ pub(crate) fn truncated(reg: &mut Registrar<'_>) -> Vec<(ned_base::OptionId, Val
 }
 
 fn install_faces(reg: &mut Registrar<'_>) {
-    let narrow = ["niagara2", "wisteria", "green", "yellow"];
+    let narrow = ["accent", "magenta", "green", "yellow"];
     let faces = Faces {
-        header: reg.face("dir-header", palette_face(Some("niagara2"), None)),
-        directory: reg.face("dir-directory", palette_face(Some("niagara2"), None)),
-        symlink: reg.face("dir-symlink", palette_face(Some("wisteria"), None)),
+        header: reg.face("dir-header", palette_face(Some("accent"), None)),
+        directory: reg.face("dir-directory", palette_face(Some("accent"), None)),
+        symlink: reg.face("dir-symlink", palette_face(Some("magenta"), None)),
         broken: reg.face("dir-broken-symlink", palette_face(Some("red"), None)),
-        mark: reg.face("dir-mark", palette_face(Some("quartz1"), None)),
+        mark: reg.face("dir-mark", palette_face(Some("cyan"), None)),
         marked: reg.face("dir-marked", palette_face(Some("yellow"), None)),
         flagged: reg.face("dir-flagged", palette_face(Some("red"), None)),
         narrow: std::array::from_fn(|i| {
@@ -3684,8 +3689,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
         doc: Arc::from(
             "By default, list directories first and show dotfiles. \
              The detail columns show file type, size and modification date, plus Unix permissions, \
-             owner and group or Windows attributes. You can mark files for operations, edit names, \
-             narrow the listing or collapse paths.",
+             owner and group or Windows attributes. Use \\<dir>\\[list.edit_toggle] to edit names, link \
+             targets and Unix permissions. Clearing a name flags the entry for deletion on commit.",
         ),
     })?;
     list::define_behavior(reg, mode, Rc::new(ListingBehavior));
@@ -3706,7 +3711,8 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
             ),
             (
                 "dir.sort",
-                "In a directory listing (`dir.open`): toggle sorting by name and by date.",
+                "Switch between name order with directories first and modification date with the newest \
+                 entry first. By default, sorting by date moves point to the newest entry.",
                 sort_command,
             ),
             (

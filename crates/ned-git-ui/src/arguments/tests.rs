@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -119,9 +119,12 @@ fn cases(spec: &MenuSpec, action: &str, script: &mut String) {
     let mut hidden = spec.clone();
     hidden.detail = 0;
     let switches = spec.switches.iter().map(|s| vec![s.arg.clone()]);
-    for words in switches.chain(spec.options.iter().map(sample)) {
+    for mut words in switches.chain(spec.options.iter().map(sample)) {
         let id = control(spec, &words[0], None).unwrap();
         let label = format!("{} {action} {id}", spec.name);
+        if id == "--graph-lane-limit=" && usage(rule, id) == Some(Git) {
+            words.push(Arc::from("--graph"));
+        }
         let mut selected = words.clone();
         select(&hidden, action, &mut selected).unwrap();
         assert!(selected.is_empty(), "hidden {label}");
@@ -158,7 +161,6 @@ fn cases(spec: &MenuSpec, action: &str, script: &mut String) {
                 result.unwrap();
                 assert_eq!(selected, words, "{label}");
                 // Exercise the actual action once per compatible set, including all option values.
-                let mut words = words;
                 for group in &mut groups {
                     let n = group.len();
                     group.append(&mut words);
@@ -209,6 +211,38 @@ fn git_harness() -> Harness {
         ..HarnessOpts::default()
     })
     .unwrap()
+}
+
+#[test]
+fn replay_rejects_saved_merge_strategies_that_cannot_apply_a_commit() {
+    use ned_core::menu::{engine, history};
+
+    let mut harness = git_harness();
+    for (menu, action) in [
+        ("git.rebase", "git.rebase_branch"),
+        ("git.cherry_pick", "git.cherry_apply"),
+        ("git.revert", "git.revert_and_commit"),
+        ("git.merge", "git.merge_plain"),
+    ] {
+        let data = crate::menus::read_menu(harness.core(), menu).unwrap().unwrap();
+        harness.update(|cx| {
+            let mut spec = crate::menus::generate(cx.editor(), &data, &Default::default()).spec;
+            spec.detail = MAX_DETAIL;
+            let strategy = spec.options.iter().find(|o| &*o.arg == "--strategy=").unwrap();
+            for value in ["ours", "octopus"] {
+                let merge = menu == "git.merge";
+                assert_eq!(strategy.choices.iter().any(|s| &**s == value), merge, "{menu}");
+                let saved = strategy.arguments(&[value]);
+                history::save(&cx.services().store, menu, Some(&saved));
+                let mut args = engine::command_value_of(cx, &spec);
+                assert_eq!(args, saved);
+                let result = select(&spec, action, &mut args);
+                assert_eq!(result.is_ok(), merge, "{menu} {value}: {result:?}");
+            }
+        });
+    }
+    let preference = [Arc::from("--strategy-option=ours")];
+    check_combination("git.rebase", &preference).unwrap();
 }
 
 #[test]

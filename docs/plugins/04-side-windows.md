@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Vostranox -->
+<!-- Copyright (C) 2026-2027 Vostranox -->
 
 # 4. Side windows
 
-To show an outline while you edit a file, open it in a side window.
-This example keeps the focus in your file and gives the outline 30 columns.
+Select this block in a Lua buffer and run `\[lua.eval_region]`. It opens a
+30-column outline on the left and keeps the focus in your file.
 
 ```lua
 local buf = ned.list.create { name = "Outline", kind = "outline", text = "Introduction\n" }
 local view = ned.display_buffer(buf, "side", {
-  side = "left",          -- "left", "right" or "bottom"
-  width = 30,             -- width in columns
-  slot = 0,               -- windows of one side stack by slot, the lowest on top
-  select = false,         -- whether it takes the focus
-  no_other_window = true, -- window.other passes over it
+  side = "left",  -- "left", "right", "top" or "bottom"
+  width = 30,
+  slot = 0,
+  select = false,
+  no_other_window = true,
 })
 ```
 
@@ -25,7 +25,7 @@ local view = ned.display_buffer(buf, "side", {
 ## Choose a side by buffer kind
 
 To open outlines on the right, register a rule before displaying the buffer.
-This works when the caller leaves the placement to ned.
+The first matching rule takes precedence over the placement passed to `ned.display_buffer`.
 
 ```lua
 ned.popup.match { kind = "outline", action = "side", side = "right", width = 40 }
@@ -35,16 +35,13 @@ ned.display_buffer(outline)
 
 ## Draw a file tree
 
-Save the following module as `lua/bigtree.lua`. Pass `render` a list buffer, a table of open
-directories such as `{ [1] = true }` and the number of a file to mark.
-Use zero to clear the mark.
+Save this module as `lua/bigtree.lua` in your configuration directory.
+It draws 100 directories but only lists files under the open ones.
 
 ```lua
 -- bench: a keyed section tree of 10 000 entries
 local M = {}
 
--- Writes 100 directories of 99 files each, the files of the open ones only (`open[d]` is true for an open
--- directory d); the file numbered `changed` is marked.
 function M.render(buf, open, changed)
   ned.section.render(buf, function(w)
     for d = 1, 100 do
@@ -65,9 +62,15 @@ end
 return M
 ```
 
-Change the table when the user opens or closes a directory, then render again.
-Keep the directory identifiers stable across updates.
+Run this block with `\[lua.eval_region]` to expand the first directory and mark
+file 8. Pass `0` to clear the mark.
 
-For real files, read directories in a task with `ned.fs.list`. Save the rows for the builder.
-Cancel any watches when the panel closes. See [Async work and performance](05-async-and-performance.md)
-for cancellation and timing.
+```lua
+local tree = ned.list.create { name = "Files" }
+require("bigtree").render(tree, { [1] = true }, 8)
+ned.display_buffer(tree, "side", { side = "left", width = 30 })
+```
+
+For real files, call `ned.fs.list` in a task and save the rows for the builder.
+Update the table and render again when a directory opens or closes.
+See [Async work and performance](05-async-and-performance.md) for cancellation and timing.

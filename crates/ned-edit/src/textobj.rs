@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Structural selections and surround commands. Tree objects use `runtime/lua/ned/lang/match_objects.lua`.
 //! Word and paragraph objects use character classes and blank lines regardless of mode.
@@ -19,7 +19,7 @@ use ned_core::cx::{AsyncCx, Cx};
 use ned_core::editor::Editor;
 use ned_core::prompt::buffer::in_secret;
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::select::{SelCx, run_each};
+use ned_core::select::{SelCx, each::run_each_selecting, run_each};
 use ned_core::syntax::barrier::await_fresh;
 use ned_core::syntax::composed::Composed;
 use ned_core::syntax::languages::languages;
@@ -1126,11 +1126,25 @@ fn select_each(
         .get(b)
         .and_then(|buffer| buffer.ext.get::<MatchMemos>())
         .and_then(|memos| memos.get(view).cloned());
+    let repeated = memo.as_ref().filter(|m| {
+        active
+            && m.key == key
+            && m.around == around
+            && ed.buffers.get(b).is_some_and(|buf| buf.version() == m.version)
+    });
     let objects = matching::match_objects(ed);
     let mut chosen = Vec::new();
-    run_each(cx, inv, |s| {
+    run_each_selecting(cx, inv, |s| {
         let sel = s.selection();
-        let found = find(s.cx().editor(), &objects, &sel, active, memo.as_ref())?;
+        let found = find(s.cx().editor(), &objects, &sel, active, memo.as_ref()).inspect_err(|_| {
+            // At the outermost scope, keep trying to grow while other cursors advance.
+            if let Some(prev) = repeated
+                && let Some(region) = sel.range()
+                && prev.ranges.contains(&region)
+            {
+                chosen.push(region);
+            }
+        })?;
         s.set_mark(Some(found.end));
         s.set_head(found.start);
         chosen.push(found);

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! One-shot commands use project-scoped shell options. Interactive terminals use `terminal.shell`.
 
+pub mod input;
 pub mod output;
 
 use std::collections::BTreeMap;

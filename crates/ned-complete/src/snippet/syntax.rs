@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! LSP snippet syntax. Invalid elements stay literal. Transforms mirror the original text unchanged.
 
@@ -8,6 +8,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ned_core::edit::MAX_REPEATED;
+use ned_text::Eol;
 
 /// Deeper defaults leave the snippet as plain text.
 const MAX_NESTING: usize = 32;
@@ -24,6 +25,8 @@ pub struct Stop {
     /// Editing an enclosing field drops the mirrors inside its default.
     pub mirror_parents: Vec<Option<u32>>,
     pub choices: Vec<Arc<str>>,
+    /// Keep the server's indentation when a later choice adds lines.
+    pub verbatim_choices: bool,
     /// The stop whose field holds this one (`${1:a ${2:b}}`): editing that field drops this one.
     pub parent: Option<u32>,
 }
@@ -35,25 +38,53 @@ pub struct Template {
     pub stops: BTreeMap<u32, Stop>,
     /// Where `$0` is, the end of the text when the body has none.
     pub exit: usize,
+    /// Source order of the field or mirror starting immediately after `$0`.
+    pub exit_before: Option<usize>,
 }
 
 impl Template {
+    /// Count indentation and missing CR bytes before allocating the expansion.
+    pub(super) fn indented_len(&self, indent_bytes: usize, eol: Eol) -> usize {
+        if indent_bytes == 0 && eol != Eol::CrLf {
+            return self.text.len();
+        }
+        let lines = self.text.matches('\n').count();
+        let extra = if eol == Eol::CrLf {
+            lines - self.text.matches("\r\n").count()
+        } else {
+            0
+        };
+        self.text
+            .len()
+            .saturating_add(extra)
+            .saturating_add(indent_bytes.saturating_mul(lines))
+    }
+
     #[must_use]
-    pub fn indented(self, indent: &str) -> Template {
-        if indent.is_empty() || !self.text.contains('\n') {
+    pub fn indented(self, indent: &str, eol: Eol) -> Template {
+        let len = self.indented_len(indent.len(), eol);
+        if len == self.text.len() {
             return self;
         }
-        let breaks: Vec<usize> = self.text.match_indices('\n').map(|(i, _)| i).collect();
-        let shift = |p: usize| p + indent.len() * breaks.partition_point(|&b| b < p);
-        let shifted = |r: &Range<usize>| shift(r.start)..shift(r.end);
-        let mut text = String::with_capacity(self.text.len() + breaks.len() * indent.len());
-        for (i, line) in self.text.split('\n').enumerate() {
-            if i > 0 {
-                text.push('\n');
-                text.push_str(indent);
-            }
+        // A variable such as the selected text can already contain CRLF.
+        // Record the cumulative shift at each original line start.
+        let mut offsets = vec![(0, 0)];
+        let mut text = String::with_capacity(len);
+        let mut start = 0;
+        for (at, _) in self.text.match_indices('\n') {
+            let line = &self.text[start..at];
             text.push_str(line);
+            if eol == Eol::CrLf && !line.ends_with('\r') {
+                text.push('\r');
+            }
+            text.push('\n');
+            text.push_str(indent);
+            start = at + 1;
+            offsets.push((start, text.len() - start));
         }
+        text.push_str(&self.text[start..]);
+        let shift = |p: usize| p + offsets[offsets.partition_point(|&(at, _)| at <= p) - 1].1;
+        let shifted = |r: &Range<usize>| shift(r.start)..shift(r.end);
         let stops = self
             .stops
             .into_iter()
@@ -74,6 +105,7 @@ impl Template {
             text,
             stops,
             exit: shift(self.exit),
+            exit_before: self.exit_before,
         }
     }
 }
@@ -94,14 +126,24 @@ fn references(stops: &[Occurrence]) -> impl Iterator<Item = &Occurrence> {
 }
 
 #[derive(Clone, Copy)]
+struct Exit {
+    at: usize,
+    /// Number of preceding occurrences, for shifting past filled mirrors.
+    before: usize,
+    order: usize,
+}
+
+#[derive(Clone, Copy)]
 struct Saved {
     out: usize,
     occurrences: usize,
-    exit: Option<(usize, usize)>,
+    exit: Option<Exit>,
 }
 
 struct Parser<'a> {
     chars: Vec<char>,
+    /// With a multiline selection, indent only new lines from the snippet.
+    indent: &'a str,
     at: usize,
     depth: usize,
     too_deep: bool,
@@ -109,16 +151,24 @@ struct Parser<'a> {
     unclosed: Vec<usize>,
     out: String,
     occurrences: Vec<Occurrence>,
-    /// The exit's byte offset and how many occurrences precede it.
-    exit: Option<(usize, usize)>,
+    exit: Option<Exit>,
     variable: &'a dyn Fn(&str) -> Option<String>,
 }
 
 /// Unknown variables insert their default, or their name if there is none.
 /// An empty value also leaves an explicit default in place.
 pub fn parse(body: &str, variable: &dyn Fn(&str) -> Option<String>) -> Template {
+    parse_indented(body, variable, "")
+}
+
+pub(super) fn parse_indented(
+    body: &str,
+    variable: &dyn Fn(&str) -> Option<String>,
+    indent: &str,
+) -> Template {
     let mut p = Parser {
         chars: body.chars().collect(),
+        indent,
         at: 0,
         depth: 0,
         too_deep: false,
@@ -140,6 +190,7 @@ pub fn parse(body: &str, variable: &dyn Fn(&str) -> Option<String>) -> Template 
         exit: body.len(),
         ..Template::default()
     }
+    .indented(indent, Eol::Lf)
 }
 
 impl Parser<'_> {
@@ -149,6 +200,13 @@ impl Parser<'_> {
 
     fn peek_at(&self, offset: usize) -> Option<char> {
         self.chars.get(self.at + offset).copied()
+    }
+
+    fn push_literal(&mut self, c: char) {
+        self.out.push(c);
+        if c == '\n' {
+            self.out.push_str(self.indent);
+        }
     }
 
     fn any_until(&mut self, parent: Option<u32>) {
@@ -165,7 +223,7 @@ impl Parser<'_> {
                 // top level reads that text again, skipping the failed openings.
                 '$' if self.too_deep || (self.depth > 0 && self.unclosed.len() > pending) => return,
                 _ => {
-                    self.out.push(c);
+                    self.push_literal(c);
                     self.at += 1;
                 }
             }
@@ -280,7 +338,9 @@ impl Parser<'_> {
                     return false;
                 };
                 let first = choices.first().map_or("", |c| &**c);
-                self.out.push_str(first);
+                for c in first.chars() {
+                    self.push_literal(c);
+                }
                 let end = self.out.len();
                 self.stop(n, order, start..end, Some(default_from), choices, parent);
                 true
@@ -412,7 +472,11 @@ impl Parser<'_> {
     ) {
         if n == 0 {
             let before = default_from.unwrap_or(self.occurrences.len());
-            self.exit.get_or_insert((range.start, before));
+            self.exit.get_or_insert(Exit {
+                at: range.start,
+                before,
+                order,
+            });
             return;
         }
         self.occurrences.push(Occurrence {
@@ -459,8 +523,8 @@ impl Parser<'_> {
             o.range.start += shift[o.default_from.unwrap_or(i)];
             o.range.end += shift[i + 1];
         }
-        if let Some((at, before)) = &mut self.exit {
-            *at += shift[*before];
+        if let Some(exit) = &mut self.exit {
+            exit.at += shift[exit.before];
         }
         Some(())
     }
@@ -524,8 +588,18 @@ impl Parser<'_> {
                 stop.mirror_parents.push(o.parent);
             }
         }
+        // Several empty parts can share the exit offset. An enclosing
+        // placeholder is recorded after its children but starts before them.
+        let exit_before = exit.and_then(|exit| {
+            occurrences[exit.before..]
+                .iter()
+                .filter(|o| o.range.start == exit.at && o.order > exit.order)
+                .map(|o| o.order)
+                .min()
+        });
         Template {
-            exit: exit.map_or(out.len(), |(at, _)| at),
+            exit: exit.map_or(out.len(), |exit| exit.at),
+            exit_before,
             text: out,
             stops,
         }

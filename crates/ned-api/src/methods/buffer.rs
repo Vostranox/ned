@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! `buffer.read` falls back to the core for path misses, pending loads and external text.
 //! Agent proposals pass edits to review without copying the buffer on the core.
@@ -40,8 +40,9 @@ use crate::server::question::Subject;
 /// Byte limit shared by `buffer.read` and `selection.get`.
 pub const MAX_READ: usize = 8 << 20;
 
-const CONTEXT_EXCLUDE: [&str; 6] = [
+const CONTEXT_EXCLUDE: [&str; 7] = [
     "**/.env*",
+    "**/*.[gG][pP][gG]",
     "**/*.pem",
     "**/*.key",
     "**/id_*",
@@ -690,6 +691,8 @@ mod tests {
         assert!(excluded(Path::new("/p/.env.local")));
         assert!(excluded(Path::new("/home/u/.ssh/config")));
         assert!(excluded(Path::new("/p/cert.pem")));
+        assert!(excluded(Path::new("/p/private.GpG")));
+        assert!(!excluded(Path::new("/p/private.gpg.txt")));
         assert!(!excluded(Path::new("/p/src/main.rs")));
     }
 }

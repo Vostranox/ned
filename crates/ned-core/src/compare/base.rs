@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Comparison bases are live buffers or Git snapshots. Decode snapshots with the visited
 //! file's settings so unchanged bytes compare equal.
@@ -375,8 +375,14 @@ struct RawBase {
 
 pub(crate) fn raw(buffer: &Buffer) -> bool {
     buffer.ext.get::<Raw>().is_some()
-        || buffer.ext.get::<RawBase>().is_some()
+        || raw_base(buffer)
         || buffer.ext.get::<FileSync>().is_some_and(FileSync::is_raw)
+}
+
+/// Archive members and the staging side of a comparison can lack a
+/// lossless encoding even when the displayed text looks editable.
+pub(crate) fn raw_base(buffer: &Buffer) -> bool {
+    buffer.ext.get::<RawBase>().is_some()
 }
 
 /// `None` marks a raw view. Never write its display escapes back to the file.

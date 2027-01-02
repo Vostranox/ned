@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 
@@ -706,6 +706,26 @@ esac"#;
         assert_eq!(write(&first.oid, current), Err(GitError::IndexMoved));
         git_ok(&root, &["update-index", "--force-remove", "a.txt"]);
         assert_eq!(write(&other, first), Err(GitError::IndexMoved));
+    }
+
+    #[test]
+    fn an_index_replaced_with_the_same_timestamp_has_new_entries() {
+        let engine = engine(|_| {});
+        let root = repository("gutter-index-time");
+        let cache = BlobCache::new(open(&engine, &root));
+        let index = root.join(".git/index");
+        let read = || {
+            aged(&index, CHANGED);
+            let entry = cache.entry(":", Path::new("a.txt"), CancelToken::detached());
+            engine.rt.block_on(entry).expect("read").expect("an entry")
+        };
+
+        let first = read();
+        let other = git_ok(&root, &["rev-parse", "HEAD:b.txt"]).trim().to_owned();
+        assert_ne!(&*first.oid, other);
+        let info = format!("100644,{other},a.txt");
+        git_ok(&root, &["update-index", "--cacheinfo", &info]);
+        assert_eq!(&*read().oid, other);
     }
 
     /// Git rechecks the entry under the index lock after ned's check.

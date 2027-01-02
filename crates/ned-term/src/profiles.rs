@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Foreground programs can take over key handling or receive selected chords in char state.
 
@@ -135,6 +135,8 @@ struct Watch {
     /// A screen or prompt change overtook the read.
     again: bool,
     read_at: Option<Instant>,
+    /// Compare Live's sample with our own query on the same real clock.
+    queried_at: Option<Instant>,
     later: Option<TaskHandle>,
 }
 
@@ -275,10 +277,11 @@ fn recheck_due(cx: &mut Cx<'_>, b: BufferId) -> bool {
     false
 }
 
-/// A pipeline producer can exit after its reader switched screens, with no
-/// more output to trigger a profile check. Live still shows the shell command.
-pub(crate) fn check_reader(cx: &mut Cx<'_>, b: BufferId, job: &Foreground) {
-    if !job.argv.is_empty() {
+/// The PTY can echo a command before the shell starts it. A quiet program
+/// may only show up in Live's next foreground sample.
+pub(crate) fn observe_program(cx: &mut Cx<'_>, b: BufferId, job: &Foreground, sampled: Instant) {
+    // On Windows Live identifies a launcher, while key handling follows its newest descendant.
+    if ned_platform::RUNNING_ON_WINDOWS && !job.argv.is_empty() {
         return;
     }
     let Some(reader) = job.program_argv().first() else {
@@ -290,15 +293,23 @@ pub(crate) fn check_reader(cx: &mut Cx<'_>, b: BufferId, job: &Foreground) {
     };
     let name = manager::program_name(reader);
     let current = watch.program.as_ref().map(|(pid, name)| (*pid, name.as_ref()));
-    if watch.reading.is_none()
-        && current != Some((job.pid, name.as_str()))
-        && profile_of(ed, b, &name).passthrough
+    if watch.reading.is_some()
+        || watch.queried_at.is_some_and(|at| at > sampled)
+        || current == Some((job.pid, name.as_str()))
     {
-        read_foreground(cx, b);
+        return;
+    }
+    if job.argv.is_empty() {
+        // A pipeline reader can outlive its producer. Verify it before entering passthrough.
+        if profile_of(ed, b, &name).passthrough {
+            read_foreground(cx, b);
+        }
+    } else {
+        set_program(cx, b, Some((job.pid, name.into())));
     }
 }
 
-fn read_foreground(cx: &mut Cx<'_>, b: BufferId) {
+pub(crate) fn read_foreground(cx: &mut Cx<'_>, b: BufferId) {
     let Ok(shared) = manager::live(cx.editor(), b) else {
         return;
     };
@@ -308,6 +319,7 @@ fn read_foreground(cx: &mut Cx<'_>, b: BufferId) {
     if !watch.request() {
         return;
     }
+    watch.queried_at = Some(Instant::now());
     let task = cx.spawn(TaskScope::Detached, "terminal.foreground", move |core| {
         Box::pin(async move {
             let found = manager::foreground(&core, b).await.unwrap_or_default();
@@ -344,6 +356,13 @@ fn foreground_read(cx: &mut Cx<'_>, b: BufferId, found: Option<Foreground>) {
         (fg.pid, Arc::<str>::from(name))
     });
     let now = cx.services().clock.now();
+    if let Some(watch) = watches_mut(cx.editor()).get_mut(&b) {
+        watch.read_at = Some(now);
+    }
+    set_program(cx, b, program);
+}
+
+fn set_program(cx: &mut Cx<'_>, b: BufferId, program: Option<(u32, Arc<str>)>) {
     let ed = cx.editor();
     let profile = program
         .as_ref()
@@ -352,7 +371,6 @@ fn foreground_read(cx: &mut Cx<'_>, b: BufferId, found: Option<Foreground>) {
     let Some(watch) = watches_mut(ed).get_mut(&b) else {
         return;
     };
-    watch.read_at = Some(now);
     watch.program = program;
     watch.profile = profile;
     apply_profile(cx, b);
@@ -374,8 +392,12 @@ pub(crate) fn apply_profile(cx: &mut Cx<'_>, b: BufferId) {
                 set_entered(cx.editor(), b, pid, program.map(|(_, name)| name));
             }
         }
-        Some(TermState::Passthrough) if passthrough && entered_for.is_some() && entered_for != pid => {
-            set_entered(cx.editor(), b, pid, program.map(|(_, name)| name));
+        Some(TermState::Passthrough) if passthrough && entered_for.is_some() => {
+            // exec can change the displayed name without changing the PID.
+            // A manual toggle leaves the PID remembered but clears the name.
+            if entered_for != pid || automatic_owner(ed, b).is_some() {
+                set_entered(ed, b, pid, program.map(|(_, name)| name));
+            }
         }
         Some(TermState::Passthrough) if !passthrough && entered_for.is_some() => {
             set_entered(cx.editor(), b, None, None);

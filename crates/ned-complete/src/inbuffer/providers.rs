@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Anchor at the start of the path so typing `/` continues completion in the next directory.
 //! Show cached words immediately and send new words from stale buffers in a second batch.
@@ -25,10 +25,7 @@ use ned_core::{CmdError, Cx, Editor};
 use ned_platform::fs::{DirEntry, FileKind, Vfs};
 use ned_text::Text;
 
-use super::{
-    Acceptance, CompletionProvider, CompletionRequest, ItemInfo, ItemKind, define_provider, insert_word,
-    is_symbol_char,
-};
+use super::{CompletionProvider, CompletionRequest, ItemInfo, ItemKind, define_provider, is_symbol_char};
 use crate::lock;
 use crate::pickers::CHUNK;
 use crate::source::{Candidate, CandidateBatch, CandidateSink};
@@ -107,7 +104,7 @@ pub(super) fn resolve_dir(typed: &str, base: &Path) -> PathBuf {
 fn path_candidate(dir: &Path, entry: DirEntry) -> Candidate {
     let name = entry.name.to_string_lossy().into_owned();
     let path = dir.join(&entry.name);
-    if entry.stat.kind == FileKind::Dir {
+    let candidate = if entry.stat.kind == FileKind::Dir {
         Candidate::new(format!("{name}/")).with_target(Target::Dir(path))
     } else {
         Candidate::new(name).with_target(Target::Location {
@@ -115,7 +112,8 @@ fn path_candidate(dir: &Path, entry: DirEntry) -> Candidate {
             at: LocPos::Byte(0),
             end: None,
         })
-    }
+    };
+    candidate.as_path()
 }
 
 fn stream_entries(dir: &Path, entries: Vec<DirEntry>, sink: &CandidateSink, cancel: &CancelToken) {
@@ -181,6 +179,43 @@ impl CompletionProvider for Paths {
         path_at(ed.buffers.get(buffer)?.text(), pos).map(|path| path.start)
     }
 
+    fn secondary_bounds(&self, ed: &Editor, req: &CompletionRequest, pos: Pos) -> Option<Range<Pos>> {
+        let text = ed.buffers.get(req.buffer)?.text();
+        let path = path_at(text, pos)?;
+        let primary = path_at(text, req.prefix.start)?;
+        (path.dir == primary.dir).then_some(path.name)
+    }
+
+    fn suffix(&self, typed: &str, after: &str, value: &str, partial: bool) -> Option<usize> {
+        let boundary = |c| c == '/' || !is_path_char(c);
+        let mut end = after.find(boundary).unwrap_or(after.len());
+        let name = value.strip_suffix('/').unwrap_or(value);
+
+        // A known filename can itself contain spaces or punctuation. Reuse
+        // those only when the whole ending matches up to another boundary.
+        if name.chars().any(boundary) {
+            for (at, _) in name.char_indices().skip(typed.chars().count()) {
+                let tail = &name[at..];
+                if tail.len() <= end {
+                    break;
+                }
+                if let Some(rest) = after.strip_prefix(tail)
+                    && rest.chars().next().is_none_or(boundary)
+                {
+                    end = tail.len();
+                    break;
+                }
+            }
+        }
+
+        let reused = super::insert::reuse(typed, &after[..end], name, partial)?;
+        if !partial && after[end..].starts_with('/') {
+            // Keep the next component, and never turn it into a child of a file.
+            return value.ends_with('/').then_some(reused + 1);
+        }
+        Some(reused)
+    }
+
     fn complete(&self, cx: &mut Cx<'_>, req: CompletionRequest, sink: CandidateSink) -> Result<(), CmdError> {
         let b = cx
             .editor()
@@ -194,7 +229,7 @@ impl CompletionProvider for Paths {
     }
 }
 
-struct Words;
+pub(super) struct Words;
 
 // Word acceptance depends only on the spelling, even if a later batch finds
 // the same name in a different buffer or in the index.
@@ -349,13 +384,8 @@ impl CompletionProvider for Words {
         in_text_buffer(ed, buffer)
     }
 
-    fn accept(
-        &self,
-        cx: &mut Cx<'_>,
-        req: &CompletionRequest,
-        candidate: &Candidate,
-    ) -> Result<Acceptance, CmdError> {
-        insert_word(cx, req, &candidate.text).map(|()| Acceptance::Done)
+    fn suffix(&self, typed: &str, after: &str, value: &str, partial: bool) -> Option<usize> {
+        super::word_suffix(typed, after, value, partial)
     }
 
     fn documentation(&self, ed: &Editor, candidate: &Candidate) -> Option<String> {

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Cross-file replacement uses unsaved text, visits each file once and supports undo across files.
 -- ext: proc
@@ -197,3 +197,58 @@ t.expect_text("three.txt", "a new\n")
 t.expect_text("skipped.txt", "hit\n")
 t.expect_text("five.txt", "hit\n")
 t.ok(t.buffer("four.txt") == nil)
+
+-- A single answer must not edit a new file at a searched name or a later
+-- unsaved draft. Other members of the batch still receive the change.
+local race = list {
+  ["race/ra.txt"] = "x\n", ["race/rb.txt"] = "x\n",
+  ["race/rc.txt"] = "x\n", ["race/rd.txt"] = "x\n",
+  ["race/re.txt"] = "x\n", ["race/rf.txt"] = "x original\n",
+}
+t.open(race .. "/rf.txt")
+t.lua [[ned.buffer.current():insert(1, " unsaved")]]
+t.open(race .. "/re.txt")
+t.lua [[ned.buffer.current():insert(1, " unsaved")]]
+-- Undo needs a window showing the draft while the query is in another file.
+t.lua [[ned.window.current():split("below", 5)]]
+t.open(race .. "/rc.txt")
+listing = t.lua(([[ return ned.dir.open(%q).name ]]):format(race))
+t.settle()
+replace({ "ra.txt", "rb.txt", "rc.txt", "rd.txt", "re.txt", "rf.txt" }, "x", "y")
+asking "ra.txt"
+assert(os.rename(race .. "/rb.txt", race .. "/saved"))
+t.file("race/rb.txt", "x new file\n")
+t.lua [[ned.buffer.get("rc.txt"):insert(1, " draft")]]
+-- Undo makes this buffer clean, but it is no longer the draft the search found.
+t.lua [[ned.buffer.get("re.txt"):undo()]]
+t.ok(not t.lua [[return ned.buffer.get("re.txt").modified]])
+-- Reopening a closed draft gives a clean buffer with a different identity.
+t.lua [[ned.spawn(function() ned.buffer.get("rf.txt"):kill() end)]]
+wait_for(function() return t.buffer("rf.txt") == nil end, "closing the draft")
+t.keys "!"
+wait_for(function() return (t.echo() or ""):find("^Replaced") end, "the partial replacement")
+t.expect_echo "Replaced 2 occurrences, 4 skipped"
+t.expect_messages "rb.txt: file changed since the search"
+t.expect_messages "rc.txt: buffer changed since the search"
+t.expect_messages "re.txt: buffer changed since the search"
+t.expect_messages "rf.txt: buffer changed since the search"
+t.expect_text("ra.txt", "y\n")
+t.ok(t.buffer("rb.txt") == nil or t.buffer("rb.txt") == "x new file\n")
+t.expect_text("rc.txt", "x draft\n")
+t.expect_text("rd.txt", "y\n")
+t.expect_text("re.txt", "x\n")
+t.ok(t.buffer("rf.txt") == nil or t.buffer("rf.txt") == "x original\n")
+
+-- The marked entry itself can be swapped while typing the two patterns.
+local marked = list { ["marked/old.txt"] = "x\n" }
+goto_name "old.txt"
+t.keys "m Q"
+t.type "x"
+t.keys "RET"
+assert(os.rename(marked .. "/old.txt", marked .. "/saved"))
+t.file("marked/old.txt", "x new file\n")
+t.type "y"
+t.keys "RET"
+t.settle()
+t.expect_messages "this is no longer the entry you confirmed"
+t.ok(t.buffer("old.txt") == nil)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Take a snapshot at attachment time. During startup the agent's capabilities may still be unknown.
 
@@ -52,6 +52,23 @@ impl Attachment {
 
     fn size(&self) -> usize {
         self.images.values().map(|image| image.data.len()).sum()
+    }
+
+    /// Saved clipboard attachments have one generated path and one snapshot.
+    fn pasted_image(&self) -> Option<(&Path, &Arc<ImageContent>)> {
+        let Context::Files(files) = &self.ctx else {
+            return None;
+        };
+        let [(path, label)] = files.as_slice() else {
+            return None;
+        };
+        if label.starts_with("clipboard.")
+            && path.parent()?.ends_with("agent-images")
+            && path.file_name()?.to_str()?.starts_with("paste-")
+        {
+            return Some((path, self.images.get(&0)?));
+        }
+        None
     }
 }
 
@@ -266,6 +283,22 @@ struct PastedFile {
     rt: tokio::runtime::Handle,
 }
 
+impl PastedFile {
+    fn write(dir: &Path, bytes: &[u8], rt: tokio::runtime::Handle) -> io::Result<Self> {
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Err(io::Error::other("pasted picture too large"));
+        }
+        let format = Format::sniff(bytes).ok_or_else(|| io::Error::other("unsupported picture format"))?;
+        let ext = format.name().to_ascii_lowercase();
+        let name = format!("paste-{}.{ext}", crate::claude::lockfile::token()?);
+        let path = dir.join(name);
+        ned_platform::dirs::check_access(dir).map_err(io::Error::other)?;
+        ned_platform::ipc::prepare_private_dir(dir)?;
+        atomic::write_new(&path, bytes, 0o600)?;
+        Ok(Self { path, rt })
+    }
+}
+
 impl Drop for PastedFile {
     fn drop(&mut self) {
         let path = std::mem::take(&mut self.path);
@@ -273,6 +306,66 @@ impl Drop for PastedFile {
             let _ = ned_platform::fs::ops::remove_file(&path);
         }));
     }
+}
+
+/// A restored draft still has the image snapshot, but its old buffer owned the file.
+/// Recreate only clipboard links, and never write to a path taken from a session.
+pub(super) async fn restore_links(core: &AsyncCx, id: SessionId, cancel: &CancelToken) -> CmdResult {
+    let (dir, missing) = core
+        .read(|r| {
+            let ed = r.editor();
+            let b = session::buffer_of(ed, id)?;
+            let buf = ed.buffers.get(b)?;
+            let owned = buf.ext.get::<Vec<PastedFile>>().map_or(&[][..], Vec::as_slice);
+            let next = super::checkpoint::pending(ed, id)?;
+            let mut missing = Vec::new();
+            for (index, attachment) in next.attached.iter().enumerate() {
+                if let Some((path, image)) = attachment.pasted_image()
+                    && !owned.iter().any(|file| file.path == path)
+                {
+                    missing.push((index, Arc::clone(image)));
+                }
+            }
+            Some((ed.state_dir().map(|dir| dir.join("agent-images")), missing))
+        })?
+        .ok_or_else(hub::gone)?;
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let dir = dir.ok_or_else(|| CmdError::user("No state directory for the pasted picture"))?;
+    let rt = core.services().rt.clone();
+    let files = core
+        .services()
+        .cpu
+        .run(Prio::Io, cancel.clone(), move |_| {
+            let mut files = Vec::new();
+            for (index, image) in missing {
+                if image.data.len() > MAX_IMAGE_BYTES.div_ceil(3) * 4 {
+                    return Err(io::Error::other("pasted picture too large"));
+                }
+                let bytes = STANDARD.decode(&image.data).map_err(io::Error::other)?;
+                files.push((index, PastedFile::write(&dir, &bytes, rt.clone())?));
+            }
+            Ok(files)
+        })
+        .await?
+        .map_err(|e| CmdError::UserLiteral(format!("Cannot restore pasted picture: {e}").into()))?;
+    core.update(|cx| {
+        cancel.check()?;
+        let ed = cx.editor();
+        let b = session::buffer_of(ed, id).ok_or_else(hub::gone)?;
+        let next = super::checkpoint::pending_mut(ed, id, cancel).ok_or_else(hub::gone)?;
+        for (index, file) in &files {
+            if let Context::Files(paths) = &mut next.attached[*index].ctx {
+                paths[0].0.clone_from(&file.path);
+            }
+        }
+        let buf = ed.buffers.get_mut(b).ok_or_else(hub::gone)?;
+        buf.ext
+            .get_or_default::<Vec<PastedFile>>()
+            .extend(files.into_iter().map(|(_, file)| file));
+        Ok(())
+    })?
 }
 
 pub(super) fn paste(cx: &mut Cx<'_>, inv: &Invocation) -> LocalBoxFuture<'static, Result<bool, CmdError>> {
@@ -314,16 +407,11 @@ async fn paste_image(core: AsyncCx, inv: Invocation, pending: Pending) -> Result
         .run(Prio::Io, (*pending.cancel).clone(), move |_| {
             let image = encoded(&bytes).ok_or_else(|| io::Error::other("unsupported picture format"))?;
             let ext = image.mime_type.trim_start_matches("image/");
-            let name = format!("paste-{}.{ext}", crate::claude::lockfile::token()?);
-            let path = dir.join(name);
-            ned_platform::dirs::check_access(&dir).map_err(io::Error::other)?;
-            ned_platform::ipc::prepare_private_dir(&dir)?;
-            atomic::write_new(&path, &bytes, 0o600)?;
-            let file = PastedFile {
-                path: path.clone(),
-                rt,
-            };
-            let mut attachment = Attachment::from(Context::Files(vec![(path, format!("clipboard.{ext}"))]));
+            let file = PastedFile::write(&dir, &bytes, rt)?;
+            let mut attachment = Attachment::from(Context::Files(vec![(
+                file.path.clone(),
+                format!("clipboard.{ext}"),
+            )]));
             attachment.images.insert(0, Arc::new(image));
             Ok::<_, io::Error>((file, attachment))
         })

@@ -1,16 +1,18 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Each cursor needs a distinct, complete pair before any surrounding pair can change.
 
 local t = ned.test
 t.area_keys()
 t.config [[
+  ned.keymap.set("global", "<f4>", "select.match_inside")
   ned.keymap.set("global", "<f6>", "edit.surround_add")
   ned.keymap.set("global", "<f7>", "edit.surround_replace")
   ned.keymap.set("global", "<f8>", "edit.surround_delete")
   ned.keymap.set("global", "<f9>", "move.match_pair")
   ned.keymap.set("global", "<f10>", "edit.wrap_pair")
+  ned.keymap.set("global", "<f11>", "mark.exchange")
 ]]
 
 local function set(text, ...)
@@ -101,6 +103,26 @@ t.expect_text("scratch", "abc()\r\nnext")
 t.keys "C-w"
 t.expect_text("scratch", "abc\r\nnext")
 
+set("((x)) ((((z))))", 2, 10)
+t.keys "<f4> ( <f4> ( <f4> ( <f4> ("
+t.settle()
+local nested = t.lua "return ned.view.current():selections()"
+t.eq(nested[1].head, 1, "the shallower selection stays at its outermost scope")
+t.eq(nested[1].mark, 4)
+t.eq(nested[2].head, 7, "the deeper selection keeps growing")
+t.eq(nested[2].mark, 14)
+
+set("x (word)", 0, 4)
+t.keys "<f11>"
+t.expect_echo "No mark set in this buffer"
+t.keys "<f4> ( <f11>"
+t.settle()
+local exchanged = t.lua "return ned.view.current():selections()"
+t.eq(exchanged[1].head, 0)
+t.eq(exchanged[1].mark, nil)
+t.eq(exchanged[2].head, 7, "a missing primary mark allows the other cursor to exchange")
+t.eq(exchanged[2].mark, 3)
+
 set("(a) [b]", 1, 5)
 t.keys "<f9>"
 t.eq(heads(), "2 6", "each cursor onto its closer")
@@ -152,7 +174,6 @@ t.config [[
   ned.language.define("c", {
     inherit = "c", files = { "*.c" }, grammar = { library = "missing-c-library" },
   })
-  ned.keymap.set("global", "<f4>", "select.match_inside")
 ]]
 t.open(t.file("fallback.c", "/* note */\n"))
 t.settle()

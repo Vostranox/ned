@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The fixtures include recorded Claude settings, agent handshakes and a turn from codex-acp.
 //! Run in a private test directory. The fake agent writes to paths supplied by the test.
@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Stdin, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -184,8 +184,17 @@ fn main() -> ExitCode {
 
 enum TurnEnd {
     Stop(&'static str),
+    StopWithForm(i64),
     StopAndExit(&'static str),
     Exit(ExitCode),
+}
+
+/// The harness releases the agent after observing the intermediate state.
+fn wait_for_marker(marker: &Path) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while !marker.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 struct Agent {
@@ -434,6 +443,9 @@ impl Agent {
             "session/set_config_option" if !self.options.is_empty() => {
                 let key = &params["configId"];
                 if *key == "mode" && self.args.scenario == "refuse-mode" {
+                    if let Some(marker) = &self.args.marker {
+                        wait_for_marker(marker);
+                    }
                     self.update(
                         json!({"sessionUpdate": "config_option_update", "configOptions": self.options}),
                     );
@@ -462,6 +474,14 @@ impl Agent {
                             "type": "select", "currentValue": "low",
                             "options": [{"value": "low", "name": "Low"}, {"value": "high", "name": "High"}]
                         }));
+                        if let Some(marker) = &self.args.marker {
+                            // Codex can report the model before the request completes.
+                            self.update(json!({"sessionUpdate": "config_option_update", "configOptions": self.options}));
+                            wait_for_marker(marker);
+                            if let Some(effort) = self.options.last_mut() {
+                                effort["currentValue"] = json!("high");
+                            }
+                        }
                     }
                 }
                 Self::reply(id, json!({"configOptions": self.options}));
@@ -681,6 +701,13 @@ impl Agent {
                 Self::reply(id, json!({"stopReason": reason}));
                 None
             }
+            TurnEnd::StopWithForm(form) => {
+                Self::reply(id, json!({"stopReason": "end_turn"}));
+                // The test waits for this later update before answering the form.
+                self.say("Turn complete.");
+                self.report_form(form);
+                None
+            }
             TurnEnd::StopAndExit(reason) => {
                 Self::reply(id, json!({"stopReason": reason}));
                 Some(ExitCode::SUCCESS)
@@ -882,6 +909,21 @@ impl Agent {
                 self.update(json!({"sessionUpdate": "config_option_update", "configOptions": self.options}));
             }
             "terminal-output" => self.terminal_output(&cwd.display().to_string(), &["line 1\n", "line 2\n"]),
+            "terminal-error" => {
+                // The final chunk can carry the exit code after the tool has already completed.
+                self.update(json!({
+                    "sessionUpdate": "tool_call", "toolCallId": "t1", "title": "Run the tests",
+                    "kind": "execute", "status": "completed",
+                    "_meta": {"terminal_output": {"terminal_id": "t1", "data": "test "}}
+                }));
+                self.update(json!({
+                    "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+                    "_meta": {
+                        "terminal_output": {"terminal_id": "t1", "data": "failed\n"},
+                        "terminal_exit": {"terminal_id": "t1", "exit_code": 7}
+                    }
+                }));
+            }
             "counts" => {
                 self.update(json!({
                     "sessionUpdate": "tool_call", "toolCallId": "raw", "title": "Raw",
@@ -903,8 +945,28 @@ impl Agent {
                 self.say("start ");
                 self.say(&"x".repeat(200 << 10));
             }
-            "codex-permission" => {
-                let command = if rest.is_empty() {
+            "elicit" | "elicit-boolean" | "elicit-async" | "elicit-async-end" | "elicit-cancel"
+            | "elicit-many" | "elicit-text" => {
+                let id = self.ask_form(name);
+                if !rest.is_empty() {
+                    wait_for_marker(Path::new(rest));
+                }
+                if name == "elicit-async-end" {
+                    return TurnEnd::StopWithForm(id);
+                }
+                if name == "elicit-cancel" {
+                    Self::send(
+                        &json!({"jsonrpc": "2.0", "method": "$/cancel_request", "params": {"requestId": id}}),
+                    );
+                }
+                self.report_form(id);
+            }
+            "codex-permission" | "codex-permission-after-work" => {
+                if name == "codex-permission-after-work" {
+                    self.say("Checking the project.");
+                    wait_for_marker(Path::new(rest));
+                }
+                let command = if rest.is_empty() || name == "codex-permission-after-work" {
                     "printf 'hi' > notes.txt"
                 } else {
                     rest
@@ -1306,6 +1368,67 @@ impl Agent {
             "sessionUpdate": "tool_call", "toolCallId": id, "title": format!("Edit ({id})"),
             "kind": "edit", "status": "pending", "content": diffs
         }));
+    }
+
+    fn ask_form(&mut self, script: &str) -> i64 {
+        let question = "Include examples?";
+        let asynchronous = matches!(script, "elicit-async" | "elicit-async-end");
+        let field = if script == "elicit-text" {
+            json!({"type": "string", "title": "What is the project called?"})
+        } else if script == "elicit-boolean" {
+            json!({"type": "boolean", "title": question})
+        } else {
+            let mut choices = vec![
+                json!({"const":"Yes", "title":"Yes"}),
+                json!({"const":"No", "title":"No"}),
+            ];
+            if asynchronous {
+                choices.push(json!({
+                    "const": "None of the above", "title": "None of the above",
+                    "description": "Provide a different answer in the note field."
+                }));
+            }
+            json!({
+                "title": question, "type": "string", "oneOf": choices,
+                "_meta": {"codex": {"isOther": asynchronous, "isSecret": false}}
+            })
+        };
+        let mut request = json!({
+            "sessionId": self.session, "mode": "form",
+            "message": "Codex needs your input to continue.",
+            "requestedSchema": {"type": "object", "properties": {"question_0": field}}
+        });
+        if asynchronous {
+            // Codex's async forms omit required and allow a free-form alternative.
+            request["message"] = json!(question);
+            request["_meta"] = json!({"codex": {"delivery": "async"}});
+            request["requestedSchema"]["properties"]["question_0_note"] = json!({
+                "type": "string", "title": "Additional answer or note",
+                "_meta": {"codex": {"questionId": "question_0", "role": "user_note", "isSecret": false}}
+            });
+        } else {
+            request["toolCallId"] = json!("input");
+            request["_meta"] = json!({"codex": {"autoResolutionMs": null}});
+            request["requestedSchema"]["required"] = json!(["question_0"]);
+            if script == "elicit-many" {
+                // The required order differs from the alphabetical order of the keys.
+                request["requestedSchema"]["required"] = json!(["question_0", "format"]);
+                request["requestedSchema"]["properties"]["format"] = json!({
+                    "type": "string", "title": "Which format?",
+                    "oneOf": [{"const": "md", "title": "Markdown"}, {"const": "txt", "title": "Plain text"}]
+                });
+            }
+        }
+        self.ask("elicitation/create", &request)
+    }
+
+    fn report_form(&mut self, id: i64) {
+        let answer = self.answer(id);
+        if let Some(result) = answer.get("result") {
+            self.say(&format!("Form reply: {result}"));
+        } else {
+            self.say(&format!("Form error: {}", answer["error"]["code"]));
+        }
     }
 
     fn ask_permission(&mut self, call: &str, options: &[(&str, &str, &str)]) -> i64 {

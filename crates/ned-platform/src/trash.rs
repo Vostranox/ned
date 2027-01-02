@@ -1,34 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
-//! Local trash for `dir.delete_by_moving_to_trash`. The freedesktop.org Trash spec 1.0
-//! keeps the trash on the same file system so rename never copies. Creating the
-//! `.trashinfo` record with `O_EXCL` first reserves the name.
+//! Local trash for `dir.delete_by_moving_to_trash`. Windows and macOS handle the
+//! move themselves. On other Unix systems we follow the freedesktop.org Trash spec.
 
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
-#[cfg(not(unix))]
-use std::path::Path;
+#[cfg(any(windows, target_os = "macos"))]
+use std::{io, path::Path};
 
-#[cfg(not(unix))]
-use crate::fs::EntryId;
-
-#[cfg(target_os = "macos")]
-pub use macos::trash;
 #[cfg(all(unix, not(target_os = "macos")))]
 pub use xdg::{trash, trash_into};
-
-/// Check the local backend before asking the user to confirm a move to Trash.
-pub fn check_supported() -> std::io::Result<()> {
-    if cfg!(unix) {
-        Ok(())
-    } else {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            "this system's trash is not supported yet",
-        ))
-    }
-}
 
 /// Leave room under the 255-byte limit for `.trashinfo` and the suffix at `MAX_NAMES`.
 const MAX_NAME_BYTES: usize = 255 - ".10000.trashinfo".len();
@@ -46,9 +28,39 @@ pub(crate) fn trash_name(name: &OsStr) -> Cow<'_, OsStr> {
     Cow::Owned(OsString::from(&text[..end]))
 }
 
-#[cfg(not(unix))]
-pub fn trash(_path: &Path, _entry: &EntryId) -> std::io::Result<()> {
-    check_supported()
+/// Both system APIs use the current user's real trash, even with a private test home.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn trash(path: &Path, entry: &crate::fs::EntryId) -> io::Result<()> {
+    if crate::dirs::test_guard_armed() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the test guard keeps the user's trash",
+        ));
+    }
+
+    // Report a missing entry as NotFound before the system turns it into a shell error.
+    entry.check(&crate::fs::local::entry_id(path)?)?;
+
+    #[cfg(windows)]
+    return crate::fs::shell_windows::recycle(path, entry);
+    #[cfg(target_os = "macos")]
+    macos::trash(path)
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn tests_cannot_use_the_system_trash() -> io::Result<()> {
+    let dir = crate::test_tools::Scratch::new("system-trash")?;
+    let file = dir.join("keep.txt");
+    std::fs::write(&file, b"keep")?;
+    let entry = crate::fs::local::entry_id(&file)?;
+
+    assert_eq!(
+        trash(&file, &entry).err().map(|e| e.kind()),
+        Some(io::ErrorKind::PermissionDenied)
+    );
+    assert_eq!(std::fs::read(&file)?, b"keep");
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -59,22 +71,11 @@ mod macos {
     use ::trash::macos::{DeleteMethod, TrashContextExtMacos};
     use ::trash::{Error, TrashContext};
 
-    use crate::dirs::test_guard_armed;
-    use crate::fs::EntryId;
-
     /// `NSFileManager` avoids Finder's Automation prompt. It takes an absolute path,
     /// so an entry swapped in after the identity check goes to the Trash instead.
-    pub fn trash(path: &Path, entry: &EntryId) -> io::Result<()> {
-        if test_guard_armed() {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "the test guard keeps the user's trash",
-            ));
-        }
+    pub(super) fn trash(path: &Path) -> io::Result<()> {
         let mut context = TrashContext::default();
         context.set_delete_method(DeleteMethod::NsFileManager);
-        // Check first for `NotFound`. `trashItemAtURL:` reports it only in the text.
-        entry.check(&crate::fs::local::entry_id(path)?)?;
         context.delete(path).map_err(|err| match err {
             Error::CanonicalizePath { .. } => io::Error::new(io::ErrorKind::NotFound, err.to_string()),
             err => io::Error::other(err.to_string()),
@@ -84,6 +85,9 @@ mod macos {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod xdg {
+    //! Keep the trash on the same file system so rename never copies. Creating
+    //! the `.trashinfo` record with `O_EXCL` first reserves the name.
+
     use std::fs::{self, OpenOptions};
     use std::io::{self, Write};
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};

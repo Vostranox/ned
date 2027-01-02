@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 #![allow(
@@ -24,6 +24,18 @@ fn generate() -> Generated {
         "scheme",
         |core| async move { ned_lua::unit::run_scheme(&core, false) },
     );
+    h.core()
+        .read(|r| {
+            let commands = &r.editor().reg.commands;
+            for &name in ned_core::help::CATALOGUE {
+                let def = commands.id(name).and_then(|id| commands.get(id));
+                assert!(
+                    def.is_some_and(|d| !d.flags.contains(ned_core::CmdFlags::PLACEHOLDER)),
+                    "missing implementation for {name} in the command catalogue"
+                );
+            }
+        })
+        .expect("the registry is available");
     stubs::generate(h.core()).expect("the stubs generate")
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The tree stores buffer states. A separate log lets plain undo retrace moves without
 //! adding nodes. Region undo creates a node when its plan finishes. Either undo entry
@@ -759,7 +759,8 @@ impl UndoTree {
         }
     }
 
-    fn last_version(&self) -> Version {
+    /// The latest recorded visit, including undo and redo within an unchanged tree.
+    pub fn last_version(&self) -> Version {
         self.visits.back().map_or(Version::ZERO, |(version, _)| *version)
     }
 

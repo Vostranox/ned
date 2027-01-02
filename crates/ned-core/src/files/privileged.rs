@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Privilege belongs to a local file. Writing to another path starts as the user.
 //! Each operation runs a fresh helper off the core. Recheck the expected revision after
@@ -104,7 +104,7 @@ fn askpass_env(env: &EnvPolicy) -> Vec<(OsString, Option<OsString>)> {
         .unwrap_or_default()
 }
 
-/// `truncated` also covers stderr, so stdout shorter than the limit is complete.
+/// After stdout reached EOF, `truncated` can still refer to stderr alone.
 fn check_read_size(path: &Path, len: u64, truncated: bool) -> CmdResult {
     if len >= visit::MAX_TEXT_BYTES || (truncated && len == OUTPUT_LIMIT as u64) {
         return Err(visit::too_large(path));
@@ -419,6 +419,13 @@ async fn run(
     running.check()?;
     let finished = collector.finish(exit);
     if finished.exit.status == ExitStatus::Code(0) {
+        // A wrapper may have exited while a child still held the output pipe.
+        if matches!(stdout, Capture::Collect { .. }) && (handle.was_stopped() || !collector.stdout_ended()) {
+            return Err(CmdError::failed(
+                ErrorKind::Io,
+                &format!("{name} returned incomplete output"),
+            ));
+        }
         return Ok(Ok((finished.stdout, finished.truncated)));
     }
     Ok(Err(String::from_utf8_lossy(&finished.stderr).into_owned()))
@@ -875,7 +882,12 @@ pub(super) async fn write_as_root(
         prior_len,
         copies: copies.clone(),
     };
-    let result = save_through_helper(core, path, bytes, save, cancel).await;
+    let result = save_through_helper(core, path, bytes, save, cancel)
+        .await
+        .and_then(|written| {
+            // All three helpers report the revision they wrote, even for a file we cannot stat.
+            written.ok_or_else(|| CmdError::user("The helper did not confirm the save as root").into())
+        });
     drop(preparing);
     let written = match result {
         Err(err @ WriteError::Failed(CmdError::Cancelled)) => return Err(err),
@@ -886,11 +898,7 @@ pub(super) async fn write_as_root(
     };
     let vfs = &core.services().vfs;
     // Only the file as the helper left it: another writer can have changed or replaced it by now.
-    let stat = vfs
-        .stat(path)
-        .await
-        .ok()
-        .filter(|stat| written.is_none_or(|written| written.is(stat)));
+    let stat = vfs.stat(path).await.ok().filter(|stat| written.is(stat));
     let referent = match &stat {
         Some(_) => vfs.canonicalize(path).await.ok(),
         None => None,

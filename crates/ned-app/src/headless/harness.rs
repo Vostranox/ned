@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! The test thread runs the core on a `LocalSet`. Keys are queued before the core runs
 //! to quiet. [`Harness::settle`] also advances timers on the manual clock.
@@ -660,6 +660,22 @@ impl Harness {
 
     pub fn isolation(&self) -> &Isolation {
         &self.isolation
+    }
+
+    /// Let service timers progress at wall-clock speed while the test thread waits.
+    pub(super) async fn with_running_clock<T>(&self, task: impl Future<Output = T>) -> T {
+        let Some(clock) = &self.clock else {
+            return task.await;
+        };
+        let start = std::time::Instant::now();
+        let began = clock.now();
+        let mut task = std::pin::pin!(task);
+        loop {
+            if let Ok(value) = tokio::time::timeout(Duration::from_millis(10), task.as_mut()).await {
+                return value;
+            }
+            clock.advance_to(began + start.elapsed());
+        }
     }
 
     pub fn services_runtime(&self) -> &Runtime {

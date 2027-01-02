@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc, term
 
 -- Project shell settings override the global program and arguments for builds and async commands.
@@ -85,12 +85,34 @@ t.file("other/.project", "")
 local other = t.file("other/README", "other\n"):match("^(.*)/README$")
 t.open(other .. "/README")
 wait_for(function() return t.lua "return ned.project.root()" == other end, "the other project's root")
+
+-- The terminal starts in a previously unvisited subdirectory of proj, while other is current.
+local marker = t.file("proj/build/ran", "")
+t.lua(([[
+  local scope = { project = %q }
+  ned.option.set("shell.command_args", { "-x", "-c" }, scope)
+  ned.option.set("compile.environment", { "BUILD_MARKER=from-proj" }, scope)
+  ned.compile.run { command = 'echo "$BUILD_MARKER" > ran', cwd = %q, terminal = true }
+]]):format(dir, dir .. "/build"))
+wait_for(function() return (read(marker) or "") ~= "" end, "the terminal build")
+t.eq(read(marker), "from-proj\n", "the build directory's environment")
+t.eq(read(project_log), project .. '\n-x\n-c\necho "$BUILD_MARKER" > ran\n', "the build directory's shell")
+
+-- In the opposite direction the prefixed command uses the global defaults.
 t.open(dir .. "/README")
 t.lua(([[
-  ned.option.set("shell.command_args", { "-x", "-c" }, { project = %q })
+  ned.spawn(function()
+    ned.command.run("compile.here", { { command = "echo prefixed", dir = %q } }, { prefix = { 4 } })
+  end)
+]]):format(other))
+wait_for(function() return (read(global_log) or ""):find("echo prefixed", 1, true) end, "the prefix build")
+t.eq(read(global_log), global .. "\n-e\n-c\necho prefixed\n")
+
+t.open(dir .. "/README")
+t.lua(([[
   local run = ned.compile.run { command = "cd ../other && echo there", cwd = %q }
   ned.spawn(function() changed_dir = run:wait().ok end)
-]]):format(dir, dir))
+]]):format(dir))
 wait_for(function() return t.lua "return changed_dir ~= nil" end, "the build in the other directory")
 t.eq(t.lua "return changed_dir", true)
 t.eq(read(project_log), project .. "\n-x\n-c\ncd ../other && echo there\n")

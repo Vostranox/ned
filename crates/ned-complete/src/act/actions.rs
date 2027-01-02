@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Actions for the target of `act.at_point`.
 
@@ -69,117 +69,110 @@ enum Action {
 const ACTIONS: [(&str, &str, Action); 22] = [
     (
         "act.copy",
-        "copy the thing it acts on to the kill ring.",
+        "Copy the selected item to the kill ring (paste with `\\[edit.yank]`).",
         Action::Copy,
     ),
     (
         "act.insert",
-        "insert the thing it acts on at point.",
+        "Insert the highlighted candidate at point.",
         Action::Insert,
     ),
     (
         "act.open_externally",
-        "open the file or URL it acts on in the system's application for \
-         it.",
+        "Open the file or URL in the default application.",
         Action::OpenExternally,
     ),
     (
         "act.dir_jump",
-        "list the directory of the file it acts on in a directory listing, point on the \
-         file.",
+        "Open the containing directory with the file selected.",
         Action::DiredJump,
     ),
     (
         "act.jump",
-        "go to the place, buffer or directory it acts on, or open the URL: a `file:` address in ned, another \
-         in the system's application for it.",
+        "Visit the location, buffer or directory, or open the URL.\n\
+         ned opens `file:` URLs itself and sends other URLs to the default application.",
         Action::Jump,
     ),
     (
         "act.extract",
-        "extract the archive it acts on where it is, with the directory listing's guess \
-         for its kind.",
+        "Extract the archive in its directory. The filename determines the format.",
         Action::Extract,
     ),
     (
         "act.shell_command",
-        "run a shell command on the file it acts on, in its directory.",
+        "Run a shell command on the file or directory from its parent directory.",
         Action::ShellCommand,
     ),
     (
         "act.async_shell_command",
-        "run a shell command on the file it acts on in the async shell's \
-         terminal, in its directory.",
+        "Run a command on the file or directory in the async shell terminal.",
         Action::AsyncShellCommand,
     ),
     (
         "act.find_here",
-        "find a file in the directory it acts on, with fd.",
+        "Find files in the selected directory with `fd`.",
         Action::FindHere,
     ),
     (
         "act.search_here",
-        "search the directory it acts on, with rg.",
+        "Search file contents in the selected directory with `rg`.",
         Action::SearchHere,
     ),
     (
         "act.insert_relative_path",
-        "insert the path of the file it acts on, relative to the buffer's \
-         directory.",
+        "Insert the path relative to the current buffer's directory.",
         Action::InsertRelativePath,
     ),
     (
         "act.copy_relative_path",
-        "copy the path of the file it acts on, relative to the buffer's \
-         directory.\nAn active region in that file adds its lines as `PATH:N` or `PATH:N-M`.",
+        "Copy the path relative to the current buffer's directory.\n\
+         If you selected text in that file, include the line range as `PATH:N` or `PATH:N-M`.",
         Action::CopyRelativePath,
     ),
     (
         "act.rename_file",
-        "rename the file it acts on; the buffers visiting it \
-         follow it.",
+        "Rename the file or directory and update buffers visiting it.",
         Action::RenameFile,
     ),
     (
         "act.copy_file",
-        "copy the file it acts on to another name.",
+        "Copy the selected file to a new path.",
         Action::CopyFile,
     ),
     (
         "act.delete_file",
-        "delete the file it acts on, asking first.",
+        "Ask for confirmation before deleting the selected file.",
         Action::DeleteFile,
     ),
     (
         "act.kill_buffer",
-        "kill the buffer it acts on, asking first.",
+        "Ask for confirmation before killing the selected buffer.",
         Action::KillBuffer,
     ),
     (
         "act.describe_buffer",
-        "describe the buffer it acts on: its title, role, kind and \
-         visibility.",
+        "Show the buffer's title, role, kind and visibility.",
         Action::DescribeBuffer,
     ),
     (
         "act.rename_buffer",
-        "rename the buffer it acts on, keeping its properties.",
+        "Change the buffer's name and keep its other properties.",
         Action::RenameBuffer,
     ),
     (
         "act.buffer_visibility",
-        "make the buffer listed or hidden, or restore its default visibility.",
+        "List or hide the buffer, or restore its default visibility.",
         Action::BufferVisibility,
     ),
-    ("act.run", "run the command it acts on.", Action::Run),
+    ("act.run", "Run the selected command.", Action::Run),
     (
         "act.next_symbol",
-        "go to the next occurrence of the identifier it acts on.",
+        "Jump to the next occurrence of the identifier.",
         Action::NextSymbol,
     ),
     (
         "act.previous_symbol",
-        "go to the previous occurrence of the identifier it acts on.",
+        "Jump to the previous occurrence of the identifier.",
         Action::PreviousSymbol,
     ),
 ];
@@ -552,9 +545,6 @@ async fn delete_file(core: &AsyncCx, inv: &Invocation, path: &Path, selected: &E
     let trash = trash.unwrap_or(false);
     let verb = if trash { "Trash" } else { "Delete" };
     let failed = |err: std::io::Error| CmdError::user(format!("{verb} {name}: {err}"));
-    if trash && !ned_platform::fs::ssh::is_remote(path) {
-        ned_platform::trash::check_supported().map_err(failed)?;
-    }
     let check = async {
         let entry = entry_id(vfs, path).await.map_err(failed)?;
         if entry.kind() == FileKind::Dir {
@@ -1023,20 +1013,20 @@ pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::at(
         StaticPlace::States(&[MULTIPLE]),
         CYCLE,
-        "With several targets at point in `act.at_point`'s maps (`\\[act.at_point]`): act on the next thing at point instead.",
+        "When `\\[act.at_point]` finds several targets, switch to the next one.",
         Handler::Sync(prompter_key),
     ))?;
     reg.command(CommandDef::at(
         StaticPlace::States(&["actions"]),
         HELP,
-        "In `act.at_point`'s maps (`\\[act.at_point]`): choose the action from a list of the map's keys and actions.",
+        "Choose an action by name or key after `\\[act.at_point]`.",
         Handler::Sync(prompter_key),
     ))?;
     for (name, doc, action) in ACTIONS {
         let state = action.target().state;
         places::define_situation(reg, state);
         let place = ned_core::command::CommandPlace::States(Arc::from([state.to_owned()]));
-        let doc = format!(r"With {state} at point or in `act.at_point` (`\[act.at_point]`): {doc}");
+        let doc = format!("{doc}\n\nAvailable with {state} at point or through `\\[act.at_point]`.");
         let def = CommandDef::documented(place, name, doc.into(), Handler::Async(act));
         reg.command(if action.inserts() { def.on_text() } else { def })?;
     }

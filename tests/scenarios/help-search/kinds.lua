@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Help search counts matches by kind and ranks exact names first.
 
@@ -96,8 +96,17 @@ for _, file in ipairs { "keys.lua", "modal.lua", "moving.lua", "my-scheme.lua" }
 end
 
 t.keys "C-h C-h"
-t.type "file.find"
+t.type "file.fi"
 t.settle()
+t.ok(row("command", "file.find"), card())
+t.record_screens()
+t.keys "n d"
+t.settle()
+local frames = t.screens()
+t.ok(#frames > 0, "recorded the search edits")
+for _, frame in ipairs(frames) do
+  t.ok(frame:match("command +file%.find"), "a matching row disappeared while typing:\n" .. frame)
+end
 local commands, total = count "Commands", count "All"
 t.ok(commands and commands >= 1 and total >= commands and total < all, ("Commands %s of All %s"):format(commands, total))
 t.ok(card():find(" Faces 0 ", 1, true), "a kind without a match shows 0:\n" .. card())

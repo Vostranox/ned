@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Run Git commands through the job service. Cancellation stops reads immediately
 //! but gives writes and network commands time to clean up.
@@ -975,8 +975,13 @@ async fn finish(handle: &JobHandle, collected: &Collector, classes: Classes) -> 
     })?;
     let exit = handle.exited().await;
     let stopped = handle.was_stopped();
-    if stopped && classes.is_read() {
-        return Err(GitError::Cancelled);
+    if classes.is_read() {
+        if stopped {
+            return Err(GitError::Cancelled);
+        }
+        if exit.success() && !collected.stdout_ended() {
+            return Err(GitError::parse("git", "incomplete output"));
+        }
     }
     let collected = collected.finish(exit);
     let (stderr, edit_cancelled) = crate::ops::editor_lines(collected.stderr);
@@ -1168,6 +1173,27 @@ mod tests {
             assert_eq!(output.exit.status, exit.status);
             assert!(String::from_utf8_lossy(&output.stderr).contains("--no-such-git-option"));
         }
+    }
+
+    #[tokio::test]
+    async fn a_child_still_writing_a_revision_cannot_supply_partial_file_contents() {
+        if !ned_platform::test_tools::unix_only("The wrapper leaves a background shell writing stdout.") {
+            return;
+        }
+        let dir = ned_platform::test_tools::Scratch::new("partial revision").unwrap();
+        std::fs::write(dir.join("hold"), []).unwrap();
+        let env = Arc::new(ned_proc::EnvPolicy::from_process());
+        let jobs = Jobs::start(tokio::runtime::Handle::current(), env).unwrap();
+        let script = "printf prefix; (while test -f hold; do sleep 0.02; done; printf rest) &";
+        let inv = Invocation::read(["-c", script]);
+        let mut spec = inv.spec(OsStr::new("sh"), &dir, CancelToken::detached());
+        spec.args = inv.args;
+        let collector = Collector::limited(1024);
+        let job = jobs.spawn(spec, collector.sink());
+        let result = finish(&job, &collector, Classes::READ).await;
+        assert!(job.exited().await.success());
+        let err = result.and_then(|out| out.complete_stdout("show")).unwrap_err();
+        assert!(err.to_string().contains("incomplete output"), "{err}");
     }
 
     #[test]

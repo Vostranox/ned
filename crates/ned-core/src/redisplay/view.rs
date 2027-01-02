@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Build text and terminal views. Changes to layout inputs or decorator epochs must
 //! invalidate the view signature. The frame builds its mode line separately.
@@ -26,7 +26,7 @@ use rustc_hash::FxHasher;
 
 use super::frame_layout::ViewPlace;
 use super::images::ViewImages;
-use super::publish::{BG0, style_for, style_of};
+use super::publish::{DEFAULT_BG, style_for, style_of};
 use super::sig::{ViewSig, selections_hash};
 use super::{HeaderAction, HeaderLine, NoCursor};
 use crate::buffer::{Buffer, BufferFlags};
@@ -646,7 +646,7 @@ pub(crate) fn build(
     let mut top = TopWins;
     let (background, merge): (Rgba, &mut dyn StyleMerge) = match faces.as_mut() {
         Some(faces) => (faces.0.background(), faces),
-        None => (BG0, &mut top),
+        None => (DEFAULT_BG, &mut top),
     };
     let highlights = highlights(
         buffer,

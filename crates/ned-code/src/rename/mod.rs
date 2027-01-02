@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Rename, code actions and `workspace/applyEdit` share one queue. Plan the whole edit before
 //! changing anything. Confirm file operations and edits outside visited buffers.
@@ -12,6 +12,7 @@ mod world;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -19,7 +20,7 @@ use futures_util::future::{self, Either, LocalBoxFuture, try_join};
 use ned_base::{BufferId, CancelToken, Deferred, Pos, Prio};
 use ned_complete::session::{self, SessionSpec, SortOrder};
 use ned_core::command::args::{ArgSpec, ArgValue, Args, Initial};
-use ned_core::files::FileBinding;
+use ned_core::files::{FileBinding, sync};
 use ned_core::prompt::{self, Asker, choice};
 use ned_core::registry::{RegisterError, Registrar};
 use ned_core::runtime::waits::EntryGuard;
@@ -39,7 +40,7 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use self::commit::{Edited, Failure, Run, Spellings};
 use self::plan::{Kind, Operation, Planned, Step, StepError};
 pub(crate) use self::world::{Paths, World};
-use crate::actions::{Label, Titles, choices};
+use crate::actions::{ActionDocument, Label, Titles, choices};
 use crate::attach::{self, Synced, lsp_error};
 use crate::util::provider_enabled;
 
@@ -161,6 +162,8 @@ struct AskedDocument {
     serial: u64,
     text: Synced,
     binding: FileBinding,
+    /// Deletion must still refer to the bytes on disk at the time of the request.
+    disk_hash: Option<u128>,
 }
 
 impl Default for Asked {
@@ -185,6 +188,9 @@ impl Asked {
                         serial,
                         text: text.clone(),
                         binding: ed.buffers.get(buffer)?.file.clone()?,
+                        disk_hash: sync::state(ed, buffer)
+                            .filter(|state| !state.disk_differs() && state.conflict().is_none())
+                            .and_then(|state| state.fingerprint()),
                     };
                     Some((buffer, document))
                 })
@@ -192,8 +198,10 @@ impl Asked {
         ))
     }
 
-    fn holds(&self, buffer: BufferId, text: &Synced) -> bool {
-        self.0.get(&buffer).is_some_and(|document| &document.text == text)
+    fn holds(&self, buffer: BufferId, serial: u64, text: &Synced) -> bool {
+        self.0
+            .get(&buffer)
+            .is_some_and(|document| document.serial == serial && &document.text == text)
     }
 
     fn documents(&self) -> impl Iterator<Item = (&BufferId, &AskedDocument)> {
@@ -223,6 +231,7 @@ pub(crate) enum Edit {
 
 pub(crate) struct Request {
     pub(crate) server: u64,
+    pub(crate) action: Option<Rc<ActionDocument>>,
     pub(crate) edit: Edit,
     pub(crate) encoding: PositionEncoding,
     /// Without an asker, refuse edits that need confirmation.
@@ -406,6 +415,7 @@ async fn run(
     };
     let edit = Run {
         core: core.clone(),
+        action: request.action,
         ordered,
         encoding: request.encoding,
         rename,
@@ -511,6 +521,7 @@ pub(crate) async fn apply_requested(
         Ok((asker, asked)) => {
             let request = Request {
                 server: server.id(),
+                action: None,
                 edit: Edit::Now(Box::new(params.edit), asked),
                 encoding,
                 asker,
@@ -628,8 +639,10 @@ fn rename(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'static, Cm
         let activity = attach::waiting(&core, &prepared.server, "rename")?;
         let asked = core.update(|cx| {
             let asked = Asked::now(cx, &prepared.server);
-            // The position refers to the prepared text.
-            asked.holds(inv.buffer, &prepared.synced).then_some(asked)
+            // A mode switch can reopen the same URI with identical text and version.
+            asked
+                .holds(inv.buffer, prepared.serial, &prepared.synced)
+                .then_some(asked)
         })?;
         let asked = asked.ok_or_else(|| CmdError::user("The symbol changed while reading its new name"))?;
         let rename = Rename {
@@ -649,6 +662,7 @@ fn rename(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'static, Cm
         drop(activity);
         let request = Request {
             server: prepared.server.id(),
+            action: None,
             edit: Edit::Now(Box::new(edit), asked),
             encoding: prepared.encoding,
             asker: Some(Asker::of(&inv)),
@@ -672,7 +686,10 @@ fn rename(core: AsyncCx, inv: Invocation, _: Args) -> LocalBoxFuture<'static, Cm
 pub(crate) fn install(reg: &mut Registrar<'_>) -> Result<(), RegisterError> {
     reg.command(CommandDef::anywhere(
         "lsp.rename",
-        "Rename the symbol at point everywhere its language server finds it.",
+        "Ask the language server to rename the symbol at point. Review the proposed changes when \
+         the server needs to open other files or perform file operations.\n\n\
+         Text edits stay in buffers for you to save. Confirmed file operations change the disk \
+         immediately. If a later operation fails, earlier changes remain in place.",
         Handler::Async(rename),
     ))?;
     Ok(())
@@ -683,7 +700,6 @@ mod tests {
     use ned_app::headless::{Harness, HarnessOpts};
     use ned_base::{CpuPermit, CpuPool};
     use ned_core::edit::{Caps, Origin};
-    use ned_core::files::sync;
     use ned_core::files::visit;
     use ned_lsp::Uri;
     use ned_lsp::lsp_types::{
@@ -714,9 +730,36 @@ mod tests {
         Uri::from_file_path(Path::new(path)).expect("a uri").to_lsp()
     }
 
+    #[test]
+    fn reopening_identical_text_invalidates_a_pending_rename_prompt() {
+        let buffer = BufferId::default();
+        let path = std::path::PathBuf::from(w("source.rs"));
+        let text = Synced {
+            connection: (1, 1),
+            uri: Uri::from_file_path(&path).expect("a uri"),
+            sent: 1,
+            revision: crate::attach::Revision::Numbered,
+            version: ned_base::Version(1),
+            text: Text::from("fn old() {}"),
+        };
+        let reopened = AskedDocument {
+            serial: 2,
+            text: text.clone(),
+            binding: FileBinding {
+                path,
+                ..Default::default()
+            },
+            disk_hash: None,
+        };
+        let asked = Asked(Deferred::new([(buffer, reopened)].into_iter().collect()));
+        assert!(asked.holds(buffer, 2, &text));
+        assert!(!asked.holds(buffer, 1, &text));
+    }
+
     fn request(edit: WorkspaceEdit, asker: Option<Asker>) -> Request {
         Request {
             server: 0,
+            action: None,
             edit: Edit::Now(Box::new(edit), Asked::default()),
             encoding: PositionEncoding::Utf16,
             asker,
@@ -769,6 +812,7 @@ mod tests {
                 let alive = CancelToken::detached();
                 let run = Run {
                     core: core.clone(),
+                    action: None,
                     ordered: true,
                     encoding: PositionEncoding::Utf16,
                     rename: None,
@@ -1016,6 +1060,56 @@ mod tests {
         });
         assert!(result.expect("answered").is_err());
         assert_eq!(h.buffer("test.txt"), "// text\n");
+    }
+
+    #[test]
+    fn a_save_after_the_first_step_stops_the_pending_delete() {
+        use ned_core::files::save::write_turn;
+        let mut h = Harness::new(HarnessOpts {
+            cols: 160,
+            files: vec![("keep.txt".into(), "first".into())],
+            ..HarnessOpts::default()
+        })
+        .expect("harness");
+        let path = h.path("keep.txt");
+        let (turn, stamp) = h
+            .run("hold save", move |core| async move {
+                let stat = core.services().vfs.stat(&path).await.expect("file");
+                let turn = write_turn(&core, &path, Some(&stat), &CancelToken::never()).await;
+                (turn.expect("save turn"), stat.mtime.expect("file time"))
+            })
+            .expect("held");
+        let spelled = |path| uri(&h.path(path).to_string_lossy());
+        let changes = serde_json::json!({"documentChanges": [
+            {"kind": "create", "uri": spelled("done")},
+            {"kind": "delete", "uri": spelled("keep.txt")},
+            {"kind": "create", "uri": spelled("later")}
+        ]});
+        let edit = serde_json::from_value(changes).expect("workspace edit");
+        let result = std::rc::Rc::new(RefCell::new(None));
+        let answer = result.clone();
+        h.run("workspace edit", move |core| async move {
+            let asker = focused(&core);
+            answer.replace(Some(apply(&core, request(edit, asker)).await));
+        });
+        h.settle().keys("M-y").settle();
+        assert_eq!(h.fixture().read("done").as_deref(), Some(""));
+        assert!(result.borrow().is_none(), "the delete waits for the save");
+        h.fixture().write("keep.txt", "other").expect("write in place");
+        ned_platform::test_tools::set_modified(&h.path("keep.txt"), stamp).expect("restore time");
+        drop(turn);
+        h.settle();
+        let err = result
+            .take()
+            .expect("answered")
+            .expect_err("changed file")
+            .to_string();
+        assert!(
+            err.contains("Completed:") && err.contains("Still pending:"),
+            "{err}"
+        );
+        assert_eq!(h.fixture().read("keep.txt").as_deref(), Some("other"));
+        assert!(h.fixture().read("later").is_none());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(clippy::expect_used, reason = "a test stops at its first broken expectation")]
 #![allow(
@@ -97,7 +97,7 @@ fn op(kind: Kind, items: Vec<(PathBuf, PathBuf)>, overwrite: bool) -> Op {
 fn delete_op(path: &Path) -> Op {
     let entry = ned_platform::fs::local::entry_id(path).map_err(|err| err.to_string());
     Op {
-        seen: vec![entry],
+        seen: vec![entry.map(|id| (id, None))],
         ..Op::new(
             Kind::Delete,
             vec![Item {
@@ -225,6 +225,49 @@ fn an_archive_cannot_replace_its_input() {
         .settle();
     assert!(messages(&h).contains("into itself"), "{}", h.screen());
     assert_eq!(read(&file).as_deref(), Some("input"));
+}
+
+#[test]
+fn packing_a_dangling_link_stores_the_link_itself() {
+    if !ned_platform::test_tools::unix_only("Uses tar and gzip") {
+        return;
+    }
+
+    let dir = TestDir::new("archive-dangling");
+    let link = dir.path("link.tar.gz");
+    if !ned_platform::test_tools::symlink_or_skip("missing", &link)
+        || !ned_platform::test_tools::symlink_or_skip(".", dir.path("alias"))
+    {
+        return;
+    }
+
+    let (mut h, _) = process_listing(&dir);
+    scroll(&mut h, 1, "link.tar.gz -> missing");
+    h.keys("M-x dir.compress_to RET")
+        .type_text("alias/link.tar.gz")
+        .keys("RET")
+        .settle();
+    assert!(messages(&h).contains("into itself"), "{}", messages(&h));
+
+    h.keys("M-x dir.compress_to RET")
+        .type_text("backup.tar.gz")
+        .keys("RET");
+    wait_for_unpack(&mut h);
+    assert!(messages(&h).contains("Archived into"), "{}", messages(&h));
+
+    let file = fs::File::open(dir.path("backup.tar.gz")).expect("archive");
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    let member = tar
+        .entries()
+        .expect("members")
+        .map(|entry| entry.expect("entry"))
+        .find(|entry| entry.path().expect("name").as_ref() == Path::new("link.tar.gz"))
+        .expect("archived link");
+    assert_eq!(
+        member.link_name().expect("target").as_deref(),
+        Some(Path::new("missing"))
+    );
+    assert_eq!(fs::read_link(link).expect("original link"), Path::new("missing"));
 }
 
 #[test]
@@ -473,21 +516,23 @@ fn a_whole_tar_xz_needs_no_bsdtar_or_member_arguments() {
     assert_eq!(read(&dir.path("pkg/file")).as_deref(), Some("data"));
 }
 
-fn single_file_zip(path: &Path) {
+fn zip_files(path: &Path, names: &[&str]) {
     use std::io::Write;
 
     let file = fs::File::create(path).expect("archive");
     let mut zip = zip::ZipWriter::new(file);
-    zip.start_file("a", zip::write::SimpleFileOptions::default())
-        .expect("member");
-    zip.write_all(b"archived").expect("data");
+    for &name in names {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .expect("member");
+        zip.write_all(b"archived").expect("data");
+    }
     zip.finish().expect("zip");
 }
 
 #[test]
 fn a_refused_archive_with_no_other_members_is_skipped() {
     let dir = TestDir::new("unpack-skip");
-    single_file_zip(&dir.path("pack.zip"));
+    zip_files(&dir.path("pack.zip"), &["a"]);
     let kept = dir.file("pack/a", "keep");
     let mut h = listing(&dir, 24);
     scroll(&mut h, 1, "pack.zip");
@@ -496,6 +541,31 @@ fn a_refused_archive_with_no_other_members_is_skipped() {
     h.keys("n").settle();
     assert_eq!(read(&kept).as_deref(), Some("keep"));
     assert!(messages(&h).contains("0 files, 1 skipped"), "{}", messages(&h));
+}
+
+#[test]
+fn declining_an_archive_member_blocks_queued_deletion_even_if_others_unpack() {
+    for partial in [false, true] {
+        let dir = TestDir::new("unpack-delete");
+        let archive = dir.path("pack.zip");
+        zip_files(&archive, if partial { &["a", "b"] } else { &["a"] });
+        let kept = dir.file("pack/a", "keep");
+        let mut h = listing(&dir, 24);
+        scroll(&mut h, 1, "pack.zip");
+        h.keys("M-x dir.compress RET");
+        wait_for_overwrite(&mut h);
+        let delete = delete_op(&archive);
+        h.update(|cx| ops::enqueue(cx, delete));
+        h.keys("n");
+        wait_for_unpack(&mut h);
+        assert_eq!(read(&kept).as_deref(), Some("keep"));
+        assert_eq!(
+            read(&dir.path("pack/b")).as_deref(),
+            partial.then_some("archived")
+        );
+        assert!(archive.exists(), "{}", messages(&h));
+        assert!(messages(&h).contains("Cancelled test"), "{}", messages(&h));
+    }
 }
 
 #[test]
@@ -515,17 +585,9 @@ fn omit_uses_new_rules_without_toggling_again() {
 
 #[test]
 fn unpacking_zip_asks_before_replacing_members_and_leaves_late_arrivals_alone() {
-    use std::io::Write;
-
     for (answer, replace) in [("n", false), ("y", false), ("y", true)] {
         let dir = TestDir::new("unpack");
-        let mut zip = zip::ZipWriter::new(fs::File::create(dir.path("pack.zip")).expect("zip"));
-        for name in ["notes.txt", "late.txt"] {
-            zip.start_file(name, zip::write::SimpleFileOptions::default())
-                .expect("member");
-            zip.write_all(b"archived").expect("data");
-        }
-        zip.finish().expect("archive");
+        zip_files(&dir.path("pack.zip"), &["notes.txt", "late.txt"]);
         let notes = dir.file("pack/notes.txt", "newer");
         let (mut h, _) = process_listing(&dir);
         scroll(&mut h, 1, "pack.zip");
@@ -549,6 +611,34 @@ fn unpacking_zip_asks_before_replacing_members_and_leaves_late_arrivals_alone() 
             })
         );
         assert_eq!(read(&late).as_deref(), Some("late"));
+    }
+}
+
+#[test]
+fn unpacking_a_zip_keeps_a_links_exact_target_or_leaves_the_destination_alone() {
+    if !ned_platform::test_tools::unix_only("Uses Unix symbolic links") {
+        return;
+    }
+
+    for target in ["note", "note/./", "note\0other"] {
+        let dir = TestDir::new("unpack-zip-link");
+        let mut zip = zip::ZipWriter::new(fs::File::create(dir.path("pack.zip")).expect("zip"));
+        let options = zip::write::SimpleFileOptions::default().system(zip::System::Unix);
+        zip.add_symlink("link", target, options).expect("link");
+        zip.finish().expect("archive");
+
+        let (mut h, _) = process_listing(&dir);
+        h.keys("M-x dir.compress RET");
+        wait_for_unpack(&mut h);
+
+        let link = dir.path("pack/link");
+        if target.contains('\0') {
+            assert!(messages(&h).contains("failed"), "{}", messages(&h));
+            assert!(fs::symlink_metadata(link).is_err());
+        } else {
+            let stored = fs::read_link(link).expect("extracted link");
+            assert_eq!(stored.as_os_str(), target);
+        }
     }
 }
 
@@ -656,6 +746,72 @@ fn archive_passes_a_leading_dash_and_percent_signs_as_literal_operands() {
 }
 
 #[test]
+fn compression_cannot_overwrite_an_archive_selected_for_expansion() {
+    let dir = TestDir::new("compress-selection");
+    let source = dir.file("report", "source");
+    let archive = dir.file("report.gz", "old backup");
+    let mut h = listing(&dir, 24);
+    h.keys("t M-x dir.compress RET y").settle();
+    assert!(messages(&h).contains("another selected source"), "{}", h.screen());
+    assert_eq!(read(&source).as_deref(), Some("source"));
+    assert_eq!(read(&archive).as_deref(), Some("old backup"));
+}
+
+#[test]
+fn unpacking_cannot_replace_another_input_or_output_of_the_same_compression() {
+    if !ned_platform::test_tools::unix_only("Uses gzip and tar") {
+        return;
+    }
+    // Exercise the input, its still-vacant output, and the only copy left after gzip.
+    for (name, member) in [
+        ("a.tgz", "report"),
+        ("a.tgz", "report.gz"),
+        ("a.tgz", "report.gz/child"),
+        ("z.tgz", "report.gz"),
+        ("z.tgz", "sub/report.gz"),
+    ] {
+        let dir = TestDir::new("unpack-compression");
+        let nested = member.starts_with("sub/");
+        let report = dir.file(if nested { "sub/report" } else { "report" }, "original");
+        let file = fs::File::create(dir.path(name)).expect("archive");
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(file, flate2::Compression::fast()));
+        for path in ["other", member] {
+            let mut header = tar::Header::new_gnu();
+            header.set_mode(0o600);
+            header.set_size(1);
+            header.set_mtime(1_700_000_000);
+            tar.append_data(&mut header, path, &b"x"[..]).expect("member");
+        }
+        tar.into_inner().expect("tar").finish().expect("gzip");
+        let (mut h, _) = process_listing(&dir);
+        if nested {
+            scroll(&mut h, 1, "sub");
+            h.keys("TAB").settle();
+            scroll(&mut h, 1, "report");
+            h.keys("m").settle();
+            scroll(&mut h, 1, name);
+            h.keys("m").settle();
+        } else {
+            h.keys("t").settle();
+        }
+        h.keys("M-x dir.compress RET y");
+        wait_for_unpack(&mut h);
+        assert!(
+            messages(&h).contains("another input or output"),
+            "{}",
+            messages(&h)
+        );
+        assert!(!dir.path("other").exists(), "no partial unpack");
+        assert!(!report.exists(), "{}", messages(&h));
+        let backup = fs::File::open(report.with_extension("gz")).expect("backup");
+        assert_eq!(
+            io::read_to_string(flate2::read::GzDecoder::new(backup)).expect("contents"),
+            "original"
+        );
+    }
+}
+
+#[test]
 fn a_failed_gzip_keeps_both_the_input_and_the_previous_backup() {
     if !ned_platform::test_tools::unix_only("Uses a shell script") {
         return;
@@ -677,22 +833,13 @@ fn a_failed_gzip_keeps_both_the_input_and_the_previous_backup() {
     assert_eq!(read(&backup).as_deref(), Some("precious"));
 }
 
-#[test]
-fn gzip_cannot_replace_a_backup_changed_during_the_job() {
-    if !ned_platform::test_tools::unix_only("Uses gzip and a shell script") {
-        return;
-    }
-    let dir = TestDir::new("gzip-changed");
-    let input = dir.file("report", "input");
-    let backup = dir.file("report.gz", "old");
-    let (mut h, _) = process_listing(&dir);
+/// Change a file after gzip has read its input but before ned can publish the output.
+fn expect_gzip_failure_after(dir: &TestDir, change: &str) {
+    let (mut h, _) = process_listing(dir);
     h.keys("M-x dir.compress RET").settle();
     let shell = dir.file(
         "replace-sh",
-        r#"#!/bin/sh
-/bin/sh "$@" || exit 1
-mv report.gz previous && printf replacement > report.gz
-"#,
+        &format!("#!/bin/sh\nset -e\n/bin/sh \"$@\"\n{change}\n"),
     );
     ned_platform::test_tools::set_mode(&shell, 0o755).expect("executable");
     h.update(|cx| cx.services().env.set_program("sh", Some(shell.into_os_string())));
@@ -702,10 +849,43 @@ mv report.gz previous && printf replacement > report.gz
         Duration::from_secs(10),
     )
     .expect("compression ended");
+    assert!(messages(&h).contains("failed"), "{}", messages(&h));
+}
+
+#[test]
+fn gzip_cannot_replace_a_backup_changed_during_the_job() {
+    if !ned_platform::test_tools::unix_only("Uses gzip and a shell script") {
+        return;
+    }
+    let dir = TestDir::new("gzip-changed");
+    let input = dir.file("report", "input");
+    let backup = dir.file("report.gz", "old");
+    expect_gzip_failure_after(&dir, "mv report.gz previous && printf replacement > report.gz");
     assert_eq!(read(&dir.path("previous")).as_deref(), Some("old"));
     assert_eq!(read(&backup).as_deref(), Some("replacement"));
     assert_eq!(read(&input).as_deref(), Some("input"));
-    assert!(messages(&h).contains("failed"), "{}", messages(&h));
+}
+
+#[test]
+fn gzip_keeps_the_backup_and_an_input_rewritten_with_its_original_size_and_mtime() {
+    if !ned_platform::test_tools::unix_only("Uses gzip and Unix ctime") {
+        return;
+    }
+    let dir = TestDir::new("gzip-rewritten");
+    let input = dir.file("report", "input");
+    let backup = dir.file("report.gz", "old");
+    let mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    ned_platform::test_tools::set_modified(&input, mtime).expect("original date");
+    expect_gzip_failure_after(
+        &dir,
+        "touch -r report stamp\nprintf newer > report\ntouch -r stamp report",
+    );
+    assert_eq!(read(&input).as_deref(), Some("newer"));
+    assert_eq!(
+        fs::metadata(&input).expect("input").modified().expect("date"),
+        mtime
+    );
+    assert_eq!(read(&backup).as_deref(), Some("old"));
 }
 
 #[test]
@@ -749,7 +929,7 @@ fn directory_compression_keeps_the_backup_if_the_input_disappears_or_tar_fails()
         let (mut h, _) = process_listing(&dir);
         h.keys("M-x dir.compress RET").settle();
         assert!(
-            h.screen().replace('\n', "").contains("Really compress?"),
+            h.buffer("Minibuf-1").contains("Really compress?"),
             "{}",
             h.screen()
         );
@@ -776,7 +956,7 @@ fn an_archive_inside_a_directory_alias_is_refused_before_staging() {
     if !ned_platform::test_tools::symlink_or_skip(dir.path("src"), dir.path("alias")) {
         return;
     }
-    single_file_zip(&dir.path("alias.zip"));
+    zip_files(&dir.path("alias.zip"), &["a"]);
     let (mut h, _) = process_listing(&dir);
     for existing in [false, true] {
         if existing {
@@ -2048,6 +2228,7 @@ mod pending {
     struct Gate {
         entered: AtomicBool,
         release: Notify,
+        block_second_move: AtomicBool,
         cancel_after_page: std::sync::OnceLock<CancelToken>,
         quit_on_next_page: std::sync::OnceLock<Arc<ned_base::QuitGen>>,
         later_pages: std::sync::atomic::AtomicUsize,
@@ -2163,6 +2344,9 @@ mod pending {
             self.0.remove_file(path)
         }
         fn move_new(&self, from: &Path, to: &Path) -> BoxFuture<'_, io::Result<()>> {
+            if from.ends_with("b") && to.ends_with("a") && self.1.block_second_move.load(Ordering::SeqCst) {
+                return Box::pin(std::future::ready(Err(io::Error::other("second move failed"))));
+            }
             if to.ends_with("b") {
                 return Box::pin(std::future::ready(Err(io::Error::other("move failed"))));
             }
@@ -2478,6 +2662,34 @@ mod pending {
     }
 
     #[test]
+    fn cancelling_a_staged_link_edit_preserves_the_old_target_and_cleans_up() {
+        let dir = TestDir::new("cancel-link-edit");
+        let link = dir.path("link");
+        if !ned_platform::test_tools::symlink_or_skip("old", &link) {
+            return;
+        }
+        let (mut h, gate) = gated();
+        h.update(|cx| ned_dir::buffer::open_dir(cx, &dir.path("")))
+            .expect("listing");
+        h.settle();
+        h.keys("C-x C-q").settle();
+        retype(&mut h, "link -> ", "old", "slow-target");
+        h.keys("C-c C-c");
+        h.wait_for(|_| gate.entered.load(Ordering::SeqCst), Duration::from_secs(5))
+            .expect("staged replacement");
+        h.update(|cx| ops::cancel_writes(cx.editor()));
+        gate.release.notify_one();
+        h.settle();
+        assert_eq!(fs::read_link(&link).expect("original link"), Path::new("old"));
+        assert_eq!(fs::read_dir(&dir.0).expect("directory").count(), 1);
+        assert!(
+            messages(&h).contains("Applied 0 edits, 1 refused"),
+            "{}",
+            messages(&h)
+        );
+    }
+
+    #[test]
     fn quitting_a_slow_directory_rename_does_not_queue_it_after_backgrounding() {
         let (mut h, gate) = gated();
         let dir = TestDir::new("cancel-rename");
@@ -2516,8 +2728,8 @@ mod pending {
         assert_eq!(read(&alias).as_deref(), Some("original"));
     }
 
-    fn swap_names(dir: &TestDir, remove_second: bool) -> Harness {
-        let (mut h, _) = gated();
+    fn swap_names(dir: &TestDir, block_second_move: bool) -> Harness {
+        let (mut h, gate) = gated();
         dir.file("a", "first");
         dir.file("b", "second");
         h.update(|cx| ned_dir::buffer::open_dir(cx, &dir.path("")))
@@ -2533,9 +2745,8 @@ mod pending {
             b:replace(z, z+1, "a")
             b:replace(a, a+1, "b")"#,
         );
-        if remove_second {
-            fs::remove_file(dir.path("b")).expect("remove the second file before the swap");
-        }
+        // Fail b -> a only after a has moved to its temporary name.
+        gate.block_second_move.store(block_second_move, Ordering::SeqCst);
         h.keys("C-c C-c").settle();
         h
     }
@@ -2628,8 +2839,10 @@ mod pending {
     #[test]
     fn a_failed_cycle_restores_the_original_if_still_available() {
         let dir = TestDir::new("restore-cycle");
-        let _h = swap_names(&dir, true);
+        let h = swap_names(&dir, true);
+        assert!(messages(&h).contains("second move failed"), "{}", messages(&h));
         assert_eq!(read(&dir.path("a")).as_deref(), Some("first"));
+        assert_eq!(read(&dir.path("b")).as_deref(), Some("second"));
         assert!(!dir.path(".#wdired-a-0").exists());
     }
 
@@ -3537,6 +3750,42 @@ fn a_replacement_while_answering_a_regexp_proposal_stays_at_its_name() {
 }
 
 #[test]
+fn a_replaced_source_stops_its_rename_cycle_before_staging() {
+    let dir = TestDir::new("stale-cycle");
+    for name in ["a", "b", "c", "d"] {
+        dir.file(name, name);
+    }
+    let mut h = listing(&dir, 24);
+    // Rotate a -> b -> c -> a and rename d independently.
+    h.keys("C-x C-q C-e DEL b C-n C-e DEL c C-n C-e DEL a C-n C-e DEL e")
+        .settle();
+    fs::rename(dir.path("b"), dir.path("backup")).expect("keep the old entry");
+    dir.file("b", "replacement");
+    h.keys("C-c C-c").settle();
+
+    for (name, text) in [
+        ("a", "a"),
+        ("b", "replacement"),
+        ("c", "c"),
+        ("backup", "b"),
+        ("e", "d"),
+    ] {
+        assert_eq!(
+            read(&dir.path(name)).as_deref(),
+            Some(text),
+            "{name}: {}",
+            messages(&h)
+        );
+    }
+    assert_eq!(contents(&dir.path("")).len(), 5);
+    assert!(
+        messages(&h).contains("Applied 1 edits, 3 refused"),
+        "{}",
+        messages(&h)
+    );
+}
+
+#[test]
 fn quitting_a_name_edit_overwrite_also_stops_earlier_renames() {
     for (answer, renamed) in [("C-g", false), ("n", true)] {
         let dir = TestDir::new("quit-rename");
@@ -3598,35 +3847,39 @@ fn a_failed_move_cannot_ask_to_overwrite_its_source_after_an_earlier_replacement
 
 #[test]
 fn accepting_an_overwrite_does_not_replace_a_new_arrival() {
-    for method in ["edit", "regexp", "move", "copy"] {
-        let dir = TestDir::new("stale-overwrite");
-        let source = dir.file("a", "source");
-        let target = dir.file("b", "first");
-        let mut h = listing(&dir, 24);
-        if matches!(method, "move" | "copy") {
-            let kind = if method == "move" { Kind::Move } else { Kind::Copy };
-            let operation = op(kind, vec![(source.clone(), target.clone())], false);
-            h.update(|cx| ops::enqueue(cx, operation));
-            h.settle();
-            assert!(h.screen().contains("Overwrite 'b'?"), "{}", h.screen());
-        } else if method == "regexp" {
-            rename_marked_by(&mut h, "^a$", "b");
-            assert!(h.screen().contains("Overwrite 'b'?"), "{}", h.screen());
-        } else {
-            h.keys("C-x C-q C-e DEL b C-c C-c").settle();
-            assert!(asks_to_overwrite(&h.screen()), "{}", h.screen());
+    for in_place in [false, true] {
+        for method in ["edit", "regexp", "move", "copy"] {
+            let dir = TestDir::new("stale-overwrite");
+            let source = dir.file("a", "source");
+            let target = dir.file("b", "first");
+            let mut h = listing(&dir, 24);
+            if matches!(method, "move" | "copy") {
+                let kind = if method == "move" { Kind::Move } else { Kind::Copy };
+                let operation = op(kind, vec![(source.clone(), target.clone())], false);
+                h.update(|cx| ops::enqueue(cx, operation));
+                h.settle();
+                assert!(h.screen().contains("Overwrite 'b'?"), "{}", h.screen());
+            } else if method == "regexp" {
+                rename_marked_by(&mut h, "^a$", "b");
+                assert!(h.screen().contains("Overwrite 'b'?"), "{}", h.screen());
+            } else {
+                h.keys("C-x C-q C-e DEL b C-c C-c").settle();
+                assert!(asks_to_overwrite(&h.screen()), "{}", h.screen());
+            }
+            if !in_place {
+                fs::rename(&target, dir.path("away")).expect("save the first file");
+            }
+            dir.file("b", "replacement");
+            h.keys("y").settle();
+            assert_eq!(read(&target).as_deref(), Some("replacement"), "{}", messages(&h));
+            assert_eq!(read(&source).as_deref(), Some("source"));
+            let expected = if method == "edit" {
+                "0 edits, 1 refused"
+            } else {
+                "1 of 1 failed"
+            };
+            assert!(messages(&h).contains(expected), "{}", messages(&h));
         }
-        fs::rename(&target, dir.path("away")).expect("save the first file");
-        dir.file("b", "replacement");
-        h.keys("y").settle();
-        assert_eq!(read(&target).as_deref(), Some("replacement"), "{}", messages(&h));
-        assert_eq!(read(&source).as_deref(), Some("source"));
-        let expected = if method == "edit" {
-            "0 edits, 1 refused"
-        } else {
-            "1 of 1 failed"
-        };
-        assert!(messages(&h).contains(expected), "{}", messages(&h));
     }
 }
 
@@ -3648,7 +3901,7 @@ fn an_expanded_link_that_is_retargeted_shows_the_new_directory_before_its_rows_a
     // The rows of A still show, but L/x is the directory in B now.
     scroll(&mut h, 1, "x");
     h.keys("D").settle();
-    assert!(!h.screen().contains("Delete x"), "{}", h.screen());
+    assert!(!h.screen().contains("Delete "), "{}", h.screen());
     let _ = gate.send(true);
     h.settle();
     assert!(
@@ -3777,6 +4030,33 @@ fn a_permission_edit_follows_a_move_to_another_file_system() {
 }
 
 #[test]
+fn editing_one_permission_cannot_restore_permissions_removed_elsewhere() {
+    use ned_platform::test_tools::{mode, set_mode};
+    if ned_platform::RUNNING_ON_WINDOWS {
+        return;
+    }
+    let dir = TestDir::new("stale-permissions");
+    let file = dir.file("x", "first");
+    set_mode(&file, 0o644).expect("initial mode");
+    let mut h = listing(&dir, 24);
+    h.keys("C-x C-q").settle();
+    edit_first_file_mode(&mut h, "r w x");
+    set_mode(&file, 0o600).expect("permissions changed while editing");
+    h.keys("C-c C-c").settle();
+    assert_eq!(
+        mode(&file).expect("current mode"),
+        Some(0o600),
+        "{}",
+        messages(&h)
+    );
+    assert!(
+        messages(&h).contains("Applied 0 edits, 1 refused"),
+        "{}",
+        messages(&h)
+    );
+}
+
+#[test]
 fn a_permission_edit_leaves_a_replacement_file_alone() {
     use ned_platform::test_tools::mode;
     if ned_platform::RUNNING_ON_WINDOWS {
@@ -3894,7 +4174,7 @@ fn a_flag_follows_its_file_when_expanded_links_swap() {
     h.keys("C-c C-c").settle();
     assert_eq!(fs::read_link(dir.path("M")).expect("link"), Path::new("A"));
     h.keys("x").settle();
-    assert!(h.screen().contains("Delete x?"), "{}", h.screen());
+    assert!(h.screen().contains("Delete M/x?"), "{}", h.screen());
     h.keys("y").settle();
     assert!(!dir.path("A/x").exists());
     assert_eq!(read(&dir.path("B/x/kept")).as_deref(), Some("of B"));
@@ -4045,6 +4325,9 @@ fn an_incomplete_directory_copy_drops_flags_on_files_it_replaced() {
 
     struct Merge(Arc<dyn Vfs>, bool);
     impl Vfs for Merge {
+        fn lstat(&self, path: &Path) -> BoxFuture<'_, io::Result<Stat>> {
+            self.0.lstat(path)
+        }
         fn entry_ids(&self, paths: Vec<PathBuf>) -> BoxFuture<'_, io::Result<Vec<io::Result<EntryId>>>> {
             self.0.entry_ids(paths)
         }
@@ -4179,6 +4462,28 @@ fn a_directory_that_is_not_renamed_keeps_a_regexp_rename_out_of_its_namesake() {
 }
 
 #[test]
+fn regexp_rename_can_overwrite_another_link_to_an_earlier_move() {
+    let dir = TestDir::new("regexp-hard-link");
+    let first = dir.file("a.old", "first");
+    dir.file("b.old", "second");
+    dir.file("a", "old");
+    fs::hard_link(&first, dir.path("b")).expect("another name");
+    let mut h = listing(&dir, 24);
+    h.keys("t").settle();
+    rename_marked_by(&mut h, r"\.old$", "");
+    assert!(h.screen().contains("Overwrite 'a'?"), "{}", h.screen());
+    h.keys("!").settle();
+    assert_eq!(read(&dir.path("a")).as_deref(), Some("first"));
+    assert_eq!(
+        read(&dir.path("b")).as_deref(),
+        Some("second"),
+        "{}",
+        messages(&h)
+    );
+    assert!(!first.exists() && !dir.path("b.old").exists());
+}
+
+#[test]
 fn a_regexp_rename_of_two_files_to_one_name_leaves_both() {
     let dir = TestDir::new("regexp-one-name");
     let names = ["1-2", "1-2x", "2-1"];
@@ -4305,6 +4610,44 @@ fn a_watch_displacing_point_during_a_move_respects_later_navigation() {
 }
 
 #[test]
+fn cancelling_a_name_edit_during_a_swap_keeps_visits_with_their_files() {
+    let dir = TestDir::new("edit-cancel-swap");
+    let a = dir.file("a", "first");
+    let b = dir.file("b", "second");
+    dir.file("c", "third");
+    dir.file("d", "fourth");
+    dir.file("e", "fifth");
+    let (mut h, gate) = listing_with_moves(&dir, |_, _| false);
+    let first = visit(&mut h, &a);
+    let second = visit(&mut h, &b);
+    scroll(&mut h, 1, "a");
+    // Two swaps and a deletion flag. Stop during the first move to a temporary name.
+    h.keys("C-x C-q C-e DEL b C-n C-e DEL a C-n C-e DEL d C-n C-e DEL c C-n C-e DEL");
+    gate.send(false).expect("hold move");
+    let readers = gate.receiver_count();
+    h.keys("C-c C-c");
+    h.wait_for(|_| gate.receiver_count() > readers, Duration::from_secs(5))
+        .expect("staging the first swap");
+    h.update(|cx| ops::cancel_writes(cx.editor()));
+    gate.send(true).expect("release move");
+    h.settle();
+    assert_eq!(read(&a).as_deref(), Some("second"), "{}", messages(&h));
+    assert_eq!(read(&b).as_deref(), Some("first"));
+    h.update(|cx| {
+        assert_eq!(cx.editor().buffers.visiting(&b), Some(first));
+        assert_eq!(cx.editor().buffers.visiting(&a), Some(second));
+    });
+    assert_eq!(read(&dir.path("c")).as_deref(), Some("third"));
+    assert_eq!(read(&dir.path("d")).as_deref(), Some("fourth"));
+    assert!(
+        messages(&h).contains("Applied 2 edits, 3 refused"),
+        "{}",
+        messages(&h)
+    );
+    assert!(!asks_to_delete(&mut h));
+}
+
+#[test]
 fn a_regexp_swap_that_cannot_end_puts_the_file_back_or_names_it() {
     let swap = |fails| {
         let dir = TestDir::new("regexp-half-swap");
@@ -4335,6 +4678,33 @@ fn a_regexp_swap_that_cannot_end_puts_the_file_back_or_names_it() {
     assert!(messages(&h).contains(&says), "{}", messages(&h));
     let says = format!("file left at {}", ned_platform::path::shown(&left));
     assert!(messages(&h).contains(&says), "{}", messages(&h));
+}
+
+#[test]
+fn retrying_a_temporary_name_must_not_move_a_replacement_file() {
+    let dir = TestDir::new("swap-retry");
+    dir.file("ab", "first");
+    dir.file("ba", "second");
+    let (mut h, gate) = listing_with_moves(&dir, |_, _| false);
+    h.keys("t").settle();
+    gate.send(false).expect("hold the temporary move");
+    rename_marked_by(&mut h, r"^(.)(.)$", r"\2\1");
+
+    dir.file(".#wdired-ab-0", "occupied");
+    fs::rename(dir.path("ab"), dir.path("original")).expect("keep the old source");
+    dir.file("ab", "replacement");
+    gate.send(true).expect("release the move");
+    h.settle();
+
+    assert_eq!(
+        read(&dir.path("ab")).as_deref(),
+        Some("replacement"),
+        "{}",
+        messages(&h)
+    );
+    assert_eq!(read(&dir.path("ba")).as_deref(), Some("second"));
+    assert_eq!(read(&dir.path(".#wdired-ab-0")).as_deref(), Some("occupied"));
+    assert_eq!(contents(&dir.path("")).len(), 4);
 }
 
 #[test]

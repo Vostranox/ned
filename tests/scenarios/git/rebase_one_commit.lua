@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- A single-commit rebase must target the chosen commit even when a merge puts another one first.
 -- ext: git
@@ -26,11 +26,17 @@ local function rebasing()
   return f ~= nil
 end
 
-local function shows(text)
+local function shows(text, buffer_pattern)
   for _ = 1, 100 do
     t.git.wait(100)
     t.settle()
-    if (t.screen() .. (t.buffer("menu") or "") .. (t.buffer("Minibuf-1") or "")):find(text, 1, true) then
+    if buffer_pattern == "menu" then
+      if t.lua [[ local key = ned.keymap.lookup("C-q"); return key and key.cmd == "menu.quit_all" ]]
+        and (t.buffer("menu") or ""):find(text, 1, true) then return true end
+    elseif buffer_pattern then
+      local name = t.lua("return ned.buffer.current().name")
+      if name:find(buffer_pattern) and (t.buffer(name) or ""):find(text, 1, true) then return true end
+    elseif (t.screen() .. (t.buffer("Minibuf-1") or "")):find(text, 1, true) then
       return true
     end
   end
@@ -39,8 +45,8 @@ end
 
 local function pick(rev)
   local short = git("rev-parse", "--short", rev).stdout:gsub("%s+$", "")
-  t.ok(shows(short), "the commits are listed:\n" .. t.screen())
-  t.ok(t.lua("return ned.buffer.current().name"):find("^git%-log%-select") ~= nil, "in a log-select buffer")
+  -- The status buffer may already show HEAD while the picker is opening.
+  t.ok(shows(short, "^git%-log%-select"), "the commits are listed in log-select:\n" .. t.screen())
   t.lua(([[
     local b = ned.buffer.current()
     local at = b:text(0, b:len()):find(%q, 1, true) - 1
@@ -55,7 +61,7 @@ t.keys "M-x git.status_dwim RET"
 t.ok(t.git.wait(20000), "the status settles")
 t.keys "M-<"
 t.keys "r"
-t.ok(shows("to remove a commit"), "the rebase menu:\n" .. t.screen())
+t.ok(shows("to remove a commit", "menu"), "the rebase menu:\n" .. t.screen())
 t.keys "k"
 local side = pick("side")
 local question = ("Rebase to remove %s \"Z on side\", rewriting 2 commits after it? (y or n)"):format(side)
@@ -73,7 +79,7 @@ t.ok(not rebasing(), "the rebase is done")
 
 t.keys "M-<"
 t.keys "r"
-t.ok(shows("to modify a commit"), "the rebase menu again")
+t.ok(shows("to modify a commit", "menu"), "the rebase menu again")
 t.keys "m"
 pick("HEAD")
 for _ = 1, 100 do
@@ -87,7 +93,7 @@ t.ok(rebasing(), "`r m` stops at the commit")
 t.ok(t.git.wait(20000), "the status shows the rebase in progress")
 t.ok(not (t.echo() or ""):find("rebase finished", 1, true), "editing a commit pauses the rebase")
 t.keys "r"
-t.ok(shows("Continue"), "while rebasing the menu continues:\n" .. t.screen())
+t.ok(shows("Continue", "menu"), "while rebasing the menu continues:\n" .. t.screen())
 local screen = t.screen()
 t.ok(not screen:find("interactively", 1, true) and not screen:find("to modify a commit", 1, true),
   "and shows nothing else:\n" .. screen)

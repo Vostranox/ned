@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: git, proc
 -- Stopping a clone reports any module lock left in its partial checkout.
 
@@ -69,15 +69,16 @@ case " $* " in
     git init -q "$dest" || exit 1
     mkdir -p "$dest/.git/modules/library"
     touch "$dest/.git/modules/library/index.lock" "$0.ready"
-    echo destination-ready >&2
+    echo "destination-ready $*" >&2
     sleep 60
     exit 1 ;;
 esac
 ]])
 t.lua(("ned.opt.git.program = %q"):format(t.proc.script(wrapper, "before_git")))
-start("ssh://slow.invalid/partial", "partial", wrapper)
+start("gl:team/editor.git", "partial", wrapper)
 local function current_log() return t.buffer(t.lua("return ned.buffer.current().name")) or "" end
 wait_for(function() return current_log():find("destination-ready", 1, true) end)
+t.ok(current_log():find("git@gitlab.com:team/editor.git ", 1, true), "expand the host and keep one .git suffix")
 stop()
 wait_for(function()
   return current_log():gsub("\\", "/"):find("partial/.git/modules/library/index.lock", 1, true)

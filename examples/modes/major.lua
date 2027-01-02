@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
--- A major mode is what a file is: every buffer has exactly one.
--- This one is for to-do lists. In a file such as home.todo, C-c C-c ticks a line off:
+-- Every buffer has one major mode. In a file such as home.todo, C-c C-c toggles a task.
 --   [ ] water the plants
 --   [x] call the bank
 
@@ -16,10 +15,17 @@ ned.mode.define_major("todo", {
 })
 
 ned.command.define("todo.toggle", {
-  doc = "In a to-do list: tick this line off, or open it again.",
+  doc = "Toggle the task at the primary cursor.",
   modes = { "todo" },
+  flags = { "requires_writable" },
   run = function(cx)
-    local n = cx.buffer:line_col(cx.view:selections()[1].head).line
+    local n
+    for _, sel in ipairs(cx.view:selections()) do
+      if sel.primary then
+        n = cx.buffer:line_col(sel.head).line
+        break
+      end
+    end
     local mark = cx.buffer:line(n):match("^%[([ x])%]")
     if not mark then
       ned.user_error("No [ ] at the start of this line")

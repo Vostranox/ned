@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Compilation prompts must show an unconfirmed terminal command in full.
 //! A program could otherwise hide part of the command beyond the visible input.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -21,6 +20,7 @@ use ned_core::editor::Editor;
 use ned_core::event::bus::BufferKinds;
 use ned_core::event::kinds::EventKind;
 use ned_core::files::save::save_some;
+use ned_core::files::wsl::learn_default;
 use ned_core::keymap::map::define;
 use ned_core::option::{OptValue, opt};
 use ned_core::project::ask::{self, Use};
@@ -29,7 +29,6 @@ use ned_core::project::root::{cached_root, find_root};
 use ned_core::prompt::dir_pivot::{self, DirPrompt};
 use ned_core::prompt::{self, Asker, SHELL_MAP, history};
 use ned_core::registry::{RegisterError, Registrar};
-use ned_core::shell;
 use ned_core::value::{Handle, Value};
 use ned_core::view::buffer_dir;
 use ned_core::{AsyncCx, CmdError, CmdResult, CommandDef, Cx, Handler};
@@ -154,6 +153,13 @@ fn raw_prefix(inv: &Invocation) -> bool {
     matches!(inv.prefix, Prefix::Universal(_))
 }
 
+pub(crate) fn check_command(command: &str) -> CmdResult {
+    if command.trim().is_empty() {
+        return Err(CmdError::user("No compile command given"));
+    }
+    Ok(())
+}
+
 fn compile_project(core: AsyncCx, inv: Invocation, args: Args) -> LocalBoxFuture<'static, CmdResult> {
     Box::pin(async move { compile(&core, &inv, &args, true).await })
 }
@@ -180,57 +186,54 @@ async fn compile(core: &AsyncCx, inv: &Invocation, args: &Args, project: bool) -
             read_command(core, asker.clone(), origin, dir, input).await?
         }
     };
-    if command.trim().is_empty() {
-        return Err(CmdError::user("No compile command given"));
-    }
+    check_command(&command)?;
     save_buffers(core, asker.clone()).await?;
+    let project = find_root(core, &dir).await?;
     if raw_prefix(inv) {
         return in_terminal(core, inv, &command, &dir).await;
     }
-    let project = find_root(core, &dir).await?;
     let request = CompileRequest::automatic(&command, dir, project);
     run::start_reusing(core, request, Some(asker)).await.map(drop)
 }
 
 async fn in_terminal(core: &AsyncCx, inv: &Invocation, command: &str, dir: &Path) -> CmdResult {
-    let (id, argv) = core.read(|r| {
-        let (program, args) = shell::command_line(r.editor(), &r.services().env, inv.buffer, command);
-        (r.editor().reg.commands.id("terminal.run"), argv_of(program, args))
-    })?;
+    let id = core.read(|r| r.editor().reg.commands.id("terminal.run"))?;
     let id = id.ok_or_else(|| CmdError::user("terminal.run is not available yet"))?;
-    let args = core.read(|r| terminal_args(r.editor(), &argv, dir))?;
+    let args = terminal_args(core, command, dir).await?;
     run_nested(core, inv, id, InvokeOrigin::Lua, Some(args)).await
 }
 
-pub(crate) fn argv_of(program: OsString, args: Vec<OsString>) -> Vec<OsString> {
-    std::iter::once(program).chain(args).collect()
-}
-
-/// Supply the full `PROJECT/compile` name because `terminal.run` uses explicit names verbatim.
-pub(crate) fn terminal_args(ed: &Editor, argv: &[OsString], dir: &Path) -> Args {
+/// Resolve the shell only after the build directory's project settings and trust decision.
+pub(crate) async fn terminal_args(core: &AsyncCx, command: &str, dir: &Path) -> Result<Args, CmdError> {
+    if core.read(|r| run::ready_project(r.editor(), dir).is_none())? {
+        run::launch_project(core, dir).await?;
+    }
+    ask::settled(core, dir, Use::Process(command)).await?;
+    learn_default(core, Feature::Compile, dir, command).await?;
+    let (argv, env, name) = core.read(|r| {
+        let ed = r.editor();
+        let (argv, env) = run::terminal_options(ed, &r.services().env, dir, command);
+        // `terminal.run` uses explicit names verbatim.
+        let name = format!("{}/compile", ned_core::project::root::display_name(ed, dir));
+        (argv, env, name)
+    })?;
     let text = |s: &str| Value::Str(Arc::from(s));
     let argv: Rc<[Value]> = argv.iter().map(|arg| text(&arg.to_string_lossy())).collect();
     let table: BTreeMap<Arc<str>, Value> = [
         ("argv", Value::List(argv)),
-        ("env", run::environment_entries(ed, dir).to_value()),
+        ("env", env.to_value()),
         (
             "cwd",
             text(&wsl::job_dir(Feature::Compile, dir).to_string_lossy()),
         ),
-        (
-            "name",
-            text(&format!(
-                "{}/compile",
-                ned_core::project::root::display_name(ed, dir)
-            )),
-        ),
+        ("name", text(&name)),
         ("state", text("char")),
         ("placement", text("popup")),
     ]
     .into_iter()
     .map(|(key, value)| (Arc::from(key), value))
     .collect();
-    Args(smallvec![ArgValue::Value(Value::Map(Rc::new(table)))])
+    Ok(Args(smallvec![ArgValue::Value(Value::Map(Rc::new(table)))]))
 }
 
 fn recompile(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'static, CmdResult> {
@@ -261,6 +264,7 @@ fn recompile(core: AsyncCx, inv: Invocation, _args: Args) -> LocalBoxFuture<'sta
             request.dir = dir;
             request.unconfirmed = false;
         }
+        check_command(&request.command)?;
         save_buffers(&core, asker.clone()).await?;
         run::start(&core, request, Some(asker)).await.map(drop)
     })

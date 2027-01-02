@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 //! Kill ring and paste operations. With equal counts, a linear yank gives each selection
 //! one part in buffer order. Otherwise each gets the parts joined by newlines.
@@ -10,7 +10,6 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ned_base::{BufferId, CancelToken, CommandId, InvocationId, Pos, Prio, Version, ViewId};
-use ned_lang::syntax::CharCursor;
 use ned_text::{
     ChangeSet, PreparedChange, RegionState, SelSnapshot, Selection, SelectionSet, SpanKeys, SpanPatch,
     SpanProps, Text,
@@ -92,6 +91,48 @@ impl KillEntry {
         self.parts.truncate(kept);
     }
 
+    /// A second kill can cross several of the gaps left by the first one.
+    /// Put each previous part at its original cursor inside the combined cut.
+    fn interleave(
+        &mut self,
+        text: &Text,
+        heads: &[Pos],
+        ranges: &[Range<Pos>],
+        spans: Option<&KilledSpans>,
+    ) -> bool {
+        let mut parts = SmallVec::new();
+        let mut start = 0;
+        for group in ranges.chunk_by(|a, b| a.end == b.start) {
+            let end = start + group.len();
+            let mut at = group[0].start;
+            let limit = group[group.len() - 1].end;
+            let mut joined = String::new();
+            for (&head, old) in heads[start..end].iter().zip(&self.parts[start..end]) {
+                if !(at..=limit).contains(&head) || text.floor_char_boundary(head) != head {
+                    return false;
+                }
+                joined.push_str(&text.slice(at..head).to_cow());
+                joined.push_str(old);
+                at = head;
+            }
+            joined.push_str(&text.slice(at..limit).to_cow());
+            parts.push(Arc::from(joined));
+            start = end;
+        }
+        // Once the cursors have merged, new cuts carry spans again.
+        self.spans = match heads {
+            [head] => insert_spans(
+                spans,
+                head - ranges[0].start,
+                self.spans.as_ref(),
+                self.parts[0].len(),
+            ),
+            _ => None,
+        };
+        self.parts = parts;
+        true
+    }
+
     /// Convert before placing the cursors. Only a single-part kill carries spans.
     fn normalize_cr(&mut self) {
         for part in &mut self.parts {
@@ -132,6 +173,36 @@ impl KillEntry {
             _ => Arc::clone(joined.get_or_init(|| self.joined())),
         }
     }
+
+    /// Initial yanks and cycling use the same span exclusions and orientation.
+    fn paste_part(
+        &self,
+        s: &mut SelCx<'_, '_>,
+        range: Range<Pos>,
+        count: usize,
+        joined: &OnceCell<Arc<str>>,
+        swap: bool,
+    ) -> CmdResult {
+        let text = self.part_for(s.index(), count, joined);
+        let start = range.start;
+        s.replace(range, &text).map_err(edit_error)?;
+        if count == 1
+            && let Some(runs) = &self.spans
+        {
+            let b = s.buffer();
+            let cx = s.cx();
+            let buffer = cx.editor().buffers.get(b).ok_or_else(prepared::changed)?;
+            if !matches!(buffer.kind, BufferKind::Prompt(_)) {
+                let mut tx = cx.edit(b).map_err(edit_error)?;
+                restore_spans(&mut tx, start, runs)?;
+            }
+        }
+        let end = start + text.len();
+        let (head, mark) = if swap { (start, end) } else { (end, start) };
+        s.set_head(head);
+        s.set_mark(Some(mark));
+        Ok(())
+    }
 }
 
 fn paste_too_large() -> CmdError {
@@ -144,16 +215,82 @@ fn paste_too_large() -> CmdError {
 #[derive(Clone, Debug, Default)]
 pub struct KillRing {
     entries: VecDeque<KillEntry>,
-    /// Only the cursors left by this kill need an empty final part.
-    missed_eof: Option<(BufferId, Version, u64, u64)>,
+    /// An immediate yank can put each part back without pasting at skipped cursors.
+    partial: Option<PartialKill>,
     yank: usize,
     /// The head is still the entry recorded by the preceding kill command.
     appendable: bool,
+    /// A counted character deletion kills text. The same key without a
+    /// count deletes normally and must end the run.
+    cut_by: Option<Cut>,
     inserted: Option<Insertion>,
 }
 
-/// The selections delimit the insertion until they or the editable text change.
 #[derive(Clone, Copy, Debug)]
+struct Cut {
+    command: CommandId,
+    id: InvocationId,
+    /// Touching cuts can collapse all cursors to one gap. Subsequent cuts
+    /// still need to place the old parts at that gap in buffer order.
+    multi: bool,
+}
+
+#[derive(Clone, Debug)]
+struct PartialKill {
+    command: CommandId,
+    at: (BufferId, Version, u64, u64),
+    parts: SmallVec<[Arc<str>; 1]>,
+    /// Only the yank that restored the missed slots can cycle back to them.
+    cycled_by: Option<InvocationId>,
+}
+
+impl PartialKill {
+    fn matches(&self, inv: &Invocation, version: Version, sels: &SelectionSet) -> bool {
+        inv.last == Some(self.command)
+            && self.at == (inv.buffer, version, sels.generation(), sels.writes())
+            && self.parts.len() == sels.len()
+    }
+
+    /// Touching deletions leave one head. Match the joined parts against the surviving
+    /// heads, since a skipped cursor can itself have merged with a successful one.
+    fn placed(
+        command: CommandId,
+        buffer: BufferId,
+        version: Version,
+        sels: &SelectionSet,
+        ranges: &[Range<Pos>],
+        entry: &KillEntry,
+    ) -> Option<Self> {
+        if entry.parts.len() >= sels.len() {
+            return None;
+        }
+        let mut parts = smallvec::smallvec![Arc::<str>::from(""); sels.len()];
+        let mut groups = ranges.chunk_by(|a, b| a.end == b.start);
+        let (mut removed, mut cursor) = (0, 0);
+        for part in &entry.parts {
+            let group = groups.next()?;
+            let head = group.first()?.start.checked_sub(removed)?;
+            while sels.get(cursor)?.head < head {
+                cursor += 1;
+            }
+            if sels.get(cursor)?.head != head {
+                return None;
+            }
+            parts[cursor] = Arc::clone(part);
+            cursor += 1;
+            removed = group.last()?.end - head;
+        }
+        Some(Self {
+            command,
+            at: (buffer, version, sels.generation(), sels.writes()),
+            parts,
+            cycled_by: None,
+        })
+    }
+}
+
+/// The selections delimit the insertion until they or the editable text change.
+#[derive(Clone, Debug)]
 struct Insertion {
     by: InvocationId,
     view: ViewId,
@@ -161,19 +298,88 @@ struct Insertion {
     version: Version,
     cursors: Cursors,
     rect: bool,
+    layout: YankLayout,
+}
+
+/// Empty parts can put several heads on the same byte. Keep the original
+/// primary and the number of parts at each surviving cursor, not byte offsets
+/// that would go stale when a transcript or snippet moves the insertion.
+#[derive(Clone, Debug, Default)]
+struct YankLayout {
+    swap: bool,
+    merged: Option<(usize, Arc<[usize]>)>,
+}
+
+impl YankLayout {
+    /// A merged group has at most one nonempty part. Keep its mark even
+    /// when the primary is empty and would win ordinary normalization.
+    fn collapse(swap: bool, placed: &mut SelSnapshot) -> Self {
+        let mut layout = Self { swap, merged: None };
+        if placed.sels.windows(2).any(|w| w[0].head == w[1].head) {
+            let mut counts = Vec::new();
+            let mut sels = Vec::new();
+            let primary = placed.primary;
+            let mut start = 0;
+            for group in placed.sels.chunk_by(|a, b| a.head == b.head) {
+                if (start..start + group.len()).contains(&primary) {
+                    placed.primary = sels.len();
+                }
+                sels.push(group[if swap { group.len() - 1 } else { 0 }]);
+                counts.push(group.len());
+                start += group.len();
+            }
+            placed.sels = sels.into();
+            layout.merged = Some((primary, counts.into()));
+        }
+        layout
+    }
+
+    /// Expand coincident slots against the live selections. On a forward
+    /// yank only the first can contain text, on a reverse yank only the last.
+    fn expand(&self, sels: &SelectionSet, count: usize, bytes: usize) -> Result<PasteTargets, CmdError> {
+        let mut ranges = Vec::with_capacity(count);
+        let mut previous_end = 0;
+        for (i, sel) in sels.as_slice().iter().enumerate() {
+            let slots = self.merged.as_ref().map_or(1, |(_, counts)| counts[i]);
+            let at = sel.head;
+            let occupied = if self.swap { slots - 1 } else { 0 };
+            for j in 0..slots {
+                let range = if j == occupied {
+                    sel.range().unwrap_or(at..at)
+                } else {
+                    at..at
+                };
+                if range.start < previous_end {
+                    return Err(prepared::changed());
+                }
+                previous_end = range.end;
+                ranges.push(rect::Replacement {
+                    range,
+                    ..Default::default()
+                });
+            }
+        }
+        Ok(PasteTargets {
+            ranges,
+            block_index: self.merged.as_ref().map(|(primary, _)| *primary),
+            bytes,
+            total: bytes,
+        })
+    }
 }
 
 impl KillRing {
     /// A completed paste can be cycled only if this invocation actually inserted text.
     pub(crate) fn finish_paste(&mut self, inv: &Invocation, result: &CmdResult) {
-        self.inserted = self.inserted.filter(|placed| {
+        self.inserted = self.inserted.take().filter(|placed| {
             result.is_ok() && placed.by == inv.id && placed.view == inv.view && placed.buffer == inv.buffer
         });
     }
 
     /// Repeating the newest kill replaces its spans without adding a duplicate.
     pub fn push(&mut self, e: KillEntry) {
-        self.missed_eof = None;
+        self.partial = None;
+        self.cut_by = None;
         self.appendable = false;
         self.yank = 0;
         if let Some(head) = self
@@ -190,13 +396,20 @@ impl KillRing {
 
     /// Append matching parts, prepending for backward kills. A different shape starts a new entry.
     pub fn append(&mut self, e: KillEntry, before: bool) {
-        self.record(e, true, before, &[]);
+        self.record(e, true, before, &[], None);
     }
 
     /// A fresh entry must have its final shape before push compares it with the previous one.
     /// Only a continuing kill combines the old and new text per cursor before joining neighbours.
-    fn record(&mut self, mut e: KillEntry, continuing: bool, before: bool, ranges: &[Range<Pos>]) -> bool {
-        self.missed_eof = None;
+    fn record(
+        &mut self,
+        mut e: KillEntry,
+        continuing: bool,
+        before: bool,
+        ranges: &[Range<Pos>],
+        source: Option<&(Text, Vec<Pos>)>,
+    ) -> bool {
+        self.partial = None;
         let fits = |n| n == e.parts.len() || (!ranges.is_empty() && n == ranges.len());
         let Some(head) = self
             .entries
@@ -207,13 +420,18 @@ impl KillRing {
             self.push(e);
             return false;
         };
+        if let Some((text, heads)) = source
+            && head.parts.len() == ranges.len()
+            && head.parts.len() == heads.len()
+            && head.interleave(text, heads, ranges, e.spans.as_ref())
+        {
+            self.yank = 0;
+            return true;
+        }
         let old_len = head.parts.first().map_or(0, |p| p.len());
         let new_len = e.parts.first().map_or(0, |p| p.len());
-        head.spans = if before {
-            combine(e.spans.as_ref(), new_len, head.spans.as_ref())
-        } else {
-            combine(head.spans.as_ref(), old_len, e.spans.as_ref())
-        };
+        let at = if before { 0 } else { old_len };
+        head.spans = insert_spans(head.spans.as_ref(), at, e.spans.as_ref(), new_len);
         for (old, new) in head.parts.iter_mut().zip(e.parts) {
             let joined = if before { [&*new, &**old] } else { [&**old, &*new] };
             *old = Arc::from(joined.concat());
@@ -261,33 +479,55 @@ fn join(parts: &[Arc<str>]) -> Arc<str> {
     }
 }
 
-fn combine(
-    first: Option<&KilledSpans>,
-    first_len: usize,
-    second: Option<&KilledSpans>,
+/// Split a run crossing the gap so its properties stay on the original text.
+fn insert_spans(
+    outer: Option<&KilledSpans>,
+    at: usize,
+    inner: Option<&KilledSpans>,
+    len: usize,
 ) -> Option<KilledSpans> {
-    if first.is_none() && second.is_none() {
+    if outer.is_none() && inner.is_none() {
         return None;
     }
-    let shifted = second
+    let runs = outer.map_or(&[][..], |runs| runs.as_ref());
+    let left = runs
+        .iter()
+        .filter(|(r, _)| r.start < at)
+        .map(|(r, props)| (r.start..r.end.min(at), props.clone()));
+    let inserted = inner
         .into_iter()
         .flat_map(|runs| runs.iter())
-        .map(|(r, props)| (r.start + first_len..r.end + first_len, props.clone()));
-    Some(
-        first
-            .into_iter()
-            .flat_map(|runs| runs.iter().cloned())
-            .chain(shifted)
-            .collect(),
-    )
+        .map(|(r, props)| (r.start + at..r.end + at, props.clone()));
+    let right = runs
+        .iter()
+        .filter(|(r, _)| r.end > at)
+        .map(|(r, props)| (r.start.max(at) + len..r.end + len, props.clone()));
+    Some(left.chain(inserted).chain(right).collect())
 }
 
 pub fn follows_kill(ed: &Editor, inv: &Invocation) -> bool {
     ed.kill.appendable
-        && inv
-            .last
-            .and_then(|id| ed.reg.commands.get(id))
-            .is_some_and(|def| def.flags.contains(CmdFlags::KILL))
+        && inv.last.is_some_and(|id| {
+            ed.kill.cut_by.is_some_and(|cut| cut.command == id)
+                || ed
+                    .reg
+                    .commands
+                    .get(id)
+                    .is_some_and(|def| def.flags.contains(CmdFlags::KILL))
+        })
+}
+
+/// Repeating an ordinary deletion after a counted one ends the kill run.
+pub(crate) fn ended_cut(ed: &mut Editor, inv: &Invocation) -> bool {
+    if let Some(cut) = ed.kill.cut_by
+        && cut.command == inv.command
+    {
+        if cut.id == inv.id {
+            return true;
+        }
+        ed.kill.cut_by = None;
+    }
+    false
 }
 
 /// Count rectangle yanks so cycling can explain why it refuses them.
@@ -318,7 +558,7 @@ fn yank_in(ed: &Editor, id: ViewId, last: Option<CommandId>) -> Option<Insertion
     if !ed.reg.commands.get(last?)?.is_yank() {
         return None;
     }
-    let placed = ed.kill.inserted?;
+    let placed = ed.kill.inserted.clone()?;
     let view = ed.views.get(id)?;
     let buffer = ed.buffers.get(placed.buffer)?;
     (placed.view == id
@@ -329,7 +569,7 @@ fn yank_in(ed: &Editor, id: ViewId, last: Option<CommandId>) -> Option<Insertion
 }
 
 /// Called in the edit's transaction. A nonempty transaction advances the version once at commit.
-fn record_yank(ed: &mut Editor, inv: &Invocation, rect: bool) {
+fn record_yank(ed: &mut Editor, inv: &Invocation, rect: bool, layout: YankLayout) {
     ed.flush(inv.buffer);
     let Some(def) = ed.reg.commands.get(inv.command).filter(|def| def.is_yank()) else {
         return;
@@ -357,30 +597,53 @@ fn record_yank(ed: &mut Editor, inv: &Invocation, rect: bool) {
         version,
         cursors: Cursors::of(view),
         rect,
+        layout,
     });
 }
 
-/// A command hook that maps the pasted selections through more edits can keep the yank cyclable.
-pub fn remap_yank(ed: &mut Editor, inv: &Invocation) {
-    if let Some(placed) = ed.kill.inserted
-        && placed.by == inv.id
+fn placed_by(ed: &Editor, inv: &Invocation) -> Option<Insertion> {
+    let placed = ed.kill.inserted.clone()?;
+    (placed.by == inv.id
         && placed.view == inv.view
         && placed.buffer == inv.buffer
         && ed
             .buffers
             .get(inv.buffer)
-            .is_some_and(|b| b.version() == placed.version)
-    {
-        record_yank(ed, inv, placed.rect);
+            .is_some_and(|b| b.version() == placed.version))
+    .then_some(placed)
+}
+
+/// The selections still delimit this command's linear paste at each cursor.
+pub fn pasted_here(ed: &Editor, inv: &Invocation) -> bool {
+    placed_by(ed, inv).is_some_and(|p| {
+        !p.rect
+            && ed
+                .views
+                .get(p.view)
+                .is_some_and(|v| v.buffer == p.buffer && p.cursors == Cursors::of(v))
+    })
+}
+
+/// A command hook that maps the pasted selections through more edits can keep the yank cyclable.
+pub fn remap_yank(ed: &mut Editor, inv: &Invocation) {
+    if let Some(placed) = placed_by(ed, inv) {
+        record_yank(ed, inv, placed.rect, placed.layout);
     }
 }
 
 pub fn record(cx: &mut Cx<'_>, inv: &Invocation, entry: KillEntry, before: bool) {
-    record_parts(cx, inv, entry, before, &[]);
+    record_parts(cx, inv, entry, before, &[], None);
 }
 
 /// Save cached foreign text before overwriting the clipboard. Only the first kill writes immediately.
-fn record_parts(cx: &mut Cx<'_>, inv: &Invocation, entry: KillEntry, before: bool, ranges: &[Range<Pos>]) {
+fn record_parts(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    entry: KillEntry,
+    before: bool,
+    ranges: &[Range<Pos>],
+    source: Option<&(Text, Vec<Pos>)>,
+) {
     let ed = cx.editor();
     if entry.is_empty() {
         // The command still counts as a kill in invocation history. It can continue a run,
@@ -393,8 +656,13 @@ fn record_parts(cx: &mut Cx<'_>, inv: &Invocation, entry: KillEntry, before: boo
     }
     // Check after the import because a new ring entry ends the run.
     let continuing = follows_kill(ed, inv);
-    let appending = ed.kill.record(entry, continuing, before, ranges);
+    let appending = ed.kill.record(entry, continuing, before, ranges, source);
     ed.kill.appendable = true;
+    ed.kill.cut_by = (!ranges.is_empty()).then_some(Cut {
+        command: inv.command,
+        id: inv.id,
+        multi: ranges.len() > 1 || (appending && source.is_some()),
+    });
     clipboard::write_kill(cx, appending);
 }
 
@@ -423,6 +691,61 @@ pub fn kill_append(cx: &mut Cx<'_>, text: Arc<str>, before: bool) {
     clipboard::write_kill(cx, false);
 }
 
+/// Kill ranges planned in cursor order against the original text. Overlapping
+/// cuts share their common text even when the first cut would rewrap a line.
+pub fn kill_planned(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    backward: bool,
+    planned: &[Result<Option<Range<Pos>>, CmdError>],
+) -> CmdResult {
+    kill_heads(cx, inv, backward, |s| {
+        let Some(range) = planned.get(s.index()).ok_or_else(prepared::changed)?.clone()? else {
+            return Ok(None);
+        };
+        // A point between CR and LF belongs before the break. A line cut
+        // ending there must leave one cursor per gap, just as yank expects.
+        if s.selection().head > range.end {
+            s.set_head(range.end);
+        }
+        // Only subtract a cut that actually succeeded. An outer
+        // expression enclosing the other cut has an uncut suffix,
+        // so deleting only its prefix would unbalance the delimiters.
+        if let Some(i) = s.last_edit_index()
+            && let Ok(Some(next)) = &planned[i]
+            && range.end > next.start
+        {
+            if range.end > next.end {
+                return Err(CmdError::user(crate::select::each::OVERLAP));
+            }
+            // Keep empty parts where two cuts meet. A continuing kill still
+            // has to prepend to the corresponding part of the last entry.
+            return Ok(Some(range.start.min(next.start)..next.start));
+        }
+        Ok(Some(range))
+    })
+}
+
+/// Kill from each point, independently of any unrelated active marks.
+/// Region kills keep their marks as boundaries and use `kill_each` directly.
+pub fn kill_heads(
+    cx: &mut Cx<'_>,
+    inv: &Invocation,
+    backward: bool,
+    range_of: impl FnMut(&mut SelCx<'_, '_>) -> Result<Option<Range<Pos>>, CmdError>,
+) -> CmdResult {
+    let Some(saved) = ops::SuspendedRegion::for_heads(cx, inv)? else {
+        return kill_each(cx, inv, backward, range_of);
+    };
+    let len = |ed: &Editor| ed.buffers.get(inv.buffer).map(|b| b.text().len());
+    let before = len(cx.editor());
+    let result = kill_each(cx, inv, backward, range_of);
+    if len(cx.editor()) == before {
+        saved.restore(cx.editor(), inv.view);
+    }
+    result
+}
+
 /// Visit last to first but store parts in buffer order.
 pub fn kill_each(
     cx: &mut Cx<'_>,
@@ -438,14 +761,30 @@ pub fn kill_each(
     let version = buf.version().next();
     let eof = buf.text().len();
     let last_at_eof = !backward && sels.as_slice().last().is_some_and(|s| s.head == eof);
-    let source =
-        (backward && count > 1 && follows_kill(ed, inv)).then(|| (buf.text().clone(), sels.snapshot()));
+    let multi = count > 1 || ed.kill.cut_by.is_some_and(|cut| cut.multi);
+    let mut source = (multi && follows_kill(ed, inv)).then(|| {
+        let heads: Vec<_> = sels.as_slice().iter().map(|s| s.head).collect();
+        (buf.text().clone(), heads)
+    });
+    let prior = ed
+        .kill
+        .partial
+        .as_ref()
+        .is_some_and(|p| p.matches(inv, buf.version(), sels));
     let mut parts = vec![None; count];
     let mut spans = None;
     let visited = visit_ranges(cx, inv, None, |s| {
+        let head = s.selection().head;
         let Some(range) = range_of(s)? else {
             return Ok(());
         };
+        // Preserve the original gap across overlapping deletions, unless
+        // the command explicitly moved point to start a cut elsewhere.
+        if let Some((_, heads)) = &mut source
+            && s.selection().head != head
+        {
+            heads[s.index()] = s.selection().head;
+        }
         if count == 1 {
             let b = s.buffer();
             spans = killed_spans(s.cx().editor(), b, &range);
@@ -465,43 +804,53 @@ pub fn kill_each(
         }
     }
     report(cx, visited)?;
-    // A backward deletion can pass earlier heads and move them all to its start.
-    // Split the contiguous cut at the original heads before prepending to each old part.
-    if let Some((text, heads)) = source {
-        let mut split = false;
-        for i in (1..count).rev() {
-            let at = heads.sels[i - 1].head;
-            if let [Some((left, _)), Some((right, _))] = &mut parts[i - 1..=i]
-                && left.end == right.start
-                && right.start < at
-                && at <= right.end
-                && text.floor_char_boundary(at) == at
-            {
-                left.end = at;
-                right.start = at;
-                split = true;
+    // Equal numbers of successful cuts can belong to different cursors.
+    // Start a separate ring entry if the set of participating cursors changed.
+    if let Some((_, heads)) = &mut source
+        && let Some(old) = &cx.editor().kill.partial
+        && parts.iter().flatten().any(|(_, text)| !text.is_empty())
+    {
+        // An empty range can stand for a cursor swallowed by another cut.
+        // Keep that slot only when it has a previous part to contribute.
+        if prior {
+            for (old, new) in old.parts.iter().zip(&mut parts) {
+                if old.is_empty() && new.as_ref().is_some_and(|(range, _)| range.is_empty()) {
+                    *new = None;
+                }
             }
         }
-        if split {
-            for (range, part) in parts.iter_mut().flatten() {
-                *part = Arc::from(text.slice(range.clone()).to_cow());
-            }
+        if !prior
+            || old
+                .parts
+                .iter()
+                .zip(&parts)
+                .any(|(old, new)| old.is_empty() != new.is_none())
+        {
+            cx.editor().kill.appendable = false;
+        } else {
+            let mut slots = parts.iter();
+            heads.retain(|_| slots.next().is_some_and(Option::is_some));
         }
     }
     let (mut ranges, parts): (SmallVec<[Range<Pos>; 1]>, _) = parts.into_iter().flatten().unzip();
-    if missed {
-        ranges.push(eof..eof);
-    }
     let entry = KillEntry {
         parts,
         spans,
         rect: false,
     };
-    record_parts(cx, inv, entry, backward, &ranges);
-    if missed {
+    let partial = ranges.len() < count && !entry.is_empty();
+    if missed && !prior {
+        // A continuing forward kill can still have a previous part for the last cursor.
+        ranges.push(eof..eof);
+    }
+    record_parts(cx, inv, entry, backward, &ranges, source.as_ref());
+    if partial {
         let ed = cx.editor();
         let sels = &ed.views[inv.view].sels;
-        ed.kill.missed_eof = Some((b, version, sels.generation(), sels.writes()));
+        ed.kill.partial = ed
+            .kill
+            .current()
+            .and_then(|entry| PartialKill::placed(inv.command, b, version, sels, &ranges, entry));
     }
     Ok(())
 }
@@ -609,7 +958,7 @@ fn finish_bulk_kill(
 /// Includes inactive regions and deactivates the selection after copying.
 pub fn copy_regions(cx: &mut Cx<'_>, inv: &Invocation) -> CmdResult {
     let plan = plan_copy(cx, inv, false)?;
-    let parts = parts_of(&plan.text, &plan.ranges, plan.rect, plan.shaped, &inv.cancel)?;
+    let parts = parts_of(&plan, &inv.cancel)?;
     finish_copy(cx, inv, plan, parts);
     ops::deactivate(cx.editor(), inv.view);
     Ok(())
@@ -685,6 +1034,7 @@ pub async fn copy_lines(core: &AsyncCx, inv: &Invocation) -> CmdResult {
             text,
             cursors: Cursors::of(&ed.views[inv.view]),
             ranges,
+            sources: Vec::new(),
             spans,
             rect: None,
             shaped: false,
@@ -721,16 +1071,16 @@ async fn copy_parts(
         None => plan.ranges.iter().map(|r| r.len()).sum::<usize>() > PASTE_ON_POOL,
     };
     if !large {
-        return parts_of(&plan.text, &plan.ranges, plan.rect, plan.shaped, &inv.cancel);
+        return parts_of(plan, &inv.cancel);
     }
     let _activity =
         crate::redisplay::modeline::RunningActivity::begin(core, "copy", "Copying selection".into())?;
-    let (text, ranges, rect, shaped) = (plan.text.clone(), plan.ranges.clone(), plan.rect, plan.shaped);
+    let plan = plan.clone();
     let parts = core
         .services()
         .cpu
         .run(Prio::Interactive, inv.cancel.clone(), move |cancel| {
-            parts_of(&text, &ranges, rect, shaped, cancel)
+            parts_of(&plan, cancel)
         })
         .await?;
     inv.cancel.check()?;
@@ -752,10 +1102,14 @@ pub(crate) async fn save_refused_rectangle(core: &AsyncCx, inv: &Invocation) -> 
     Ok(())
 }
 
+#[derive(Clone)]
 struct CopyPlan {
     text: Text,
     cursors: Cursors,
     ranges: Vec<Range<Pos>>,
+    /// Original text for ranges with display-only formatting. Other ranges still
+    /// read from the snapshot, including large selections copied on the pool.
+    sources: Vec<Option<Arc<str>>>,
     spans: Option<KilledSpans>,
     rect: Option<u32>,
     /// The buffer shaped the region ([`shape::shaped`]). Its ranges copy as one text, a line each.
@@ -774,35 +1128,30 @@ pub fn copy_range(ed: &Editor, b: BufferId, range: Range<Pos>) -> Option<String>
     (copy.0)(ed, b, range)
 }
 
-pub(crate) fn copy_text(ed: &Editor, view: ViewId) -> Option<String> {
-    let v = ed.views.get(view)?;
-    if v.sels.rect || v.sels.len() != 1 {
-        return None;
-    }
-    copy_range(ed, v.buffer, v.sels.primary().range()?)
-}
-
 fn plan_copy(cx: &mut Cx<'_>, inv: &Invocation, rectangle: bool) -> Result<CopyPlan, CmdError> {
     let ed = cx.editor();
     let b = view::buffer_of(ed, inv.view)?;
     ed.flush(b);
     let view = &ed.views[inv.view];
     let cursors = Cursors::of(view);
-    let primary = *view.sels.primary();
-    ops::region_or_mark(&primary)?;
+    // A cursor that missed a selection motion may have no mark, even
+    // when another cursor has a region to copy.
+    let primary = std::iter::once(view.sels.primary())
+        .chain(view.sels.as_slice())
+        .copied()
+        .find(|s| s.mark.is_some())
+        .ok_or_else(|| CmdError::user(ops::NO_MARK))?;
     let backward = primary.mark.is_some_and(|m| primary.head < m);
     // A region reaching rows that show another buffer's lines copies the text as shown.
     if rectangle && let Some(refusal) = view::rows::rectangle_refusal(ed, inv.view) {
         return Err(CmdError::user(refusal));
     }
-    if !rectangle
-        && let Some(shown) =
-            crate::view::rows::selected_text(ed, inv.view).or_else(|| copy_text(ed, inv.view))
-    {
+    if !rectangle && let Some(shown) = crate::view::rows::selected_text(ed, inv.view) {
         let text = Text::from(shown.as_str());
         let whole = 0..text.len();
         return Ok(CopyPlan {
             ranges: Vec::from([whole]),
+            sources: Vec::new(),
             text,
             cursors,
             spans: None,
@@ -814,24 +1163,41 @@ fn plan_copy(cx: &mut Cx<'_>, inv: &Invocation, rectangle: bool) -> Result<CopyP
     let view = &ed.views[inv.view];
     let text = text_of(ed, b)?;
     let rect = (rectangle || view.sels.rect).then(|| opt(ed, TAB_WIDTH, b, inv.view));
+    let ranges: Vec<_> = view.sels.as_slice().iter().filter_map(Selection::range).collect();
+    let sources = if rect.is_none()
+        && ed
+            .buffers
+            .get(b)
+            .and_then(|buf| buf.ext.get::<CopyText>())
+            .is_some()
+    {
+        ranges
+            .iter()
+            .cloned()
+            .map(|r| copy_range(ed, b, r).map(Arc::from))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let has_source = sources.iter().any(Option::is_some);
     let shaped_ranges = match (rect, primary.mark) {
-        (None, Some(mark)) if view.sels.len() == 1 => ed
+        (None, Some(mark)) if view.sels.len() == 1 && !has_source => ed
             .buffers
             .get(b)
             .and_then(|buffer| shape::shaped(buffer, mark, primary.head, 0..text.len())),
         _ => None,
     };
     let shaped = shaped_ranges.is_some();
-    let ranges: Vec<Range<Pos>> =
-        shaped_ranges.unwrap_or_else(|| view.sels.as_slice().iter().filter_map(Selection::range).collect());
+    let ranges = shaped_ranges.unwrap_or(ranges);
     let spans = match ranges.as_slice() {
-        [one] if rect.is_none() && !shaped => killed_spans(ed, b, one),
+        [one] if rect.is_none() && !shaped && !has_source => killed_spans(ed, b, one),
         _ => None,
     };
     Ok(CopyPlan {
         text,
         cursors,
         ranges,
+        sources,
         spans,
         rect,
         shaped,
@@ -840,32 +1206,22 @@ fn plan_copy(cx: &mut Cx<'_>, inv: &Invocation, rectangle: bool) -> Result<CopyP
 }
 
 /// Rectangle rows keep their display width by expanding tabs and padding short lines.
-fn parts_of(
-    text: &Text,
-    ranges: &[Range<Pos>],
-    rect: Option<u32>,
-    shaped: bool,
-    cancel: &CancelToken,
-) -> Result<SmallVec<[Arc<str>; 1]>, CmdError> {
-    Ok(match rect {
-        Some(tab) => {
-            let mut rows = SmallVec::new();
-            let mut remaining = MAX_REPEATED;
-            for r in ranges {
-                for part in rect::copy_rows(text, r.start, r.end, tab, cancel)? {
-                    remaining = remaining.checked_sub(part.len()).ok_or_else(rect::too_large)?;
-                    rows.push(part);
-                }
-            }
-            rows
-        }
-        None if shaped => {
+fn parts_of(plan: &CopyPlan, cancel: &CancelToken) -> Result<SmallVec<[Arc<str>; 1]>, CmdError> {
+    let text = &plan.text;
+    let ranges = &plan.ranges;
+    Ok(match plan.rect {
+        Some(tab) => SmallVec::from_vec(rect::copy_blocks(text, ranges, tab, cancel)?),
+        None if plan.shaped => {
             let lines: Vec<_> = ranges.iter().map(|r| text.slice(r.clone()).to_cow()).collect();
             std::iter::once(Arc::from(lines.join("\n"))).collect()
         }
         None => ranges
             .iter()
-            .map(|r| Arc::from(text.slice(r.clone()).to_cow()))
+            .enumerate()
+            .map(|(i, r)| match plan.sources.get(i) {
+                Some(Some(source)) => Arc::clone(source),
+                _ => Arc::from(text.slice(r.clone()).to_cow()),
+            })
             .collect(),
     })
 }
@@ -916,9 +1272,8 @@ pub(crate) fn record_rectangle(
 }
 
 pub(crate) fn apply_rect(cx: &mut Cx<'_>, b: BufferId, change: &ChangeSet) -> CmdResult {
-    if change.is_empty() {
-        return Ok(());
-    }
+    // Capture the rectangle corners before the caller installs row cursors,
+    // even when no padding is needed before the first insertion.
     cx.edit(b)
         .map_err(edit_error)?
         .apply_user_changes(change)
@@ -1082,15 +1437,17 @@ pub async fn yank(core: &AsyncCx, inv: &Invocation) -> CmdResult {
             ed.flush(inv.buffer);
             let sels = &ed.views.get(inv.view)?.sels;
             let version = ed.buffers.get(inv.buffer)?.version();
-            // Deactivating the region and clearing goals leave the write count alone.
-            let restore = follows_kill(ed, inv)
-                && !sels.region.is_active()
-                && ed.kill.missed_eof == Some((inv.buffer, version, sels.generation(), sels.writes()));
             let ring = &mut ed.kill;
             let len = i128::try_from(ring.len()).ok()?.max(1);
             let mut entry = ring.rotate(i64::try_from(rotate.rem_euclid(len)).ok()?)?.clone();
-            if restore && ring.yank == 0 && entry.parts.len() + 1 == sels.len() {
-                entry.parts.push(Arc::from(""));
+            // Deactivating the region and clearing goals leave the write count alone.
+            if ring.yank == 0
+                && !sels.region.is_active()
+                && let Some(partial) = &mut ring.partial
+                && partial.matches(inv, version, sels)
+            {
+                entry.parts.clone_from(&partial.parts);
+                partial.cycled_by = Some(inv.id);
             }
             Some(entry)
         })?
@@ -1110,7 +1467,7 @@ pub async fn insert_entry(core: &AsyncCx, inv: &Invocation, mut entry: KillEntry
         let targets = paste_targets(ed, inv.view, entry, replaces_region(ed, inv))?;
         let large = targets.total > PASTE_ON_POOL;
         if !large && targets.block_index.is_none() {
-            insert_text(cx, inv, entry, swap, &targets.ranges)?;
+            insert_text(cx, inv, entry, swap, &targets)?;
             return Ok::<_, CmdError>(None);
         }
         let plan = plan_paste(ed, inv, entry, swap, targets)?;
@@ -1250,21 +1607,8 @@ impl Cursors {
     }
 }
 
-/// A failed cursor can still have an unrelated mark. Only a complete yank can be cycled.
-fn yank_each(
-    cx: &mut Cx<'_>,
-    inv: &Invocation,
-    body: impl FnMut(&mut SelCx<'_, '_>) -> CmdResult,
-) -> CmdResult {
-    let visited = visit_each(cx, inv, body)?;
-    if visited.failed.is_empty() {
-        record_yank(cx.editor(), inv, false);
-    }
-    report(cx, visited)
-}
-
 struct PasteTargets {
-    ranges: Vec<rect::Piece>,
+    ranges: Vec<rect::Replacement>,
     block_index: Option<usize>,
     bytes: usize,
     total: usize,
@@ -1280,19 +1624,23 @@ fn paste_targets(
     let v = ed.views.get(view).ok_or_else(prepared::changed)?;
     let text = ed.buffers.get(v.buffer).ok_or_else(prepared::changed)?.text();
     let (ranges, block_index) = if replaces && let Some(rows) = ops::block_rows(ed, view, DelSel::Yank) {
-        (rows.pieces, Some(rows.primary))
+        (rows.replacements(text)?, Some(rows.primary))
     } else {
-        let ranges = paste_ranges(text, &v.sels, replaces)
-            .map(|range| rect::Piece { range, short: 0 })
+        let ranges = ops::insertion_ranges(text, &v.sels, replaces)
+            .map(|range| rect::Replacement {
+                range,
+                ..Default::default()
+            })
             .collect();
         (ranges, None)
     };
     let bytes = entry.yank_len(ranges.len())?;
     let mut total = bytes;
     for piece in &ranges {
-        if piece.short != 0 {
+        let spaces = piece.before + piece.after;
+        if spaces != 0 {
             total = total
-                .checked_add(piece.short as usize)
+                .checked_add(spaces)
                 .filter(|&n| n <= MAX_REPEATED)
                 .ok_or_else(paste_too_large)?;
         }
@@ -1305,38 +1653,65 @@ fn paste_targets(
     })
 }
 
+#[derive(Default)]
+pub struct PastePreview {
+    pub ranges: Vec<rect::Replacement>,
+    /// When counts differ, each destination gets the joined candidate.
+    pub parts: SmallVec<[Arc<str>; 1]>,
+}
+
 /// Leave an oversized candidate selectable. Only acceptance reports a paste error.
-pub fn preview_ranges(
+pub fn preview(
     ed: &mut Editor,
     view: ViewId,
     buffer: BufferId,
-    entry: &KillEntry,
-) -> Result<Vec<rect::Piece>, CmdError> {
+    entry: KillEntry,
+) -> Result<PastePreview, CmdError> {
     if view::flushed_buffer_of(ed, view)? != buffer {
-        return Ok(Vec::new());
+        return Ok(PastePreview::default());
     }
-    Ok(paste_targets(ed, view, entry, true)
-        .map(|targets| targets.ranges)
-        .unwrap_or_default())
-}
-
-/// A point between CR and LF belongs before the whole break.
-/// Resolve insertions before deleting any regions. A deletion can itself bring a CR and LF together.
-fn paste_ranges<'a>(
-    text: &'a Text,
-    sels: &'a SelectionSet,
-    replaces: bool,
-) -> impl Iterator<Item = Range<Pos>> + 'a {
-    let chars = CharCursor::new(text);
-    let mut region_end = 0;
-    sels.as_slice().iter().map(move |s| {
-        if replaces && let Some(range) = ops::active_region(sels, s) {
-            region_end = range.end;
-            return range;
+    if entry.rect && selection_count(ed, view) == 1 {
+        let b = ed.buffers.get(buffer).ok_or_else(prepared::changed)?;
+        let text = b.text();
+        let sels = &ed.views[view].sels;
+        let primary = sels.primary();
+        let replace = sels.region.is_active().then_some(sels);
+        let mark = replace.and(primary.mark).unwrap_or(primary.head);
+        let at = primary.head.min(mark);
+        // Bound the quick preview including any rows removed before insertion.
+        let removed = text.line_of(primary.head).abs_diff(text.line_of(mark)) as usize;
+        let rows = entry.parts.len().saturating_add(removed);
+        let indent = rectangle_indent(ed, buffer, view);
+        if rect::yank_on_pool(text, at, rows, entry.yank_len(1)?, indent.tab_width) {
+            return Ok(PastePreview::default());
         }
-        // A preceding region may already include the CR.
-        let at = chars.snap(s.head).max(region_end);
-        at..at
+        let eol = b.form().text_eol().line_break();
+        let Ok(edit) = rectangle_edit(
+            text,
+            primary.head,
+            replace,
+            indent,
+            eol,
+            &entry,
+            &CancelToken::never(),
+        ) else {
+            return Ok(PastePreview::default());
+        };
+        let mut preview = PastePreview::default();
+        for edit in edit.change.edits() {
+            preview.ranges.push(rect::Replacement {
+                range: edit.at.clone(),
+                ..Default::default()
+            });
+            preview.parts.push(Arc::clone(&edit.text));
+        }
+        return Ok(preview);
+    }
+    Ok(PastePreview {
+        ranges: paste_targets(ed, view, &entry, true)
+            .map(|targets| targets.ranges)
+            .unwrap_or_default(),
+        parts: entry.parts,
     })
 }
 
@@ -1345,32 +1720,32 @@ fn insert_text(
     inv: &Invocation,
     entry: &KillEntry,
     swap: bool,
-    ranges: &[rect::Piece],
+    targets: &PasteTargets,
 ) -> CmdResult {
     let ed = cx.editor();
     let b = view::flushed_buffer_of(ed, inv.view)?;
+    let index = ed.views[inv.view].sels.primary_index();
     let primary = *ed.views[inv.view].sels.primary();
     ops::push_mark(ed, b, primary.mark, primary.head);
-    let buffer = ed.buffers.get(b).ok_or_else(prepared::changed)?;
-    let count = ranges.len();
-    let prompt = matches!(buffer.kind, BufferKind::Prompt(_));
-    let spans = entry.spans.clone().filter(|_| count == 1 && !prompt);
+    let count = targets.ranges.len();
     let joined = OnceCell::new();
-    yank_each(cx, inv, |s| {
-        let text = entry.part_for(s.index(), count, &joined);
-        let start = ranges[s.index()].range.start;
-        s.replace(start..start, &text).map_err(edit_error)?;
-        if let Some(runs) = &spans {
-            let b = s.buffer();
-            let mut tx = s.cx().edit(b).map_err(edit_error)?;
-            restore_spans(&mut tx, start, runs)?;
+    let visited = visit_each(cx, inv, |s| {
+        let start = targets.ranges[s.index()].range.start;
+        entry.paste_part(s, start..start, count, &joined, swap)
+    })?;
+    // A failed cursor can still have an unrelated mark. Only a complete yank can be cycled.
+    if visited.failed.is_empty() {
+        let ed = cx.editor();
+        let sels = &mut ed.views[inv.view].sels;
+        let mut layout = YankLayout { swap, merged: None };
+        if sels.len() != count {
+            let mut placed = paste_selections(entry, targets, swap, index, sels.region, sels.rect);
+            layout = YankLayout::collapse(swap, &mut placed);
+            sels.restore(&placed);
         }
-        let end = start + text.len();
-        let (head, mark) = if swap { (start, end) } else { (end, start) };
-        s.set_head(head);
-        s.set_mark(Some(mark));
-        Ok(())
-    })
+        record_yank(ed, inv, false, layout);
+    }
+    report(cx, visited)
 }
 
 fn replaces_region(ed: &Editor, inv: &Invocation) -> bool {
@@ -1405,6 +1780,34 @@ fn keys_of(props: &SpanProps) -> SpanKeys {
     keys
 }
 
+fn rectangle_indent(ed: &Editor, b: BufferId, view: ViewId) -> rect::Indent {
+    rect::Indent {
+        tab_width: opt(ed, TAB_WIDTH, b, view),
+        tabs: opt(ed, INDENT_TABS, b, view),
+    }
+}
+
+fn rectangle_edit(
+    text: &Text,
+    at: Pos,
+    replace: Option<&SelectionSet>,
+    indent: rect::Indent,
+    eol: &str,
+    entry: &KillEntry,
+    cancel: &CancelToken,
+) -> Result<rect::RectEdit, CmdError> {
+    let Some(sels) = replace else {
+        return rect::yank(text, at, &entry.parts, indent, eol, cancel);
+    };
+    let (deletion, at) = rect::clear_for_yank(text, sels, indent.tab_width, cancel)?;
+    let mut target = text.clone();
+    deletion.apply(&mut target);
+    let mut edit = rect::yank(&target, at, &entry.parts, indent, eol, cancel)?;
+    cancel.check()?;
+    edit.change = deletion.compose(&edit.change);
+    Ok(edit)
+}
+
 /// Prepare delete-selection and the rectangle together. A refusal, cancellation or
 /// stale buffer must leave the selection and its text intact.
 async fn insert_rectangle(core: &AsyncCx, inv: &Invocation, entry: KillEntry, swap: bool) -> CmdResult {
@@ -1417,10 +1820,7 @@ async fn insert_rectangle(core: &AsyncCx, inv: &Invocation, entry: KillEntry, sw
         if let Some(refusal) = view::rows::refusal(ed, inv.view) {
             return Err(CmdError::user(refusal));
         }
-        let indent = rect::Indent {
-            tab_width: opt(ed, TAB_WIDTH, b, inv.view),
-            tabs: opt(ed, INDENT_TABS, b, inv.view),
-        };
+        let indent = rectangle_indent(ed, b, inv.view);
         let buffer = ed.buffers.get(b).ok_or_else(prepared::changed)?;
         let sels = &ed.views[inv.view].sels;
         let replaces = sels.region.is_active() && replaces_region(ed, inv);
@@ -1443,18 +1843,9 @@ async fn insert_rectangle(core: &AsyncCx, inv: &Invocation, entry: KillEntry, sw
             indent.tab_width,
         );
     let build = move |cancel: &CancelToken| {
-        let mut target = text.clone();
-        let mut at = primary.head;
-        let mut deletion = ChangeSet::empty(text.len());
-        if let Some(sels) = replace {
-            (deletion, at) = rect::clear_for_yank(&text, &sels, indent.tab_width, cancel)?;
-            deletion.apply(&mut target);
-        }
-        let edit = rect::yank(&target, at, &entry.parts, indent, eol, cancel)?;
-        cancel.check()?;
-        let change = deletion.compose(&edit.change);
+        let edit = rectangle_edit(&text, primary.head, replace.as_ref(), indent, eol, &entry, cancel)?;
         Ok((
-            PreparedChange::from_edits(&text, base, change),
+            PreparedChange::from_edits(&text, base, edit.change),
             edit.head,
             edit.mark,
         ))
@@ -1485,7 +1876,7 @@ async fn insert_rectangle(core: &AsyncCx, inv: &Invocation, entry: KillEntry, sw
         let (head, mark) = if swap { (mark, head) } else { (head, mark) };
         place_primary(cx.editor(), b, inv.view, head, mark);
         ops::deactivate(cx.editor(), inv.view);
-        record_yank(cx.editor(), inv, true);
+        record_yank(cx.editor(), inv, true, YankLayout::default());
         Ok(())
     })?
 }
@@ -1495,10 +1886,11 @@ struct PastePlan {
     buffer: BufferId,
     base: Version,
     primary: Selection,
-    /// Ranges refer to the original text, before padding short lines.
-    ranges: Vec<rect::Piece>,
+    /// Ranges refer to the original text, before padding short lines or splitting tabs.
+    ranges: Vec<rect::Replacement>,
     /// Each insertion's own selection, even when the change joins touching ranges.
     placed: SelSnapshot,
+    layout: YankLayout,
     cursors: Cursors,
     spans: Option<KilledSpans>,
 }
@@ -1513,18 +1905,12 @@ fn plan_paste(
     let b = inv.buffer;
     let view = &ed.views[inv.view];
     let buffer = ed.buffers.get(b).ok_or_else(prepared::changed)?;
-    let PasteTargets {
-        ranges,
-        block_index,
-        bytes,
-        ..
-    } = targets;
-    let count = ranges.len();
+    let count = targets.ranges.len();
     let mut primary = *view.sels.primary();
     let (base, prompt) = (buffer.version(), matches!(buffer.kind, BufferKind::Prompt(_)));
-    let (index, region, rect) = match block_index {
+    let (index, region, rect) = match targets.block_index {
         Some(index) => {
-            let range = &ranges[index].range;
+            let range = &targets.ranges[index].range;
             primary.mark = Some(if primary.head == range.end {
                 range.start
             } else {
@@ -1534,16 +1920,41 @@ fn plan_paste(
         }
         None => (view.sels.primary_index(), view.sels.region, view.sels.rect),
     };
-    let mut placed = Vec::with_capacity(count);
-    let (mut before, mut after) = (0, 0);
-    for (i, piece) in ranges.iter().enumerate() {
+    for piece in &targets.ranges {
         inv.cancel.check()?;
         readonly::check(ed, b, &piece.range).map_err(edit_error)?;
-        let start = after + (piece.range.start - before) + piece.short as usize;
+    }
+    let mut placed = paste_selections(entry, &targets, swap, index, region, rect);
+    let layout = YankLayout::collapse(swap, &mut placed);
+    Ok(PastePlan {
+        buffer: b,
+        base,
+        primary,
+        ranges: targets.ranges,
+        placed,
+        layout,
+        cursors: Cursors::of(&ed.views[inv.view]),
+        spans: entry.spans.clone().filter(|_| count == 1 && !prompt),
+    })
+}
+
+fn paste_selections(
+    entry: &KillEntry,
+    targets: &PasteTargets,
+    swap: bool,
+    primary: usize,
+    region: RegionState,
+    rect: bool,
+) -> SelSnapshot {
+    let count = targets.ranges.len();
+    let mut placed = Vec::with_capacity(count);
+    let (mut before, mut after) = (0, 0);
+    for (i, piece) in targets.ranges.iter().enumerate() {
+        let start = after + (piece.range.start - before) + piece.before;
         let len = if entry.parts.len() == count {
             entry.parts[i].len()
         } else {
-            bytes / count
+            targets.bytes / count
         };
         let end = start + len;
         let (head, mark) = if swap { (start, end) } else { (end, start) };
@@ -1553,33 +1964,28 @@ fn plan_paste(
             goal: None,
         });
         before = piece.range.end;
-        after = end;
+        after = end + piece.after;
     }
-    Ok(PastePlan {
-        buffer: b,
-        base,
+    SelSnapshot {
+        sels: placed.into(),
         primary,
-        ranges,
-        placed: SelSnapshot {
-            sels: placed.into(),
-            primary: index,
-            region,
-            rect,
-        },
-        cursors: Cursors::of(&ed.views[inv.view]),
-        spans: entry.spans.clone().filter(|_| count == 1 && !prompt),
-    })
+        region,
+        rect,
+    }
 }
 
-fn paste_change(len: usize, ranges: &[rect::Piece], entry: &KillEntry) -> ChangeSet {
+fn paste_change(len: usize, ranges: &[rect::Replacement], entry: &KillEntry) -> ChangeSet {
     let joined = OnceCell::new();
     let mut builder = ChangeSet::builder(len);
     for (i, piece) in ranges.iter().enumerate() {
         let text = entry.part_for(i, ranges.len(), &joined);
-        if piece.short > 0 {
-            builder.insert(piece.range.start, &" ".repeat(piece.short as usize));
+        if piece.before > 0 {
+            builder.insert(piece.range.start, &" ".repeat(piece.before));
         }
         builder.replace_shared(piece.range.clone(), &text);
+        if piece.after > 0 {
+            builder.insert(piece.range.end, &" ".repeat(piece.after));
+        }
     }
     builder.build()
 }
@@ -1669,7 +2075,7 @@ fn finish_paste(cx: &mut Cx<'_>, inv: &Invocation, plan: &PastePlan, stayed: boo
         return Ok(());
     }
     ed.views[inv.view].sels.restore(&plan.placed);
-    record_yank(ed, inv, false);
+    record_yank(ed, inv, false, plan.layout.clone());
     Ok(())
 }
 
@@ -1681,33 +2087,66 @@ pub fn yank_pop(cx: &mut Cx<'_>, inv: &Invocation, n: i64) -> CmdResult {
     if placed.rect {
         return Err(CmdError::user("A rectangle yank cannot be cycled"));
     }
-    let count = selection_count(ed, inv.view);
+    let layout = placed.layout;
+    let sels = &ed.views[inv.view].sels;
+    let count = match &layout.merged {
+        Some((_, counts)) if counts.len() == sels.len() => counts.iter().sum(),
+        Some(_) => return Err(prepared::changed()),
+        None => sels.len(),
+    };
     let previous = ed.kill.yank;
-    let entry = ed
+    let mut entry = ed
         .kill
         .rotate(n)
-        .ok_or_else(|| CmdError::user("Kill ring is empty"))?;
+        .ok_or_else(|| CmdError::user("Kill ring is empty"))?
+        .clone();
+    if let Some(partial) = &mut ed.kill.partial
+        && partial.cycled_by == Some(placed.by)
+    {
+        partial.cycled_by = Some(inv.id);
+        if ed.kill.yank == 0 && partial.parts.len() == count {
+            entry.parts.clone_from(&partial.parts);
+        }
+    }
     if let Err(err) = entry.yank_len(count) {
         ed.kill.yank = previous;
         return Err(err);
     }
-    let mut entry = entry.clone();
     if ed.buffers.get(inv.buffer).is_some_and(|b| b.form().cr_only()) {
         entry.normalize_cr();
     }
+    // A single filtered copy can be empty at every cursor. Multiple joined
+    // parts always contain at least one separator, even if all are empty.
+    let empty_slot = if entry.parts.len() == count {
+        entry.parts.iter().any(|p| p.is_empty())
+    } else {
+        entry.parts.len() <= 1 && entry.is_empty()
+    };
+    if layout.merged.is_some() || empty_slot {
+        let targets = layout.expand(sels, count, entry.yank_len(count)?)?;
+        let plan = plan_paste(ed, inv, &entry, layout.swap, targets)?;
+        let len = ed
+            .buffers
+            .get(inv.buffer)
+            .ok_or_else(prepared::changed)?
+            .text()
+            .len();
+        let changes = paste_change(len, &plan.ranges, &entry);
+        cx.edit(inv.buffer)
+            .and_then(|mut tx| tx.apply_user_changes(&changes))
+            .map_err(edit_error)?;
+        return finish_paste(cx, inv, &plan, true);
+    }
     let joined = OnceCell::new();
-    yank_each(cx, inv, |s| {
+    let visited = visit_each(cx, inv, |s| {
         let sel = s.selection();
         let range = sel.range().unwrap_or(sel.head..sel.head);
-        let forward = sel.mark.is_none_or(|m| m <= sel.head);
-        let text = entry.part_for(s.index(), count, &joined);
-        s.replace(range.clone(), &text).map_err(edit_error)?;
-        let (start, end) = (range.start, range.start + text.len());
-        let (head, mark) = if forward { (end, start) } else { (start, end) };
-        s.set_head(head);
-        s.set_mark(Some(mark));
-        Ok(())
-    })
+        entry.paste_part(s, range, count, &joined, layout.swap)
+    })?;
+    if visited.failed.is_empty() {
+        record_yank(cx.editor(), inv, false, layout);
+    }
+    report(cx, visited)
 }
 
 fn killed_spans(ed: &mut Editor, b: BufferId, range: &Range<Pos>) -> Option<KilledSpans> {
@@ -1749,6 +2188,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_cut_around_a_merged_gap_preserves_spans_on_both_sides() {
+        let mut ring = KillRing::default();
+        let mut previous = KillEntry::text("bc");
+        previous.spans = Some(Arc::from([(0..2, SpanProps::default())]));
+        ring.push(previous);
+        let mut next = KillEntry::text("ad");
+        next.spans = Some(Arc::from([(0..2, SpanProps::default())]));
+        let source = (Text::from("ad"), vec![1]);
+        let cut = 0..2;
+        assert!(ring.record(next, true, false, std::slice::from_ref(&cut), Some(&source)));
+        let entry = ring.current().unwrap();
+        assert_eq!(&*entry.joined(), "abcd");
+        let spans = entry.spans.as_ref().unwrap();
+        let ranges: Vec<_> = spans.iter().map(|(r, _)| r.clone()).collect();
+        assert_eq!(ranges, [0..1, 1..3, 3..4]);
+    }
+
+    #[test]
     fn touching_parts_are_compared_in_their_final_shape() {
         let mut ring = KillRing::default();
         let pair = KillEntry {
@@ -1757,18 +2214,18 @@ mod tests {
         };
         ring.push(pair.clone());
         let touching = [0..1, 1..2];
-        assert!(!ring.record(pair.clone(), false, false, &touching));
+        assert!(!ring.record(pair.clone(), false, false, &touching, None));
         assert_eq!(ring.len(), 2);
         assert_eq!(&*ring.current().unwrap().joined(), "ab");
         assert_eq!(ring.get(1).unwrap().parts, pair.parts);
-        assert!(!ring.record(pair.clone(), true, false, &touching));
+        assert!(!ring.record(pair.clone(), true, false, &touching, None));
         assert_eq!(
             ring.len(),
             2,
             "a different part count starts a fresh, duplicate kill"
         );
         ring.push(pair.clone());
-        assert!(ring.record(pair, true, false, &touching));
+        assert!(ring.record(pair, true, false, &touching, None));
         assert_eq!(&*ring.current().unwrap().joined(), "aabb");
     }
 
@@ -1779,10 +2236,10 @@ mod tests {
             parts: smallvec::smallvec![Arc::from("one"), Arc::from("two")],
             ..Default::default()
         };
-        assert!(!ring.record(words.clone(), false, false, &[0..3, 4..7, 8..8]));
+        assert!(!ring.record(words.clone(), false, false, &[0..3, 4..7, 8..8], None));
         assert_eq!(ring.current().unwrap().parts, words.parts);
-        assert!(!ring.record(words, false, false, &[0..3, 4..7]));
-        assert!(ring.record(KillEntry::text("\n"), true, false, &[0..1, 1..1]));
+        assert!(!ring.record(words, false, false, &[0..3, 4..7], None));
+        assert!(ring.record(KillEntry::text("\n"), true, false, &[0..1, 1..1], None));
         assert_eq!(ring.len(), 1);
         assert_eq!(ring.current().unwrap().parts.len(), 1);
         assert_eq!(&*ring.current().unwrap().joined(), "one\ntwo");
@@ -1863,6 +2320,70 @@ mod tests {
     }
 
     #[test]
+    fn two_blocks_can_replace_different_columns_of_one_tab() {
+        for size in [1, PASTE_ON_POOL] {
+            let t = crate::server::tests::TestCore::new();
+            let inv = yank_invocation(&t);
+            t.update(|cx| {
+                cx.edit(inv.buffer)
+                    .unwrap()
+                    .replace(0..7, "ab\n\t\nabcd")
+                    .unwrap();
+                crate::edit::commit::commit_buffer(cx, inv.buffer);
+                // On the middle row, select columns 0..2 and 3..4.
+                let rows = [(2, 3), (4, 8)].map(|(mark, head)| Selection {
+                    head,
+                    mark: Some(mark),
+                    goal: None,
+                });
+                cx.editor().views[inv.view]
+                    .sels
+                    .assign(&rows, 1, RegionState::Active, true);
+            });
+            let x = "X".repeat(size);
+            let entry = KillEntry::text(x.as_str());
+            tokio::task::LocalSet::new()
+                .block_on(&t.rt, insert_entry(&t.core, &inv, entry, false))
+                .unwrap();
+            t.read(|ed| {
+                assert_eq!(
+                    text_of(ed, inv.buffer).unwrap().rope().to_string(),
+                    format!("{x}\n{x} {x}\nabc{x}")
+                );
+                let sels = &ed.views[inv.view].sels;
+                assert_eq!(sels.len(), 4);
+                assert_eq!(sels.as_slice()[1].head + 1, sels.as_slice()[2].mark.unwrap());
+            });
+        }
+    }
+
+    #[test]
+    fn a_rectangle_preview_keeps_the_column_and_skips_empty_edits() {
+        let t = crate::server::tests::TestCore::new();
+        let inv = yank_invocation(&t);
+        let entry = KillEntry {
+            rect: true,
+            parts: smallvec::smallvec![Arc::from("X"), Arc::from(""), Arc::from("Y")],
+            ..Default::default()
+        };
+        t.update(|cx| {
+            let shown = preview(cx.editor(), inv.view, inv.buffer, entry.clone()).unwrap();
+            assert_eq!(shown.ranges.len(), 2);
+            assert_eq!(shown.ranges[0].range, 1..1);
+            assert_eq!(shown.ranges[1].range, 7..7);
+            assert_eq!(&*shown.parts[0], "X");
+            assert_eq!(&*shown.parts[1], "\n Y");
+        });
+        tokio::task::LocalSet::new()
+            .block_on(&t.rt, insert_entry(&t.core, &inv, entry, false))
+            .unwrap();
+        assert_eq!(
+            t.read(|ed| text_of(ed, inv.buffer)).unwrap(),
+            Text::from("aXbc\ndef\n Y")
+        );
+    }
+
+    #[test]
     fn a_paste_uses_the_previewed_rows_of_both_blocks_at_either_size() {
         for size in [1, PASTE_ON_POOL + 1] {
             let t = crate::server::tests::TestCore::new();
@@ -1879,9 +2400,9 @@ mod tests {
                 ed.views[inv.view]
                     .sels
                     .assign(&rows, 1, RegionState::Active, true);
-                let preview = preview_ranges(ed, inv.view, inv.buffer, &entry).unwrap();
+                let preview = preview(ed, inv.view, inv.buffer, entry.clone()).unwrap();
                 assert_eq!(
-                    preview.iter().map(|p| p.range.clone()).collect::<Vec<_>>(),
+                    preview.ranges.iter().map(|p| p.range.clone()).collect::<Vec<_>>(),
                     [0..1, 4..5]
                 );
             });
@@ -2003,6 +2524,42 @@ mod tests {
             t.update(|cx| cx.editor().kill.finish_paste(&next, &outcome));
             assert!(!t.read(|ed| follows_yank(ed, &next)));
         }
+    }
+
+    #[test]
+    fn cycling_through_an_empty_copy_keeps_touching_yank_slots() {
+        let t = crate::server::tests::TestCore::new();
+        let mut inv = yank_invocation(&t);
+        t.update(|cx| {
+            let ed = cx.editor();
+            ed.kill.push(KillEntry::text(""));
+            ed.kill.push(KillEntry {
+                parts: smallvec::smallvec![Arc::from("A"), Arc::from("B")],
+                ..Default::default()
+            });
+            let rows = [0, 1].map(|mark| Selection {
+                head: mark + 1,
+                mark: Some(mark),
+                goal: None,
+            });
+            ed.views[inv.view]
+                .sels
+                .assign(&rows, 1, RegionState::Active, false);
+        });
+        tokio::task::LocalSet::new()
+            .block_on(&t.rt, yank(&t.core, &inv))
+            .unwrap();
+        inv.last = Some(inv.command);
+        t.update(|cx| yank_pop(cx, &inv, 1)).unwrap();
+        assert_eq!(
+            t.read(|ed| text_of(ed, inv.buffer)).unwrap(),
+            Text::from("c\ndef")
+        );
+        t.update(|cx| yank_pop(cx, &inv, -1)).unwrap();
+        t.read(|ed| {
+            assert_eq!(text_of(ed, inv.buffer).unwrap(), Text::from("ABc\ndef"));
+            assert_eq!(ed.views[inv.view].sels.primary_index(), 1);
+        });
     }
 
     #[test]

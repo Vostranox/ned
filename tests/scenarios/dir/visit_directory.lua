@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 
 -- Visiting a directory opens its listing and holds subsequent keys until the listing is ready.
 
@@ -96,6 +96,18 @@ t.settle()
 t.eq(current "dir", proj, "the prompt's directory, the file's")
 t.eq(name_at_point(), "top.txt", "point on the file the window showed")
 local proj_listing = current "id"
+
+-- A dot also matches filenames. Give the picker time to select a match
+-- before accepting the literal directory component.
+for suffix, expected in pairs { ["."] = listing, [".."] = proj_listing } do
+  scratch()
+  t.keys "C-x C-f"
+  t.type("proj/sub/" .. suffix)
+  t.settle()
+  t.keys "RET"
+  t.settle()
+  t.eq(current "id", expected, "the typed directory wins for " .. suffix)
+end
 
 scratch()
 find "proj/sub/inside.txt"

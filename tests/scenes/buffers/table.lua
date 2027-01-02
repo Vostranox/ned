@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Copyright (C) 2026 Vostranox
+-- Copyright (C) 2026-2027 Vostranox
 -- ext: proc
 -- size: 120x40
 
@@ -52,4 +52,14 @@ t.keys "d"
 goto_row "notes.txt"
 t.keys "s"
 goto_row "README.md"
+t.settle()
+
+-- The list includes itself. Its text contains the full file paths, so its own
+-- byte count varies with the checkout path. Check file sizes before hiding the column.
+local screen = t.screen()
+for file, size in pairs { ["README.md"] = 27, ["notes.txt"] = 11, ["lib.rs"] = 16, ["main.rs"] = 36 } do
+  local row = screen:match(file:gsub("%.", "%%.") .. "[^\n]*")
+  t.ok(row and row:match("%s" .. size .. "%s"), screen)
+end
+t.lua [[ ned.opt.list.table_size = false ]]
 t.settle()

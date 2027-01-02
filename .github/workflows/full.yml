@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Vostranox
+# Copyright (C) 2026-2027 Vostranox
 
 name: full
 
@@ -72,11 +72,6 @@ jobs:
           echo "35c70c5c43c29108075e58b893234c67ef585f0b53a7eaf8e9e7d4eec9f339b4  $archive" | sha256sum -c -
           sudo tar xzf "$archive" -C /usr/local/bin ./eza
           eza --version
-      - name: Zig 0.16.0
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.16.0
-          use-cache: false
       - name: Toolchain 1.99.0
         run: |
           rustup toolchain install 1.99.0 --profile minimal --component clippy,rustfmt

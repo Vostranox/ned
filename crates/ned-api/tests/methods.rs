@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Vostranox
+// Copyright (C) 2026-2027 Vostranox
 
 #![allow(
     clippy::disallowed_methods,
@@ -384,6 +384,138 @@ fn a_link_that_loses_an_excluded_file_stays_hidden_from_agents() {
             hidden(&mut h, wire, "private\n");
         }
     }
+}
+
+#[test]
+fn a_pipe_to_a_server_without_a_display_stays_in_its_parked_workspace() {
+    use ned_core::server;
+
+    let mut h = Harness::new(HarnessOpts::default()).unwrap();
+    let frame = h.update(|cx| cx.editor().focused_frame().unwrap());
+    h.send(ned_display::UiMsg::Display(ned_display::DisplayEvent::Missing {
+        reason: "no display".into(),
+    }));
+    let reply = call(
+        &mut h,
+        CallerClass::User,
+        "buffer.create",
+        json!({"title": "log", "text": "piped\n"}),
+    )
+    .unwrap();
+    assert_eq!(reply["name"], "log");
+    assert_eq!(h.buffer("log"), "piped\n");
+    h.update(|cx| {
+        let ed = cx.editor();
+        assert_eq!(server::parked(ed), Some(frame));
+        assert!(server::attached(ed).is_empty());
+        let view = server::client_window(ed, frame).unwrap();
+        assert_eq!(ed.views[view].buffer.to_wire(), reply["buffer"].as_u64().unwrap());
+    });
+}
+
+#[test]
+fn a_pipe_without_a_display_refuses_a_bare_or_exiting_daemon() {
+    use ned_core::editor::StartupInfo;
+    use ned_core::server;
+
+    for bare in [true, false] {
+        let mut h = Harness::new(HarnessOpts::default()).unwrap();
+        h.update(server::serve_as_daemon);
+        h.send(ned_display::UiMsg::Display(ned_display::DisplayEvent::Missing {
+            reason: "no display".into(),
+        }));
+        h.update(|cx| {
+            if bare {
+                cx.editor().ext.insert(StartupInfo { bare, safe: false });
+            } else {
+                server::exit_begun(cx);
+            }
+        });
+        let err = call(
+            &mut h,
+            CallerClass::User,
+            "buffer.create",
+            json!({"text": "input"}),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Io);
+        let reason = if bare { "-Q" } else { "exiting" };
+        assert!(err.to_string().contains(reason), "{err}");
+        assert!(h.update(|cx| cx.editor().buffers.by_name("stdin").is_none()));
+    }
+}
+
+#[test]
+fn a_failed_window_does_not_silently_park_the_piped_input() {
+    use ned_core::server;
+    use ned_core::view::frame::WindowSink;
+    use std::sync::Arc;
+
+    let mut h = Harness::new(HarnessOpts::default()).unwrap();
+    let frame = h.update(|cx| {
+        cx.editor().ext.insert(WindowSink(Arc::new(|_| {})));
+        server::serve_as_daemon(cx);
+        server::parked(cx.editor()).unwrap()
+    });
+    let pending = send(
+        &mut h,
+        CallerClass::User,
+        "buffer.create",
+        json!({"text": "input"}),
+    );
+    h.wait_for(
+        |h| h.snapshot().frames.iter().any(|f| f.id == frame),
+        std::time::Duration::from_secs(5),
+    )
+    .unwrap();
+    assert!(pending.is_empty());
+    let attachment = h.update(|cx| cx.editor().frames[frame].attachment);
+    h.send(ned_display::UiMsg::FrameFailed {
+        frame,
+        attachment,
+        reason: "no fonts".into(),
+    });
+    let err = reply(&mut h, pending).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Io);
+    assert!(err.to_string().contains("no fonts"), "{err}");
+    assert_eq!(h.update(|cx| server::parked(cx.editor())), Some(frame));
+    assert!(h.update(|cx| cx.editor().buffers.by_name("stdin").is_none()));
+}
+
+#[test]
+fn a_pipe_does_not_replace_a_parked_drop_down() {
+    use ned_core::option::{OptScope, SetRequest, Source, store::set_now};
+    use ned_core::server;
+
+    let mut h = Harness::new(HarnessOpts::default()).unwrap();
+    let frame = h.update(|cx| {
+        let frame = cx.editor().focused_frame().unwrap();
+        let option = cx.editor().reg.options.id("frame.class").unwrap();
+        set_now(
+            cx,
+            SetRequest {
+                option,
+                scope: OptScope::Frame(frame),
+                value: Some(ned_core::value::Value::Str("com.local.quake".into())),
+                source: Source::Session,
+            },
+        )
+        .unwrap();
+        frame
+    });
+    h.send(ned_display::UiMsg::Display(ned_display::DisplayEvent::Missing {
+        reason: "no display".into(),
+    }));
+    assert_eq!(h.update(|cx| server::parked(cx.editor())), Some(frame));
+    let err = call(
+        &mut h,
+        CallerClass::User,
+        "buffer.create",
+        json!({"text": "input"}),
+    )
+    .unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Io);
+    assert!(h.update(|cx| cx.editor().buffers.by_name("stdin").is_none()));
 }
 
 #[test]
